@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pokémon Perfect — Provably Fair Tournament Pairings</title>
+    <script>
+        // Themes: id, label, whether it is a dark theme, and the two swatch colours shown in the picker.
+        // Dark themes switch on Tailwind's `dark` class; colour themes also set data-theme (see the CSS variables below).
+        window.PP_THEMES = [{"id": "light", "name": "Light", "dark": false, "sw": ["#f6f8fb", "#2563a8"]}, {"id": "dark", "name": "Dark", "dark": true, "sw": ["#0f172a", "#60a5fa"]}, {"id": "ember", "name": "Ember", "dark": true, "sw": ["#271812", "#f5b184"]}, {"id": "glacier", "name": "Glacier", "dark": false, "sw": ["#eef6fa", "#0e7490"]}, {"id": "rose", "name": "Rose", "dark": false, "sw": ["#fdf2f5", "#be123c"]}, {"id": "forest", "name": "Forest", "dark": true, "sw": ["#12271d", "#84f5bc"]}, {"id": "violet", "name": "Violet", "dark": true, "sw": ["#1b1227", "#ad84f5"]}];
+        window.ppApplyTheme = function (id) {
+            var t = window.PP_THEMES.filter(function (x) { return x.id === id; })[0] || window.PP_THEMES[0];
+            var root = document.documentElement;
+            root.classList.toggle('dark', t.dark);
+            if (t.id === 'light' || t.id === 'dark') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t.id);
+            return t;
+        };
+        try { window.ppApplyTheme(localStorage.getItem('pp-theme')); } catch (e) { window.ppApplyTheme('light'); }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+/* build:styles */
+    </style>
+    <style id="tailwind">/* build:tailwind */</style>
+</head>
+<body class="bg-pp-cream dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans min-h-screen flex flex-col antialiased selection:bg-blue-200 selection:text-blue-900 transition-colors duration-200">
+
+    <!-- Top Navigation / Header -->
+    <header class="bg-white dark:bg-slate-900 border-b-4 border-pp-red shadow-sm sticky top-0 z-30 transition-colors duration-200">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-white border-2 border-slate-800 dark:border-slate-300 flex items-center justify-center shadow-sm shrink-0 overflow-hidden relative">
+                    <div class="w-full h-1/2 bg-pp-red absolute top-0 left-0 border-b-2 border-slate-800"></div>
+                    <div class="w-3.5 h-3.5 rounded-full bg-white border-2 border-slate-800 z-10"></div>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">Pokémon Perfect Pairings</h1>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Friendly, Provably Fair Bracket Generator (SHA-256 + drand)</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 self-start sm:self-auto">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800" title="Your player lists never leave your browser. Only the drand round number is sent to the drand servers.">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    100% Client-Side
+                </span>
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-pp-blueLight dark:bg-blue-950/60 text-pp-blue dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                    Web Crypto API
+                </span>
+                <div class="relative" id="theme-picker">
+                    <button id="btn-theme-toggle" type="button" aria-label="Choose theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu"
+                        class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition active:scale-95 flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.53 16.122a3 3 0 00-5.78 1.128 2.25 2.25 0 01-2.4 2.245 4.5 4.5 0 008.4-2.245c0-.399-.078-.78-.22-1.128zm0 0a15.998 15.998 0 003.388-1.62m-5.043-.025a15.994 15.994 0 011.622-3.395m3.42 3.42a15.995 15.995 0 004.764-4.648l3.876-5.814a1.151 1.151 0 00-1.597-1.597L14.146 6.32a15.996 15.996 0 00-4.649 4.763m3.42 3.42a6.776 6.776 0 00-3.42-3.42"/>
+                        </svg>
+                        <span id="theme-current-swatch" class="w-3.5 h-3.5 rounded-full border border-slate-300 dark:border-slate-600" aria-hidden="true"></span>
+                    </button>
+                    <div id="theme-menu" role="menu" aria-label="Theme" class="hidden absolute right-0 mt-2 w-48 p-1 z-40 rounded-xl border border-pp-border dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg"></div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+        <!-- How It Works & Anti-Cherry-Picking Banner -->
+        <section class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm transition-colors duration-200">
+            <div class="flex flex-col sm:flex-row gap-3 sm:items-start">
+                <div class="w-8 h-8 rounded-lg bg-pp-blueLight dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 flex items-center justify-center shrink-0 text-pp-blue dark:text-blue-300">
+                    <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/>
+                    </svg>
+                </div>
+                <div class="space-y-2">
+                    <h2 class="text-sm font-semibold text-slate-900 dark:text-white">How provably fair pairings work</h2>
+                    <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        In short: the host commits to the player list and the rules first, the random number comes from a public source nobody controls, and anyone can re-run the draw to check it. Open a section below to read more.
+                    </p>
+                    <details id="guide-why" class="pp-details rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
+                        <summary class="text-xs sm:text-sm font-semibold text-pp-blue dark:text-blue-300">Why this tool exists</summary>
+                        <div class="mt-3 space-y-2">
+                            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                                When a host draws a tournament bracket, the players have to take their word that it was fair. Nobody can tell whether the names were really drawn at random, or whether a friend quietly got an easier path or an extra bye. This tool takes trust out of it: the bracket comes from a random number the host can't choose, and anyone can re-run the draw themselves and get exactly the same result.
+                            </p>
+                            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">It rests on three simple ideas:</p>
+                            <ul class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 list-disc list-inside">
+                                <li><strong class="text-slate-800 dark:text-slate-100">Commit first.</strong> Before the draw, the host publishes the final player list and the rules, together with a <em>fingerprint</em>: a short code calculated from them. Change even one letter afterwards and the fingerprint no longer matches.</li>
+                                <li><strong class="text-slate-800 dark:text-slate-100">A random number nobody controls.</strong> At a time announced in advance, the draw uses a number from <strong class="text-slate-800 dark:text-slate-100">drand</strong>, a free public randomness service run by a group of independent organisations. Nobody, the host included, can know or change that number beforehand.</li>
+                                <li><strong class="text-slate-800 dark:text-slate-100">Anyone can check.</strong> The same list, rules and random number always produce the same bracket. So any player can paste the host's posts into this page and see an exact match, or a mismatch.</li>
+                            </ul>
+                        </div>
+                    </details>
+                    <details id="guide-steps" class="pp-details rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
+                        <summary class="text-xs sm:text-sm font-semibold text-pp-blue dark:text-blue-300">How to use it, step by step</summary>
+                        <div class="mt-3">
+                            <ol class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 list-decimal list-inside">
+                                <li><strong class="text-slate-800 dark:text-slate-100">Announcement tab: pick the draw time.</strong> Choose a date and time at least 24 hours ahead (UTC), click <strong class="text-slate-800 dark:text-slate-100">Copy announcement</strong> and post it before signups close. This fixes the moment the random number will come from.</li>
+                                <li><strong class="text-slate-800 dark:text-slate-100">Generate Pairings tab: publish the final list.</strong> When signups close, enter the seeded players (in seed order) and the unseeded players (in signup order, first signup at the top), then choose the bye limit and the First-Come-First-Serve percentage. Click <strong class="text-slate-800 dark:text-slate-100">Copy player list post</strong> and publish it before the draw time. That is your commitment, and the form locks so the list and the rules can't quietly change.</li>
+                                <li><strong class="text-slate-800 dark:text-slate-100">At the draw time: Fetch drand, then Generate.</strong> Once the time has passed, click <strong class="text-slate-800 dark:text-slate-100">Fetch drand</strong> to get the random number (it asks three public drand servers and only accepts matching answers), then <strong class="text-slate-800 dark:text-slate-100">Generate Pairings</strong>. Click <strong class="text-slate-800 dark:text-slate-100">Copy pairings post</strong> and publish it.</li>
+                                <li><strong class="text-slate-800 dark:text-slate-100">Verify Pairings tab: anyone can check.</strong> Paste the host's posts, click <strong class="text-slate-800 dark:text-slate-100">Fill fields from post</strong>, then <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed.</li>
+                            </ol>
+                        </div>
+                    </details>
+                    <details id="guide-inside" class="pp-details rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
+                        <summary class="text-xs sm:text-sm font-semibold text-pp-blue dark:text-blue-300">What happens inside the draw</summary>
+                        <div class="mt-3">
+                            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                                Seeded players keep their seed order. Every other player gets a <em>hash</em>, a scrambled code made from the random number and their name (technically <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-pp-blue dark:text-blue-300 font-mono text-xs border border-slate-200 dark:border-slate-700">SHA-256(randomness + "|" + playerName)</code>), and those codes decide who gets in and where they are placed. The bye limit sets the bracket size, and signups beyond what fits become substitutes. The First-Come-First-Serve percentage reserves that share of the places for the earliest signups; the remaining places go to the lowest hashes. Everyone who gets in is placed in the bracket by hash, so signing up early never gives a better slot. Two fingerprints are published: the <strong class="text-slate-800 dark:text-slate-100">list fingerprint</strong> (the draw time and both player lists) and the <strong class="text-slate-800 dark:text-slate-100">draw-policy fingerprint</strong>, which also locks in the bracket padding, the bye limit and the First-Come-First-Serve percentage.
+                            </p>
+                        </div>
+                    </details>
+                    <details id="hash-guide" class="pp-details rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
+                        <summary class="text-xs sm:text-sm font-semibold text-pp-blue dark:text-blue-300">Exactly how every hash is calculated (to check by hand or with a chatbot)</summary>
+                        <div class="mt-3 space-y-3">
+                            <div class="pb-3 border-b border-slate-200 dark:border-slate-700"><button type="button" id="btn-copy-guide" class="px-3 py-2 bg-pp-blue hover:bg-blue-800 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">Copy calculation guide</button></div>
+                            <div id="hash-guide-body" class="space-y-2 max-h-96 overflow-y-auto overscroll-contain pr-1"></div>
+                            <script type="text/plain" id="hash-guide-text">HOW EVERY HASH IN THIS TOOL IS CALCULATED
+
+Tip for checking with a chatbot: paste this guide together with the host's posts and ask it to run the calculations with a code tool. Chatbots are unreliable at working out hashes "in their head".
+
+1. Hash function
+Every hash is SHA-256 of UTF-8 text, written as 64 lowercase hexadecimal characters.
+
+2. Player names
+Names are trimmed, runs of spaces or tabs become a single space, and blank lines are ignored.
+
+Capitalization and spelling matter: names are hashed exactly as written.
+
+3. The randomness (from drand)
+The tool uses the drand quicknet chain, which publishes one round every 3 seconds:
+  chain hash    52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971
+  genesis time  1692803367  (Unix time of round 1)
+For the announced Unix timestamp T, the round is the first one published at or after T:
+  round = ceil((T - 1692803367) / 3) + 1
+Example: T = 1765985580 gives round 24394072.
+
+The randomness is that round's 64-character "randomness" value, for example from this address (the round number goes at the end):
+  https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/<round>
+The tool asks three drand servers and only accepts matching answers.
+
+4. Player hash (unseeded players only)
+For every unseeded player:
+  hash = SHA-256( randomness + "|" + name )
+Example, with randomness = 0123456789abcdef written four times (64 characters):
+  Alice -> 85558735e47dcc6b0c9d3c79bd800666b075cc5a6fb7943272e4be2da2c22d22
+  Bob   -> 9462b46fc63bcc8c3ad1d88c0fef8c3143b736426d634059b76d82e6e093c217
+  Cara  -> 938b4ec148cad36c59ef4873053003e5a072625bdd4f949834768a571402f642
+"Lowest hash first" means alphabetical order of these hex strings, so here: Alice, Cara, Bob.
+
+5. List fingerprint
+SHA-256 of the following text. Lines are joined with a single newline character and there is no newline at the end:
+  version 1
+  community <community name>
+  tournament <tournament name>
+  round <round>
+  ts <Unix timestamp>
+  seeded <number of seeded players>
+  <each seeded player, in seed order>
+  unseeded <number of unseeded players>
+  <each unseeded player, in signup order>
+The first line is the version number. Always include the community, tournament and round lines: if a post leaves one of these out, keep its line and leave nothing after the space. The author's name is not included.
+
+Example (community Perfect, tournament Winter Cup, round 1, timestamp 1765985580, seeded: Ash, unseeded: Alice, Bob, Cara). The text is these eleven lines:
+  version 1
+  community Perfect
+  tournament Winter Cup
+  round 1
+  ts 1765985580
+  seeded 1
+  Ash
+  unseeded 3
+  Alice
+  Bob
+  Cara
+Its fingerprint is:
+  f73fe23dddce36e8dda3dbae51b177909df6221a83b9d86d3665fc42d745ef95
+
+6. Draw-policy fingerprint
+SHA-256 of the same text as the list fingerprint, followed by three more lines:
+  pad=<1 if the bracket is padded to a power of two, otherwise 0>
+  byeCap=<half-minus-one, 0.25, 0.10 or 0>
+  fcfs=<the First-Come-First-Serve share as a number from 0 to 1, such as 1, 0.625 or 0>
+If the bracket is not padded, the three lines are pad=0, byeCap=n/a and fcfs=n/a.
+
+Example: the eleven example lines above followed by these three lines (padded, bye limit 50% [-1], First-Come-First-Serve 100%):
+  pad=1
+  byeCap=half-minus-one
+  fcfs=1
+The policy fingerprint is:
+  ae6d65fbfc458887c72d9e78cb0c1755722f411d67e076b9a6fb383b56b19f83
+
+7. Who plays (padded bracket)
+Let S be the seeded players and U the unseeded signups in signup order.
+
+First, how many unseeded players (N) can play. N is the largest number, counting down from the size of U to 0, for which the E = (size of S) + N entrants fit. Let B be the smallest power of two that is at least E (and at least 2). The byes, B - E, must not exceed the bye limit for a bracket of size B:
+  50% [-1]  ->  B/2 - 1
+  25%       ->  B x 0.25
+  10%       ->  B x 0.10
+  0%        ->  0
+The limit is always rounded down. If even N = 0 does not fit, no draw is made.
+
+Then, who gets in. The First-Come-First-Serve share (1, 0.625 or 0) gives F = floor(N x share). The first F people in signup order play. The other N - F places go to the remaining signups with the lowest hashes.
+
+Everyone else is a substitute: in signup order when the share is 100%, otherwise lowest hash first.
+
+8. Bracket slots
+Signup order gives no advantage here. The slots are filled like this:
+  slots 1 to (size of S)    the seeds, in seed order
+  next slots                the players who got in, sorted by hash, lowest first
+  remaining slots up to B   byes: slot B is "~BYE 1", slot B - 1 is "~BYE 2", and so on
+
+9. First-round matches
+Start with the list [1, 2]. While the list has fewer than B entries, replace every number s in it by the two numbers s and (n + 1 - s), where n is twice the current length of the list.
+
+Read the final list in consecutive pairs. For B = 8 the matches are:
+  1 v 8,  4 v 5,  2 v 7,  3 v 6
+The player in slot k plays the player in slot B + 1 - k, so "~BYE 1" is the opponent of seed 1.
+
+If the bracket is not padded: every unseeded signup plays, placed after the seeds by hash. An odd number of players gets one extra "~BYE 1". With n slots (the player count rounded up to an even number) the matches are 1 v n, 2 v n-1, 3 v n-2 and so on.
+
+10. Where to see this in the tool
+Generate Pairings tab: both fingerprints sit under the player lists, and "Show Proof / Hash Table" lists every player's hash input and hash.
+
+Verify Pairings tab: recomputes everything from the posts and compares it with what was published.</script>
+                        </div>
+                    </details>
+                </div>
+            </div>
+        </section>
+
+        <!-- Toast / Notification Banner (replaces alert) -->
+        <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 transition-all duration-300"></div>
+        <div id="sr-live" class="sr-only" role="status" aria-live="polite"></div>
+
+        <!-- Tab Switcher -->
+        <div id="tabbar" role="tablist" aria-label="Sections" class="grid grid-cols-2 gap-1 sm:flex p-1 bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-xl w-full sm:w-fit shadow-sm">
+            <button id="tab-timestamp" type="button" class="flex-1 sm:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 flex items-center justify-center gap-2">
+                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                Announcement
+            </button>
+            <button id="tab-generate" type="button" class="flex-1 sm:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 bg-pp-blue text-white shadow-sm flex items-center justify-center gap-2">
+                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/>
+                </svg>
+                Generate Pairings
+            </button>
+            <button id="tab-verify" type="button" class="flex-1 sm:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 flex items-center justify-center gap-2">
+                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                Verify Pairings
+            </button>
+            <button id="tab-names" type="button" class="flex-1 sm:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h13m0 0l-4-4m4 4l-4 4M17 17H4m0 0l4 4m-4-4l4-4"/></svg>
+                Name Converter
+            </button>
+        </div>
+
+        <!-- ============================================ -->
+        <!-- SECTION 1: ANNOUNCE THE DRAW                  -->
+        <!-- ============================================ -->
+        <section id="panel-timestamp" class="space-y-6">
+            <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900 dark:text-white">Announce the draw</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Post this before signups close, then post the final player list (the Generate tab can copy a ready-made list post with its fingerprint). The draw uses drand randomness published at the time below, which nobody can know in advance. The time is set 24+ hours ahead; change it if needed.</p>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 sm:gap-4 max-w-2xl">
+                    <div class="col-span-2 sm:col-span-1 min-w-0">
+                        <label for="tp-date" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">Date</label>
+                        <input type="date" id="tp-date"
+                            class="w-full min-w-0 max-w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono text-sm focus:outline-none focus:ring-2 focus:ring-pp-blue transition">
+                    </div>
+                    <div class="min-w-0">
+                        <label for="tp-hour" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">Hour (UTC)</label>
+                        <select id="tp-hour"
+                            class="w-full min-w-0 max-w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono text-sm focus:outline-none focus:ring-2 focus:ring-pp-blue transition"></select>
+                    </div>
+                    <div class="min-w-0">
+                        <label for="tp-minute" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">Minute</label>
+                        <select id="tp-minute"
+                            class="w-full min-w-0 max-w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono text-sm focus:outline-none focus:ring-2 focus:ring-pp-blue transition"></select>
+                    </div>
+                </div>
+
+                <div class="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Unix Timestamp</div>
+                        <div id="tp-output" class="text-2xl sm:text-3xl font-mono font-bold text-pp-blue dark:text-blue-400 mt-1">—</div>
+                        <div id="tp-utc-preview" class="text-xs font-mono text-slate-500 dark:text-slate-400 mt-1"></div>
+                        <div id="tp-countdown" class="text-xs font-semibold text-slate-600 dark:text-slate-300 mt-0.5"></div>
+                    </div>
+                    <button type="button" id="btn-copy-timestamp"
+                        class="shrink-0 w-full sm:w-auto px-4 py-2.5 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 transition active:scale-95">
+                        Copy timestamp
+                    </button>
+                </div>
+
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Announcement preview</div>
+                        <div class="flex items-center gap-3">
+                            <label class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">Copy as
+                            <select class="fmt-select px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-pp-blue">
+                                <option value="md">Markdown</option>
+                                <option value="bb">BBCode</option>
+                            </select>
+                        </label>
+                            <button type="button" data-source-toggle="tp-preview" class="text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline underline-offset-2">Show source</button>
+                        </div>
+                    </div>
+                    <div id="tp-preview" data-empty="Pick a valid date and time to see the announcement."></div>
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-2 mt-4">
+                        <button type="button" id="btn-copy-announcement"
+                            class="w-full sm:w-auto px-5 py-2.5 bg-pp-red hover:bg-pp-redDark text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">
+                            Copy announcement
+                        </button>
+                        <button type="button" id="btn-tp-use"
+                            class="w-full sm:w-auto sm:ml-auto px-5 py-2.5 bg-pp-blue hover:bg-blue-800 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">
+                            Continue to Generate &rarr;
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================ -->
+        <!-- SECTION 2: GENERATE PAIRINGS                 -->
+        <!-- ============================================ -->
+        <section id="panel-generate" class="space-y-6">
+            <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm transition-colors duration-200">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+                    <div><label for="gen-community" class="block text-sm font-semibold mb-1">Community <span class="text-slate-400 font-normal">(optional)</span></label>
+                        <input id="gen-community" type="text" maxlength="80" placeholder="e.g. Pokémon Perfect" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
+                    <div><label for="gen-tournament" class="block text-sm font-semibold mb-1">Tournament <span class="text-slate-400 font-normal">(optional)</span></label>
+                        <input id="gen-tournament" type="text" maxlength="80" placeholder="e.g. Winter Cup" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
+                    <div><label for="gen-round" class="block text-sm font-semibold mb-1">Round <span class="text-slate-400 font-normal">(optional)</span></label>
+                        <input id="gen-round" type="text" maxlength="80" placeholder="e.g. 1" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
+                    <div><label for="gen-author" class="block text-sm font-semibold mb-1">Author <span class="text-slate-400 font-normal">(optional)</span></label>
+                        <input id="gen-author" type="text" maxlength="80" placeholder="e.g. your forum name" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+                    <!-- Left Column: Timestamp, drand & Controls -->
+                    <div class="md:col-span-5 space-y-4">
+                        <div>
+                            <label for="gen-timestamp" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">
+                                Unix Timestamp (to look up drand)
+                            </label>
+                            <div class="flex gap-2">
+                                <input type="text" id="gen-timestamp" inputmode="numeric" placeholder="e.g. 1765985580"
+                                    class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-pp-blue focus:border-pp-blue transition">
+                                <button type="button" id="btn-current-time" title="For testing only"
+                                    class="shrink-0 px-3.5 py-2.5 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 transition active:scale-95">
+                                    Now
+                                </button>
+                            </div>
+                            <p id="testing-note" class="hidden mt-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">Testing only. A real draw needs a future time, announced before signups close.</p>
+                            <p id="timestamp-human" class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 font-mono min-h-[1rem]"></p>
+                            <p id="timestamp-countdown" class="text-xs font-semibold text-slate-600 dark:text-slate-300 min-h-[1rem]"></p>
+                        </div>
+
+                        <div>
+                            <label for="gen-drand-seed" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                                drand Randomness Value <span class="text-slate-400 dark:text-slate-500 font-normal">(filled in by Fetch drand)</span>
+                            </label>
+                            <div class="flex gap-2">
+                                <input type="text" id="gen-drand-seed" readonly placeholder="Click Fetch drand above"
+                                class="w-full px-3.5 py-2.5 bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-pp-blue transition">
+                                <button type="button" id="btn-fetch-drand"
+                                    class="shrink-0 px-4 py-2.5 bg-pp-blue hover:bg-blue-800 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">
+                                    Fetch drand
+                                </button>
+                            </div>
+                            <p id="drand-round-info" class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 font-mono min-h-[1rem]"></p>
+                        </div>
+
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2">
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Algorithm Details</div>
+                            <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc list-inside">
+                                <li>Trims whitespace, ignores blank lines, and <strong>rejects duplicate names</strong> across both lists (ignoring capitalization, so “Alice” and “alice” can't both enter)</li>
+                                <li>Names are hashed <strong>exactly as written</strong>, so capitalization and spelling change the draw. Copy names exactly when verifying</li>
+                                <li><strong>Seeded players (optional):</strong> must be listed in exact seed order (Seed #1 on line 1, etc.) so pairings match during verification</li>
+                                <li>Unseeded players are sorted by <code class="text-pp-blue dark:text-blue-300">SHA-256(randomness + "|" + name)</code></li>
+                                <li>Pads to the next power of 2; <span class="text-amber-700 dark:text-amber-400 font-semibold">~BYE</span> 1 goes to the 1st seed, ~BYE 2 to the 2nd, and so on</li>
+                                <li>Uses standard bracket placement (Seeds 1 &amp; 2 on opposite halves, can only meet in the final)</li>
+                            </ul>
+                        </div>
+
+                    </div>
+
+                    <!-- Right Column: Seeded + Unseeded Player Lists -->
+                    <div class="md:col-span-7 flex flex-col gap-4">
+                        <!-- Optional Seeded Players -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label for="gen-seeded" class="block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                    Seeded Players <span class="text-slate-400 dark:text-slate-500 font-normal whitespace-nowrap">(optional, in seed order)</span>
+                                </label>
+                                <span id="seeded-count-badge" class="shrink-0 whitespace-nowrap pl-2 text-xs text-slate-500 dark:text-slate-400 font-mono">0 seeded</span>
+                            </div>
+                            <textarea id="gen-seeded" rows="3" placeholder="Leave blank for full shuffle,&#10;or list top seeds here&#10;(e.g. Alice, Bob)"
+                                class="w-full px-4 py-2.5 bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/70 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 transition resize-y"></textarea>
+                        </div>
+
+                        <!-- Unseeded / All Players -->
+                        <div class="flex flex-col flex-1">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label for="gen-players" class="block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                    Unseeded Players <span class="text-slate-400 dark:text-slate-500 font-normal whitespace-nowrap">(in signup order)</span>
+                                </label>
+                                <div class="flex items-center gap-2 shrink-0 whitespace-nowrap pl-2">
+                                    <span id="player-count-badge" class="text-xs text-slate-500 dark:text-slate-400 font-mono">0 unseeded</span>
+                                    <button type="button" id="btn-load-sample"
+                                        class="text-xs font-semibold text-pp-blue dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 transition underline-offset-2 hover:underline">
+                                        Load Sample
+                                    </button>
+                                </div>
+                            </div>
+                            <textarea id="gen-players" rows="6" placeholder="Charlie&#10;Diana&#10;Eve&#10;Frank&#10;Grace"
+                                class="w-full flex-1 px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue focus:border-pp-blue transition resize-y"></textarea>
+                            <div class="mt-2 space-y-1">
+                                <p class="text-xs font-mono text-slate-500 dark:text-slate-400 break-all min-w-0"><span class="font-semibold" title="SHA-256 of: the draw time, the seeded players (in seed order) and the unseeded players (in signup order). Use the link below for the exact text that is hashed.">List fingerprint:</span> <span id="list-fingerprint">—</span></p>
+                                <p class="text-xs font-mono text-slate-500 dark:text-slate-400 break-all min-w-0"><span class="font-semibold" title="SHA-256 of the list text plus three policy lines: pad=, byeCap= and fcfs=. Use the link below for the exact text that is hashed.">Draw policy fingerprint:</span> <span id="policy-fingerprint">—</span></p>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Want to check these yourself? <button type="button" data-open-guide class="font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2">How every hash is calculated</button></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="pad-policy-controls" class="mt-4 p-4 rounded-xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/60 space-y-3">
+                    <div id="pad-policy-selects" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="opt-bye-cap" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Maximum bye percentage</label>
+                        <select id="opt-bye-cap" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100">
+                            <option value="half-minus-one">50% [-1]</option><option value="0.25">25% [Smogon (New)]</option><option value="0.10">10% [Smogon (Old)]</option><option value="0">0%</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="opt-fcfs" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">First-Come-First-Serve percentage</label>
+                        <select id="opt-fcfs" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100">
+                            <option value="1">100%</option><option value="0.625">62.5% [Smogon]</option><option value="0">0%</option>
+                        </select>
+                    </div>
+                    <p class="sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Seeded players are always guaranteed a place. First-Come-First-Serve determines how many unseeded places are reserved in signup order; remaining places are selected by SHA-256. Bracket positions are always set by SHA-256, so signup order never earns a better slot. Players not selected become substitutes.</p>
+                    </div>
+                    <div class="pt-2 border-t border-blue-200 dark:border-blue-900/60 flex flex-wrap items-center justify-between gap-2">
+                        <p id="policy-lock-status" class="text-xs text-slate-500 dark:text-slate-400">The draw inputs lock automatically when you generate pairings or copy the final player-list commitment.</p>
+                        <button type="button" id="btn-new-commitment" class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/30">Start a new commitment</button>
+                    </div>
+                </div>
+                <div class="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-200">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Output</span>
+                    <label class="flex items-center gap-2 cursor-pointer" title="On: bracket padded to 2, 4, 8, 16... with ~BYE entries. Off: only rounded up to an even number, and players are paired first vs last, second vs second-last, and so on.">
+                        <input type="checkbox" id="opt-pad" checked class="w-4 h-4 accent-pp-blue shrink-0"> Pad to 2<sup>n</sup> with byes
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer" title="Put @ before player names (not byes)">
+                        <input type="checkbox" id="opt-at" class="w-4 h-4 accent-pp-blue shrink-0"> @ before names
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer" title="Show the bracket slot number around each pairing, like [1] Adam vs Derrick [4]">
+                        <input type="checkbox" id="opt-tags" checked class="w-4 h-4 accent-pp-blue shrink-0"> Seed numbers [n]
+                    </label>
+                </div>
+
+                <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Player list post preview</div>
+                        <div class="flex items-center gap-3">
+                            <label class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400" title="Format for the player list post, the announcement and the pairings post. The choice is remembered.">Copy as
+                                <select id="list-fmt-select" class="fmt-select px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-pp-blue">
+                                    <option value="md">Markdown</option>
+                                    <option value="bb">BBCode</option>
+                                </select>
+                            </label>
+                            <button type="button" data-source-toggle="list-preview" class="text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline underline-offset-2">Show source</button>
+                        </div>
+                    </div>
+                    <div id="list-preview" data-clip="max-h-72 overflow-y-auto overscroll-contain" data-empty="Enter a valid draw time and at least two players to preview the player list post."></div>
+                </div>
+
+                <div class="mt-4 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <button type="button" id="btn-copy-listpost"
+                        class="w-full sm:w-auto justify-center px-4 py-2.5 bg-pp-blue hover:bg-blue-800 text-white text-xs font-semibold rounded-xl shadow-sm transition flex items-center gap-1.5 active:scale-95">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/>
+                        </svg>
+                        Copy player list post
+                    </button>
+                    <button type="button" id="btn-generate"
+                        class="w-full sm:w-auto sm:ml-auto px-6 py-3 bg-pp-red hover:bg-pp-redDark text-white text-sm font-semibold rounded-xl shadow-sm transition active:scale-95 flex items-center justify-center gap-2">
+                        <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
+                            </svg>
+                        Generate Pairings
+                    </button>
+                </div>
+            </div>
+
+            <!-- Generated Results Area (Plain Text) -->
+            <div id="gen-results-container" class="hidden space-y-5">
+                <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                Pairings Output
+                                <span id="results-match-count" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-pp-blueLight dark:bg-blue-950/60 text-pp-blue dark:text-blue-300 border border-blue-200 dark:border-blue-800"></span>
+                            </h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono truncate">drand randomness: <span id="results-ts-display" class="text-pp-blue dark:text-blue-400 font-semibold"></span></p>
+                            <p id="results-draw-info" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono"></p>
+                        </div>
+                        </div>
+
+                    <div id="pair-boxes" style="display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:.5rem;align-items:center;width:fit-content;max-width:100%"></div>
+                    <p id="pair-note" class="text-xs text-slate-500 dark:text-slate-400"></p>
+                    <div id="bracket-section" class="hidden space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Bracket</h3>
+                            <button type="button" id="btn-download-bracket" class="text-xs font-semibold text-pp-blue hover:underline">Download PNG</button>
+                        </div>
+                        <div id="bracket-view" class="overflow-auto max-h-[70vh] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-900"></div>
+                    </div>
+                    <div id="substitute-output" class="hidden p-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/20">
+                        <div class="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 mb-1">Substitutes (in priority order)</div>
+                        <ol id="substitute-list" class="list-decimal list-inside text-sm text-slate-700 dark:text-slate-200 font-mono"></ol>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pairings (plain text)</div>
+                            <button type="button" id="btn-copy-pairings"
+                                class="px-3.5 py-2 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 transition active:scale-95">
+                                Copy plain text
+                            </button>
+                        </div>
+                        <textarea id="plain-text-output" readonly rows="8"
+                        class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue resize-y"></textarea>
+                    </div>
+
+                    <div id="res-preview-wrap">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pairings post preview</div>
+                            <div class="flex items-center gap-3">
+                                <label class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">Copy as
+                            <select class="fmt-select px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-pp-blue">
+                                <option value="md">Markdown</option>
+                                <option value="bb">BBCode</option>
+                            </select>
+                        </label>
+                                <button type="button" data-source-toggle="res-preview" class="text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline underline-offset-2">Show source</button>
+                            </div>
+                        </div>
+                        <div id="res-preview" data-clip="max-h-72 overflow-y-auto overscroll-contain" data-empty=""></div>
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-2 mt-4">
+                            <button type="button" id="btn-copy-results"
+                                class="w-full sm:w-auto justify-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-sm transition flex items-center gap-1.5 active:scale-95">
+                                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/>
+                                </svg>
+                                Copy pairings post
+                            </button>
+                            <button type="button" id="btn-send-to-verify"
+                                class="w-full sm:w-auto sm:ml-auto px-5 py-2.5 bg-pp-blue hover:bg-blue-800 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">
+                                Test in Verify Tab &rarr;
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Collapsible Proof / Hash Table -->
+                <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+                    <button type="button" id="btn-toggle-proof"
+                        class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
+                        <div class="flex items-center gap-2.5">
+                            <svg aria-hidden="true" class="w-4 h-4 text-pp-blue dark:text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5"/>
+                            </svg>
+                            <span class="text-sm font-semibold text-slate-800 dark:text-slate-100">Show Proof / Hash Table</span>
+                            <span class="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">(Inspect exact SHA-256 sorting math)</span>
+                        </div>
+                        <svg aria-hidden="true" id="proof-chevron" class="w-4 h-4 text-slate-500 dark:text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/>
+                        </svg>
+                    </button>
+                    <div id="proof-table-wrapper" class="hidden border-t border-pp-border dark:border-slate-800 overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 dark:bg-slate-800/80 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-pp-border dark:border-slate-700">
+                                    <th class="py-3 px-4 w-16">Order</th>
+                                    <th class="py-3 px-4">Player Name</th>
+                                    <th class="py-3 px-4">Hashed Input (<code class="normal-case text-slate-600 dark:text-slate-300">randomness|name</code>)</th>
+                                    <th class="py-3 px-4">SHA-256 Hash</th>
+                                    <th class="py-3 px-4">Selection</th>
+                                </tr>
+                            </thead>
+                            <tbody id="proof-table-body" class="divide-y divide-slate-200 dark:divide-slate-800 text-xs sm:text-sm font-mono"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================ -->
+        <!-- SECTION 3: VERIFY PAIRINGS                   -->
+        <!-- ============================================ -->
+        <section id="panel-verify" class="hidden space-y-6">
+            <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <!-- Paste a whole post -->
+                    <div class="md:col-span-3">
+                        <label for="ver-paste" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">
+                            Paste the host's post(s) <span class="text-slate-400 dark:text-slate-500 font-normal">(optional, fills in the fields below)</span>
+                        </label>
+                        <textarea id="ver-paste" rows="4" placeholder="Paste the player list post and/or the pairings post (Markdown, BBCode or plain text)"
+                            class="w-full px-3.5 py-2.5 bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue transition resize-y"></textarea>
+                        <button type="button" id="btn-fill-post"
+                            class="mt-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 transition active:scale-95">
+                            Fill fields from post
+                        </button>
+                    </div>
+
+                    <!-- Host drand Randomness -->
+                    <div class="md:col-span-3">
+                        <label for="ver-timestamp" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">
+                            1. Announced draw time (Unix timestamp, committed in the player-list fingerprint)
+                        </label>
+                        <input type="text" id="ver-timestamp" inputmode="numeric" placeholder="Unix timestamp from the host's announcement"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-pp-blue transition">
+                    </div>
+
+                    <!-- Seeded + Unseeded Lists -->
+                    <div class="md:col-span-1 flex flex-col gap-3">
+                        <div>
+                            <label for="ver-seeded" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                                2a. Seeded Players <span class="text-slate-400 dark:text-slate-500 font-normal">(in seed order, if any)</span>
+                            </label>
+                            <textarea id="ver-seeded" rows="3" placeholder="Alice&#10;Bob"
+                                class="w-full px-3.5 py-2 bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/70 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-amber-400 transition resize-y"></textarea>
+                        </div>
+                        <div class="flex flex-col flex-1">
+                            <label for="ver-players" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                                2b. Unseeded Player List
+                            </label>
+                            <textarea id="ver-players" rows="5" placeholder="Charlie&#10;Diana&#10;Eve"
+                                class="w-full flex-1 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue transition resize-y"></textarea>
+                        </div>
+                        <div>
+                            <label for="ver-listhash" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                                2c. Published list fingerprint <span class="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
+                            </label>
+                            <input type="text" id="ver-listhash" placeholder="64-character fingerprint from the list post"
+                                class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-pp-blue transition">
+                        </div>
+                        <div>
+                            <label for="ver-policyhash" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                                2d. Published draw policy fingerprint <span class="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
+                            </label>
+                            <input type="text" id="ver-policyhash" placeholder="64-character policy fingerprint from the list post"
+                                class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-pp-blue transition">
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Not sure how these fingerprints are made? <button type="button" data-open-guide class="font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2">How every hash is calculated</button></p>
+                        <label class="flex items-start gap-2 cursor-pointer text-sm text-slate-700 dark:text-slate-200">
+                            <input type="checkbox" id="ver-pad" checked class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0">
+                            <span><span class="font-semibold">Pad to 2<sup>n</sup> with byes</span>
+                                <span class="block text-xs text-slate-500 dark:text-slate-400">Untick if the host's post says the bracket is not padded.</span></span>
+                        </label>
+                        <div id="ver-pad-policy" class="space-y-2 pl-1">
+                            <div><label for="ver-bye-cap" class="block text-xs font-semibold mb-1">Maximum bye percentage</label>
+                                <select id="ver-bye-cap" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"><option value="half-minus-one">50% [-1]</option><option value="0.25">25% [Smogon (New)]</option><option value="0.10">10% [Smogon (Old)]</option><option value="0">0%</option></select></div>
+                            <div><label for="ver-fcfs" class="block text-xs font-semibold mb-1">First-Come-First-Serve percentage</label>
+                                <select id="ver-fcfs" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"><option value="1">100%</option><option value="0.625">62.5% [Smogon]</option><option value="0">0%</option></select></div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Use the same settings as the host's draw.</p>
+                        </div>
+                    </div>
+
+                    <!-- Host's Claimed Pairings -->
+                    <div class="md:col-span-2 flex flex-col">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="ver-claimed" class="block text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                3. Host's Claimed Pairings
+                            </label>
+                            <span class="text-xs text-slate-500 dark:text-slate-400">One per line, e.g. <code class="text-slate-700 dark:text-slate-300">A vs B</code></span>
+                        </div>
+                        <textarea id="ver-claimed" rows="9" placeholder="[1] Alice vs ~BYE 1 [8]&#10;[4] Diana vs Eve [5]&#10;[2] Bob vs ~BYE 2 [7]&#10;[3] Charlie vs ~BYE 3 [6]"
+                            class="w-full flex-1 px-3.5 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue transition resize-y"></textarea>
+                        <label for="ver-subs" class="block text-sm font-semibold mt-3 mb-1">4. Host's Substitute List</label>
+                        <textarea id="ver-subs" rows="3" placeholder="One name per line, in priority order. Leave empty if none were published."
+                            class="w-full px-3.5 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue transition resize-y"></textarea>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div><label for="ver-community" class="block text-xs font-semibold mb-1">Community</label><input id="ver-community" type="text" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></div>
+                    <div><label for="ver-tournament" class="block text-xs font-semibold mb-1">Tournament</label><input id="ver-tournament" type="text" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></div>
+                    <div><label for="ver-round" class="block text-xs font-semibold mb-1">Round</label><input id="ver-round" type="text" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                    <button type="button" id="btn-verify"
+                        class="px-6 py-3 bg-pp-blue hover:bg-blue-800 text-white font-semibold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2">
+                        <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span id="btn-verify-label">Verify Fairness</span>
+                    </button>
+                    <p id="verify-busy" role="status" class="hidden self-center text-xs font-semibold text-slate-600 dark:text-slate-300">Fetching the drand round and recomputing the draw…</p>
+                    <button type="button" id="btn-clear-verify"
+                        class="px-5 py-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium rounded-xl border border-slate-300 dark:border-slate-700 transition">
+                        Clear Fields
+                    </button>
+                </div>
+            </div>
+
+            <!-- Verification Result Area -->
+            <div id="verify-result-container" class="hidden space-y-4">
+                <div id="verify-status-banner" class="p-5 rounded-2xl border flex items-start gap-4"></div>
+                <div id="verify-comparison-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-3">Computed Fair Pairings (SHA-256)</h4>
+                        <pre id="verify-computed-out" class="text-xs sm:text-sm font-mono text-slate-800 dark:text-slate-100 whitespace-pre-wrap leading-relaxed bg-slate-50 dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700"></pre>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">Host's Claimed Pairings (Normalized)</h4>
+                        <pre id="verify-claimed-out" class="text-xs sm:text-sm font-mono text-slate-800 dark:text-slate-100 whitespace-pre-wrap leading-relaxed bg-slate-50 dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700"></pre>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    <section id="panel-names" class="hidden space-y-6">
+            <p class="text-sm">Convert a post between Discord and the forum. Names and formatting are swapped automatically.</p>
+            <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">1. Match the names</h3><div class="flex gap-4"><button type="button" id="btn-names-sample" class="text-xs font-semibold text-pp-blue hover:underline">Load Sample</button><button type="button" id="btn-names-clear" class="text-xs font-semibold text-pp-blue hover:underline">Clear Names</button></div></div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">One player per line. The same line in both boxes means the same player.</p>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1 min-h-6"><label for="names-discord" class="text-sm font-semibold">Discord names</label></div>
+                        <textarea id="names-discord" rows="6" placeholder="ash&#10;misty&#10;brock" wrap="off" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue font-mono resize-y"></textarea>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1 min-h-6"><label for="names-forum" class="text-sm font-semibold">Forum names</label></div>
+                        <textarea id="names-forum" rows="6" placeholder="AshKetchum&#10;MistyWater&#10;BrockRock" wrap="off" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue font-mono resize-y"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">2. Convert a post</h3><span id="names-direction" class="hidden px-3 py-1 rounded-full text-xs font-semibold border border-pp-blue text-pp-blue"></span></div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1 min-h-6"><label for="names-input" class="text-sm font-semibold">Paste your post</label><button type="button" id="btn-post-clear" class="text-xs font-semibold text-pp-blue hover:underline">Clear</button></div>
+                        <textarea id="names-input" rows="10" placeholder="Discord (Markdown) or forum (BBCode)"  class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue font-mono resize-y"></textarea>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1 min-h-6"><label for="names-output" class="text-sm font-semibold">Converted post</label><button type="button" id="btn-copy-converted" class="text-xs font-semibold text-pp-blue hover:underline">Copy</button></div>
+                        <textarea id="names-output" rows="10" placeholder="Your converted post will appear here." readonly class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue font-mono resize-y"></textarea>
+                    </div>
+                </div>
+                <p id="names-status" class="text-sm font-semibold empty:hidden" aria-live="polite"></p>
+                <p class="text-xs px-3 py-2 rounded-lg border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200">For sharing only. Use the original post to verify the draw.</p>
+            </div>
+        </section>
+
+        </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-pp-border dark:border-slate-800 bg-white dark:bg-slate-900 py-5 mt-10 transition-colors duration-200">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 text-center text-xs text-slate-500 dark:text-slate-400 space-y-3">
+            <div class="text-balance leading-relaxed">All SHA-256 hashing is computed locally in your browser using the Web Crypto API. No player data is sent anywhere. Your community name, author name and name converter lists are saved only in this browser. The page only loads its styling and font from public CDNs, and asks the public drand servers for the random number.</div>
+            <div class="text-balance leading-relaxed">
+                Want to check the tool itself?
+                <a href="pairings-source.zip" download class="font-semibold text-pp-blue dark:text-blue-400 hover:underline">Download its source and test suite <span class="whitespace-nowrap">(pairings-source.zip)</span></a>,
+                which re-implements the draw independently from the written guide and checks that the two agree.
+            </div>
+            <div class="text-balance leading-relaxed">
+                Built by the three-way AI team: Google Gemini, Claude (Anthropic) and ChatGPT (OpenAI), based on direction from&nbsp;<a href="https://www.pokemonperfect.com/forums/index.php?members/lutra.1/" target="_blank" rel="noopener noreferrer"
+                    class="font-semibold text-pp-blue dark:text-blue-400 hover:underline">Lutra</a>.
+            </div>
+        </div>
+    </footer>
+
+    <script>
+/* build:script */
+    </script>
+</body>
+</html>

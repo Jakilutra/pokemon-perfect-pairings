@@ -1,0 +1,134 @@
+# Pokémon Perfect Pairings
+
+Provably fair tournament pairings in a single web page (`pairings.html`), using SHA-256 commitments and drand randomness.
+
+## Tests
+
+Run them after **any** change to `pairings.html`.
+
+```
+cd pokemon-perfect-pairings
+npm install              # once (installs jsdom)
+npm test                 # everything, a minute or two, no network needed
+npm run test:contract    # only the tests that protect fairness, verification and behaviour
+npm run test:appearance  # only the tests that follow the look and wording
+```
+
+### Starting from pairings-source.zip (the download link on the page)
+
+The zip holds the source, the tests and a copy of the built page.
+
+1. Unzip it into a new folder and run `npm install` once, then `npm test`.
+2. To test the live page rather than the copy, save its page source over `pairings.html` in that folder and run `npm test` again.
+   If only the "pairings.html is what src/ builds" test fails, the live page differs from this source (or your browser altered it when saving).
+
+If the tests were written for a newer or older version of the page than the one you saved, the **appearance** tests may fail
+(labels and layout). The contract tests are the ones that matter for fairness.
+
+Needs Node 20.19+, 22.13+ or 24+. The tests find `pairings.html` in the parent folder or right next to them, so both a `tests/` subfolder and one flat folder work.
+To test a different copy of the page: `PAIRINGS_HTML=/path/to/other.html npm test`.
+
+## Two kinds of tests
+
+**Contract tests** (`unit.test.js`, `spec.test.js`, `app.test.js`) guard what players rely on: the draw, the commitment format, verification,
+safety and the privacy claims. A failure here is serious. Do not "fix" it by editing the test unless you meant to change the rules.
+
+**Appearance tests** (`appearance.test.js`) pin exact button labels, headings, section order and a few CSS classes that were chosen on purpose.
+They are expected to churn: when you restyle or reword something, update them freely. A failure there means "the look changed",
+never "the draw is no longer fair".
+
+## What is covered
+
+**unit.test.js** (the logic, no page interaction)
+- Bracket layout, drand round numbers, SHA-256 hashing (cross-checked with `node:crypto`).
+- **Golden draws**: fixed inputs with pinned results. If one fails, you changed the algorithm, and every draw published
+  with the old version will stop verifying. Only update a golden value on purpose, and tell players.
+- Fairness properties: the drand value changes the bracket at every First-Come-First-Serve setting, signup order never buys a slot,
+  admission and the waiting list behave, ~BYE k plays seed k, bye limits are honoured, 600 random draws keep every invariant.
+- Commitment fingerprints (format pinned) and which inputs change them.
+- Forum post output and parsing (Markdown and BBCode), including names built to break formatting or inject tags.
+- Verifier input checks.
+
+**spec.test.js** (the written guide against the code)
+- The page has an expandable "How every hash is calculated" guide (and a button that copies it for pasting into a chatbot).
+  These tests recompute its worked examples with `node:crypto`, and check it quotes the same drand constants as the code.
+- A second implementation of the draw, written only from the guide's wording and sharing no code with the page, must give
+  the same pairings, players, substitutes and fingerprints as the page on hundreds of random drawings.
+  If this fails, either the page or its guide has drifted: fix whichever one is wrong.
+- Rounding: the page adds a tiny `1e-9` safeguard when rounding, the guide uses a plain floor. These tests prove the two can never
+  differ for the options the tool offers (all bracket sizes up to 16 million slots, up to 200,000 players), and fail if someone adds a
+  bye limit or First-Come-First-Serve share that would need the two to be reconsidered.
+
+**app.test.js** (the real page, driven like a host and like a player)
+- Full round trip in both formats across 7 setups: generate, publish, paste into a fresh page, verify.
+- The "Copy as" Markdown/BBCode selector for the player list post, and that it stays in step with the other two selectors.
+- Tampering is caught (swapped players, wrong player, changed substitutes, list, timestamp or policy).
+- Awkward names (containing "vs" or "Fingerprint", wrapped in backticks or `**`) verify, and lookalike names count as duplicates.
+- drand relays: agreement, one relay down, disagreement, malformed answers, round not published yet, and the "Verifying..." state.
+- Commitment locking, failed-generate and failed-copy rollback, rapid double-clicks, two-click reset.
+- **Safety of what is rendered**: hostile player names (script tags, event handlers, `javascript:` links, injected forms) may only produce
+  the ten harmless tags the renderer is allowed to emit, in every preview, the proof table and the verifier; source views are text only.
+- **What the page talks to**: a full draw and verification only contact the three drand relays and never send a name; there is exactly one
+  `fetch()` and no beacons, sockets or forms; the third-party hosts are a fixed list (a deliberate tripwire for adding a new one);
+  the footer says what leaves the browser.
+- Input validation, remembered options, share links, announcement helper, the 7 themes (complete palettes).
+- **Line-number gutters** on the player lists and the two name converter boxes: hidden from screen readers, numbers follow typing *and* lists filled by script
+  (Load Sample, Fill from post, Test in Verify Tab, Clear Fields), scroll with the box, never wrap a long name, and re-number on resize
+  (with and without a `ResizeObserver`).
+- **Keyboard and screen readers**: the tab bar's roles, selection and arrow keys (with wrap-around); the theme menu's `menu` /
+  `menuitemradio` roles, exactly one checked item, arrow keys and Escape returning focus; toasts mirrored into the polite live region.
+- **Draw time range**: a draw time must lie between the start of drand quicknet (1692803367) and 2100. Anything else (an extra digit,
+  milliseconds instead of seconds) is refused in both tabs with the same message, and the player list preview agrees with the copy button.
+- **Every theme is readable**: computed from the page's real colour variables, in all seven themes. Body text, muted text, links, badges,
+  and white text on the accent button, the red button and the hovered button must all reach 4.5:1, and a hovered button must look darker
+  than a resting one. Restyling a theme cannot quietly make it unreadable.
+- The calculation guide is one plain-text source that is copied as it is (for chatbots) and shown as formatted sections;
+  a round-trip test keeps the two identical. The how-to steps only name buttons and tabs that exist, in the order the tool is used.
+- First-Come-First-Serve is spelled out everywhere (posts written with the old "FCFS" label still verify).
+
+**appearance.test.js** (looks and wording; expected to change when you restyle)
+- Exact labels of the copy buttons and preview headings, the colour of the copy button, the placement of "Copy as".
+- Layout intent (not exact classes): the footer matches the main content's width, date fields can shrink, section arrows turn.
+- The introduction: short summary plus four click-to-open sections, in this order, with these titles.
+- Previews on the Generate tab have a height limit with their own scrollbar; the date row can shrink (iPad fix).
+- jsdom cannot draw anything, so real rendering still needs a look in a browser.
+
+## Manual check before an official draw (what no automated test can see)
+
+Do this once on the real site, in a desktop browser and on an iPad or phone in Safari:
+
+1. **Live drand.** Generate tab: **Load Sample**, **Now**, wait a few seconds, **Fetch drand**. You should see "Fetched drand round #...".
+   If it fails, open the browser console: a blocked request there usually means a content security policy or an ad blocker on the site.
+2. **Round trip in a second browser.** Copy both posts, paste them into the Verify tab on another device, **Fill fields from post**, **Verify Fairness**.
+   It should say VERIFIED and "3 relays agree".
+3. **Clipboard.** **Copy player list post** and **Copy pairings post** must really put text on the clipboard. Browsers ask for permission in some
+   settings, and the "Copy as" format must match what you pasted.
+4. **Date field (iPad).** Announcement tab: the date, hour and minute fields sit side by side without touching, in portrait and landscape.
+5. **Themes.** Open the theme menu, try all seven. Hover over the main buttons: text must stay readable and the button should get darker.
+6. **Line numbers.** Paste a long list (30+ names): the numbers keep up, scroll with the box, and a very long name scrolls sideways instead of wrapping.
+7. **Footer and sections.** The footer text spans the content width with no stray short last line, and the four intro sections open and close.
+
+## Reading a failure
+
+- A **golden**, **fingerprint format** or **spec** failure means the draw algorithm, the commitment or the written guide changed.
+  Players' old posts may stop verifying. Decide on purpose, and tell players.
+- A **round trip** failure means what the host publishes no longer matches what the verifier recomputes.
+- A **safety** or **what the page talks to** failure means something new can render markup or reach another server.
+  That is never an accident to wave through.
+- An **appearance** failure means a label, class or layout changed. Update the test if you meant it.
+- drand is simulated, so these tests never touch the network. A real browser run against the live relays is still worth doing once
+  before an official draw, together with a look at the Generate tab on a phone and an iPad.
+
+## Version
+
+Posts carry "Version: 1". Community, tournament and round are part of both fingerprints.
+
+## Source and building
+
+`pairings.html` is built from `src/` (all in `pairings-source.zip`): `src/index.html`, `src/styles.css` and the numbered files in `src/js/`, joined in order. Tailwind (3.4.17) is compiled into the page, so there is no CDN script.
+
+Edit in `src/`, then `npm install` (once), `npm run build`, `npm test`. In the source folder a test fails if `pairings.html` does not match `src/`.
+
+## Safari (WebKit) check
+
+Once: `npx playwright install webkit`. Then `npm run test:safari`. It opens the page at desktop, iPad and iPhone sizes with drand simulated. It does not replace a try on a real device.

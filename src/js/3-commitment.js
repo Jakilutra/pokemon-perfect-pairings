@@ -1,0 +1,174 @@
+        function updatePlayerCounts() {
+            const sCount = parsePlayers(document.getElementById('gen-seeded').value).length;
+            const uCount = parsePlayers(document.getElementById('gen-players').value).length;
+            document.getElementById('seeded-count-badge').textContent = `${sCount} seeded`;
+            document.getElementById('player-count-badge').textContent = `${uCount} unseeded`;
+            updateFingerprint();
+        }
+
+        // Fingerprint of the committed list: timestamp, seeded order, and unseeded signup order all matter
+        const cleanLabel = v => String(v ?? '').replace(/\s+/g, ' ').trim();
+        // The event details on a tab ('gen' or 'ver'). Part of both fingerprints.
+        const eventFrom = prefix => ({ community: cleanLabel(document.getElementById(`${prefix}-community`).value),
+            tournament: cleanLabel(document.getElementById(`${prefix}-tournament`).value), round: cleanLabel(document.getElementById(`${prefix}-round`).value) });
+        function canonicalList(seeded, unseeded, ts = '', event = {}) {
+            const header = ['version 1', `community ${event.community ?? ''}`, `tournament ${event.tournament ?? ''}`, `round ${event.round ?? ''}`];
+            return [...header, `ts ${String(ts).trim()}`, `seeded ${seeded.length}`, ...seeded, `unseeded ${unseeded.length}`, ...unseeded].join('\n');
+        }
+        const listHash = (seeded, unseeded, ts = '', event = {}) => sha256Hex(canonicalList(seeded, unseeded, ts, event));
+        function canonicalPolicy(seeded, unseeded, opts, ts = '') {
+            return [canonicalList(seeded, unseeded, ts, opts.event), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`].join('\n');
+        }
+        const drawPolicyHash = (seeded, unseeded, opts, ts = '') => sha256Hex(canonicalPolicy(seeded, unseeded, opts, ts));
+
+        let fpToken = 0, fpCache = null;
+        async function updateFingerprint() {
+            const el = document.getElementById('list-fingerprint');
+            const policyEl = document.getElementById('policy-fingerprint');
+            const seeded = parsePlayers(document.getElementById('gen-seeded').value);
+            const unseeded = parsePlayers(document.getElementById('gen-players').value);
+            if (seeded.length + unseeded.length < 1) { el.textContent = '—'; policyEl.textContent = '—'; fpCache = null; setPreview('list-preview', null); return; }
+            const ts = document.getElementById('gen-timestamp').value.trim();
+            const opts = { ...getOptions(), event: eventFrom('gen') };
+            const canon = canonicalList(seeded, unseeded, ts, opts.event);
+            const token = ++fpToken;
+            const [hash, policyHash] = await Promise.all([sha256Hex(canon), drawPolicyHash(seeded, unseeded, opts, ts)]);
+            if (token !== fpToken) return;
+            fpCache = { canon, hash, policyHash };
+            el.textContent = hash;
+            policyEl.textContent = policyHash;
+            // The preview is exactly the post the copy button would copy, shown only when that post could really be copied
+            const usable = !inputError('gen', true) && !findDuplicateNames(seeded, unseeded).length;
+            setPreview('list-preview', usable ? listPostDoc(Number(ts), seeded, unseeded, hash, policyHash, opts) : null);
+        }
+
+        function formatDuration(sec) {
+            sec = Math.max(0, Math.floor(sec));
+            const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), r = sec % 60;
+            const parts = [];
+            if (d) parts.push(d + 'd');
+            if (d || h) parts.push(h + 'h');
+            parts.push(m + 'm');
+            if (!d) parts.push(r + 's');
+            return parts.join(' ');
+        }
+
+        function countdownText(ts) {
+            const diff = ts - Date.now() / 1000;
+            return diff > 0 ? `Draw time is in ${formatDuration(diff)}` : `Draw time passed ${formatDuration(-diff)} ago`;
+        }
+
+        function updateCountdowns() {
+            const g = document.getElementById('gen-timestamp').value.trim();
+            document.getElementById('timestamp-countdown').textContent = /^\d+$/.test(g) ? countdownText(Number(g)) : '';
+            const t = document.getElementById('tp-output').textContent;
+            document.getElementById('tp-countdown').textContent = /^\d+$/.test(t) ? countdownText(Number(t)) : '';
+        }
+
+        async function fetchDrand(round) {
+            const results = await Promise.allSettled(DRAND_RELAYS.map(async base => {
+                const res = await fetch(`${base}/${DRAND_CHAIN}/public/${round}`,
+                    { signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                if (data.round !== round || !/^[0-9a-f]{64}$/.test(data.randomness)) throw new Error('Bad response');
+                return data.randomness;
+            }));
+            const ok = results.filter(r => r.status === 'fulfilled').map(r => r.value);
+            if (!ok.length) throw new Error('No drand relay returned this round.');
+            if (new Set(ok).size > 1) throw new Error('The drand relays disagree about this round. Do not use this result.');
+            return { randomness: ok[0], relays: ok.length };
+        }
+        const relayNote = n => n === 1 ? 'only 1 relay answered' : `${n} relays agree`;
+
+        // Anything derived from the old timestamp is no longer valid once it changes
+        function clearDrand() {
+            document.getElementById('gen-drand-seed').value = '';
+            document.getElementById('drand-round-info').textContent = '';
+            document.getElementById('gen-results-container').classList.add('hidden');
+            lastDraw = null;
+            setPreview('res-preview', null);
+        }
+
+        function setGenTimestamp(value, testing = false) {
+            const input = document.getElementById('gen-timestamp');
+            if (input.value.trim() !== String(value)) clearDrand();
+            input.value = value;
+            updateTimestampPreview();
+            document.getElementById('testing-note').classList.toggle('hidden', !testing);
+        }
+
+        function updateTimestampPreview() {
+            const raw = document.getElementById('gen-timestamp').value.trim();
+            const el = document.getElementById('timestamp-human');
+            updateFingerprint();
+            if (!raw || !/^\d+$/.test(raw)) {
+                el.textContent = '';
+                updateCountdowns();
+                return;
+            }
+            updateCountdowns();
+            const ms = Number(raw) * 1000;
+            const d = new Date(ms);
+            el.textContent = isNaN(d.getTime()) ? '' : `UTC: ${d.toUTCString()}`;
+        }
+
+        // Once a draw is generated or its commitment is copied, lock every input that can change the committed draw.
+        // Presentation-only options (such as @ prefixes and seed-number labels) remain editable.
+        function setPolicyLock(locked) {
+            ['gen-timestamp', 'gen-seeded', 'gen-players', 'opt-pad', 'opt-bye-cap', 'opt-fcfs',
+             'btn-current-time', 'btn-load-sample', 'gen-community', 'gen-tournament', 'gen-round'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.disabled = locked;
+            });
+            const btn = document.getElementById('btn-new-commitment');
+            const status = document.getElementById('policy-lock-status');
+            btn.classList.toggle('hidden', !locked);
+            status.textContent = locked
+                ? 'COMMITMENT LOCKED — timestamp, player lists and draw policy are frozen. Start a new commitment only if you need to change them.'
+                : 'The draw inputs lock automatically when you generate pairings or copy the final player-list commitment.';
+            status.className = 'text-xs ' + (locked ? 'font-semibold text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400');
+        }
+
+        let newCommitmentArmed = false;
+        let newCommitmentTimer = null;
+        function startNewCommitment() {
+            const btn = document.getElementById('btn-new-commitment');
+            if (!newCommitmentArmed) {
+                newCommitmentArmed = true;
+                if (btn) {
+                    btn.dataset.origText = btn.dataset.origText || btn.textContent;
+                    btn.textContent = 'Click again to confirm reset';
+                    btn.classList.add('ring-2', 'ring-amber-500');
+                }
+                showToast('Click "Start a new commitment" again within 5s to clear drand & pairings.', 'info');
+                clearTimeout(newCommitmentTimer);
+                newCommitmentTimer = setTimeout(() => {
+                    newCommitmentArmed = false;
+                    if (btn && btn.dataset.origText) {
+                        btn.textContent = btn.dataset.origText;
+                        btn.classList.remove('ring-2', 'ring-amber-500');
+                    }
+                }, 5000);
+                return;
+            }
+            newCommitmentArmed = false;
+            clearTimeout(newCommitmentTimer);
+            if (btn && btn.dataset.origText) {
+                btn.textContent = btn.dataset.origText;
+                btn.classList.remove('ring-2', 'ring-amber-500');
+            }
+            setPolicyLock(false);
+            document.getElementById('gen-drand-seed').value = '';
+            document.getElementById('drand-round-info').textContent = '';
+            document.getElementById('plain-text-output').value = '';
+            document.getElementById('gen-results-container').classList.add('hidden');
+            lastDraw = null;
+            updateTimestampPreview();
+            showToast('New commitment started. Fetch fresh drand randomness before generating pairings.', 'info');
+            updateFingerprint();
+        }
+
+        // ============================================================
+        // INITIALIZATION & EVENT LISTENERS
+        // ============================================================

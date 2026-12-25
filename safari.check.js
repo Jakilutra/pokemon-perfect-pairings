@@ -1,0 +1,51 @@
+'use strict';
+// Real-browser check in WebKit, the engine Safari uses. Once: npx playwright install webkit. Then: npm run test:safari
+const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
+const { webkit, devices } = require('playwright');
+const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), path.join(__dirname, '..', 'pairings.html')].find(f => f && fs.existsSync(f));
+
+(async () => {
+  const server = http.createServer((q, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(fs.readFileSync(file)); });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const browser = await webkit.launch();
+  try {
+    for (const name of ['Desktop Safari', 'iPad (gen 7)', 'iPhone 13']) {
+      const context = await browser.newContext({ ...devices[name], acceptDownloads: true });
+      const page = await context.newPage(), errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      // drand is simulated and fonts are skipped, so no network is needed
+      await page.route(/^https:/, route => {
+        const m = route.request().url().match(/\/public\/(\d+)$/);
+        return m ? route.fulfill({ json: { round: Number(m[1]), randomness: '9f'.repeat(32) }, headers: { 'access-control-allow-origin': '*' } }) : route.abort();
+      });
+      await page.goto(`http://127.0.0.1:${server.address().port}/`);
+      const noSideScroll = async where => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name}: page scrolls sideways on ${where}`);
+
+      await page.click('#tab-timestamp');
+      const boxes = [];
+      for (const el of await page.locator('[id^="tp-"]:is(input, select)').all()) { const b = await el.boundingBox(); if (b) boxes.push(b); }
+      boxes.forEach((a, i) => boxes.slice(i + 1).forEach(b => assert.ok(
+        a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1, `${name}: date fields overlap`)));
+      await noSideScroll('Announcement');
+
+      await page.click('#tab-generate');
+      await page.click('#btn-load-sample');
+      await page.fill('#gen-timestamp', '1765985580');
+      await page.click('#btn-fetch-drand');
+      await page.waitForFunction(() => document.getElementById('gen-drand-seed').value);
+      await page.click('#btn-generate');
+      await page.waitForSelector('#bracket-view svg');
+      await noSideScroll('Generate');
+      const [download] = await Promise.all([page.waitForEvent('download'), page.click('#btn-download-bracket')]);
+      assert.ok(fs.statSync(await download.path()).size > 1000, `${name}: bracket PNG is empty`);
+
+      await page.click('#tab-names');
+      await page.click('#btn-names-sample');
+      assert.match(await page.inputValue('#names-output'), /AshKetchum/, `${name}: name converter`);
+      await noSideScroll('Name Converter');
+      assert.deepEqual(errors, [], `${name}: script errors`);
+      console.log(`ok - ${name}`);
+      await context.close();
+    }
+  } finally { await browser.close(); server.close(); }
+})().catch(e => { console.error(e.message); process.exitCode = 1; });

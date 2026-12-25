@@ -1,0 +1,43 @@
+        /* Click-to-open sections: custom arrow that turns when the section is open */
+        details.pp-details > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; }
+        details.pp-details > summary::-webkit-details-marker { display: none; }
+        details.pp-details > summary::before { content: "\203A"; display: inline-block; font-size: 1.25em; line-height: 1; transition: transform 0.15s ease; }
+        details.pp-details[open] > summary::before { transform: rotate(90deg); }
+        /* iPad / iPhone Safari gives date inputs an intrinsic width that can spill into the next column */
+        input[type="date"] { min-width: 0; max-width: 100%; box-sizing: border-box; display: block; min-height: 2.75rem; }
+        input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+        @supports (-webkit-touch-callout: none) { input[type="date"] { -webkit-appearance: none; appearance: none; } }
+        /* Theme palettes. Tailwind's white, slate, blue and pp-* colours read these variables, so a theme only has to redefine them. */
+        :root { --white:255 255 255; --pp-cream:246 248 251; --pp-border:220 227 236; --pp-blue:37 99 168; --pp-red:217 56 41; --pp-red-dark:184 41 29; --pp-blue-light:232 241 251;
+            --slate-50:248 250 252 ; --slate-100:241 245 249 ; --slate-200:226 232 240 ; --slate-300:203 213 225 ; --slate-400:148 163 184 ; --slate-500:100 116 139 ; --slate-600:71 85 105 ; --slate-700:51 65 85 ; --slate-800:30 41 59 ; --slate-900:15 23 42 ; --slate-950:2 6 23;
+            --blue-50:239 246 255 ; --blue-100:219 234 254 ; --blue-200:191 219 254 ; --blue-300:147 197 253 ; --blue-400:96 165 250 ; --blue-500:59 130 246 ; --blue-600:37 99 235 ; --blue-700:29 78 216 ; --blue-800:30 64 175 ; --blue-900:30 58 138 ; --blue-950:23 37 84; }
+        html[data-theme="ember"] { --white:255 253 250; --pp-cream:251 244 236; --pp-border:236 216 196; --pp-blue:194 65 12; --pp-red:185 28 28; --pp-red-dark:153 27 27; --pp-blue-light:254 238 222; --slate-50:252 249 248; --slate-100:249 243 241; --slate-200:240 230 226; --slate-300:225 209 203; --slate-400:184 159 148; --slate-500:139 112 100; --slate-600:106 81 70; --slate-700:88 60 48; --slate-800:60 38 29; --slate-900:39 24 18; --slate-950:18 10 7; --blue-50:254 246 240; --blue-100:253 233 220; --blue-200:250 217 195; --blue-300:249 206 177; --blue-400:245 177 132; --blue-500:240 135 65; --blue-600:237 116 35; --blue-700:227 102 18; --blue-800:166 74 13; --blue-900:133 60 11; --blue-950:99 44 8; }
+        html[data-theme="glacier"] { --white:250 254 255; --pp-cream:238 246 250; --pp-border:201 224 234; --pp-blue:14 116 144; --pp-red:59 79 196; --pp-red-dark:47 63 163; --pp-blue-light:222 243 249; --slate-50:247 251 253; --slate-100:240 247 250; --slate-200:224 236 242; --slate-300:201 218 227; --slate-400:148 172 184; --slate-500:89 113 125; --slate-600:66 88 99; --slate-700:52 73 84; --slate-800:32 49 57; --slate-900:19 32 38; --slate-950:8 14 17; --blue-50:240 251 254; --blue-100:220 245 253; --blue-200:195 236 250; --blue-300:153 223 247; --blue-400:103 208 243; --blue-500:65 196 240; --blue-600:35 187 237; --blue-700:18 175 227; --blue-800:11 106 138; --blue-900:8 81 105; --blue-950:8 76 99; }
+        html[data-theme="rose"] { --white:255 250 251; --pp-cream:253 242 245; --pp-border:240 210 220; --pp-blue:190 18 60; --pp-red:134 25 143; --pp-red-dark:112 26 117; --pp-blue-light:253 230 238; --slate-50:253 247 249; --slate-100:250 240 243; --slate-200:242 224 230; --slate-300:227 201 210; --slate-400:184 148 160; --slate-500:125 89 101; --slate-600:99 66 77; --slate-700:84 52 63; --slate-800:57 32 40; --slate-900:38 19 25; --slate-950:17 8 11; --blue-50:254 240 243; --blue-100:253 220 228; --blue-200:250 195 209; --blue-300:247 153 177; --blue-400:243 103 138; --blue-500:240 65 109; --blue-600:237 35 85; --blue-700:227 18 70; --blue-800:178 14 55; --blue-900:155 13 48; --blue-950:99 8 31; }
+        html[data-theme="forest"] { --white:255 255 255; --pp-cream:243 248 244; --pp-border:211 228 216; --pp-blue:47 133 90; --pp-red:180 83 9; --pp-red-dark:146 64 14; --pp-blue-light:228 244 234; --slate-50:248 252 250; --slate-100:241 249 245; --slate-200:226 240 233; --slate-300:203 225 214; --slate-400:148 184 166; --slate-500:100 139 120; --slate-600:70 106 88; --slate-700:48 88 68; --slate-800:29 60 45; --slate-900:18 39 29; --slate-950:7 18 13; --blue-50:240 254 247; --blue-100:220 253 236; --blue-200:195 250 222; --blue-300:177 249 213; --blue-400:132 245 188; --blue-500:65 240 153; --blue-600:35 237 136; --blue-700:18 227 123; --blue-800:10 126 68; --blue-900:8 93 50; --blue-950:8 99 54; }
+        html[data-theme="violet"] { --white:255 255 255; --pp-cream:246 243 252; --pp-border:221 211 243; --pp-blue:124 58 237; --pp-red:162 28 175; --pp-red-dark:134 25 143; --pp-blue-light:239 232 253; --slate-50:250 248 252; --slate-100:244 241 249; --slate-200:232 226 240; --slate-300:212 203 225; --slate-400:163 148 184; --slate-500:116 100 139; --slate-600:85 70 106; --slate-700:65 48 88; --slate-800:42 29 60; --slate-900:27 18 39; --slate-950:12 7 18; --blue-50:245 240 254; --blue-100:232 220 253; --blue-200:215 195 250; --blue-300:203 177 249; --blue-400:173 132 245; --blue-500:129 65 240; --blue-600:109 35 237; --blue-700:95 18 227; --blue-800:79 15 190; --blue-900:65 13 155; --blue-950:41 8 99; }
+        html.dark { color-scheme: dark; }
+        /* The bracket is the same navy in every theme, so the box must not take the theme's own dark shade */
+        #bracket-view { color-scheme: dark; background: #0f172a; }
+        #bracket-view svg { display: block; margin: 0 auto; }
+        .rich h2 { font-size: 1.125rem; font-weight: 700; margin: 0 0 .5rem; }
+        .rich p { margin: .25rem 0 .6rem; }
+        .rich blockquote { margin: .25rem 0 .75rem; padding: .6rem .9rem; border-left: 4px solid rgb(var(--pp-blue)); background: rgb(var(--pp-blue) / .08); border-radius: .5rem; }
+        .rich code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85em; background: rgba(100,116,139,.18); padding: 0 .25rem; border-radius: .25rem; word-break: break-all; }
+        .rich a { text-decoration: underline; color: rgb(var(--pp-blue)); word-break: break-all; }
+        .dark .rich a { color: rgb(var(--blue-300)); }
+        .rich > :last-child { margin-bottom: 0; }
+        .numbered-list-input { position: relative; }
+        .numbered-list-input .line-gutter {
+            position: absolute; z-index: 1; left: 1px; top: 1px; bottom: 1px;
+            width: 2.65rem; overflow: hidden; pointer-events: none; user-select: none;
+            padding: .65rem .55rem; text-align: right; white-space: pre;
+            color: #94a3b8; background: rgba(148,163,184,.08);
+            border-right: 1px solid rgba(148,163,184,.25); border-radius: .65rem 0 0 .65rem;
+            font: inherit; font-size: .875rem; line-height: 1.625;
+        }
+        .dark .numbered-list-input .line-gutter { color: #64748b; background: rgba(15,23,42,.22); border-right-color: rgba(100,116,139,.3); }
+        .numbered-list-input textarea { padding-left: 3.35rem !important; }
+        .rich ol { list-style: decimal; padding-left: 1.4rem; margin: .25rem 0 .75rem; }
+        .rich ul { list-style: disc; padding-left: 1.4rem; margin: .25rem 0 .75rem; }
+    

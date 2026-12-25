@@ -1,0 +1,99 @@
+        // ============================================================
+        // DRAND QUICKNET CONSTANTS
+        // ============================================================
+        const DRAND_CHAIN = '52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971';
+        const DRAND_GENESIS = 1692803367; // Unix seconds for round 1
+        const MAX_DRAW_TIMESTAMP = 4102444800; // 1 Jan 2100: anything later is almost certainly a typo
+        const DRAND_PERIOD = 3;           // seconds per round
+        // Several independent relays are asked for every round; they must agree.
+        const DRAND_RELAYS = ['https://api.drand.sh', 'https://api2.drand.sh', 'https://drand.cloudflare.com'];
+
+        // ============================================================
+        // UTILITIES & UI HELPERS
+        // ============================================================
+        let toastTimer = null;
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            if (!toast) return;
+            const styles = {
+                success: 'bg-emerald-600 text-white border-emerald-700',
+                error: 'bg-red-600 text-white border-red-700',
+                info: 'bg-slate-800 text-white border-slate-700'
+            };
+            toast.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 transition-all duration-300 ${styles[type] || styles.info}`;
+            toast.textContent = message;
+            toast.classList.remove('hidden');
+            const sr = document.getElementById('sr-live');
+            if (sr) { sr.textContent = ''; setTimeout(() => { sr.textContent = message; }, 50); }
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), 3500);
+        }
+
+        function fallbackCopyText(text, message) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            let copied = false;
+            try {
+                copied = document.execCommand('copy');
+                showToast(copied ? message : 'Failed to copy text.', copied ? 'success' : 'error');
+            } catch (e) {
+                showToast('Failed to copy text.', 'error');
+            }
+            document.body.removeChild(ta);
+            return copied;
+        }
+
+        async function copyText(text, message = 'Copied to clipboard!') {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function' && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    showToast(message, 'success');
+                    return true;
+                } catch (e) {
+                    return fallbackCopyText(text, message);
+                }
+            }
+            return fallbackCopyText(text, message);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function switchTab(active) {
+            const tabs = {
+                generate: { btn: document.getElementById('tab-generate'), panel: document.getElementById('panel-generate') },
+                verify: { btn: document.getElementById('tab-verify'), panel: document.getElementById('panel-verify') },
+                timestamp: { btn: document.getElementById('tab-timestamp'), panel: document.getElementById('panel-timestamp') },
+                names: { btn: document.getElementById('tab-names'), panel: document.getElementById('panel-names') },
+            };
+            const activeCls = ['bg-pp-blue', 'text-white', 'shadow-sm'];
+            const inactiveCls = ['text-slate-500', 'dark:text-slate-400', 'hover:text-slate-800', 'dark:hover:text-slate-100'];
+
+            Object.entries(tabs).forEach(([key, { btn, panel }]) => {
+                btn.setAttribute('role', 'tab');
+                btn.setAttribute('aria-controls', panel.id);
+                btn.setAttribute('aria-selected', String(key === active));
+                panel.setAttribute('role', 'tabpanel');
+                panel.setAttribute('aria-labelledby', btn.id);
+                if (key === active) {
+                    panel.classList.remove('hidden');
+                    btn.classList.add(...activeCls);
+                    btn.classList.remove(...inactiveCls);
+                } else {
+                    panel.classList.add('hidden');
+                    btn.classList.remove(...activeCls);
+                    btn.classList.add(...inactiveCls);
+                }
+            });
+        }
+
