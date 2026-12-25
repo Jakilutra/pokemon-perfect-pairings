@@ -16,6 +16,8 @@ npm run test:appearance  # only the tests that follow the look and wording
 
 ### Starting from pairings-source.zip (the download link on the page)
 
+The same code is on GitHub: https://github.com/Jakilutra/pokemon-perfect-pairings
+
 The zip holds the source, the tests and a copy of the built page.
 
 1. Unzip it into a new folder and run `npm install` once, then `npm test`.

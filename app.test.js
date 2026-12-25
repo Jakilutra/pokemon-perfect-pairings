@@ -703,8 +703,9 @@ describe('what the page talks to', () => {
     const c = await boot();
     const text = c.document.querySelector('footer').textContent.replace(/\s+/g, ' ');
     assert.match(text, /No player data is sent anywhere.*saved only in this browser/);
-    assert.match(text, /public CDNs/);
+    assert.match(text, /public CDN/);
     assert.match(text, /drand servers/);
+    assert.ok(c.document.querySelector('footer a[href="https://github.com/Jakilutra/pokemon-perfect-pairings"][rel~="noopener"]'), 'GitHub link');
     const badge = [...c.document.querySelectorAll('[title]')].find(e => /100% Client-Side/.test(e.textContent));
     assert.match(badge.getAttribute('title'), /never leave your browser/);
   });
