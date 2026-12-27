@@ -99,7 +99,7 @@
                                 <li><strong class="text-slate-800 dark:text-slate-100">Announcement tab: pick the draw time.</strong> Choose a date and time at least 24 hours ahead (UTC), click <strong class="text-slate-800 dark:text-slate-100">Copy announcement</strong> and post it before signups close. This fixes the moment the random number will come from.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">Generate Pairings tab: publish the final list.</strong> When signups close, enter the seeded players (in seed order) and the unseeded players (in signup order, first signup at the top), then choose the bye limit and the First-Come-First-Serve percentage. Click <strong class="text-slate-800 dark:text-slate-100">Copy player list post</strong> and publish it before the draw time. That is your commitment, and the form locks so the list and the rules can't quietly change.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">At the draw time: Fetch drand, then Generate.</strong> Once the time has passed, click <strong class="text-slate-800 dark:text-slate-100">Fetch drand</strong> to get the random number (it asks three public drand servers and only accepts matching answers), then <strong class="text-slate-800 dark:text-slate-100">Generate Pairings</strong>. Click <strong class="text-slate-800 dark:text-slate-100">Copy pairings post</strong> and publish it.</li>
-                                <li><strong class="text-slate-800 dark:text-slate-100">Verify Pairings tab: anyone can check.</strong> Paste the host's posts, click <strong class="text-slate-800 dark:text-slate-100">Fill fields from post</strong>, then <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed.</li>
+                                <li><strong class="text-slate-800 dark:text-slate-100">Verify Pairings tab: anyone can check.</strong> Paste the player list post published before the draw time, along with the pairings post, click <strong class="text-slate-800 dark:text-slate-100">Fill fields from post</strong>, then <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed. A pairings post or verify link on its own never earns it, because the host writes those after the draw.</li>
                             </ol>
                         </div>
                     </details>
@@ -336,13 +336,13 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm transition-colors duration-200">
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
                     <div><label for="gen-community" class="block text-sm font-semibold mb-1">Community <span class="text-slate-400 font-normal">(optional)</span></label>
-                        <input id="gen-community" type="text" maxlength="80" placeholder="e.g. Pokémon Perfect" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
+                        <input id="gen-community" autocorrect="off" spellcheck="false" type="text" maxlength="80" placeholder="e.g. Pokémon Perfect" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
                     <div><label for="gen-tournament" class="block text-sm font-semibold mb-1">Tournament <span class="text-slate-400 font-normal">(optional)</span></label>
-                        <input id="gen-tournament" type="text" maxlength="80" placeholder="e.g. Winter Cup" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
+                        <input id="gen-tournament" autocorrect="off" spellcheck="false" type="text" maxlength="80" placeholder="e.g. Winter Cup" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
                     <div><label for="gen-round" class="block text-sm font-semibold mb-1">Round <span class="text-slate-400 font-normal">(optional)</span></label>
-                        <input id="gen-round" type="text" maxlength="80" placeholder="e.g. 1" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
+                        <input id="gen-round" autocorrect="off" spellcheck="false" type="text" maxlength="80" placeholder="e.g. 1" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
                     <div><label for="gen-author" class="block text-sm font-semibold mb-1">Author <span class="text-slate-400 font-normal">(optional)</span></label>
-                        <input id="gen-author" type="text" maxlength="80" placeholder="e.g. your forum name" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
+                        <input id="gen-author" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" type="text" maxlength="80" placeholder="e.g. your forum name" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
                     <!-- Left Column: Timestamp, drand & Controls -->
@@ -382,7 +382,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2">
                             <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Algorithm Details</div>
                             <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc list-inside">
-                                <li>Trims whitespace, ignores blank lines, and <strong>rejects duplicate names</strong> across both lists (ignoring capitalization, so “Alice” and “alice” can't both enter)</li>
+                                <li>Trims whitespace, ignores blank lines, and <strong>rejects duplicate names</strong> across both lists (ignoring capitalization, so “Alice” and “alice” can't both enter, nor can “Bob” and “@Bob”)</li>
                                 <li>Names are hashed <strong>exactly as written</strong>, so capitalization and spelling change the draw. Copy names exactly when verifying</li>
                                 <li><strong>Seeded players (optional):</strong> must be listed in exact seed order (Seed #1 on line 1, etc.) so pairings match during verification</li>
                                 <li>Unseeded players are sorted by <code class="text-pp-blue dark:text-blue-300">SHA-256(randomness + "|" + name)</code></li>
@@ -403,7 +403,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                                 </label>
                                 <span id="seeded-count-badge" class="shrink-0 whitespace-nowrap pl-2 text-xs text-slate-500 dark:text-slate-400 font-mono">0 seeded</span>
                             </div>
-                            <textarea id="gen-seeded" rows="3" placeholder="Leave blank for full shuffle,&#10;or list top seeds here&#10;(e.g. Alice, Bob)"
+                            <textarea id="gen-seeded" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="3" placeholder="Leave blank for full shuffle,&#10;or list top seeds here&#10;(e.g. Alice, Bob)"
                                 class="w-full px-4 py-2.5 bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/70 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 transition resize-y"></textarea>
                         </div>
 
@@ -421,7 +421,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                                     </button>
                                 </div>
                             </div>
-                            <textarea id="gen-players" rows="6" placeholder="Charlie&#10;Diana&#10;Eve&#10;Frank&#10;Grace"
+                            <textarea id="gen-players" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="6" placeholder="Charlie&#10;Diana&#10;Eve&#10;Frank&#10;Grace"
                                 class="w-full flex-1 px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue focus:border-pp-blue transition resize-y"></textarea>
                             <div class="mt-2 space-y-1">
                                 <p class="text-xs font-mono text-slate-500 dark:text-slate-400 break-all min-w-0"><span class="font-semibold" title="SHA-256 of: the draw time, the seeded players (in seed order) and the unseeded players (in signup order). Use the link below for the exact text that is hashed.">List fingerprint:</span> <span id="list-fingerprint">—</span></p>
@@ -612,7 +612,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <label for="ver-paste" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">
                             Paste the host's post(s) <span class="text-slate-400 dark:text-slate-500 font-normal">(optional, fills in the fields below)</span>
                         </label>
-                        <textarea id="ver-paste" rows="4" placeholder="Paste the player list post and/or the pairings post (Markdown, BBCode or plain text)"
+                        <textarea id="ver-paste" rows="4" placeholder="Paste the player list post published before the draw, and the pairings post (Markdown, BBCode or plain text)"
                             class="w-full px-3.5 py-2.5 bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue transition resize-y"></textarea>
                         <button type="button" id="btn-fill-post"
                             class="mt-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 transition active:scale-95">
@@ -635,28 +635,28 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <label for="ver-seeded" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                                 2a. Seeded Players <span class="text-slate-400 dark:text-slate-500 font-normal">(in seed order, if any)</span>
                             </label>
-                            <textarea id="ver-seeded" rows="3" placeholder="Alice&#10;Bob"
+                            <textarea id="ver-seeded" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="3" placeholder="Alice&#10;Bob"
                                 class="w-full px-3.5 py-2 bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/70 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-amber-400 transition resize-y"></textarea>
                         </div>
                         <div class="flex flex-col flex-1">
                             <label for="ver-players" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                                 2b. Unseeded Player List
                             </label>
-                            <textarea id="ver-players" rows="5" placeholder="Charlie&#10;Diana&#10;Eve"
+                            <textarea id="ver-players" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="5" placeholder="Charlie&#10;Diana&#10;Eve"
                                 class="w-full flex-1 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue transition resize-y"></textarea>
                         </div>
                         <div>
                             <label for="ver-listhash" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                                 2c. Published list fingerprint <span class="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
                             </label>
-                            <input type="text" id="ver-listhash" placeholder="64-character fingerprint from the list post"
+                            <input type="text" id="ver-listhash" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="64-character fingerprint from the list post"
                                 class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-pp-blue transition">
                         </div>
                         <div>
                             <label for="ver-policyhash" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                                 2d. Published draw policy fingerprint <span class="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
                             </label>
-                            <input type="text" id="ver-policyhash" placeholder="64-character policy fingerprint from the list post"
+                            <input type="text" id="ver-policyhash" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="64-character policy fingerprint from the list post"
                                 class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-pp-blue transition">
                         </div>
                         <p class="text-xs text-slate-500 dark:text-slate-400">Not sure how these fingerprints are made? <button type="button" data-open-guide class="font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2">How every hash is calculated</button></p>
@@ -682,18 +682,18 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             </label>
                             <span class="text-xs text-slate-500 dark:text-slate-400">One per line, e.g. <code class="text-slate-700 dark:text-slate-300">A vs B</code></span>
                         </div>
-                        <textarea id="ver-claimed" rows="9" placeholder="[1] Alice vs ~BYE 1 [8]&#10;[4] Diana vs Eve [5]&#10;[2] Bob vs ~BYE 2 [7]&#10;[3] Charlie vs ~BYE 3 [6]"
+                        <textarea id="ver-claimed" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="9" placeholder="[1] Alice vs ~BYE 1 [8]&#10;[4] Diana vs Eve [5]&#10;[2] Bob vs ~BYE 2 [7]&#10;[3] Charlie vs ~BYE 3 [6]"
                             class="w-full flex-1 px-3.5 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue transition resize-y"></textarea>
                         <label for="ver-subs" class="block text-sm font-semibold mt-3 mb-1">4. Host's Substitute List</label>
-                        <textarea id="ver-subs" rows="3" placeholder="One name per line, in priority order. Leave empty if none were published."
+                        <textarea id="ver-subs" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="3" placeholder="One name per line, in priority order. Leave empty if none were published."
                             class="w-full px-3.5 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue transition resize-y"></textarea>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div><label for="ver-community" class="block text-xs font-semibold mb-1">Community</label><input id="ver-community" type="text" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></div>
-                    <div><label for="ver-tournament" class="block text-xs font-semibold mb-1">Tournament</label><input id="ver-tournament" type="text" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></div>
-                    <div><label for="ver-round" class="block text-xs font-semibold mb-1">Round</label><input id="ver-round" type="text" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></div>
+                    <div><label for="ver-community" class="block text-xs font-semibold mb-1">Community</label><input id="ver-community" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" type="text" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></div>
+                    <div><label for="ver-tournament" class="block text-xs font-semibold mb-1">Tournament</label><input id="ver-tournament" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" type="text" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></div>
+                    <div><label for="ver-round" class="block text-xs font-semibold mb-1">Round</label><input id="ver-round" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" type="text" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></div>
                 </div>
 
                 <div class="flex flex-col sm:flex-row gap-3 pt-2">
@@ -737,11 +737,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <div class="flex items-center justify-between gap-2 mb-1 min-h-6"><label for="names-discord" class="text-sm font-semibold">Discord names</label></div>
-                        <textarea id="names-discord" rows="6" placeholder="ash&#10;misty&#10;brock" wrap="off" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue font-mono resize-y"></textarea>
+                        <textarea id="names-discord" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="6" placeholder="ash&#10;misty&#10;brock" wrap="off" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue font-mono resize-y"></textarea>
                     </div>
                     <div>
                         <div class="flex items-center justify-between gap-2 mb-1 min-h-6"><label for="names-forum" class="text-sm font-semibold">Forum names</label></div>
-                        <textarea id="names-forum" rows="6" placeholder="AshKetchum&#10;MistyWater&#10;BrockRock" wrap="off" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue font-mono resize-y"></textarea>
+                        <textarea id="names-forum" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="6" placeholder="AshKetchum&#10;MistyWater&#10;BrockRock" wrap="off" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue font-mono resize-y"></textarea>
                     </div>
                 </div>
             </div>

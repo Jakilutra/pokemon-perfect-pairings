@@ -26,7 +26,7 @@
             const sr = document.getElementById('sr-live');
             if (sr) { sr.textContent = ''; setTimeout(() => { sr.textContent = message; }, 50); }
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => toast.classList.add('hidden'), 3500);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), Math.max(3500, message.length * 60)); // longer messages stay longer
         }
 
         function fallbackCopyText(text, message) {
@@ -58,6 +58,13 @@
                 }
             }
             return fallbackCopyText(text, message);
+        }
+
+        const DISCORD_LIMIT = 2000;
+        // What to say after copying a post: Discord turns a message over its limit into a text file
+        function copiedMessage(text, message = 'Copied to clipboard!') {
+            if (copyFormat !== 'md' || text.length <= DISCORD_LIMIT) return message;
+            return `${message} It is ${text.length.toLocaleString('en-GB')} characters. Discord allows 2,000 (4,000 with Nitro), so it may need splitting into several messages.`;
         }
 
         function escapeHtml(str) {

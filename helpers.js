@@ -31,6 +31,8 @@ async function waitFor(fn, { timeout = 5000, interval = 10, message = 'condition
 
 const open = new Set();
 function closeAll() { for (const ctx of open) ctx.dispose(); open.clear(); }
+// Keeping every page of a long run open used up the memory. The newest stay open, as they may still be finishing some work.
+function closeOld(keep = 20) { for (const ctx of [...open].slice(0, -keep)) { ctx.dispose(); open.delete(ctx); } }
 
 /**
  * boot({ hash, storage, storageBlocked, drand, clipboardFails })
@@ -174,7 +176,7 @@ async function verifierFrom(posts, mutate, bootOpts) {
 }
 
 module.exports = {
-  HTML_PATH, SEED, TS, RELAYS, sleep, waitFor, boot, closeAll, plain, page, mulberry32,
+  HTML_PATH, SEED, TS, RELAYS, sleep, waitFor, boot, closeAll, closeOld, plain, page, mulberry32,
   toastText, toastVisible, resultVisible,
   fillGenerate, fetchDrand, generate, copyThrough, hostDraw, runVerify, verifierFrom
 };

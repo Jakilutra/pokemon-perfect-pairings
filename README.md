@@ -64,8 +64,14 @@ never "the draw is no longer fair".
 **app.test.js** (the real page, driven like a host and like a player)
 - Full round trip in both formats across 7 setups: generate, publish, paste into a fresh page, verify.
 - The "Copy as" Markdown/BBCode selector for the player list post, and that it stays in step with the other two selectors.
+- **No accidental server pings**: the "@ before names" option skips sign-ups called "everyone" or "here", and a name typed as "@everyone"
+  or "@here" is refused before anything can be posted. Pairings posts made before this rule still verify.
+- A pairings post split into several messages verifies, pasted together or one part at a time.
 - Tampering is caught (swapped players, wrong player, changed substitutes, list, timestamp or policy).
-- Awkward names (containing "vs" or "Fingerprint", wrapped in backticks or `**`) verify, and lookalike names count as duplicates.
+- **The player list post is the commitment**: a draw redone after it was posted is never VERIFIED, and a pairings post or verify link
+  on its own asks for the list post first. Posts copied from the screen fill the player lists, and editing the form clears the old result.
+- Awkward names (containing "vs" or "Fingerprint", wrapped in backticks or `**`) verify, and lookalike names count as duplicates. "Bob" and "@Bob" cannot both enter a new draw.
+- The Name Converter leaves dates, web addresses and the page's own lines alone, whatever the players are called.
 - drand relays: agreement, one relay down, disagreement, malformed answers, round not published yet, and the "Verifying..." state.
 - Commitment locking, failed-generate and failed-copy rollback, rapid double-clicks, two-click reset.
 - **Safety of what is rendered**: hostile player names (script tags, event handlers, `javascript:` links, injected forms) may only produce

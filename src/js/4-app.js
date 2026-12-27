@@ -12,8 +12,15 @@
                 gutter.setAttribute('aria-hidden', 'true');
                 wrapper.appendChild(gutter);
                 const update = () => {
-                    const lineCount = Math.max(textarea.rows || 1, textarea.value.split('\n').length);
-                    gutter.textContent = Array.from({ length: lineCount }, (_, i) => i + 1).join('\n');
+                    const lines = textarea.value.split('\n');
+                    const filled = lines.map(l => l.replace(/\u200B/g, '').trim() !== '');
+                    const last = filled.lastIndexOf(true);
+                    // A blank line between names is not a player, so it gets no number and the numbers stay the seed or signup order.
+                    // The converter's two boxes pair up by line, so there every line counts.
+                    const skipBlank = !id.startsWith('names-');
+                    let n = 0;
+                    gutter.textContent = Array.from({ length: Math.max(textarea.rows || 1, lines.length) },
+                        (_, i) => skipBlank && i < last && !filled[i] ? '' : ++n).join('\n');
                     gutter.style.lineHeight = getComputedStyle(textarea).lineHeight;
                     gutter.style.paddingTop = getComputedStyle(textarea).paddingTop;
                     // Room to scroll at least as far as the text can (its bottom padding and sideways scrollbar add height)
@@ -304,8 +311,12 @@
 
             // Load sample players
             document.getElementById('btn-load-sample').addEventListener('click', () => {
-                document.getElementById('gen-seeded').value = 'Alice\nBob';
-                document.getElementById('gen-players').value = 'Charlie\nDiana\nEve\nFrank\nGrace';
+                const sample = { 'gen-seeded': 'Alice\nBob', 'gen-players': 'Charlie\nDiana\nEve\nFrank\nGrace' };
+                if (Object.entries(sample).some(([id, names]) => { const v = document.getElementById(id).value.trim(); return v && v !== names; })) {
+                    showToast('Clear both player boxes before loading the sample, so your own list is not lost.', 'error');
+                    return;
+                }
+                Object.entries(sample).forEach(([id, names]) => { document.getElementById(id).value = names; });
                 updatePlayerCounts();
                 if (!genTsInput.value.trim()) setGenTimestamp(Math.floor(Date.now() / 1000), true);
                 showToast('Loaded sample players!', 'info');
@@ -332,7 +343,7 @@
                 const seed = document.getElementById('gen-drand-seed').value.trim();
                 const seeded = parsePlayers(document.getElementById('gen-seeded').value);
                 const unseeded = parsePlayers(document.getElementById('gen-players').value);
-                const dupes = findDuplicateNames(seeded, unseeded);
+                const dupes = findDuplicateNames(seeded, unseeded, true);
                 if (dupes.length > 0) {
                     showToast(`Duplicate player name(s) rejected: ${dupes.join(', ')}`, 'error');
                     return;
@@ -374,7 +385,7 @@
                             [row.name, 'font-semibold text-slate-800 dark:text-slate-100'],
                             [row.input, 'text-slate-600 dark:text-slate-300 break-all'],
                             [row.hash, 'text-pp-blue dark:text-blue-400 break-all'],
-                            [row.status || 'Admitted (SHA-256)', 'text-slate-600 dark:text-slate-300']
+                            [row.status || (row.input === '(seeded)' ? 'Seeded' : 'Admitted (SHA-256)'), 'text-slate-600 dark:text-slate-300']
                         ].forEach(([text, cls]) => {
                             const td = document.createElement('td');
                             td.className = 'py-2.5 px-4 ' + cls;
@@ -400,7 +411,8 @@
 
             // Copy Plain Text
             document.getElementById('btn-copy-results').addEventListener('click', () => {
-                copyText(buildResultsPost());
+                const post = buildResultsPost();
+                copyText(post, copiedMessage(post));
             });
 
             document.getElementById('btn-copy-timestamp').addEventListener('click', () => {
@@ -420,7 +432,7 @@
                 const playersRaw = document.getElementById('gen-players').value;
                 const seeded = parsePlayers(seededRaw);
                 const unseeded = parsePlayers(playersRaw);
-                const dupes = findDuplicateNames(seeded, unseeded);
+                const dupes = findDuplicateNames(seeded, unseeded, true);
                 if (dupes.length) { showToast(`Duplicate player name(s) rejected: ${dupes.join(', ')}`, 'error'); return; }
                 const tsRaw = genTsInput.value.trim();
                 const opts = { ...getOptions(), event: eventFrom('gen') };
@@ -432,13 +444,14 @@
                     const hash = fpCache && fpCache.canon === canon ? fpCache.hash : await sha256Hex(canon);
                     const policyFingerprint = await drawPolicyHash(seeded, unseeded, opts, tsRaw);
                     const ts = Number(tsRaw);
-                    copied = await copyText(renderDoc(listPostDoc(ts, seeded, unseeded, hash, policyFingerprint, opts), copyFormat));
+                    const post = renderDoc(listPostDoc(ts, seeded, unseeded, hash, policyFingerprint, opts), copyFormat);
+                    copied = await copyText(post);
                     if (!copied) {
                         setPolicyLock(wasLocked);
                         return;
                     }
                     if (ts * 1000 <= Date.now()) showToast('Copied and locked, but the draw time has already passed. The list must be posted before it.', 'error');
-                    else showToast(`Player list commitment copied as ${copyFormat === 'bb' ? 'BBCode' : 'Markdown'}. Timestamp, player lists and draw policy are now locked.`, 'success');
+                    else showToast(copiedMessage(post, `Player list commitment copied as ${copyFormat === 'bb' ? 'BBCode' : 'Markdown'}. Timestamp, player lists and draw policy are now locked.`), 'success');
                 } catch (err) {
                     setPolicyLock(wasLocked);
                     showToast('Failed to copy player list commitment: ' + err.message, 'error');
@@ -450,19 +463,21 @@
                 copyText(document.getElementById('plain-text-output').value);
             });
 
-            document.getElementById('btn-copy-announcement').addEventListener('click', () => {
+            document.getElementById('btn-copy-announcement').addEventListener('click', async () => {
                 if (!/^\d+$/.test(tpOutput.textContent)) {
                     showToast('Pick a valid date and time first.', 'error');
                     return;
                 }
                 const ts = Number(tpOutput.textContent);
-                copyText(renderDoc(announcementDoc(ts), copyFormat));
-                if (ts * 1000 <= Date.now()) showToast('Copied, but that time has already passed. Announce a future time.', 'error');
+                const copied = await copyText(renderDoc(announcementDoc(ts), copyFormat));
+                if (copied && ts * 1000 <= Date.now()) showToast('Copied, but that time has already passed. Announce a future time.', 'error');
             });
 
             // Send to Verify Tab
             document.getElementById('btn-send-to-verify').addEventListener('click', () => {
                 if (!lastDraw) return;
+                resetVerifyContext();
+                invalidateVerifyResult();
                 document.getElementById('ver-timestamp').value = lastDraw.ts;
                 document.getElementById('ver-paste').value = '';
                 document.getElementById('ver-seeded').value = lastDraw.seeded;
@@ -490,6 +505,7 @@
 
             // Verify Pairings
             const runVerify = async () => {
+                const epoch = verifyEpoch;
                 const ts = document.getElementById('ver-timestamp').value.trim();
                 const seeded = parsePlayers(document.getElementById('ver-seeded').value);
                 const unseeded = parsePlayers(document.getElementById('ver-players').value);
@@ -536,12 +552,12 @@
                 // Seed numbers, round brackets and @ are optional in the host's lines, but seed numbers must be right if present
                 const variants = pairs.map(([p1, p2, r1, r2]) => {
                     const out = [];
-                    for (const t of [true, false]) for (const w of [true, false]) for (const a of [true, false]) out.push(canon(formatMatch(p1, p2, r1, r2, t, w, a)));
+                    for (const t of [true, false]) for (const w of [true, false]) for (const a of [true, 'post', false]) out.push(canon(formatMatch(p1, p2, r1, r2, t, w, a)));
                     return out;
                 });
                 const swappedVariants = pairs.map(([p1, p2, r1, r2]) => {
                     const out = [];
-                    for (const t of [true, false]) for (const w of [true, false]) for (const a of [true, false]) out.push(canon(formatMatch(p2, p1, r2, r1, t, w, a)));
+                    for (const t of [true, false]) for (const w of [true, false]) for (const a of [true, 'post', false]) out.push(canon(formatMatch(p2, p1, r2, r1, t, w, a)));
                     return out;
                 });
                 // A host may strike through a used substitute or add "(used)", "(substituted in)" or "(subbed in)", in either order
@@ -567,6 +583,7 @@
                 const roundNote = `<p class="text-xs mt-2 break-all">drand quicknet round #${round} (${new Date(roundTime * 1000).toUTCString()}) · ${relayNote(relays)} · <a href="${drandUrl(round)}" target="_blank" rel="noopener noreferrer" class="underline font-semibold">check it on drand</a><br>${seed}</p><p class="text-xs mt-2 font-semibold">The community, tournament and round entered here are part of both fingerprints. This tool cannot tell when the host posted. Check that the player list and fingerprints were posted before the draw time above and have not been edited since.</p>`;
                 const fp = await listHash(seeded, unseeded, ts, verifyOpts.event);
                 const policyFp = await drawPolicyHash(seeded, unseeded, verifyOpts, ts);
+                if (epoch !== verifyEpoch) { showToast('The form changed while checking, so that result was dropped.', 'info'); return; }
                 const published = document.getElementById('ver-listhash').value.trim().toLowerCase();
                 const publishedPolicy = document.getElementById('ver-policyhash').value.trim().toLowerCase();
                 const hasFingerprint = published.length > 0;
@@ -588,14 +605,16 @@
                         : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The bracket, bye-limit and First-Come-First-Serve settings differ from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}`;
                 const banner = document.getElementById('verify-status-banner');
                 // Fingerprints only cover one set of event names, so posts that disagree never earn a green pass
-                const conflicts = parsePost(document.getElementById('ver-paste').value).conflicts;
-                if (isMatch && conflicts && !fingerprintMismatch && !policyMismatch) {
+                const conflicts = [...new Set([...(parsePost(document.getElementById('ver-paste').value).conflicts || []), ...verifyContext.conflicts])];
+                const conflictText = conflicts.length ? `The host's posts give a different ${listed(conflicts.map(k => COMMITTED[k]))}.` : '';
+                const conflictNote = conflictText ? `<p class="text-xs mt-2 font-semibold">⚠️ ${conflictText}</p>` : '';
+                if (isMatch && conflicts.length && !fingerprintMismatch && !policyMismatch) {
                     banner.className = 'p-5 rounded-2xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-4';
                     banner.innerHTML = `
                         <div class="text-2xl leading-none">⚠️</div>
                         <div>
                             <h3 class="font-bold text-base">PAIRINGS MATCH — Posts Disagree</h3>
-                            <p class="text-xs sm:text-sm mt-1">The pasted posts give a different ${conflicts.join(' and ')}. Ask the host which is right before relying on this draw.</p>
+                            <p class="text-xs sm:text-sm mt-1">${conflictText} Ask the host which is right before relying on this draw.</p>
                             ${roundNote}${fpNote}
                         </div>
                     `;
@@ -606,6 +625,16 @@
                         <div>
                             <h3 class="font-bold text-base">PAIRINGS MATCH — Substitutes Not Checked</h3>
                             <p class="text-xs sm:text-sm mt-1">This draw has substitutes but no published list was supplied. Paste the host's results post, or enter their substitute list.</p>
+                            ${roundNote}${fpNote}
+                        </div>
+                    `;
+                } else if (isMatch && commitmentsMatch && verifyContext.unconfirmed.size) {
+                    banner.className = 'p-5 rounded-2xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-4';
+                    banner.innerHTML = `
+                        <div class="text-2xl leading-none">⚠️</div>
+                        <div>
+                            <h3 class="font-bold text-base">PAIRINGS MATCH — Now Check The List Post</h3>
+                            <p class="text-xs sm:text-sm mt-1">These fingerprints came from the host's pairings post or verify link, which are written after the draw, so they cannot show that nothing was changed. Paste the player list post published before the draw time into the box at the top, press Fill fields from post, then Verify Fairness.</p>
                             ${roundNote}${fpNote}
                         </div>
                     `;
@@ -646,7 +675,7 @@
                         <div>
                             <h3 class="font-bold text-base">${heading}</h3>
                             <p class="text-xs sm:text-sm mt-1">${detail}</p>
-                            ${roundNote}${fpNote}
+                            ${conflictNote}${roundNote}${fpNote}
                         </div>
                     `;
                 } else {
@@ -656,7 +685,7 @@
                         <div>
                             <h3 class="font-bold text-base">MISMATCH — ${pairsMatch ? 'Substitute List Does Not Match' : 'Pairings Do Not Match'}</h3>
                             <p class="text-xs sm:text-sm mt-1">Compare the two outputs below. Double-check the announced timestamp, exact spelling/capitalization of player names, seed order and published draw settings.</p>
-                            ${roundNote}${fpNote}
+                            ${conflictNote}${roundNote}${fpNote}
                         </div>
                     `;
                 }
@@ -698,7 +727,18 @@
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));   // re-shows the bye limit / First-Come-First-Serve rows
                 document.getElementById('ver-bye-cap').selectedIndex = 0;                 // first option is the default in both
                 document.getElementById('ver-fcfs').selectedIndex = 0;
-                document.getElementById('verify-result-container').classList.add('hidden');
+                resetVerifyContext();
+                invalidateVerifyResult();
+            });
+
+            // A result describes the form as it was checked, so any edit takes it down
+            document.getElementById('panel-verify').addEventListener('input', e => {
+                verifyContext.unconfirmed.delete(e.target.id); // a fingerprint typed in by the person checking counts
+                invalidateVerifyResult();
+            });
+            // Menus and the tick box as well. Not text boxes: their "change" can arrive late, when you tap away, and hide a fresh result
+            document.getElementById('panel-verify').addEventListener('change', e => {
+                if (e.target.matches('select, input[type="checkbox"]')) invalidateVerifyResult();
             });
 
             // Timestamp picker (UTC)

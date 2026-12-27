@@ -1,21 +1,61 @@
+        // The list post is the commitment. A pairings post or a verify link is written after the draw, so its fingerprints
+        // prove nothing on their own: the form remembers where its values came from
+        const verifyContext = { list: null, other: null, conflicts: [], unconfirmed: new Set() };
+        let verifyEpoch = 0; // goes up whenever the form changes, so a check that is still running knows its result is out of date
+
+        function invalidateVerifyResult() {
+            verifyEpoch++;
+            document.getElementById('verify-result-container').classList.add('hidden');
+        }
+
+        function resetVerifyContext() {
+            Object.assign(verifyContext, { list: null, other: null, conflicts: [] });
+            verifyContext.unconfirmed.clear();
+        }
+
+        // What a post or link states about the draw, ready to compare with another
+        const commitmentOf = found => Object.fromEntries(Object.keys(COMMITTED)
+            .filter(k => found[k] !== undefined && found[k] !== '').map(k => [k, String(found[k])]));
+        const differing = (a, b) => b ? Object.keys(a).filter(k => k in b && a[k] !== b[k]) : [];
+
         function fillVerifyFromPost() {
             const found = parsePost(document.getElementById('ver-paste').value);
             const filled = [];
             const set = (id, v, label) => { document.getElementById(id).value = v; filled.push(label); };
             if (found.rules > 1) { showToast('That post uses a newer version than this page. Get the latest page to verify it.', 'error'); return; }
-            if (found.ts) set('ver-timestamp', found.ts, 'timestamp');
-            if (found.ts || found.hash) {
-                ['community', 'tournament', 'round'].forEach(k => { document.getElementById(`ver-${k}`).value = found[k] || ''; });
+            invalidateVerifyResult();
+            const stated = commitmentOf(found);
+            const list = found.listPost ? null : verifyContext.list; // a list post filled earlier
+            // A whole list post (it has the draw time) settles every value; a fragment of one settles only what it states
+            const settled = k => !!list && (list.ts !== undefined || list[k] !== undefined);
+            if (found.listPost) {
+                if (found.ts) EVENT_KEYS.forEach(k => { stated[k] ??= ''; }); // no round given is part of the commitment too
+                verifyContext.list = stated;
+                // Compare with a pairings post or link filled before this, unless this paste brings its own pairings
+                verifyContext.conflicts = found.pairings ? [] : differing(stated, verifyContext.other);
+                if (found.pairings) verifyContext.other = null;
+            } else if (Object.keys(stated).length || found.pairings) {
+                verifyContext.other = { ...verifyContext.other, ...stated };
+                verifyContext.conflicts = differing(stated, list);
             }
-            if (found.seeded || found.unseeded) {
+            if (found.ts && !settled('ts')) set('ver-timestamp', found.ts, 'timestamp');
+            if (found.ts) {
+                EVENT_KEYS.filter(k => !settled(k)).forEach(k => { document.getElementById(`ver-${k}`).value = found[k] || ''; });
+            }
+            if (found.seeded && !settled('ts')) {
                 set('ver-seeded', found.seeded.join('\n'), 'seeded list');
                 set('ver-players', found.unseeded.join('\n'), 'unseeded list');
             }
-            if (found.hash) set('ver-listhash', found.hash, 'list fingerprint');
-            if (found.policyHash) set('ver-policyhash', found.policyHash, 'policy fingerprint');
-            if (found.ts || found.pairings) document.getElementById('ver-pad').checked = found.pad !== false;
-            if (found.byeCap) set('ver-bye-cap', found.byeCap, 'bye limit');
-            if (found.fcfs !== undefined) set('ver-fcfs', found.fcfs, 'First-Come-First-Serve percentage');
+            for (const [key, id, label] of [['hash', 'ver-listhash', 'list fingerprint'], ['policyHash', 'ver-policyhash', 'policy fingerprint']]) {
+                if (settled(key)) continue;
+                if (found[key]) set(id, found[key], label);
+                else if (found.listPost) document.getElementById(id).value = ''; // never keep one from somewhere else
+                else continue;
+                verifyContext.unconfirmed[found.listPost ? 'delete' : 'add'](id);
+            }
+            if ((found.ts || found.pairings) && !settled('pad')) document.getElementById('ver-pad').checked = found.pad !== false;
+            if (found.byeCap && !settled('byeCap')) set('ver-bye-cap', found.byeCap, 'bye limit');
+            if (found.fcfs !== undefined && !settled('fcfs')) set('ver-fcfs', found.fcfs, 'First-Come-First-Serve percentage');
             if (found.pairings) set('ver-claimed', found.pairings.join('\n'), 'pairings');
             if (found.substitutes) set('ver-subs', found.substitutes.join('\n'), 'substitutes');
             else if (found.pairings) document.getElementById('ver-subs').value = '';
@@ -23,16 +63,22 @@
             // Forum software can strip or reformat the policy lines. Say so, rather than leaving the dropdown defaults to be mistaken for the host's settings.
             const unread = [];
             if (found.pad !== false && (found.ts || found.hash || found.pairings)) {
-                if (!found.byeCap) unread.push('bye limit');
-                if (found.fcfs === undefined) unread.push('First-Come-First-Serve percentage');
+                if (!found.byeCap && !settled('byeCap')) unread.push('bye limit');
+                if (found.fcfs === undefined && !settled('fcfs')) unread.push('First-Come-First-Serve percentage');
             }
             const unreadNote = unread.length
                 ? ` Could not read the ${unread.join(' or ')} from the post, so check ${unread.length > 1 ? 'them' : 'it'} by hand (the policy fingerprint will flag a wrong setting).`
                 : '';
-            if (!filled.length) showToast('Could not find a timestamp, player list or pairings in that text.', 'error');
-            else if (found.conflicts) showToast(`Warning: the pasted posts give different ${found.conflicts.join(' and ')}. Ask the host which is right.`, 'error');
-            else if (found.ambiguousTs) showToast(`Filled in: ${filled.join(', ')}. Note: multiple timestamps found (${found.timestamps.join(', ')}); verify the announced one.${unreadNote}`, 'info');
-            else showToast(`Filled in: ${filled.join(', ')}.${unreadNote}`, unreadNote ? 'info' : 'success');
+            const namesNote = found.namesUnread ? ' Could not read the player names from the post, so enter them in the player boxes by hand.' : '';
+            const conflicts = [...new Set([...(found.conflicts || []), ...verifyContext.conflicts])];
+            const differ = listed(conflicts.map(k => COMMITTED[k]));
+            const times = found.ambiguousTs ? ` Draw times found: ${found.timestamps.join(', ')}.` : '';
+            if (list && verifyContext.conflicts.length) showToast(`This post gives a different ${differ} from the list post, so the list post's values were kept. For a different draw, press Clear Fields first.`, 'error');
+            else if (found.listPost && verifyContext.conflicts.length) showToast(`The list post gives a different ${differ} from what was filled in before, so the list post's values are used. If this is a different draw, press Clear Fields first.`, 'error');
+            else if (conflicts.length) showToast(`Warning: the host's posts give a different ${differ}. Ask the host which is right.${times}${namesNote}`, 'error');
+            else if (!filled.length && list && Object.keys(stated).length) showToast('Nothing to change: the list post already gave those values.', 'info');
+            else if (!filled.length) showToast(namesNote.trim() || 'Could not find a timestamp, player list or pairings in that text.', 'error');
+            else showToast(`Filled in: ${filled.join(', ')}.${unreadNote}${namesNote}`, namesNote ? 'error' : unreadNote ? 'info' : 'success');
         }
 
         function loadVerifyFromHash() {
@@ -56,6 +102,12 @@
                 document.getElementById('ver-bye-cap').value = d.q || 'half-minus-one';
                 document.getElementById('ver-fcfs').value = String(d.f ?? 0);
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));
+                // A link is written after the draw, so its fingerprints wait to be checked against the list post
+                resetVerifyContext();
+                ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
+                verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), pad: d.p !== 0, byeCap: str(d.q),
+                    fcfs: d.f === undefined ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
+                invalidateVerifyResult();
                 switchTab('verify');
                 document.getElementById('btn-verify').click();
             } catch (e) {
@@ -86,11 +138,14 @@
             if (prefix === 'gen' && !announcing && !/^[0-9a-f]{64}$/.test(val('drand-seed').trim())) return 'The drand randomness must be 64 characters (0-9, a-f). Click Fetch drand.';
             const names = [...parsePlayers(val('seeded')), ...parsePlayers(val('players'))];
             if (names.some(n => /^~bye( \d+)?$/i.test(n))) return 'Names like "~BYE" or "~BYE 1" are reserved for byes.';
+            // Only when making a post: the Verify tab has to accept whatever was published
+            const ping = prefix === 'gen' && names.map(n => n.match(/@(?:everyone|here)\b/i)?.[0]).find(Boolean);
+            if (ping) return `A player name contains "${ping}", which could notify your whole Discord server. Remove the @ from it.`;
             if (prefix !== 'ver') return names.length < 2 ? 'Enter at least 2 players.' : '';
             let maxBracket = 2;
             while (maxBracket < names.length) maxBracket *= 2;
             const validNames = new Set([
-                ...names.map(n => n.toLowerCase()),
+                ...names.map(n => canon(n.toLowerCase())),   // the lines are compared with "vs." written as "vs"
                 ...Array.from({ length: maxBracket }, (_, i) => `~bye ${i + 1}`)
             ]);
             // The host may add an optional "@" and round brackets, but a real name can itself start with "@"
@@ -104,12 +159,13 @@
             for (let i = 0; i < lines.length; i++) {
                 const [line] = normalizeClaimedPairings(lines[i]);
                 if (!line) continue;
-                const bare = line.replace(/^\[\d+\] /, '').replace(/ \[\d+\]$/, '');
-                const text = canon(bare);
                 let ok = false;
-                // A name may itself contain " vs ", so try every possible split point
-                for (let at = text.indexOf(' vs '); at >= 0 && !ok; at = text.indexOf(' vs ', at + 1)) {
-                    ok = sideOk(text.slice(0, at)) && sideOk(text.slice(at + 4));
+                // "[1]" is normally a seed number, but it can be part of a name, so try the line as it is as well
+                for (const text of [line.replace(/^\[\d+\] /, '').replace(/ \[\d+\]$/, ''), line].map(canon)) {
+                    // A name may itself contain " vs ", so try every possible split point
+                    for (let at = text.indexOf(' vs '); at >= 0 && !ok; at = text.indexOf(' vs ', at + 1)) {
+                        ok = sideOk(text.slice(0, at)) && sideOk(text.slice(at + 4));
+                    }
                 }
                 if (!ok) return `Pairings line ${i + 1} should be two names from the player list with "vs" between them.`;
             }

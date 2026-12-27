@@ -5,12 +5,13 @@
             return raw.split(/\r?\n/).map(s => s.replace(/\u200B/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
         }
 
-        function findDuplicateNames(seeded, unseeded) {
+        // ignoreAt: treat "@Bob" and "Bob" as one player. Only when making a draw, so the Verify tab accepts whatever was published
+        function findDuplicateNames(seeded, unseeded, ignoreAt = false) {
             const seen = new Set();
             const dupes = new Set();
             for (const name of [...seeded, ...unseeded]) {
                 // Invisible characters and alternative Unicode spellings do not make a second player. Hashes still use the name as typed.
-                const key = name.normalize('NFC').replace(/[\u00AD\u180E\u200B-\u200F\u2060-\u2064\uFEFF]/g, '').toLowerCase();
+                const key = name.normalize('NFC').replace(/[\u00AD\u180E\u200B-\u200F\u2060-\u2064\uFEFF]/g, '').toLowerCase().replace(ignoreAt ? /^@\s*/ : /^$/, '');
                 if (seen.has(key)) dupes.add(name);
                 else seen.add(key);
             }
@@ -119,7 +120,7 @@
             const matches = [], pairs = [];
             for (let i = 0; i < slotOrder.length; i += 2) {
                 const p1 = padded[slotOrder[i] - 1], p2 = padded[slotOrder[i + 1] - 1];
-                matches.push(formatMatch(p1, p2, slotOrder[i], slotOrder[i + 1], tags, true, at));
+                matches.push(formatMatch(p1, p2, slotOrder[i], slotOrder[i + 1], tags, true, at && 'post'));
                 pairs.push([p1, p2, slotOrder[i], slotOrder[i + 1]]);
             }
             return { matches, pairs, proof, substitutes, admittedUnseeded: admitted.map(p => p.name), bracketSize };

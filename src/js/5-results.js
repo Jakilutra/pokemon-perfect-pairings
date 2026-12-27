@@ -11,9 +11,12 @@
 
         // "[1] Adam vs Derrick [4]": the first player's slot number goes before the name, the second's after it.
         // Optional "@" goes before player names (never byes), inside the round brackets: (@Sam vs Max)
+        // In a post ('post'), names that would turn into Discord's @everyone or @here go without it
+        const PINGS_ALL = /^(?:everyone|here)\b/i;
+        const atSign = (name, at) => at && !isBye(name) && !name.startsWith('@') && !(at === 'post' && PINGS_ALL.test(name)) ? '@' : '';
         function formatMatch(p1, p2, r1, r2, tags = true, wrap = true, at = false) {
             const nm = n => {
-                const a = at && !isBye(n) && !String(n).startsWith('@') ? '@' : '';
+                const a = atSign(n, at);
                 return wrap && needsWrap(n) ? `(${a}${n})` : `${a}${n}`;
             };
             return `${tags ? `[${r1}] ` : ''}${nm(p1)} vs ${nm(p2)}${tags ? ` [${r2}]` : ''}`;
@@ -32,7 +35,7 @@
             if (!show) return;
             const size = pairs.length * 2, rounds = Math.round(Math.log2(size)), cols = rounds * 2 - 1;
             const wide = t => [...t].reduce((n, c) => n + (c.codePointAt(0) > 0x2E7F ? 2 : 1), 0);
-            const slot = (name, rank) => ({ name: (opts.at && !isBye(name) && !name.startsWith('@') ? '@' : '') + name,
+            const slot = (name, rank) => ({ name: atSign(name, opts.at && 'post') + name,
                 rank: opts.tags !== false && !isBye(name) ? rank : null, bye: isBye(name) });
             const first = pairs.map(([a, b, ra, rb]) => [slot(a, ra), slot(b, rb)]);
             const chars = Math.min(28, Math.max(14, ...first.flat().map(x => wide(x.name) + 5)));

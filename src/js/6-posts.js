@@ -11,6 +11,9 @@
 
         const mdUrl = u => u.replace(/[()\s]/g, c => ({ '(': '%28', ')': '%29', ' ': '%20' }[c]));
 
+        // Discord does not make a link of [address](address), and turns a bare address into one by itself
+        const mdLink = (url, text) => text === url ? mdUrl(url) : `[${escMd(text)}](${mdUrl(url)})`;
+
         // Inline parts: a string, {b}, {code} or {a: url, t: text}
         function inlineOut(parts, fmt) {
             return parts.map((x, i) => {
@@ -23,7 +26,7 @@
                     return fmt === 'html' ? `<code>${escapeHtml(x.code)}</code>` : fmt === 'md' ? '`' + x.code + '`' : `[ICODE]${x.code}[/ICODE]`;
                 }
                 if (fmt === 'html') return `<a href="${escapeHtml(x.a)}" target="_blank" rel="noopener noreferrer">${escapeHtml(x.t)}</a>`;
-                return fmt === 'md' ? `[${escMd(x.t)}](${mdUrl(x.a)})` : `[URL=${x.a}]${x.t}[/URL]`;
+                return fmt === 'md' ? mdLink(x.a, x.t) : `[URL=${x.a}]${x.t}[/URL]`;
             }).join('');
         }
 
@@ -51,8 +54,13 @@
             return out.join(fmt === 'html' ? '' : '\n\n');
         }
 
+        // A post's first lines are bold in Markdown and BBCode, so plain ones were copied as shown on a page
+        const isScreenCopy = (raw, bb) => !bb && /^\s*(?:Version|Draw time):/im.test(raw) && !/^\s*\*\*(?:Version|Draw time):|^\s*> /im.test(raw);
+
         // Turn a pasted Markdown / BBCode / plain post back into plain lines, remembering which sit in a quote box
         function postLines(raw, bb) {
+            // Copied off the screen: there is no markup left, so any symbol belongs to a name
+            if (isScreenCopy(raw, bb)) return raw.replace(/\r/g, '').split('\n').map(l => { const text = l.replace(/\u200B/g, '').trim(); return { text, quote: false, raw: text }; });
             let t = raw.replace(/\r/g, '');
             // BBCode tags are only interpreted in BBCode posts, so a Markdown post whose player name looks like a tag stays intact
             if (bb) t = t
@@ -65,54 +73,118 @@
                 if (line === '\u0001S') { inQuote = true; continue; }
                 if (line === '\u0001E') { inQuote = false; continue; }
                 let quote = inQuote;
-                const m = line.match(/^\s*>\s?(.*)$/);
+                const m = !bb && line.match(/^\s*>\s?(.*)$/);   // in BBCode, ">" and "#" can only be part of a name
                 if (m) { quote = true; line = m[1]; }
-                line = line.trim().replace(/^#{1,6}\s+/, '');
+                const raw = line.replace(/\u200B/g, '').trim(); // a name copied from the screen has to be kept exactly as shown
+                line = line.trim();
+                if (!bb) line = line.replace(/^#{1,6}\s+/, '');
                 if (!quote && !/^(?:[-*+]|\d+[.)])\s/.test(line) && !/^(?:\*\*)?(?:community|tournament|round):/i.test(line)) line = line.replace(/\*\*/g, '').replace(/`/g, '');
                 if (!bb) line = line.replace(/\\([\\`*_\[\]<>~#+\-.)])/g, '$1');
-                out.push({ text: line.replace(/\u200B/g, '').trim(), quote });
+                out.push({ text: line.replace(/\u200B/g, '').trim(), quote, raw });
             }
             return out;
         }
+
+        // The parts of a draw that a post can state. The host writes every post, so they must not contradict each other
+        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', pad: 'bracket setting', byeCap: 'bye limit',
+            fcfs: 'First-Come-First-Serve percentage', community: 'community', tournament: 'tournament', round: 'round' };
+        const EVENT_KEYS = ['community', 'tournament', 'round'];
+        const listed = items => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items.join('');
+
+        // Every different value that a run of lines gives for each part
+        function statedValues(lines) {
+            const plain = lines.map(l => l.text).join('\n');
+            const all = (re, value, text = plain) => [...new Set([...text.matchAll(re)].map(value))];
+            const sha = m => m[1].toLowerCase();
+            const found = {
+                ts: all(/Unix timestamp\s*:?\s*(\d{9,})/gi, m => m[1]),
+                // The policy line also says "fingerprint", so take it out before looking for the list's
+                hash: all(/fingerprint[^\n]*?\b([0-9a-f]{64})\b/gi, sha, plain.replace(/draw policy fingerprint[^\n]*/gi, '')),
+                policyHash: all(/draw policy fingerprint[^\n]*?\b([0-9a-f]{64})\b/gi, sha),
+                pad: all(/^(?:bracket:\s*(not )?padded|maximum bye percentage:)/gim, m => !m[1]),
+                byeCap: all(/^maximum bye percentage:\s*(50% \[?-1\]?|25%|10%|0%)/gim, m => /^50/.test(m[1]) ? 'half-minus-one' : ({ '25%': '0.25', '10%': '0.10', '0%': '0' })[m[1]]),
+                fcfs: all(/^(?:fcfs|first-come-first-serve) percentage:\s*(100|62\.5|0)%/gim, m => String(parseFloat(m[1]) / 100))
+            };
+            for (const key of EVENT_KEYS) {
+                const re = new RegExp(`^(?:\\*\\*)?${key}:(?:\\*\\*)?\\s+(.*)$`, 'i');
+                found[key] = [...new Set(lines.filter(l => !l.quote).map(l => l.text.match(re)?.[1].trim()).filter(Boolean))];
+            }
+            return found;
+        }
+
+        // Lines that only a pairings post has: it gives the list fingerprint under another label, and the drand randomness
+        const PAIRINGS_LINE = /^(?:list fingerprint:|drand quicknet round #\d+:)/i;
+
+        // The player list post is the one published before the draw. Returns its lines, or null if the paste has none
+        function listPostLines(lines) {
+            for (let i = 0; i < lines.length; i++) {
+                if (lines[i].quote || !/^final player list$/i.test(lines[i].text)) continue;
+                // It runs to the next post's heading or, if that was not copied, to a line only a later post would have
+                let versions = 0;
+                const rest = lines.slice(i + 1);
+                const end = rest.findIndex(l => !l.quote && (/^(?:final player list|pairings|pairings announcement)$/i.test(l.text)
+                    || PAIRINGS_LINE.test(l.text) || (/^version:/i.test(l.text) && ++versions > 1)));
+                const section = end < 0 ? rest : rest.slice(0, end);
+                if (section.some(l => /^(?:version|draw time):|fingerprint of this list/i.test(l.text))) return section;
+            }
+            // A list post copied without its heading still counts, unless a pairings post is mixed in with it
+            const headless = lines.some(l => /fingerprint of this list/i.test(l.text)) && !lines.some(l => PAIRINGS_LINE.test(l.text));
+            return headless ? lines : null;
+        }
+
+        // A list entry. Markdown and BBCode write "-" or "1.", and some browsers copy a shown list with bullets
+        const LIST_ITEM = /^(?:[-*+•◦‣]|\d+[.)])\s+(.+)$/;
 
         function parsePost(raw) {
             const bb = /(^|[^\\])\[(?:QUOTE|HEADING|LIST)/i.test(raw); // an escaped \[ in a Markdown post is a player name, not a BBCode tag
             const lines = postLines(raw, bb);
             const plain = lines.map(l => l.text).join('\n');
-            const res = {};
-            const tsMatches = [...plain.matchAll(/Unix timestamp\s*:?\s*(\d{9,})/gi)].map(m => m[1]);
-            const uniqueTs = [...new Set(tsMatches)];
-            if (uniqueTs.length) {
-                res.ts = uniqueTs[0];
-                res.timestamps = uniqueTs;
-                res.ambiguousTs = uniqueTs.length > 1;
+            const listPart = listPostLines(lines);
+            const all = statedValues(lines);
+            const own = listPart && statedValues(listPart);
+            const res = { listPost: !!listPart };
+            for (const key of Object.keys(COMMITTED)) {
+                const eventName = EVENT_KEYS.includes(key);
+                // The list post wins. Its fingerprints and event names are the commitment, so nothing posted later may fill a gap in them
+                const value = own && (own[key].length || eventName || key === 'hash' || key === 'policyHash') ? own[key][0] : all[key][0];
+                if (value !== undefined) res[key] = value;
+                const different = new Set(all[key]);
+                if (eventName && own && different.size && !own[key].length) different.add(''); // named later but not in the list post
+                if (different.size > 1) (res.conflicts = res.conflicts || []).push(key);
             }
-            // The policy line also says "fingerprint", so take it out before looking for the list's
-            const fp = plain.replace(/draw policy fingerprint[^\n]*/gi, '').match(/fingerprint[^\n]*?\b([0-9a-f]{64})\b/i);
-            if (fp) res.hash = fp[1].toLowerCase();
-            const policyFp = plain.match(/draw policy fingerprint[^\n]*?\b([0-9a-f]{64})\b/i);
-            if (policyFp) res.policyHash = policyFp[1].toLowerCase();
+            if (all.ts.length) {
+                res.timestamps = all.ts;
+                res.ambiguousTs = all.ts.length > 1;
+            }
 
-            const versions = [...plain.matchAll(/^(?:\*\*)?Version:(?:\*\*)?\s*(\d+)/gim)].map(m => Number(m[1]));
+            const versions = [...plain.matchAll(/^Version:\s*(\d+)$/gim)].map(m => Number(m[1]));
             if (versions.length) res.rules = Math.max(...versions);
-            for (const key of ['community', 'tournament', 'round']) {
-                const re = new RegExp(`^(?:\\*\\*)?${key}:(?:\\*\\*)?\\s+(.*)$`, 'i');
-                const found = [...new Set(lines.filter(l => !l.quote).map(l => l.text.match(re)?.[1].trim()).filter(Boolean))];
-                if (found.length) res[key] = found[0];
-                if (found.length > 1) (res.conflicts = res.conflicts || []).push(key);
-            }
 
-            const seeded = [], unseeded = [];
-            let section = null, sawList = false;
-            for (const { text, quote } of lines) {
+            const seeded = [], unseeded = [], listLines = new Set();
+            let section = null, bare = null, sawList = false;
+            // A post copied as it appears on screen has no bullets or numbers, so each line up to the next part is a name
+            const afterList = /^(?:sha-256 fingerprint|draw policy fingerprint|the draw policy is committed|check the result|final player list$|pairings$)/i;
+            for (const line of listPart ?? lines) {
+                const { text, quote } = line;
                 if (!text) continue;
-                if (!quote && /^seeded players\b/i.test(text)) { section = 's'; sawList = true; continue; }
-                if (!quote && /^unseeded players\b/i.test(text)) { section = 'u'; sawList = true; continue; }
-                const item = text.match(/^(?:[-*+]|\d+[.)])\s+(.+)$/);
-                if (section && item && !quote) (section === 's' ? seeded : unseeded).push(item[1].trim());
+                const heading = !quote && text.match(/^(seeded|unseeded) players\b/i);
+                if (heading) {
+                    section = heading[1].toLowerCase() === 'seeded' ? seeded : unseeded;
+                    bare = null;
+                    sawList = true;
+                    continue;
+                }
+                if (!section) continue;
+                const item = text.match(LIST_ITEM);
+                bare ??= !item;
+                const name = quote ? null : bare ? (afterList.test(text) ? null : line.raw) : item?.[1].trim();
+                if (name) { section.push(name); listLines.add(line); }
                 else section = null;
             }
-            if (sawList) { res.seeded = seeded; res.unseeded = unseeded; }
+            if (sawList) {
+                if (seeded.length + unseeded.length) { res.seeded = seeded; res.unseeded = unseeded; }
+                else res.namesUnread = true;
+            }
 
             // The substitute quote box is read on its own, so its names are never mistaken for pairings
             const subs = [], subLines = new Set();
@@ -126,18 +198,15 @@
             }
             if (subs.length) res.substitutes = subs;
 
-            const vs = / vs\.? /i;
-            let pairs = lines.filter(l => l.quote && !subLines.has(l) && vs.test(l.text) && !/fingerprint[^\n]*[0-9a-f]{64}/i.test(l.text)).map(l => l.text);
+            const screen = isScreenCopy(raw, bb), vs = / vs\.? /i;
+            const candidates = lines.filter(l => !subLines.has(l) && !listLines.has(l) && vs.test(l.text));
+            let pairs = candidates.filter(l => l.quote && !/fingerprint[^\n]*[0-9a-f]{64}/i.test(l.text)).map(l => l.text);
             if (!pairs.length) {
-                pairs = lines.filter(l => !l.quote && !subLines.has(l) && !/^(version|community|tournament|round|author):/i.test(l.text) && vs.test(l.text) && !/^(?:[-*+]|\d+[.)])\s/.test(l.text)
+                pairs = candidates.filter(l => !l.quote && !/^(?:\*\*)?(?:version|community|tournament|round|author):/i.test(l.text) && (screen || !LIST_ITEM.test(l.text))
+                    && !/ — (?:admitted|substitute)\b/i.test(l.text)   // the admission audit, copied without its bullets
                     && !/^(?:(?:draw time|draw policy|check it|verify|drand|list fingerprint|bracket|randomness|unseeded)\b[^:]*:|check the result|the final player list)/i.test(l.text)).map(l => l.text);
             }
             if (pairs.length) res.pairings = pairs;
-            if (/^bracket:\s*not padded/im.test(plain)) res.pad = false;
-            const byeMatch = plain.match(/^maximum bye percentage:\s*(50% \[?-1\]?|25%|10%|0%)/im);
-            if (byeMatch) res.byeCap = /50%/i.test(byeMatch[1]) ? 'half-minus-one' : ({ '25': '0.25', '10': '0.10', '0': '0' })[String(parseFloat(byeMatch[1]))];
-            const fcfsMatch = plain.match(/^(?:fcfs|first-come-first-serve) percentage:\s*(100|62\.5|0)%/im);
-            if (fcfsMatch) res.fcfs = String(parseFloat(fcfsMatch[1]) / 100);
             return res;
         }
 

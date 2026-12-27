@@ -1,11 +1,12 @@
 'use strict';
 // App tests: the real page in jsdom, driven like a host (generate + publish) and like a player (paste + verify).
-const { describe, test, after } = require('node:test');
+const { describe, test, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./helpers');
 const { SEED, TS, RELAYS, HTML_PATH, boot, closeAll, waitFor, plain, toastText, toastVisible, resultVisible,
   hostDraw, runVerify, verifierFrom, fillGenerate, fetchDrand, generate, copyThrough } = H;
 
+afterEach(() => H.closeOld());
 after(closeAll);
 
 const EIGHT = 'A\nB\nC\nD\nE\nF\nG\nH';
@@ -36,13 +37,18 @@ describe('host publishes, player verifies (full round trip)', () => {
     }
   }
 
-  test('the shareable #v= link verifies on load', async () => {
+  test('the shareable #v= link checks on load, then asks for the list post before calling it verified', async () => {
     const host = await boot();
-    const { resultsPost } = await hostDraw(host, { players: EIGHT });
+    const { listPost, resultsPost } = await hostDraw(host, { players: EIGHT });
     const link = resultsPost.match(/#v=[A-Za-z0-9_-]+/)[0];
     const player = await boot({ hash: link });
     await waitFor(() => resultVisible(player), { message: 'auto-verify' });
-    assert.match(player.$('verify-status-banner').textContent, /VERIFIED/);
+    // The link carries the host's own numbers, so it cannot be a green pass by itself
+    assert.match(player.$('verify-status-banner').textContent, /Now Check The List Post/);
+    assert.doesNotMatch(player.$('verify-status-banner').textContent, /VERIFIED/);
+    player.$('ver-paste').value = listPost;
+    player.$('btn-fill-post').click();
+    assert.match((await runVerify(player)).banner, /VERIFIED/);
   });
 
   test('a damaged #v= link shows an error instead of verifying', async () => {
@@ -819,8 +825,10 @@ describe('line-number gutters on the player lists', () => {
         typeLikeAUser(c, id, lines(n));
         inStep(c, id, `after typing ${n} lines`);
       }
-      typeLikeAUser(c, id, 'A\n\n\nB\n\n');                      // blank lines count too
-      inStep(c, id, 'with blank lines');
+      typeLikeAUser(c, id, 'A\n\n\nB\n\n');                      // each name shows its seed or signup number, so blank lines have none
+      const shown = gutterOf(c, id).textContent.split('\n');
+      if (id.startsWith('names-')) inStep(c, id, 'with blank lines');   // the converter pairs its boxes line by line
+      else assert.deepEqual(shown.slice(0, 5), ['1', '', '', '2', '3'], id);
     }
   });
 
@@ -1764,5 +1772,365 @@ describe('device language and copy messages', () => {
     await H.sleep(30);
     assert.equal(seen.length, 1, seen.join(' | '));
     assert.match(seen[0], /Calculation guide copied/);
+  });
+});
+
+describe('the player list post is the commitment', () => {
+  const drand = ({ round }) => require('node:crypto').createHash('sha256').update('r' + round).digest('hex');
+  const draw = async extra => H.hostDraw(await H.boot({ drand }), { players: 'Ann\nBo\nCy\nDee\nEve', cap: '0', ...extra });
+  const reader = posts => H.verifierFrom(posts, null, { drand });
+  const check = async v => (await H.runVerify(v)).banner;
+  const fill = (v, text) => { v.$('ver-paste').value = text; v.$('btn-fill-post').click(); };
+
+  test('a draw redone after the list was posted never verifies, in either paste order', async () => {
+    const first = await draw({});
+    for (const extra of [{ ts: String(Number(H.TS) + 30) }, { cap: 'half-minus-one' }]) {
+      const redone = await draw(extra);
+      for (const posts of [[first.listPost, redone.resultsPost], [redone.resultsPost, first.listPost]]) {
+        const banner = await check(await reader(posts));
+        assert.match(banner, /MISMATCH/, JSON.stringify(extra));
+      }
+    }
+  });
+
+  test('a setting that differs between the posts is never green, even when the pairings come out the same', async () => {
+    const d = await draw({});
+    const edited = d.resultsPost.replace(/(First-Come-First-Serve percentage:\*\*) 100%/, '$1 0%');
+    assert.notEqual(edited, d.resultsPost);
+    for (const posts of [[d.listPost, edited], [edited, d.listPost]]) {
+      const banner = await check(await reader(posts));
+      assert.match(banner, /Posts Disagree/);
+      assert.doesNotMatch(banner, /VERIFIED/);
+    }
+  });
+
+  test('a pairings post filled after the list post is checked against it, not over it', async () => {
+    const first = await draw({});
+    const redone = await draw({ ts: String(Number(H.TS) + 30) });
+    const v = await reader([first.listPost]);
+    fill(v, redone.resultsPost);
+    assert.equal(v.$('ver-timestamp').value, H.TS);
+    assert.match(H.toastText(v), /values were kept/);
+    assert.match(await check(v), /MISMATCH/);
+    fill(v, first.resultsPost);
+    assert.match(await check(v), /VERIFIED/, 'the honest pairings post still passes');
+  });
+
+  test('a lone pairings post is not a green pass', async () => {
+    const d = await draw({});
+    const v = await reader([]);
+    v.$('ver-players').value = 'Ann\nBo\nCy\nDee\nEve';
+    fill(v, d.resultsPost);
+    const banner = await check(v);
+    assert.match(banner, /Now Check The List Post/);
+    assert.doesNotMatch(banner, /VERIFIED/);
+  });
+
+  test('typing both fingerprints from the list post by hand also counts', async () => {
+    const d = await draw({});
+    const v = await reader([]);
+    v.$('ver-players').value = 'Ann\nBo\nCy\nDee\nEve';
+    fill(v, d.resultsPost);
+    for (const id of ['ver-listhash', 'ver-policyhash']) {
+      assert.match(await check(v), /Now Check The List Post/, 'one typed fingerprint is not enough');
+      v.$(id).dispatchEvent(new v.window.Event('input', { bubbles: true }));
+    }
+    assert.match(await check(v), /VERIFIED/);
+  });
+
+  test('a later draw pasted whole is not compared with an earlier one', async () => {
+    const one = await draw({});
+    const two = await draw({ ts: String(Number(H.TS) + 30) });
+    const v = await reader([]);
+    fill(v, one.resultsPost);
+    fill(v, one.listPost);
+    fill(v, [two.listPost, two.resultsPost].join('\n\n'));
+    assert.doesNotMatch(H.toastText(v), /different/);
+    assert.match(await check(v), /VERIFIED/);
+  });
+
+  test('the fingerprint box of a list post, pasted alone, does not block the rest of the pairings post', async () => {
+    const d = await draw({});
+    const box = d.listPost.split('\n').filter(l => /fingerprint of this list|^> Draw policy fingerprint/i.test(l)).join('\n');
+    const v = await reader([]);
+    v.$('ver-players').value = 'Ann\nBo\nCy\nDee\nEve';
+    fill(v, box);
+    fill(v, d.resultsPost);
+    assert.equal(v.$('ver-timestamp').value, H.TS);
+    assert.match(await check(v), /VERIFIED/);
+  });
+
+  test('a list post with a note under its heading is still the list post', async () => {
+    const d = await draw({});
+    const noted = d.listPost.replace('## Final player list\n', '## Final player list\n\nGood luck everyone!\n');
+    assert.notEqual(noted, d.listPost);
+    assert.match(await check(await reader([noted, d.resultsPost])), /VERIFIED/);
+  });
+});
+
+describe('posts copied as they appear on screen', () => {
+  // What selecting a rendered post gives: no markdown, and no bullets or numbers on list entries
+  const rendered = md => md.split('\n').map(l => l.replace(/^> ?/, '').replace(/ {2,}$/, '').replace(/^#+ /, '').replace(/^(?:- |\d+\. )/, '')
+    .replace(/\*\*/g, '').replace(/`/g, '').replace(/\[([^\]\\]*)\]\([^)]*\)/g, '$1').replace(/\\([\\`*_\[\]<>~#+\-.)])/g, '$1')).join('\n');
+
+  test('fill both lists and verify, including a name containing "vs" and a substitute', async () => {
+    const d = await H.hostDraw(await H.boot(), { seeded: 'Alice\nBob', players: 'Charlie\nRed vs Blue\nEve', cap: '0' });
+    const v = await H.verifierFrom([rendered(d.listPost), rendered(d.resultsPost)]);
+    assert.equal(v.$('ver-seeded').value, 'Alice\nBob');
+    assert.equal(v.$('ver-players').value, 'Charlie\nRed vs Blue\nEve');
+    assert.match((await H.runVerify(v)).banner, /VERIFIED/);
+  });
+
+  test('bullets that some browsers add when copying a list are not part of the names', async () => {
+    const d = await H.hostDraw(await H.boot(), { seeded: 'Alice\nBob', players: 'Charlie\nDiana\nEve' });
+    const bulleted = d.listPost.split('\n').map(l => l.replace(/^(?:- |\d+\. )/, '\t\u2022\t')).join('\n');
+    const v = await H.verifierFrom([rendered(bulleted), rendered(d.resultsPost)]);
+    assert.equal(v.$('ver-seeded').value, 'Alice\nBob');
+    assert.equal(v.$('ver-players').value, 'Charlie\nDiana\nEve');
+    assert.match((await H.runVerify(v)).banner, /VERIFIED/);
+  });
+
+  test('a list that cannot be read is reported and leaves the boxes alone', async () => {
+    const v = await H.boot();
+    v.$('ver-players').value = 'Keep\nThese';
+    v.$('ver-paste').value = `Seeded players (in seed order)\n\nUnseeded players\n\nSHA-256 fingerprint of this list: ${'a'.repeat(64)}`;
+    v.$('btn-fill-post').click();
+    assert.equal(v.$('ver-players').value, 'Keep\nThese');
+    assert.match(H.toastText(v), /player names/);
+  });
+});
+
+describe('the lock and old results', () => {
+  test('the Announcement tab cannot change a locked draw time', async () => {
+    const c = await H.boot();
+    H.fillGenerate(c, { players: 'A\nB\nC\nD' });
+    await H.copyThrough(c, 'btn-copy-listpost');
+    c.$('btn-tp-use').click();
+    assert.equal(c.$('gen-timestamp').value, H.TS);
+    assert.match(H.toastText(c), /locked/);
+  });
+
+  test('a result is cleared as soon as the form changes, even mid-check', async () => {
+    const d = await H.hostDraw(await H.boot(), { players: 'A\nB\nC\nD' });
+    let wait = 0;
+    const v = await H.verifierFrom([d.listPost, d.resultsPost], null, { drand: async () => { await H.sleep(wait); return H.SEED; } });
+    const changes = {
+      'filling another post': () => v.$('btn-fill-post').click(),
+      'typing pairings': () => v.$('ver-claimed').dispatchEvent(new v.window.Event('input', { bubbles: true })),
+      'changing a setting': () => v.$('ver-fcfs').dispatchEvent(new v.window.Event('change', { bubbles: true }))
+    };
+    for (const [what, change] of Object.entries(changes)) {
+      await H.runVerify(v);
+      assert.ok(H.resultVisible(v), what);
+      change();
+      assert.ok(!H.resultVisible(v), what);
+    }
+    wait = 200;
+    v.$('btn-verify').click();
+    await H.sleep(40);
+    v.$('btn-clear-verify').click();
+    await H.waitFor(() => !v.$('btn-verify').disabled, { message: 'verify to finish' });
+    assert.ok(!H.resultVisible(v), 'no result for a form that was cleared while checking');
+  });
+});
+
+describe('names that would ping a whole Discord server', () => {
+  const players = 'everyone\nHere\nhere we go\nHereticKing\nBob\nAnn';
+  const tickAt = c => { c.$('opt-at').checked = true; c.$('opt-at').dispatchEvent(new c.window.Event('change')); };
+
+  test('the @ option skips them, keeps every other @, and both old and new posts verify', async () => {
+    for (const fmt of ['md', 'bb']) {
+      const c = await H.boot();
+      tickAt(c);
+      const d = await H.hostDraw(c, { players, fmt });
+      const lines = c.$('plain-text-output').value;
+      assert.doesNotMatch(d.listPost + d.resultsPost + lines, /@(everyone|here)\b/i);
+      for (const name of ['@HereticKing', '@Bob', '@Ann']) assert.ok(lines.includes(name), name);
+      assert.match((await H.runVerify(await H.verifierFrom([d.listPost, d.resultsPost]))).banner, /VERIFIED/, fmt);
+      const old = lines.replace(/(^|\] | vs )(everyone|here)\b/gim, '$1@$2');
+      assert.match(old, /@everyone/);
+      const v = await H.verifierFrom([d.listPost, d.resultsPost], x => { x.$('ver-claimed').value = old; });
+      assert.match((await H.runVerify(v)).banner, /VERIFIED/, fmt + ' old post');
+    }
+  });
+
+  test('a name typed with the @ is refused before the list can be posted, but the Verify tab still takes it', async () => {
+    for (const name of ['@everyone', '@Here', 'hi @here now']) {
+      const c = await H.boot();
+      H.fillGenerate(c, { players: `Bob\n${name}` });
+      c.$('btn-copy-listpost').click();
+      await H.sleep(50);
+      assert.match(H.toastText(c), /whole Discord server/, name);
+      assert.equal(c.copied.length, 0, name);
+      assert.equal(c.$('gen-players').disabled, false, 'not locked');
+    }
+    const c = await H.boot();
+    H.fillGenerate(c, { players: 'Bob\n@hereford' });
+    assert.ok(await H.copyThrough(c, 'btn-copy-listpost'));
+    c.$('ver-timestamp').value = H.TS;
+    c.$('ver-players').value = 'Bob\n@everyone';
+    c.$('ver-claimed').value = 'Bob vs @everyone';
+    assert.equal(H.page(c).call('inputError', 'ver'), '');
+  });
+});
+
+describe('smaller fixes', () => {
+  test('seeded players are listed as seeded in the proof table', async () => {
+    const c = await H.boot();
+    await H.hostDraw(c, { seeded: 'Alice\nBob', players: 'Cy\nDee' });
+    const rows = [...c.document.querySelectorAll('#proof-table-body tr')].map(r => [r.children[1].textContent, r.children[4].textContent]);
+    assert.deepEqual(rows.filter(r => r[1] === 'Seeded').map(r => r[0]), ['Alice', 'Bob']);
+    assert.equal(rows.length, 4);
+  });
+
+  test('announcing a time in the past warns, and the warning stays', async () => {
+    const c = await H.boot();
+    c.$('tp-date').value = '2024-01-01';
+    c.$('tp-date').dispatchEvent(new c.window.Event('input'));
+    c.$('btn-copy-announcement').click();
+    await H.sleep(50);
+    assert.equal(c.copied.length, 1);
+    assert.match(H.toastText(c), /already passed/);
+  });
+
+  test('Load Sample never replaces a typed list', async () => {
+    for (const id of ['gen-seeded', 'gen-players']) {
+      const c = await H.boot();
+      c.$(id).value = 'My Player';
+      c.$('btn-load-sample').click();
+      assert.equal(c.$(id).value, 'My Player');
+      assert.match(H.toastText(c), /Clear both player boxes/);
+    }
+  });
+
+  test('"Bob" and "@Bob" cannot both enter, but the Verify tab still accepts a published pair', async () => {
+    const c = await H.boot();
+    H.fillGenerate(c, { seeded: 'Bob', players: '@bob\nCy' });
+    c.$('btn-copy-listpost').click();
+    await H.sleep(50);
+    assert.match(H.toastText(c), /Duplicate/);
+    assert.equal(c.copied.length, 0);
+    assert.equal(H.page(c).call('findDuplicateNames', ['Bob'], ['@Bob']).length, 0);
+  });
+
+  test('boxes for names switch off autocorrect and automatic capitals', async () => {
+    const c = await H.boot();
+    for (const id of ['gen-seeded', 'gen-players', 'gen-author', 'ver-seeded', 'ver-players', 'ver-claimed', 'ver-subs', 'names-discord', 'names-forum'])
+      for (const a of ['autocorrect', 'autocapitalize']) assert.equal(c.$(id).getAttribute(a), 'off', `${id} ${a}`);
+    for (const id of ['gen-community', 'gen-tournament', 'gen-round']) assert.equal(c.$(id).getAttribute('autocorrect'), 'off', id);
+  });
+
+  test('copying a post that is too long for Discord says so, and BBCode does not mention Discord', async () => {
+    for (const [fmt, count] of [['md', 60], ['bb', 60], ['md', 4]]) {
+      const c = await H.boot();
+      await H.hostDraw(c, { players: Array.from({ length: count }, (_, i) => 'Player Number ' + i).join('\n'), fmt });
+      c.$('btn-copy-results').click();
+      await H.sleep(50);
+      const long = fmt === 'md' && c.copied.at(-1).length > 2000;
+      if (count === 60) assert.ok(c.copied.at(-1).length > 2000);
+      assert.equal(/Discord allows 2,000/.test(H.toastText(c)), long, `${fmt} ${count}`);
+    }
+  });
+
+  test('web addresses are written plainly in Markdown and survive conversion both ways', async () => {
+    const c = await H.boot();
+    const d = await H.hostDraw(c, { players: 'A\nB\nC\nD' });
+    assert.doesNotMatch(d.listPost + d.resultsPost, /\[https?:/);
+    const convert = H.page(c).get('convertPost');
+    const bb = convert('See https://a.test/ash_x/. ash', ['ash'], ['Red']).text;
+    assert.ok(bb.startsWith('See [URL=https://a.test/ash_x/]https://a.test/ash_x/[/URL]. Red'), bb);
+    assert.ok(convert('[B]x[/B] https://a.test/ash_x/ ash', ['ash'], ['Red']).text.startsWith('**x** https://a.test/ash_x/ Red'));
+    assert.equal(convert(convert(d.resultsPost, [], []).text, [], []).text, d.resultsPost);
+  });
+});
+
+describe('the name converter leaves ordinary words alone', () => {
+  const from = ['May', 'Bracket', 'Draw', 'First', 'Players', 'Final', 'Cup', 'ash'], to = from.map(n => n + 'Water');
+
+  test('in posts from this page only the player names change', async () => {
+    for (const fmt of ['md', 'bb']) {
+      const c = await H.boot();
+      c.$('gen-tournament').value = 'May Cup';
+      c.$('gen-author').value = 'ash';
+      const d = await H.hostDraw(c, { ts: '1778580000', seeded: 'May', players: 'Bracket\nDraw\nFirst\nPlayers', cap: '0', fmt });
+      const convert = H.page(c).get('convertPost');
+      const [list, results] = [d.listPost, d.resultsPost].map(p => convert(p, from, to).text);
+      for (const post of [list, results]) {
+        const clean = post.replace(/\*\*|\[\/?B\]/g, '');
+        for (const line of [/ May 2026 /, /^Draw time:/m, /^Tournament: May Cup *$/m, /^Author: ashWater/m, /^First-Come-First-Serve percentage:/m]) assert.match(clean, line, fmt);
+      }
+      assert.match(list, /Final player list/);
+      assert.match(list, /(1\.|\[\*\]) ?MayWater/);
+      assert.match(results, /BracketWater — Admitted|BracketWater — Substitute/);
+      assert.match(results, /Bracket slots:/);
+      assert.match(results, /— Admitted \(First-Come-First-Serve\)/);
+      assert.match(results, /MayWater vs|vs MayWater/);
+      // Swapping back gives a post that still verifies
+      const bare = p => p.split(/\n+(?:\*\*|\[B\])?Name conversions/)[0];
+      const v = await H.verifierFrom([list, results].map(p => convert(bare(p), to, from).text).map(bare));
+      assert.match((await H.runVerify(v)).banner, /VERIFIED/, fmt);
+    }
+  });
+
+  test('dates in ordinary text stay, while the player still changes', async () => {
+    const convert = H.page(await H.boot()).get('convertPost');
+    const go = t => convert(t, ['May'], ['MayWater']).text.split('\n')[0];
+    assert.equal(go('Signups close on 12 May 2027'), 'Signups close on 12 May 2027');
+    assert.equal(go('Signups close on May 12th'), 'Signups close on May 12th');
+    assert.equal(go('Well played May, see you'), 'Well played MayWater, see you');
+    assert.equal(go('Match 1 May vs Bob'), 'Match 1 MayWater vs Bob');
+  });
+});
+
+describe('posts with awkward names and split posts', () => {
+  const verify = async parts => {
+    const v = await H.boot();
+    for (const part of parts) { v.$('ver-paste').value = part; v.$('btn-fill-post').click(); }
+    return { v, ...(await H.runVerify(v)) };
+  };
+
+  test('names with "vs.", "[1]", "#" and ">" verify in both formats', async () => {
+    const players = ['Red vs. Blue', '[1] Clan', '# hash', '> quote', 'Version: 3', 'Ann'].join('\n');
+    for (const fmt of ['md', 'bb']) {
+      const c = await H.boot();
+      c.$('opt-tags').checked = false;
+      c.$('opt-tags').dispatchEvent(new c.window.Event('change'));
+      const d = await H.hostDraw(c, { players, fmt });
+      const { v, banner, toast } = await verify([d.listPost + '\n\n' + d.resultsPost]);
+      assert.equal(v.$('ver-players').value, players, fmt);
+      assert.match(banner, /VERIFIED/, `${fmt} ${toast}`);
+    }
+  });
+
+  test('a tournament name containing "vs" is not mistaken for a pairing when the list post is filled last', async () => {
+    for (const fmt of ['md', 'bb']) {
+      const c = await H.boot();
+      c.$('gen-tournament').value = 'Red vs Blue Cup';
+      const d = await H.hostDraw(c, { players: 'A\nB\nC\nD', fmt });
+      assert.match((await verify([d.resultsPost, d.listPost])).banner, /VERIFIED/, fmt);
+    }
+  });
+
+  test('a pairings post split into several messages verifies, pasted together or one at a time', async () => {
+    const d = await H.hostDraw(await H.boot(), { players: 'A\nB\nC\nD\nE', cap: '0' });
+    const at = d.resultsPost.indexOf('\n> '), head = d.resultsPost.slice(0, at), rest = d.resultsPost.slice(at);
+    for (const parts of [[[d.listPost, head, rest].join('\n')], [d.listPost, head, rest], [head, rest, d.listPost]])
+      assert.match((await verify(parts)).banner, /VERIFIED/);
+  });
+
+  test('symbols in names survive copying a post off the screen', async () => {
+    const c = await H.boot(), players = '**Star**\n`tick`\nA_B\nback\\_slash\n# one';
+    const d = await H.hostDraw(c, { players });
+    // The lines a browser copies: the text of each paragraph, heading, list entry and quote line
+    const shown = md => { const el = c.document.createElement('div'); el.innerHTML = md.replace(/<br>|<\/(?:li|p|h2|blockquote)>/g, '\n'); return el.textContent; };
+    const doc = id => shown(H.page(c).call('renderDoc', c.$(id)._blocks, 'html'));
+    const { v, banner, toast } = await verify([doc('list-preview') + '\n\n' + doc('res-preview')]);
+    assert.equal(v.$('ver-players').value, players);
+    assert.match(banner, /VERIFIED/, toast);
+  });
+
+  test('an address with an underscore converts without a stray backslash', async () => {
+    const convert = H.page(await H.boot()).get('convertPost');
+    assert.equal(convert('see https://a.test/x\\_y', [], []).text, 'see [URL=https://a.test/x_y]https://a.test/x_y[/URL]');
   });
 });

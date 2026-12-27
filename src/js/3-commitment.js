@@ -38,7 +38,7 @@
             el.textContent = hash;
             policyEl.textContent = policyHash;
             // The preview is exactly the post the copy button would copy, shown only when that post could really be copied
-            const usable = !inputError('gen', true) && !findDuplicateNames(seeded, unseeded).length;
+            const usable = !inputError('gen', true) && !findDuplicateNames(seeded, unseeded, true).length;
             setPreview('list-preview', usable ? listPostDoc(Number(ts), seeded, unseeded, hash, policyHash, opts) : null);
         }
 
@@ -92,6 +92,10 @@
 
         function setGenTimestamp(value, testing = false) {
             const input = document.getElementById('gen-timestamp');
+            if (input.disabled) {
+                if (input.value.trim() !== String(value)) showToast('The draw time is locked. Press Start a new commitment to change it.', 'error');
+                return;
+            }
             if (input.value.trim() !== String(value)) clearDrand();
             input.value = value;
             updateTimestampPreview();

@@ -140,7 +140,7 @@
                                 <li><strong class="text-slate-800 dark:text-slate-100">Announcement tab: pick the draw time.</strong> Choose a date and time at least 24 hours ahead (UTC), click <strong class="text-slate-800 dark:text-slate-100">Copy announcement</strong> and post it before signups close. This fixes the moment the random number will come from.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">Generate Pairings tab: publish the final list.</strong> When signups close, enter the seeded players (in seed order) and the unseeded players (in signup order, first signup at the top), then choose the bye limit and the First-Come-First-Serve percentage. Click <strong class="text-slate-800 dark:text-slate-100">Copy player list post</strong> and publish it before the draw time. That is your commitment, and the form locks so the list and the rules can't quietly change.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">At the draw time: Fetch drand, then Generate.</strong> Once the time has passed, click <strong class="text-slate-800 dark:text-slate-100">Fetch drand</strong> to get the random number (it asks three public drand servers and only accepts matching answers), then <strong class="text-slate-800 dark:text-slate-100">Generate Pairings</strong>. Click <strong class="text-slate-800 dark:text-slate-100">Copy pairings post</strong> and publish it.</li>
-                                <li><strong class="text-slate-800 dark:text-slate-100">Verify Pairings tab: anyone can check.</strong> Paste the host's posts, click <strong class="text-slate-800 dark:text-slate-100">Fill fields from post</strong>, then <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed.</li>
+                                <li><strong class="text-slate-800 dark:text-slate-100">Verify Pairings tab: anyone can check.</strong> Paste the player list post published before the draw time, along with the pairings post, click <strong class="text-slate-800 dark:text-slate-100">Fill fields from post</strong>, then <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed. A pairings post or verify link on its own never earns it, because the host writes those after the draw.</li>
                             </ol>
                         </div>
                     </details>
@@ -377,13 +377,13 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm transition-colors duration-200">
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
                     <div><label for="gen-community" class="block text-sm font-semibold mb-1">Community <span class="text-slate-400 font-normal">(optional)</span></label>
-                        <input id="gen-community" type="text" maxlength="80" placeholder="e.g. Pokémon Perfect" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
+                        <input id="gen-community" autocorrect="off" spellcheck="false" type="text" maxlength="80" placeholder="e.g. Pokémon Perfect" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
                     <div><label for="gen-tournament" class="block text-sm font-semibold mb-1">Tournament <span class="text-slate-400 font-normal">(optional)</span></label>
-                        <input id="gen-tournament" type="text" maxlength="80" placeholder="e.g. Winter Cup" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
+                        <input id="gen-tournament" autocorrect="off" spellcheck="false" type="text" maxlength="80" placeholder="e.g. Winter Cup" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
                     <div><label for="gen-round" class="block text-sm font-semibold mb-1">Round <span class="text-slate-400 font-normal">(optional)</span></label>
-                        <input id="gen-round" type="text" maxlength="80" placeholder="e.g. 1" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
+                        <input id="gen-round" autocorrect="off" spellcheck="false" type="text" maxlength="80" placeholder="e.g. 1" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
                     <div><label for="gen-author" class="block text-sm font-semibold mb-1">Author <span class="text-slate-400 font-normal">(optional)</span></label>
-                        <input id="gen-author" type="text" maxlength="80" placeholder="e.g. your forum name" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
+                        <input id="gen-author" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" type="text" maxlength="80" placeholder="e.g. your forum name" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue"></div>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
                     <!-- Left Column: Timestamp, drand & Controls -->
@@ -423,7 +423,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2">
                             <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Algorithm Details</div>
                             <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 list-disc list-inside">
-                                <li>Trims whitespace, ignores blank lines, and <strong>rejects duplicate names</strong> across both lists (ignoring capitalization, so “Alice” and “alice” can't both enter)</li>
+                                <li>Trims whitespace, ignores blank lines, and <strong>rejects duplicate names</strong> across both lists (ignoring capitalization, so “Alice” and “alice” can't both enter, nor can “Bob” and “@Bob”)</li>
                                 <li>Names are hashed <strong>exactly as written</strong>, so capitalization and spelling change the draw. Copy names exactly when verifying</li>
                                 <li><strong>Seeded players (optional):</strong> must be listed in exact seed order (Seed #1 on line 1, etc.) so pairings match during verification</li>
                                 <li>Unseeded players are sorted by <code class="text-pp-blue dark:text-blue-300">SHA-256(randomness + "|" + name)</code></li>
@@ -444,7 +444,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                                 </label>
                                 <span id="seeded-count-badge" class="shrink-0 whitespace-nowrap pl-2 text-xs text-slate-500 dark:text-slate-400 font-mono">0 seeded</span>
                             </div>
-                            <textarea id="gen-seeded" rows="3" placeholder="Leave blank for full shuffle,&#10;or list top seeds here&#10;(e.g. Alice, Bob)"
+                            <textarea id="gen-seeded" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="3" placeholder="Leave blank for full shuffle,&#10;or list top seeds here&#10;(e.g. Alice, Bob)"
                                 class="w-full px-4 py-2.5 bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/70 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 transition resize-y"></textarea>
                         </div>
 
@@ -462,7 +462,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                                     </button>
                                 </div>
                             </div>
-                            <textarea id="gen-players" rows="6" placeholder="Charlie&#10;Diana&#10;Eve&#10;Frank&#10;Grace"
+                            <textarea id="gen-players" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="6" placeholder="Charlie&#10;Diana&#10;Eve&#10;Frank&#10;Grace"
                                 class="w-full flex-1 px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue focus:border-pp-blue transition resize-y"></textarea>
                             <div class="mt-2 space-y-1">
                                 <p class="text-xs font-mono text-slate-500 dark:text-slate-400 break-all min-w-0"><span class="font-semibold" title="SHA-256 of: the draw time, the seeded players (in seed order) and the unseeded players (in signup order). Use the link below for the exact text that is hashed.">List fingerprint:</span> <span id="list-fingerprint">—</span></p>
@@ -653,7 +653,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <label for="ver-paste" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">
                             Paste the host's post(s) <span class="text-slate-400 dark:text-slate-500 font-normal">(optional, fills in the fields below)</span>
                         </label>
-                        <textarea id="ver-paste" rows="4" placeholder="Paste the player list post and/or the pairings post (Markdown, BBCode or plain text)"
+                        <textarea id="ver-paste" rows="4" placeholder="Paste the player list post published before the draw, and the pairings post (Markdown, BBCode or plain text)"
                             class="w-full px-3.5 py-2.5 bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue transition resize-y"></textarea>
                         <button type="button" id="btn-fill-post"
                             class="mt-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 transition active:scale-95">
@@ -676,28 +676,28 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <label for="ver-seeded" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                                 2a. Seeded Players <span class="text-slate-400 dark:text-slate-500 font-normal">(in seed order, if any)</span>
                             </label>
-                            <textarea id="ver-seeded" rows="3" placeholder="Alice&#10;Bob"
+                            <textarea id="ver-seeded" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="3" placeholder="Alice&#10;Bob"
                                 class="w-full px-3.5 py-2 bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/70 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-amber-400 transition resize-y"></textarea>
                         </div>
                         <div class="flex flex-col flex-1">
                             <label for="ver-players" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                                 2b. Unseeded Player List
                             </label>
-                            <textarea id="ver-players" rows="5" placeholder="Charlie&#10;Diana&#10;Eve"
+                            <textarea id="ver-players" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="5" placeholder="Charlie&#10;Diana&#10;Eve"
                                 class="w-full flex-1 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue transition resize-y"></textarea>
                         </div>
                         <div>
                             <label for="ver-listhash" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                                 2c. Published list fingerprint <span class="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
                             </label>
-                            <input type="text" id="ver-listhash" placeholder="64-character fingerprint from the list post"
+                            <input type="text" id="ver-listhash" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="64-character fingerprint from the list post"
                                 class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-pp-blue transition">
                         </div>
                         <div>
                             <label for="ver-policyhash" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                                 2d. Published draw policy fingerprint <span class="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
                             </label>
-                            <input type="text" id="ver-policyhash" placeholder="64-character policy fingerprint from the list post"
+                            <input type="text" id="ver-policyhash" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="64-character policy fingerprint from the list post"
                                 class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-pp-blue transition">
                         </div>
                         <p class="text-xs text-slate-500 dark:text-slate-400">Not sure how these fingerprints are made? <button type="button" data-open-guide class="font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2">How every hash is calculated</button></p>
@@ -723,18 +723,18 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             </label>
                             <span class="text-xs text-slate-500 dark:text-slate-400">One per line, e.g. <code class="text-slate-700 dark:text-slate-300">A vs B</code></span>
                         </div>
-                        <textarea id="ver-claimed" rows="9" placeholder="[1] Alice vs ~BYE 1 [8]&#10;[4] Diana vs Eve [5]&#10;[2] Bob vs ~BYE 2 [7]&#10;[3] Charlie vs ~BYE 3 [6]"
+                        <textarea id="ver-claimed" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="9" placeholder="[1] Alice vs ~BYE 1 [8]&#10;[4] Diana vs Eve [5]&#10;[2] Bob vs ~BYE 2 [7]&#10;[3] Charlie vs ~BYE 3 [6]"
                             class="w-full flex-1 px-3.5 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue transition resize-y"></textarea>
                         <label for="ver-subs" class="block text-sm font-semibold mt-3 mb-1">4. Host's Substitute List</label>
-                        <textarea id="ver-subs" rows="3" placeholder="One name per line, in priority order. Leave empty if none were published."
+                        <textarea id="ver-subs" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="3" placeholder="One name per line, in priority order. Leave empty if none were published."
                             class="w-full px-3.5 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue transition resize-y"></textarea>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div><label for="ver-community" class="block text-xs font-semibold mb-1">Community</label><input id="ver-community" type="text" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></div>
-                    <div><label for="ver-tournament" class="block text-xs font-semibold mb-1">Tournament</label><input id="ver-tournament" type="text" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></div>
-                    <div><label for="ver-round" class="block text-xs font-semibold mb-1">Round</label><input id="ver-round" type="text" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></div>
+                    <div><label for="ver-community" class="block text-xs font-semibold mb-1">Community</label><input id="ver-community" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" type="text" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></div>
+                    <div><label for="ver-tournament" class="block text-xs font-semibold mb-1">Tournament</label><input id="ver-tournament" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" type="text" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></div>
+                    <div><label for="ver-round" class="block text-xs font-semibold mb-1">Round</label><input id="ver-round" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" type="text" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></div>
                 </div>
 
                 <div class="flex flex-col sm:flex-row gap-3 pt-2">
@@ -778,11 +778,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <div class="flex items-center justify-between gap-2 mb-1 min-h-6"><label for="names-discord" class="text-sm font-semibold">Discord names</label></div>
-                        <textarea id="names-discord" rows="6" placeholder="ash&#10;misty&#10;brock" wrap="off" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue font-mono resize-y"></textarea>
+                        <textarea id="names-discord" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="6" placeholder="ash&#10;misty&#10;brock" wrap="off" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue font-mono resize-y"></textarea>
                     </div>
                     <div>
                         <div class="flex items-center justify-between gap-2 mb-1 min-h-6"><label for="names-forum" class="text-sm font-semibold">Forum names</label></div>
-                        <textarea id="names-forum" rows="6" placeholder="AshKetchum&#10;MistyWater&#10;BrockRock" wrap="off" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue font-mono resize-y"></textarea>
+                        <textarea id="names-forum" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" rows="6" placeholder="AshKetchum&#10;MistyWater&#10;BrockRock" wrap="off" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pp-blue font-mono resize-y"></textarea>
                     </div>
                 </div>
             </div>
@@ -851,7 +851,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const sr = document.getElementById('sr-live');
             if (sr) { sr.textContent = ''; setTimeout(() => { sr.textContent = message; }, 50); }
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => toast.classList.add('hidden'), 3500);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), Math.max(3500, message.length * 60)); // longer messages stay longer
         }
 
         function fallbackCopyText(text, message) {
@@ -883,6 +883,13 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 }
             }
             return fallbackCopyText(text, message);
+        }
+
+        const DISCORD_LIMIT = 2000;
+        // What to say after copying a post: Discord turns a message over its limit into a text file
+        function copiedMessage(text, message = 'Copied to clipboard!') {
+            if (copyFormat !== 'md' || text.length <= DISCORD_LIMIT) return message;
+            return `${message} It is ${text.length.toLocaleString('en-GB')} characters. Discord allows 2,000 (4,000 with Nitro), so it may need splitting into several messages.`;
         }
 
         function escapeHtml(str) {
@@ -929,12 +936,13 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             return raw.split(/\r?\n/).map(s => s.replace(/\u200B/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
         }
 
-        function findDuplicateNames(seeded, unseeded) {
+        // ignoreAt: treat "@Bob" and "Bob" as one player. Only when making a draw, so the Verify tab accepts whatever was published
+        function findDuplicateNames(seeded, unseeded, ignoreAt = false) {
             const seen = new Set();
             const dupes = new Set();
             for (const name of [...seeded, ...unseeded]) {
                 // Invisible characters and alternative Unicode spellings do not make a second player. Hashes still use the name as typed.
-                const key = name.normalize('NFC').replace(/[\u00AD\u180E\u200B-\u200F\u2060-\u2064\uFEFF]/g, '').toLowerCase();
+                const key = name.normalize('NFC').replace(/[\u00AD\u180E\u200B-\u200F\u2060-\u2064\uFEFF]/g, '').toLowerCase().replace(ignoreAt ? /^@\s*/ : /^$/, '');
                 if (seen.has(key)) dupes.add(name);
                 else seen.add(key);
             }
@@ -1043,7 +1051,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const matches = [], pairs = [];
             for (let i = 0; i < slotOrder.length; i += 2) {
                 const p1 = padded[slotOrder[i] - 1], p2 = padded[slotOrder[i + 1] - 1];
-                matches.push(formatMatch(p1, p2, slotOrder[i], slotOrder[i + 1], tags, true, at));
+                matches.push(formatMatch(p1, p2, slotOrder[i], slotOrder[i + 1], tags, true, at && 'post'));
                 pairs.push([p1, p2, slotOrder[i], slotOrder[i + 1]]);
             }
             return { matches, pairs, proof, substitutes, admittedUnseeded: admitted.map(p => p.name), bracketSize };
@@ -1089,7 +1097,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             el.textContent = hash;
             policyEl.textContent = policyHash;
             // The preview is exactly the post the copy button would copy, shown only when that post could really be copied
-            const usable = !inputError('gen', true) && !findDuplicateNames(seeded, unseeded).length;
+            const usable = !inputError('gen', true) && !findDuplicateNames(seeded, unseeded, true).length;
             setPreview('list-preview', usable ? listPostDoc(Number(ts), seeded, unseeded, hash, policyHash, opts) : null);
         }
 
@@ -1143,6 +1151,10 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         function setGenTimestamp(value, testing = false) {
             const input = document.getElementById('gen-timestamp');
+            if (input.disabled) {
+                if (input.value.trim() !== String(value)) showToast('The draw time is locked. Press Start a new commitment to change it.', 'error');
+                return;
+            }
             if (input.value.trim() !== String(value)) clearDrand();
             input.value = value;
             updateTimestampPreview();
@@ -1237,8 +1249,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 gutter.setAttribute('aria-hidden', 'true');
                 wrapper.appendChild(gutter);
                 const update = () => {
-                    const lineCount = Math.max(textarea.rows || 1, textarea.value.split('\n').length);
-                    gutter.textContent = Array.from({ length: lineCount }, (_, i) => i + 1).join('\n');
+                    const lines = textarea.value.split('\n');
+                    const filled = lines.map(l => l.replace(/\u200B/g, '').trim() !== '');
+                    const last = filled.lastIndexOf(true);
+                    // A blank line between names is not a player, so it gets no number and the numbers stay the seed or signup order.
+                    // The converter's two boxes pair up by line, so there every line counts.
+                    const skipBlank = !id.startsWith('names-');
+                    let n = 0;
+                    gutter.textContent = Array.from({ length: Math.max(textarea.rows || 1, lines.length) },
+                        (_, i) => skipBlank && i < last && !filled[i] ? '' : ++n).join('\n');
                     gutter.style.lineHeight = getComputedStyle(textarea).lineHeight;
                     gutter.style.paddingTop = getComputedStyle(textarea).paddingTop;
                     // Room to scroll at least as far as the text can (its bottom padding and sideways scrollbar add height)
@@ -1529,8 +1548,12 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
             // Load sample players
             document.getElementById('btn-load-sample').addEventListener('click', () => {
-                document.getElementById('gen-seeded').value = 'Alice\nBob';
-                document.getElementById('gen-players').value = 'Charlie\nDiana\nEve\nFrank\nGrace';
+                const sample = { 'gen-seeded': 'Alice\nBob', 'gen-players': 'Charlie\nDiana\nEve\nFrank\nGrace' };
+                if (Object.entries(sample).some(([id, names]) => { const v = document.getElementById(id).value.trim(); return v && v !== names; })) {
+                    showToast('Clear both player boxes before loading the sample, so your own list is not lost.', 'error');
+                    return;
+                }
+                Object.entries(sample).forEach(([id, names]) => { document.getElementById(id).value = names; });
                 updatePlayerCounts();
                 if (!genTsInput.value.trim()) setGenTimestamp(Math.floor(Date.now() / 1000), true);
                 showToast('Loaded sample players!', 'info');
@@ -1557,7 +1580,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 const seed = document.getElementById('gen-drand-seed').value.trim();
                 const seeded = parsePlayers(document.getElementById('gen-seeded').value);
                 const unseeded = parsePlayers(document.getElementById('gen-players').value);
-                const dupes = findDuplicateNames(seeded, unseeded);
+                const dupes = findDuplicateNames(seeded, unseeded, true);
                 if (dupes.length > 0) {
                     showToast(`Duplicate player name(s) rejected: ${dupes.join(', ')}`, 'error');
                     return;
@@ -1599,7 +1622,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             [row.name, 'font-semibold text-slate-800 dark:text-slate-100'],
                             [row.input, 'text-slate-600 dark:text-slate-300 break-all'],
                             [row.hash, 'text-pp-blue dark:text-blue-400 break-all'],
-                            [row.status || 'Admitted (SHA-256)', 'text-slate-600 dark:text-slate-300']
+                            [row.status || (row.input === '(seeded)' ? 'Seeded' : 'Admitted (SHA-256)'), 'text-slate-600 dark:text-slate-300']
                         ].forEach(([text, cls]) => {
                             const td = document.createElement('td');
                             td.className = 'py-2.5 px-4 ' + cls;
@@ -1625,7 +1648,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
             // Copy Plain Text
             document.getElementById('btn-copy-results').addEventListener('click', () => {
-                copyText(buildResultsPost());
+                const post = buildResultsPost();
+                copyText(post, copiedMessage(post));
             });
 
             document.getElementById('btn-copy-timestamp').addEventListener('click', () => {
@@ -1645,7 +1669,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 const playersRaw = document.getElementById('gen-players').value;
                 const seeded = parsePlayers(seededRaw);
                 const unseeded = parsePlayers(playersRaw);
-                const dupes = findDuplicateNames(seeded, unseeded);
+                const dupes = findDuplicateNames(seeded, unseeded, true);
                 if (dupes.length) { showToast(`Duplicate player name(s) rejected: ${dupes.join(', ')}`, 'error'); return; }
                 const tsRaw = genTsInput.value.trim();
                 const opts = { ...getOptions(), event: eventFrom('gen') };
@@ -1657,13 +1681,14 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     const hash = fpCache && fpCache.canon === canon ? fpCache.hash : await sha256Hex(canon);
                     const policyFingerprint = await drawPolicyHash(seeded, unseeded, opts, tsRaw);
                     const ts = Number(tsRaw);
-                    copied = await copyText(renderDoc(listPostDoc(ts, seeded, unseeded, hash, policyFingerprint, opts), copyFormat));
+                    const post = renderDoc(listPostDoc(ts, seeded, unseeded, hash, policyFingerprint, opts), copyFormat);
+                    copied = await copyText(post);
                     if (!copied) {
                         setPolicyLock(wasLocked);
                         return;
                     }
                     if (ts * 1000 <= Date.now()) showToast('Copied and locked, but the draw time has already passed. The list must be posted before it.', 'error');
-                    else showToast(`Player list commitment copied as ${copyFormat === 'bb' ? 'BBCode' : 'Markdown'}. Timestamp, player lists and draw policy are now locked.`, 'success');
+                    else showToast(copiedMessage(post, `Player list commitment copied as ${copyFormat === 'bb' ? 'BBCode' : 'Markdown'}. Timestamp, player lists and draw policy are now locked.`), 'success');
                 } catch (err) {
                     setPolicyLock(wasLocked);
                     showToast('Failed to copy player list commitment: ' + err.message, 'error');
@@ -1675,19 +1700,21 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 copyText(document.getElementById('plain-text-output').value);
             });
 
-            document.getElementById('btn-copy-announcement').addEventListener('click', () => {
+            document.getElementById('btn-copy-announcement').addEventListener('click', async () => {
                 if (!/^\d+$/.test(tpOutput.textContent)) {
                     showToast('Pick a valid date and time first.', 'error');
                     return;
                 }
                 const ts = Number(tpOutput.textContent);
-                copyText(renderDoc(announcementDoc(ts), copyFormat));
-                if (ts * 1000 <= Date.now()) showToast('Copied, but that time has already passed. Announce a future time.', 'error');
+                const copied = await copyText(renderDoc(announcementDoc(ts), copyFormat));
+                if (copied && ts * 1000 <= Date.now()) showToast('Copied, but that time has already passed. Announce a future time.', 'error');
             });
 
             // Send to Verify Tab
             document.getElementById('btn-send-to-verify').addEventListener('click', () => {
                 if (!lastDraw) return;
+                resetVerifyContext();
+                invalidateVerifyResult();
                 document.getElementById('ver-timestamp').value = lastDraw.ts;
                 document.getElementById('ver-paste').value = '';
                 document.getElementById('ver-seeded').value = lastDraw.seeded;
@@ -1715,6 +1742,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
             // Verify Pairings
             const runVerify = async () => {
+                const epoch = verifyEpoch;
                 const ts = document.getElementById('ver-timestamp').value.trim();
                 const seeded = parsePlayers(document.getElementById('ver-seeded').value);
                 const unseeded = parsePlayers(document.getElementById('ver-players').value);
@@ -1761,12 +1789,12 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 // Seed numbers, round brackets and @ are optional in the host's lines, but seed numbers must be right if present
                 const variants = pairs.map(([p1, p2, r1, r2]) => {
                     const out = [];
-                    for (const t of [true, false]) for (const w of [true, false]) for (const a of [true, false]) out.push(canon(formatMatch(p1, p2, r1, r2, t, w, a)));
+                    for (const t of [true, false]) for (const w of [true, false]) for (const a of [true, 'post', false]) out.push(canon(formatMatch(p1, p2, r1, r2, t, w, a)));
                     return out;
                 });
                 const swappedVariants = pairs.map(([p1, p2, r1, r2]) => {
                     const out = [];
-                    for (const t of [true, false]) for (const w of [true, false]) for (const a of [true, false]) out.push(canon(formatMatch(p2, p1, r2, r1, t, w, a)));
+                    for (const t of [true, false]) for (const w of [true, false]) for (const a of [true, 'post', false]) out.push(canon(formatMatch(p2, p1, r2, r1, t, w, a)));
                     return out;
                 });
                 // A host may strike through a used substitute or add "(used)", "(substituted in)" or "(subbed in)", in either order
@@ -1792,6 +1820,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 const roundNote = `<p class="text-xs mt-2 break-all">drand quicknet round #${round} (${new Date(roundTime * 1000).toUTCString()}) · ${relayNote(relays)} · <a href="${drandUrl(round)}" target="_blank" rel="noopener noreferrer" class="underline font-semibold">check it on drand</a><br>${seed}</p><p class="text-xs mt-2 font-semibold">The community, tournament and round entered here are part of both fingerprints. This tool cannot tell when the host posted. Check that the player list and fingerprints were posted before the draw time above and have not been edited since.</p>`;
                 const fp = await listHash(seeded, unseeded, ts, verifyOpts.event);
                 const policyFp = await drawPolicyHash(seeded, unseeded, verifyOpts, ts);
+                if (epoch !== verifyEpoch) { showToast('The form changed while checking, so that result was dropped.', 'info'); return; }
                 const published = document.getElementById('ver-listhash').value.trim().toLowerCase();
                 const publishedPolicy = document.getElementById('ver-policyhash').value.trim().toLowerCase();
                 const hasFingerprint = published.length > 0;
@@ -1813,14 +1842,16 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The bracket, bye-limit and First-Come-First-Serve settings differ from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}`;
                 const banner = document.getElementById('verify-status-banner');
                 // Fingerprints only cover one set of event names, so posts that disagree never earn a green pass
-                const conflicts = parsePost(document.getElementById('ver-paste').value).conflicts;
-                if (isMatch && conflicts && !fingerprintMismatch && !policyMismatch) {
+                const conflicts = [...new Set([...(parsePost(document.getElementById('ver-paste').value).conflicts || []), ...verifyContext.conflicts])];
+                const conflictText = conflicts.length ? `The host's posts give a different ${listed(conflicts.map(k => COMMITTED[k]))}.` : '';
+                const conflictNote = conflictText ? `<p class="text-xs mt-2 font-semibold">⚠️ ${conflictText}</p>` : '';
+                if (isMatch && conflicts.length && !fingerprintMismatch && !policyMismatch) {
                     banner.className = 'p-5 rounded-2xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-4';
                     banner.innerHTML = `
                         <div class="text-2xl leading-none">⚠️</div>
                         <div>
                             <h3 class="font-bold text-base">PAIRINGS MATCH — Posts Disagree</h3>
-                            <p class="text-xs sm:text-sm mt-1">The pasted posts give a different ${conflicts.join(' and ')}. Ask the host which is right before relying on this draw.</p>
+                            <p class="text-xs sm:text-sm mt-1">${conflictText} Ask the host which is right before relying on this draw.</p>
                             ${roundNote}${fpNote}
                         </div>
                     `;
@@ -1831,6 +1862,16 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <div>
                             <h3 class="font-bold text-base">PAIRINGS MATCH — Substitutes Not Checked</h3>
                             <p class="text-xs sm:text-sm mt-1">This draw has substitutes but no published list was supplied. Paste the host's results post, or enter their substitute list.</p>
+                            ${roundNote}${fpNote}
+                        </div>
+                    `;
+                } else if (isMatch && commitmentsMatch && verifyContext.unconfirmed.size) {
+                    banner.className = 'p-5 rounded-2xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-4';
+                    banner.innerHTML = `
+                        <div class="text-2xl leading-none">⚠️</div>
+                        <div>
+                            <h3 class="font-bold text-base">PAIRINGS MATCH — Now Check The List Post</h3>
+                            <p class="text-xs sm:text-sm mt-1">These fingerprints came from the host's pairings post or verify link, which are written after the draw, so they cannot show that nothing was changed. Paste the player list post published before the draw time into the box at the top, press Fill fields from post, then Verify Fairness.</p>
                             ${roundNote}${fpNote}
                         </div>
                     `;
@@ -1871,7 +1912,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <div>
                             <h3 class="font-bold text-base">${heading}</h3>
                             <p class="text-xs sm:text-sm mt-1">${detail}</p>
-                            ${roundNote}${fpNote}
+                            ${conflictNote}${roundNote}${fpNote}
                         </div>
                     `;
                 } else {
@@ -1881,7 +1922,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <div>
                             <h3 class="font-bold text-base">MISMATCH — ${pairsMatch ? 'Substitute List Does Not Match' : 'Pairings Do Not Match'}</h3>
                             <p class="text-xs sm:text-sm mt-1">Compare the two outputs below. Double-check the announced timestamp, exact spelling/capitalization of player names, seed order and published draw settings.</p>
-                            ${roundNote}${fpNote}
+                            ${conflictNote}${roundNote}${fpNote}
                         </div>
                     `;
                 }
@@ -1923,7 +1964,18 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));   // re-shows the bye limit / First-Come-First-Serve rows
                 document.getElementById('ver-bye-cap').selectedIndex = 0;                 // first option is the default in both
                 document.getElementById('ver-fcfs').selectedIndex = 0;
-                document.getElementById('verify-result-container').classList.add('hidden');
+                resetVerifyContext();
+                invalidateVerifyResult();
+            });
+
+            // A result describes the form as it was checked, so any edit takes it down
+            document.getElementById('panel-verify').addEventListener('input', e => {
+                verifyContext.unconfirmed.delete(e.target.id); // a fingerprint typed in by the person checking counts
+                invalidateVerifyResult();
+            });
+            // Menus and the tick box as well. Not text boxes: their "change" can arrive late, when you tap away, and hide a fresh result
+            document.getElementById('panel-verify').addEventListener('change', e => {
+                if (e.target.matches('select, input[type="checkbox"]')) invalidateVerifyResult();
             });
 
             // Timestamp picker (UTC)
@@ -2013,9 +2065,12 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         // "[1] Adam vs Derrick [4]": the first player's slot number goes before the name, the second's after it.
         // Optional "@" goes before player names (never byes), inside the round brackets: (@Sam vs Max)
+        // In a post ('post'), names that would turn into Discord's @everyone or @here go without it
+        const PINGS_ALL = /^(?:everyone|here)\b/i;
+        const atSign = (name, at) => at && !isBye(name) && !name.startsWith('@') && !(at === 'post' && PINGS_ALL.test(name)) ? '@' : '';
         function formatMatch(p1, p2, r1, r2, tags = true, wrap = true, at = false) {
             const nm = n => {
-                const a = at && !isBye(n) && !String(n).startsWith('@') ? '@' : '';
+                const a = atSign(n, at);
                 return wrap && needsWrap(n) ? `(${a}${n})` : `${a}${n}`;
             };
             return `${tags ? `[${r1}] ` : ''}${nm(p1)} vs ${nm(p2)}${tags ? ` [${r2}]` : ''}`;
@@ -2034,7 +2089,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             if (!show) return;
             const size = pairs.length * 2, rounds = Math.round(Math.log2(size)), cols = rounds * 2 - 1;
             const wide = t => [...t].reduce((n, c) => n + (c.codePointAt(0) > 0x2E7F ? 2 : 1), 0);
-            const slot = (name, rank) => ({ name: (opts.at && !isBye(name) && !name.startsWith('@') ? '@' : '') + name,
+            const slot = (name, rank) => ({ name: atSign(name, opts.at && 'post') + name,
                 rank: opts.tags !== false && !isBye(name) ? rank : null, bye: isBye(name) });
             const first = pairs.map(([a, b, ra, rb]) => [slot(a, ra), slot(b, rb)]);
             const chars = Math.min(28, Math.max(14, ...first.flat().map(x => wide(x.name) + 5)));
@@ -2176,6 +2231,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         const mdUrl = u => u.replace(/[()\s]/g, c => ({ '(': '%28', ')': '%29', ' ': '%20' }[c]));
 
+        // Discord does not make a link of [address](address), and turns a bare address into one by itself
+        const mdLink = (url, text) => text === url ? mdUrl(url) : `[${escMd(text)}](${mdUrl(url)})`;
+
         // Inline parts: a string, {b}, {code} or {a: url, t: text}
         function inlineOut(parts, fmt) {
             return parts.map((x, i) => {
@@ -2188,7 +2246,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     return fmt === 'html' ? `<code>${escapeHtml(x.code)}</code>` : fmt === 'md' ? '`' + x.code + '`' : `[ICODE]${x.code}[/ICODE]`;
                 }
                 if (fmt === 'html') return `<a href="${escapeHtml(x.a)}" target="_blank" rel="noopener noreferrer">${escapeHtml(x.t)}</a>`;
-                return fmt === 'md' ? `[${escMd(x.t)}](${mdUrl(x.a)})` : `[URL=${x.a}]${x.t}[/URL]`;
+                return fmt === 'md' ? mdLink(x.a, x.t) : `[URL=${x.a}]${x.t}[/URL]`;
             }).join('');
         }
 
@@ -2216,8 +2274,13 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             return out.join(fmt === 'html' ? '' : '\n\n');
         }
 
+        // A post's first lines are bold in Markdown and BBCode, so plain ones were copied as shown on a page
+        const isScreenCopy = (raw, bb) => !bb && /^\s*(?:Version|Draw time):/im.test(raw) && !/^\s*\*\*(?:Version|Draw time):|^\s*> /im.test(raw);
+
         // Turn a pasted Markdown / BBCode / plain post back into plain lines, remembering which sit in a quote box
         function postLines(raw, bb) {
+            // Copied off the screen: there is no markup left, so any symbol belongs to a name
+            if (isScreenCopy(raw, bb)) return raw.replace(/\r/g, '').split('\n').map(l => { const text = l.replace(/\u200B/g, '').trim(); return { text, quote: false, raw: text }; });
             let t = raw.replace(/\r/g, '');
             // BBCode tags are only interpreted in BBCode posts, so a Markdown post whose player name looks like a tag stays intact
             if (bb) t = t
@@ -2230,54 +2293,118 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 if (line === '\u0001S') { inQuote = true; continue; }
                 if (line === '\u0001E') { inQuote = false; continue; }
                 let quote = inQuote;
-                const m = line.match(/^\s*>\s?(.*)$/);
+                const m = !bb && line.match(/^\s*>\s?(.*)$/);   // in BBCode, ">" and "#" can only be part of a name
                 if (m) { quote = true; line = m[1]; }
-                line = line.trim().replace(/^#{1,6}\s+/, '');
+                const raw = line.replace(/\u200B/g, '').trim(); // a name copied from the screen has to be kept exactly as shown
+                line = line.trim();
+                if (!bb) line = line.replace(/^#{1,6}\s+/, '');
                 if (!quote && !/^(?:[-*+]|\d+[.)])\s/.test(line) && !/^(?:\*\*)?(?:community|tournament|round):/i.test(line)) line = line.replace(/\*\*/g, '').replace(/`/g, '');
                 if (!bb) line = line.replace(/\\([\\`*_\[\]<>~#+\-.)])/g, '$1');
-                out.push({ text: line.replace(/\u200B/g, '').trim(), quote });
+                out.push({ text: line.replace(/\u200B/g, '').trim(), quote, raw });
             }
             return out;
         }
+
+        // The parts of a draw that a post can state. The host writes every post, so they must not contradict each other
+        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', pad: 'bracket setting', byeCap: 'bye limit',
+            fcfs: 'First-Come-First-Serve percentage', community: 'community', tournament: 'tournament', round: 'round' };
+        const EVENT_KEYS = ['community', 'tournament', 'round'];
+        const listed = items => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items.join('');
+
+        // Every different value that a run of lines gives for each part
+        function statedValues(lines) {
+            const plain = lines.map(l => l.text).join('\n');
+            const all = (re, value, text = plain) => [...new Set([...text.matchAll(re)].map(value))];
+            const sha = m => m[1].toLowerCase();
+            const found = {
+                ts: all(/Unix timestamp\s*:?\s*(\d{9,})/gi, m => m[1]),
+                // The policy line also says "fingerprint", so take it out before looking for the list's
+                hash: all(/fingerprint[^\n]*?\b([0-9a-f]{64})\b/gi, sha, plain.replace(/draw policy fingerprint[^\n]*/gi, '')),
+                policyHash: all(/draw policy fingerprint[^\n]*?\b([0-9a-f]{64})\b/gi, sha),
+                pad: all(/^(?:bracket:\s*(not )?padded|maximum bye percentage:)/gim, m => !m[1]),
+                byeCap: all(/^maximum bye percentage:\s*(50% \[?-1\]?|25%|10%|0%)/gim, m => /^50/.test(m[1]) ? 'half-minus-one' : ({ '25%': '0.25', '10%': '0.10', '0%': '0' })[m[1]]),
+                fcfs: all(/^(?:fcfs|first-come-first-serve) percentage:\s*(100|62\.5|0)%/gim, m => String(parseFloat(m[1]) / 100))
+            };
+            for (const key of EVENT_KEYS) {
+                const re = new RegExp(`^(?:\\*\\*)?${key}:(?:\\*\\*)?\\s+(.*)$`, 'i');
+                found[key] = [...new Set(lines.filter(l => !l.quote).map(l => l.text.match(re)?.[1].trim()).filter(Boolean))];
+            }
+            return found;
+        }
+
+        // Lines that only a pairings post has: it gives the list fingerprint under another label, and the drand randomness
+        const PAIRINGS_LINE = /^(?:list fingerprint:|drand quicknet round #\d+:)/i;
+
+        // The player list post is the one published before the draw. Returns its lines, or null if the paste has none
+        function listPostLines(lines) {
+            for (let i = 0; i < lines.length; i++) {
+                if (lines[i].quote || !/^final player list$/i.test(lines[i].text)) continue;
+                // It runs to the next post's heading or, if that was not copied, to a line only a later post would have
+                let versions = 0;
+                const rest = lines.slice(i + 1);
+                const end = rest.findIndex(l => !l.quote && (/^(?:final player list|pairings|pairings announcement)$/i.test(l.text)
+                    || PAIRINGS_LINE.test(l.text) || (/^version:/i.test(l.text) && ++versions > 1)));
+                const section = end < 0 ? rest : rest.slice(0, end);
+                if (section.some(l => /^(?:version|draw time):|fingerprint of this list/i.test(l.text))) return section;
+            }
+            // A list post copied without its heading still counts, unless a pairings post is mixed in with it
+            const headless = lines.some(l => /fingerprint of this list/i.test(l.text)) && !lines.some(l => PAIRINGS_LINE.test(l.text));
+            return headless ? lines : null;
+        }
+
+        // A list entry. Markdown and BBCode write "-" or "1.", and some browsers copy a shown list with bullets
+        const LIST_ITEM = /^(?:[-*+•◦‣]|\d+[.)])\s+(.+)$/;
 
         function parsePost(raw) {
             const bb = /(^|[^\\])\[(?:QUOTE|HEADING|LIST)/i.test(raw); // an escaped \[ in a Markdown post is a player name, not a BBCode tag
             const lines = postLines(raw, bb);
             const plain = lines.map(l => l.text).join('\n');
-            const res = {};
-            const tsMatches = [...plain.matchAll(/Unix timestamp\s*:?\s*(\d{9,})/gi)].map(m => m[1]);
-            const uniqueTs = [...new Set(tsMatches)];
-            if (uniqueTs.length) {
-                res.ts = uniqueTs[0];
-                res.timestamps = uniqueTs;
-                res.ambiguousTs = uniqueTs.length > 1;
+            const listPart = listPostLines(lines);
+            const all = statedValues(lines);
+            const own = listPart && statedValues(listPart);
+            const res = { listPost: !!listPart };
+            for (const key of Object.keys(COMMITTED)) {
+                const eventName = EVENT_KEYS.includes(key);
+                // The list post wins. Its fingerprints and event names are the commitment, so nothing posted later may fill a gap in them
+                const value = own && (own[key].length || eventName || key === 'hash' || key === 'policyHash') ? own[key][0] : all[key][0];
+                if (value !== undefined) res[key] = value;
+                const different = new Set(all[key]);
+                if (eventName && own && different.size && !own[key].length) different.add(''); // named later but not in the list post
+                if (different.size > 1) (res.conflicts = res.conflicts || []).push(key);
             }
-            // The policy line also says "fingerprint", so take it out before looking for the list's
-            const fp = plain.replace(/draw policy fingerprint[^\n]*/gi, '').match(/fingerprint[^\n]*?\b([0-9a-f]{64})\b/i);
-            if (fp) res.hash = fp[1].toLowerCase();
-            const policyFp = plain.match(/draw policy fingerprint[^\n]*?\b([0-9a-f]{64})\b/i);
-            if (policyFp) res.policyHash = policyFp[1].toLowerCase();
+            if (all.ts.length) {
+                res.timestamps = all.ts;
+                res.ambiguousTs = all.ts.length > 1;
+            }
 
-            const versions = [...plain.matchAll(/^(?:\*\*)?Version:(?:\*\*)?\s*(\d+)/gim)].map(m => Number(m[1]));
+            const versions = [...plain.matchAll(/^Version:\s*(\d+)$/gim)].map(m => Number(m[1]));
             if (versions.length) res.rules = Math.max(...versions);
-            for (const key of ['community', 'tournament', 'round']) {
-                const re = new RegExp(`^(?:\\*\\*)?${key}:(?:\\*\\*)?\\s+(.*)$`, 'i');
-                const found = [...new Set(lines.filter(l => !l.quote).map(l => l.text.match(re)?.[1].trim()).filter(Boolean))];
-                if (found.length) res[key] = found[0];
-                if (found.length > 1) (res.conflicts = res.conflicts || []).push(key);
-            }
 
-            const seeded = [], unseeded = [];
-            let section = null, sawList = false;
-            for (const { text, quote } of lines) {
+            const seeded = [], unseeded = [], listLines = new Set();
+            let section = null, bare = null, sawList = false;
+            // A post copied as it appears on screen has no bullets or numbers, so each line up to the next part is a name
+            const afterList = /^(?:sha-256 fingerprint|draw policy fingerprint|the draw policy is committed|check the result|final player list$|pairings$)/i;
+            for (const line of listPart ?? lines) {
+                const { text, quote } = line;
                 if (!text) continue;
-                if (!quote && /^seeded players\b/i.test(text)) { section = 's'; sawList = true; continue; }
-                if (!quote && /^unseeded players\b/i.test(text)) { section = 'u'; sawList = true; continue; }
-                const item = text.match(/^(?:[-*+]|\d+[.)])\s+(.+)$/);
-                if (section && item && !quote) (section === 's' ? seeded : unseeded).push(item[1].trim());
+                const heading = !quote && text.match(/^(seeded|unseeded) players\b/i);
+                if (heading) {
+                    section = heading[1].toLowerCase() === 'seeded' ? seeded : unseeded;
+                    bare = null;
+                    sawList = true;
+                    continue;
+                }
+                if (!section) continue;
+                const item = text.match(LIST_ITEM);
+                bare ??= !item;
+                const name = quote ? null : bare ? (afterList.test(text) ? null : line.raw) : item?.[1].trim();
+                if (name) { section.push(name); listLines.add(line); }
                 else section = null;
             }
-            if (sawList) { res.seeded = seeded; res.unseeded = unseeded; }
+            if (sawList) {
+                if (seeded.length + unseeded.length) { res.seeded = seeded; res.unseeded = unseeded; }
+                else res.namesUnread = true;
+            }
 
             // The substitute quote box is read on its own, so its names are never mistaken for pairings
             const subs = [], subLines = new Set();
@@ -2291,18 +2418,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             }
             if (subs.length) res.substitutes = subs;
 
-            const vs = / vs\.? /i;
-            let pairs = lines.filter(l => l.quote && !subLines.has(l) && vs.test(l.text) && !/fingerprint[^\n]*[0-9a-f]{64}/i.test(l.text)).map(l => l.text);
+            const screen = isScreenCopy(raw, bb), vs = / vs\.? /i;
+            const candidates = lines.filter(l => !subLines.has(l) && !listLines.has(l) && vs.test(l.text));
+            let pairs = candidates.filter(l => l.quote && !/fingerprint[^\n]*[0-9a-f]{64}/i.test(l.text)).map(l => l.text);
             if (!pairs.length) {
-                pairs = lines.filter(l => !l.quote && !subLines.has(l) && !/^(version|community|tournament|round|author):/i.test(l.text) && vs.test(l.text) && !/^(?:[-*+]|\d+[.)])\s/.test(l.text)
+                pairs = candidates.filter(l => !l.quote && !/^(?:\*\*)?(?:version|community|tournament|round|author):/i.test(l.text) && (screen || !LIST_ITEM.test(l.text))
+                    && !/ — (?:admitted|substitute)\b/i.test(l.text)   // the admission audit, copied without its bullets
                     && !/^(?:(?:draw time|draw policy|check it|verify|drand|list fingerprint|bracket|randomness|unseeded)\b[^:]*:|check the result|the final player list)/i.test(l.text)).map(l => l.text);
             }
             if (pairs.length) res.pairings = pairs;
-            if (/^bracket:\s*not padded/im.test(plain)) res.pad = false;
-            const byeMatch = plain.match(/^maximum bye percentage:\s*(50% \[?-1\]?|25%|10%|0%)/im);
-            if (byeMatch) res.byeCap = /50%/i.test(byeMatch[1]) ? 'half-minus-one' : ({ '25': '0.25', '10': '0.10', '0': '0' })[String(parseFloat(byeMatch[1]))];
-            const fcfsMatch = plain.match(/^(?:fcfs|first-come-first-serve) percentage:\s*(100|62\.5|0)%/im);
-            if (fcfsMatch) res.fcfs = String(parseFloat(fcfsMatch[1]) / 100);
             return res;
         }
 
@@ -2426,6 +2550,16 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // Translate a post written by this page between Markdown and BBCode, swapping listed names on the way.
         // Names are swapped in one pass (so swaps never chain) and only in visible text, never in links or code.
         const isBBCode = text => /(^|[^\\])\[\/?(b|s|quote|list|code|icode|url|heading)(=[^\]]*)?\]/i.test(text);
+        // Lines this page writes itself. They hold no player names, so a player called May or Bracket must not change them
+        const OWN_LINE = new RegExp('^(?:(?:version|community|tournament|round|draw time|randomness|bracket|maximum bye percentage|first-come-first-serve percentage|drand quicknet round #\\d+'
+            + '|check it|verify|list fingerprint|draw policy fingerprint|sha-256 fingerprint of this list|bracket slots|players entering|byes|seeded entrants|unseeded entrants'
+            + '|first-come-first-serve admissions|sha-256 admissions|substitutes|substitutes \\(priority order\\)|replacement procedure|name conversions):'
+            + '|(?:final player list|pairings|pairings announcement|draw audit summary|unseeded admission audit|seeded players \\(in seed order\\)|unseeded players)$'
+            + '|check the result at |the draw policy is committed with |the final player list \\(including |the published bye limit and )', 'i');
+        const STATUS = / — (?:admitted|substitute)(?: \([^)]*\))?$/i;   // the end of a line in the admission audit
+        // "12 May" and "May 12th" are dates, even with a player called May
+        const MONTH_OR_DAY = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?)$/i;
+        const isDate = (word, before, after) => MONTH_OR_DAY.test(word) && (/(?:^|\s)\d{1,2}(?:st|nd|rd|th)?(?: of)? $/i.test(before) || /^ \d{1,2}(?:st|nd|rd|th)?(?![\w\]])/i.test(after)) && !/^\)? vs\.? /i.test(after);
         function convertPost(text, from, to) {
             const bb = isBBCode(text), out = bb ? 'md' : 'bb';
             const map = new Map();
@@ -2433,24 +2567,33 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const alts = [...map.keys()].sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
             const names = alts.length ? new RegExp(`(?<![\\p{L}\\p{N}_-])(?<![\\p{L}\\p{N}]\\.)(?:${alts.join('|')})(?![\\p{L}\\p{N}_-])(?!\\.[\\p{L}\\p{N}])`, 'gu') : null;
             const changes = new Map();   // one entry per player, however often they are mentioned
-            const literal = (t, lineStart) => {
-                if (names) t = t.replace(names, m => { changes.set(m, map.get(m)); return map.get(m); });
+            const literal = (t, lineStart, keep) => {
+                if (names && !keep) {
+                    const end = STATUS.test(t) ? t.search(STATUS) : t.length, body = t.slice(0, end);
+                    t = body.replace(names, (m, at) => {
+                        if (isDate(m, body.slice(0, at), body.slice(at + m.length))) return m;
+                        changes.set(m, map.get(m));
+                        return map.get(m);
+                    }) + t.slice(end);
+                }
                 return out === 'md' ? escMd(t, lineStart) : inlineOut([t], 'bb');
             };
-            const inline = line => {
+            const inline = (line, isItem = false) => {
+                const keep = !isItem && OWN_LINE.test(line.replace(bb ? /\[\/?(?:B|ICODE)\]/gi : /\*\*|\\/g, '').trim());
                 const tokens = bb
-                    ? /\[(\/?)(B|S)\]|\[ICODE\](.*?)\[\/ICODE\]|\[URL=([^\]]*)\](.*?)\[\/URL\]/gi
-                    : /\\([\\`*_\[\]<>~#+\-.)])|(\*\*|~~)|`([^`]*)`|\[((?:\\.|[^\]\\])*)\]\(([^)\s]*)\)/g;
+                    ? /\[(\/?)(B|S)\]|\[ICODE\](.*?)\[\/ICODE\]|\[URL=([^\]]*)\](.*?)\[\/URL\]|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/gi
+                    : /\\([\\`*_\[\]<>~#+\-.)])|(\*\*|~~)|`([^`]*)`|\[((?:\\.|[^\]\\])*)\]\(([^)\s]*)\)|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/g;
                 let res = '', run = '', last = 0;
                 const open = {};
-                const flush = () => { if (run) res += literal(run.replace(/\u200B/g, ''), res === ''); run = ''; };
+                const flush = () => { if (run) res += literal(run.replace(/\u200B/g, ''), res === '', keep); run = ''; };
                 for (const m of line.matchAll(tokens)) {
                     run += line.slice(last, m.index); last = m.index + m[0].length;
                     if (!bb && m[1] !== undefined) { run += m[1]; continue; }
                     flush();
-                    if (bb && m[2]) res += m[2].toUpperCase() === 'B' ? '**' : '~~';
+                    if (m[6]) { const url = bb ? m[6] : m[6].replace(/\\(.)/g, '$1'); res += bb ? url : `[URL=${url}]${url}[/URL]`; }   // a bare address
+                    else if (bb && m[2]) res += m[2].toUpperCase() === 'B' ? '**' : '~~';
                     else if (bb && m[3] !== undefined) res += '`' + m[3] + '`';
-                    else if (bb) res += `[${escMd(m[5])}](${mdUrl(m[4])})`;
+                    else if (bb) res += mdLink(m[4], m[5]);
                     else if (m[2]) { const tag = m[2] === '**' ? 'B' : 'S'; res += open[tag] ? `[/${tag}]` : `[${tag}]`; open[tag] = !open[tag]; }
                     else if (m[3] !== undefined) res += `[ICODE]${m[3]}[/ICODE]`;
                     else res += `[URL=${m[5]}]${m[4].replace(/\\(.)/g, '$1')}[/URL]`;
@@ -2481,7 +2624,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     }
                     if ((m = line.match(/^\s*\[LIST(=1)?\]\s*$/i))) { list = m[1] ? 'ol' : 'ul'; n = 0; continue; }
                     if (/^\s*\[\/LIST\]\s*$/i.test(line)) { list = null; continue; }
-                    if ((m = line.match(/^\s*\[\*\](.*)$/))) done.push((list === 'ol' ? `${++n}. ` : '- ') + inline(m[1]));
+                    if ((m = line.match(/^\s*\[\*\](.*)$/))) done.push((list === 'ol' ? `${++n}. ` : '- ') + inline(m[1], true));
                     else if ((m = line.match(/^\s*\[HEADING(?:=\d)?\](.*?)\[\/HEADING\]\s*$/i))) done.push('## ' + inline(m[1]));
                     else done.push(inline(line));
                 } else {
@@ -2491,7 +2634,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     if ((m = line.match(/^\s*(?:([-*+])|\d+[.)])\s+(.*)$/))) {
                         const type = m[1] ? 'ul' : 'ol';
                         if (list !== type) { closeList(); list = type; done.push(type === 'ol' ? '[LIST=1]' : '[LIST]'); }
-                        done.push('[*]' + inline(m[2]));
+                        done.push('[*]' + inline(m[2], true));
                         continue;
                     }
                     closeList();
@@ -2511,24 +2654,64 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             ['tp-preview', 'list-preview', 'res-preview'].forEach(id => renderPreview(document.getElementById(id)));
         }
 
+        // The list post is the commitment. A pairings post or a verify link is written after the draw, so its fingerprints
+        // prove nothing on their own: the form remembers where its values came from
+        const verifyContext = { list: null, other: null, conflicts: [], unconfirmed: new Set() };
+        let verifyEpoch = 0; // goes up whenever the form changes, so a check that is still running knows its result is out of date
+
+        function invalidateVerifyResult() {
+            verifyEpoch++;
+            document.getElementById('verify-result-container').classList.add('hidden');
+        }
+
+        function resetVerifyContext() {
+            Object.assign(verifyContext, { list: null, other: null, conflicts: [] });
+            verifyContext.unconfirmed.clear();
+        }
+
+        // What a post or link states about the draw, ready to compare with another
+        const commitmentOf = found => Object.fromEntries(Object.keys(COMMITTED)
+            .filter(k => found[k] !== undefined && found[k] !== '').map(k => [k, String(found[k])]));
+        const differing = (a, b) => b ? Object.keys(a).filter(k => k in b && a[k] !== b[k]) : [];
+
         function fillVerifyFromPost() {
             const found = parsePost(document.getElementById('ver-paste').value);
             const filled = [];
             const set = (id, v, label) => { document.getElementById(id).value = v; filled.push(label); };
             if (found.rules > 1) { showToast('That post uses a newer version than this page. Get the latest page to verify it.', 'error'); return; }
-            if (found.ts) set('ver-timestamp', found.ts, 'timestamp');
-            if (found.ts || found.hash) {
-                ['community', 'tournament', 'round'].forEach(k => { document.getElementById(`ver-${k}`).value = found[k] || ''; });
+            invalidateVerifyResult();
+            const stated = commitmentOf(found);
+            const list = found.listPost ? null : verifyContext.list; // a list post filled earlier
+            // A whole list post (it has the draw time) settles every value; a fragment of one settles only what it states
+            const settled = k => !!list && (list.ts !== undefined || list[k] !== undefined);
+            if (found.listPost) {
+                if (found.ts) EVENT_KEYS.forEach(k => { stated[k] ??= ''; }); // no round given is part of the commitment too
+                verifyContext.list = stated;
+                // Compare with a pairings post or link filled before this, unless this paste brings its own pairings
+                verifyContext.conflicts = found.pairings ? [] : differing(stated, verifyContext.other);
+                if (found.pairings) verifyContext.other = null;
+            } else if (Object.keys(stated).length || found.pairings) {
+                verifyContext.other = { ...verifyContext.other, ...stated };
+                verifyContext.conflicts = differing(stated, list);
             }
-            if (found.seeded || found.unseeded) {
+            if (found.ts && !settled('ts')) set('ver-timestamp', found.ts, 'timestamp');
+            if (found.ts) {
+                EVENT_KEYS.filter(k => !settled(k)).forEach(k => { document.getElementById(`ver-${k}`).value = found[k] || ''; });
+            }
+            if (found.seeded && !settled('ts')) {
                 set('ver-seeded', found.seeded.join('\n'), 'seeded list');
                 set('ver-players', found.unseeded.join('\n'), 'unseeded list');
             }
-            if (found.hash) set('ver-listhash', found.hash, 'list fingerprint');
-            if (found.policyHash) set('ver-policyhash', found.policyHash, 'policy fingerprint');
-            if (found.ts || found.pairings) document.getElementById('ver-pad').checked = found.pad !== false;
-            if (found.byeCap) set('ver-bye-cap', found.byeCap, 'bye limit');
-            if (found.fcfs !== undefined) set('ver-fcfs', found.fcfs, 'First-Come-First-Serve percentage');
+            for (const [key, id, label] of [['hash', 'ver-listhash', 'list fingerprint'], ['policyHash', 'ver-policyhash', 'policy fingerprint']]) {
+                if (settled(key)) continue;
+                if (found[key]) set(id, found[key], label);
+                else if (found.listPost) document.getElementById(id).value = ''; // never keep one from somewhere else
+                else continue;
+                verifyContext.unconfirmed[found.listPost ? 'delete' : 'add'](id);
+            }
+            if ((found.ts || found.pairings) && !settled('pad')) document.getElementById('ver-pad').checked = found.pad !== false;
+            if (found.byeCap && !settled('byeCap')) set('ver-bye-cap', found.byeCap, 'bye limit');
+            if (found.fcfs !== undefined && !settled('fcfs')) set('ver-fcfs', found.fcfs, 'First-Come-First-Serve percentage');
             if (found.pairings) set('ver-claimed', found.pairings.join('\n'), 'pairings');
             if (found.substitutes) set('ver-subs', found.substitutes.join('\n'), 'substitutes');
             else if (found.pairings) document.getElementById('ver-subs').value = '';
@@ -2536,16 +2719,22 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             // Forum software can strip or reformat the policy lines. Say so, rather than leaving the dropdown defaults to be mistaken for the host's settings.
             const unread = [];
             if (found.pad !== false && (found.ts || found.hash || found.pairings)) {
-                if (!found.byeCap) unread.push('bye limit');
-                if (found.fcfs === undefined) unread.push('First-Come-First-Serve percentage');
+                if (!found.byeCap && !settled('byeCap')) unread.push('bye limit');
+                if (found.fcfs === undefined && !settled('fcfs')) unread.push('First-Come-First-Serve percentage');
             }
             const unreadNote = unread.length
                 ? ` Could not read the ${unread.join(' or ')} from the post, so check ${unread.length > 1 ? 'them' : 'it'} by hand (the policy fingerprint will flag a wrong setting).`
                 : '';
-            if (!filled.length) showToast('Could not find a timestamp, player list or pairings in that text.', 'error');
-            else if (found.conflicts) showToast(`Warning: the pasted posts give different ${found.conflicts.join(' and ')}. Ask the host which is right.`, 'error');
-            else if (found.ambiguousTs) showToast(`Filled in: ${filled.join(', ')}. Note: multiple timestamps found (${found.timestamps.join(', ')}); verify the announced one.${unreadNote}`, 'info');
-            else showToast(`Filled in: ${filled.join(', ')}.${unreadNote}`, unreadNote ? 'info' : 'success');
+            const namesNote = found.namesUnread ? ' Could not read the player names from the post, so enter them in the player boxes by hand.' : '';
+            const conflicts = [...new Set([...(found.conflicts || []), ...verifyContext.conflicts])];
+            const differ = listed(conflicts.map(k => COMMITTED[k]));
+            const times = found.ambiguousTs ? ` Draw times found: ${found.timestamps.join(', ')}.` : '';
+            if (list && verifyContext.conflicts.length) showToast(`This post gives a different ${differ} from the list post, so the list post's values were kept. For a different draw, press Clear Fields first.`, 'error');
+            else if (found.listPost && verifyContext.conflicts.length) showToast(`The list post gives a different ${differ} from what was filled in before, so the list post's values are used. If this is a different draw, press Clear Fields first.`, 'error');
+            else if (conflicts.length) showToast(`Warning: the host's posts give a different ${differ}. Ask the host which is right.${times}${namesNote}`, 'error');
+            else if (!filled.length && list && Object.keys(stated).length) showToast('Nothing to change: the list post already gave those values.', 'info');
+            else if (!filled.length) showToast(namesNote.trim() || 'Could not find a timestamp, player list or pairings in that text.', 'error');
+            else showToast(`Filled in: ${filled.join(', ')}.${unreadNote}${namesNote}`, namesNote ? 'error' : unreadNote ? 'info' : 'success');
         }
 
         function loadVerifyFromHash() {
@@ -2569,6 +2758,12 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 document.getElementById('ver-bye-cap').value = d.q || 'half-minus-one';
                 document.getElementById('ver-fcfs').value = String(d.f ?? 0);
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));
+                // A link is written after the draw, so its fingerprints wait to be checked against the list post
+                resetVerifyContext();
+                ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
+                verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), pad: d.p !== 0, byeCap: str(d.q),
+                    fcfs: d.f === undefined ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
+                invalidateVerifyResult();
                 switchTab('verify');
                 document.getElementById('btn-verify').click();
             } catch (e) {
@@ -2599,11 +2794,14 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             if (prefix === 'gen' && !announcing && !/^[0-9a-f]{64}$/.test(val('drand-seed').trim())) return 'The drand randomness must be 64 characters (0-9, a-f). Click Fetch drand.';
             const names = [...parsePlayers(val('seeded')), ...parsePlayers(val('players'))];
             if (names.some(n => /^~bye( \d+)?$/i.test(n))) return 'Names like "~BYE" or "~BYE 1" are reserved for byes.';
+            // Only when making a post: the Verify tab has to accept whatever was published
+            const ping = prefix === 'gen' && names.map(n => n.match(/@(?:everyone|here)\b/i)?.[0]).find(Boolean);
+            if (ping) return `A player name contains "${ping}", which could notify your whole Discord server. Remove the @ from it.`;
             if (prefix !== 'ver') return names.length < 2 ? 'Enter at least 2 players.' : '';
             let maxBracket = 2;
             while (maxBracket < names.length) maxBracket *= 2;
             const validNames = new Set([
-                ...names.map(n => n.toLowerCase()),
+                ...names.map(n => canon(n.toLowerCase())),   // the lines are compared with "vs." written as "vs"
                 ...Array.from({ length: maxBracket }, (_, i) => `~bye ${i + 1}`)
             ]);
             // The host may add an optional "@" and round brackets, but a real name can itself start with "@"
@@ -2617,12 +2815,13 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             for (let i = 0; i < lines.length; i++) {
                 const [line] = normalizeClaimedPairings(lines[i]);
                 if (!line) continue;
-                const bare = line.replace(/^\[\d+\] /, '').replace(/ \[\d+\]$/, '');
-                const text = canon(bare);
                 let ok = false;
-                // A name may itself contain " vs ", so try every possible split point
-                for (let at = text.indexOf(' vs '); at >= 0 && !ok; at = text.indexOf(' vs ', at + 1)) {
-                    ok = sideOk(text.slice(0, at)) && sideOk(text.slice(at + 4));
+                // "[1]" is normally a seed number, but it can be part of a name, so try the line as it is as well
+                for (const text of [line.replace(/^\[\d+\] /, '').replace(/ \[\d+\]$/, ''), line].map(canon)) {
+                    // A name may itself contain " vs ", so try every possible split point
+                    for (let at = text.indexOf(' vs '); at >= 0 && !ok; at = text.indexOf(' vs ', at + 1)) {
+                        ok = sideOk(text.slice(0, at)) && sideOk(text.slice(at + 4));
+                    }
                 }
                 if (!ok) return `Pairings line ${i + 1} should be two names from the player list with "vs" between them.`;
             }
