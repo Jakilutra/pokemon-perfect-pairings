@@ -1,0 +1,307 @@
+        // ============================================================
+        // DRAW HISTORY: every announced, committed or generated draw, saved in this browser only
+        // ============================================================
+        const HISTORY_KEY = 'pp-history';
+        let restoreOptions = () => {};      // set on load: puts the remembered draw settings back
+        let historyMemory = [];             // used when the browser refuses to store anything
+        let historyStored = true, historyWarned = false;
+        let openDrawId = null;              // the history entry now on the Generate tab
+
+        // A draw that has only been announced has no lists to fingerprint yet, so its id is made from its time
+        const announcedId = ts => `announced-${ts}`;
+        const isAnnounced = d => d.id === announcedId(d.ts);
+
+        // One saved draw, or null if it is not usable. Everything may come from an imported file, so nothing is taken on trust.
+        // The id is the draw policy fingerprint, which covers the lists, the draw time, the event names and the settings.
+        function cleanDraw(d) {
+            const text = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
+            const time = v => Number.isSafeInteger(v) && v > 0 && v < 8e15 ? v : Date.now();
+            if (!d || typeof d !== 'object' || (!/^[0-9a-f]{64}$/.test(d.id) && !isAnnounced(d)) || typeof d.ts !== 'string' || !/^[1-9]\d*$/.test(d.ts) || timestampRangeProblem(d.ts)) return null;
+            if (typeof d.seeded !== 'string' || typeof d.players !== 'string' || d.seeded.length + d.players.length > 1e6) return null;
+            if (!['half-minus-one', '0.25', '0.10', '0'].includes(d.byeCap) || ![1, 0.625, 0].includes(d.fcfs)) return null;
+            if (isAnnounced(d) && (d.seeded || d.players || d.seed)) return null;
+            const event = d.event || {};
+            return { id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
+                event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
+                author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false, byeCap: d.byeCap, fcfs: d.fcfs,
+                at: d.at === true, tags: d.tags !== false, seed: /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '' };
+        }
+        const drawId = async d => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, event: d.event }, d.ts);
+
+        // Always read afresh: another tab may have saved something since
+        function loadHistory() {
+            if (!historyStored) return historyMemory;
+            try {
+                const all = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+                return Array.isArray(all) ? all.map(cleanDraw).filter(Boolean) : [];
+            } catch (e) { return historyMemory; }
+        }
+
+        function storeHistory(draws) {
+            // Once a draw's list is committed, its entry takes the place of the announcement
+            const committed = new Set(draws.filter(d => !isAnnounced(d)).map(d => d.ts));
+            draws = draws.filter(d => !isAnnounced(d) || !committed.has(d.ts));
+            historyMemory = draws;
+            try { localStorage.setItem(HISTORY_KEY, JSON.stringify(draws)); historyStored = true; }
+            catch (e) { historyStored = false; }
+            renderHistory();
+            if (!historyStored && !historyWarned) {
+                historyWarned = true;
+                showToast('This browser would not save the draw to History. Export your history before closing the page.', 'error');
+            }
+        }
+
+        // Saves the draw on the Generate tab. A draw already in the list is updated, and randomness it already has is kept.
+        function saveDraw(id, details) {
+            const draws = loadHistory(), old = draws.find(d => d.id === id), now = Date.now();
+            const draw = cleanDraw({ name: draws.find(d => d.id === announcedId(details.ts))?.name || '', created: now, seed: '', ...old, ...details, id });
+            if (!draw) return;
+            draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
+            openDrawId = id;
+            storeHistory([draw, ...draws.filter(d => d.id !== id)]);
+        }
+
+        // Copying an announcement starts an entry, unless that draw is already further along or its time has passed
+        function saveAnnouncement(ts) {
+            const draws = loadHistory(), id = announcedId(String(ts));
+            if (ts * 1000 <= Date.now() || draws.some(d => d.ts === String(ts) && !isAnnounced(d))) return false;
+            // A locked Generate tab holds another draw, so its tournament and round do not belong to this one
+            const other = document.getElementById('gen-timestamp').disabled, event = eventFrom('gen'), open = openDrawId;
+            const old = draws.find(d => d.id === id);
+            saveDraw(id, { ts: String(ts), seeded: '', players: '', pad: true, byeCap: 'half-minus-one', fcfs: 1, author: document.getElementById('gen-author').value,
+                event: other ? (old?.event || { community: event.community }) : event });
+            if (other) { openDrawId = open; renderHistory(); }
+            return true;
+        }
+
+        const countNames = d => parsePlayers(d.seeded).length + parsePlayers(d.players).length;
+        function drawTitle(d) {
+            if (d.name) return d.name;
+            // "Pokémon Perfect: Winter Cup—Round 1", leaving out whatever was not filled in
+            const { community, tournament, round } = d.event;
+            const event = [tournament, /^\d+$/.test(round) ? `Round ${round}` : round].filter(Boolean).join('—');
+            if (community || event) return [community, event].filter(Boolean).join(': ');
+            const names = [...parsePlayers(d.seeded), ...parsePlayers(d.players)];
+            if (!names.length) return 'Announced draw';
+            return names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '');
+        }
+        function drawDetails(d) {
+            const when = new Date(Number(d.ts) * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+            if (isAnnounced(d)) return [Number(d.ts) * 1000 > Date.now() ? 'Announced · list not posted yet' : 'Announced · time passed, no list posted', `${when} UTC`];
+            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} players`, `${when} UTC`];
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list'), all = loadHistory().sort((a, b) => b.updated - a.updated);
+            const words = document.getElementById('history-search').value.toLowerCase().split(/\s+/).filter(Boolean);
+            const shown = all.filter(d => { const text = [drawTitle(d), ...drawDetails(d), ...Object.values(d.event), d.seeded, d.players].join(' ').toLowerCase(); return words.every(w => text.includes(w)); });
+            list.replaceChildren(...shown.map(d => {
+                const title = drawTitle(d), row = document.createElement('li');
+                row.dataset.id = d.id;
+                row.className = 'flex items-center gap-1 rounded-xl px-1 ' + (d.id === openDrawId ? 'bg-pp-blueLight dark:bg-blue-950/60' : 'hover:bg-slate-100 dark:hover:bg-slate-800');
+                const button = (action, label, text, cls) => {
+                    const b = document.createElement('button');
+                    b.type = 'button'; b.dataset.action = action; b.className = cls; b.textContent = text;
+                    if (label) b.setAttribute('aria-label', label);
+                    return b;
+                };
+                const open = button('open', '', '', 'flex-1 min-w-0 text-left px-2 py-2 rounded-lg');
+                if (d.id === openDrawId) open.setAttribute('aria-current', 'true');
+                const line = (text, cls) => { const s = document.createElement('span'); s.className = 'block ' + cls; s.textContent = text; return s; };
+                open.append(line(title, 'text-sm font-semibold break-words text-slate-800 dark:text-slate-100'), ...drawDetails(d).map(t => line(t, 'text-xs text-slate-500 dark:text-slate-400')));
+                const small = 'shrink-0 px-2 py-2 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+                row.append(open, button('rename', `Rename ${title}`, 'Rename', small), button('delete', `Delete ${title}`, 'Delete', small));
+                return row;
+            }));
+            const empty = document.getElementById('history-empty');
+            empty.textContent = all.length ? 'No draws match your search.' : 'No draws yet. A draw is saved here when you copy its announcement or player list post, or generate its pairings.';
+            empty.classList.toggle('hidden', shown.length > 0);
+            document.getElementById('btn-history-export').disabled = !all.length;
+        }
+
+        // Adds the draws of an exported file. Returns how many were added, already here, and unreadable.
+        async function importHistory(text) {
+            let file;
+            try { file = JSON.parse(text); } catch (e) { return null; }
+            if (!file || file.app !== 'pokemon-perfect-pairings' || !Array.isArray(file.draws)) return null;
+            const good = [];
+            let bad = 0;
+            for (const raw of file.draws) {
+                const d = cleanDraw(raw);
+                if (d && (isAnnounced(d) || countNames(d) >= 2) && await drawId(d) === d.id) good.push(d); else bad++;   // the contents must match their own fingerprint
+            }
+            const draws = new Map(loadHistory().map(d => [d.id, d]));
+            let added = 0, known = 0;
+            for (const d of good) {
+                const mine = draws.get(d.id);
+                if (isAnnounced(d) && [...draws.values(), ...good].some(x => x.ts === d.ts && !isAnnounced(x))) { known++; continue; }
+                if (!mine) { draws.set(d.id, d); added++; continue; }
+                known++;
+                if (!mine.seed && d.seed) draws.set(d.id, { ...mine, seed: d.seed, updated: d.updated });
+            }
+            if (good.length) storeHistory([...draws.values()]);
+            return { added, known, bad };
+        }
+
+        function setupHistory({ inOrder, runGenerate, setPicker }) {
+            const el = id => document.getElementById(id);
+            const drawer = el('history-drawer'), toggle = el('btn-history');
+            const say = text => { el('history-status').textContent = text; };
+            let armed = null, armedTimer;
+            // Anything that would lose work takes two clicks, like the other resets on this page
+            const confirmed = (btn, key, text) => {
+                if (armed?.key === key) { disarm(); return true; }
+                disarm();
+                armed = { key, btn, html: [...btn.childNodes] };
+                btn.replaceChildren(document.createTextNode(text));
+                armedTimer = setTimeout(disarm, 5000);
+                return false;
+            };
+            function disarm() { clearTimeout(armedTimer); if (armed) armed.btn.replaceChildren(...armed.html); armed = null; }
+
+            const setOpen = open => {
+                disarm(); say('');
+                drawer.classList.toggle('hidden', !open);
+                toggle.setAttribute('aria-expanded', String(open));
+                document.querySelectorAll('body > header, body > main, body > footer').forEach(x => { x.inert = open; });
+                document.body.classList.toggle('overflow-hidden', open);
+                if (open) { el('toast').classList.add('hidden'); el('history-search').value = ''; renderHistory(); el('btn-history-new').focus(); } else toggle.focus();
+            };
+            toggle.addEventListener('click', () => setOpen(true));
+            el('btn-history-close').addEventListener('click', () => setOpen(false));
+            el('history-backdrop').addEventListener('click', () => setOpen(false));
+            drawer.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.target.closest('form')) setOpen(false); });
+            el('history-search').addEventListener('input', () => { disarm(); renderHistory(); });
+            window.addEventListener('storage', e => { if (e.key === HISTORY_KEY && !drawer.classList.contains('hidden') && !drawer.querySelector('form')) { disarm(); renderHistory(); } });
+
+            const locked = () => el('gen-timestamp').disabled;
+            const unsaved = () => (el('gen-seeded').value.trim() || el('gen-players').value.trim()) && !(locked() && loadHistory().some(d => d.id === openDrawId));
+            const fillForm = d => {
+                resetCommitment();
+                el('gen-timestamp').value = d.ts;
+                el('gen-seeded').value = d.seeded;
+                el('gen-players').value = d.players;
+                el('gen-tournament').value = d.event.tournament;
+                el('gen-round').value = d.event.round;
+                el('testing-note').classList.add('hidden');
+            };
+            const showSettings = () => { el('pad-policy-selects').classList.toggle('hidden', !el('opt-pad').checked); updateTimestampPreview(); updatePlayerCounts(); };
+
+            const newDraw = inOrder(async () => {
+                fillForm({ ts: '', seeded: '', players: '', event: { tournament: '', round: '' } });
+                setPicker();
+                for (const [id, key] of [['gen-community', 'pp-community'], ['gen-author', 'pp-author']]) { try { el(id).value = localStorage.getItem(key) || ''; } catch (e) { /* storage blocked */ } }
+                restoreOptions();
+                showSettings();
+                switchTab('timestamp');
+                showToast('New draw started. Your other draws are in History.', 'info');
+            });
+            const openDraw = inOrder(async id => {
+                const d = loadHistory().find(x => x.id === id);
+                if (!d) { showToast('That draw is no longer in History.', 'error'); return; }
+                if (await drawId(d) !== d.id) { showToast('That saved draw is damaged, so it was not opened.', 'error'); return; }
+                fillForm(d);
+                setPicker(Number(d.ts));
+                el('gen-community').value = d.event.community;
+                el('gen-author').value = d.author;
+                if (isAnnounced(d)) {
+                    restoreOptions();
+                    showSettings();
+                    openDrawId = id;
+                    switchTab('timestamp');
+                    showToast(`Opened "${drawTitle(d)}". Its player list has not been posted yet: add the players on the Generate tab.`, 'success');
+                    return;
+                }
+                el('opt-pad').checked = d.pad; el('opt-at').checked = d.at; el('opt-tags').checked = d.tags;
+                el('opt-bye-cap').value = d.byeCap; el('opt-fcfs').value = String(d.fcfs);
+                showSettings();
+                openDrawId = id;
+                setPolicyLock(true);   // it was committed, so it opens the way it was left
+                switchTab('generate');
+                if (d.seed) {
+                    el('gen-drand-seed').value = d.seed;
+                    el('drand-round-info').textContent = `drand quicknet round #${roundFor(Number(d.ts)).round} (saved with this draw)`;
+                    await runGenerate(true);
+                }
+                if (lastDraw || !d.seed) showToast(`Opened "${drawTitle(d)}".` + (d.seed ? '' : Number(d.ts) * 1000 > Date.now() ? ' It is still waiting for its draw time.' : ' It is ready: click Fetch drand, then Generate Pairings.'), 'success');
+            });
+            const REPLACE = 'Click again to replace the unsaved list on the Generate tab';
+            el('btn-history-new').addEventListener('click', e => {
+                if (unsaved() && !confirmed(e.currentTarget, 'new', REPLACE)) return;
+                setOpen(false); newDraw();
+            });
+
+            const rename = (row, d) => {
+                const form = document.createElement('form'), input = document.createElement('input'), save = document.createElement('button');
+                form.className = 'flex flex-1 min-w-0 gap-1 p-1';
+                input.className = 'flex-1 min-w-0 px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white';
+                input.value = drawTitle(d); input.maxLength = 200; input.setAttribute('aria-label', 'Name of this draw');
+                save.className = 'shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-pp-blue text-white'; save.textContent = 'Save';
+                form.append(input, save);
+                row.replaceChildren(form);
+                input.focus(); input.select();
+                const done = () => { renderHistory(); drawer.querySelector(`[data-id="${d.id}"] [data-action="rename"]`)?.focus(); };
+                form.addEventListener('submit', e => {
+                    e.preventDefault();
+                    const name = cleanLabel(input.value);
+                    // An emptied name goes back to the automatic one
+                    if (name !== drawTitle(d)) storeHistory(loadHistory().map(x => x.id === d.id ? { ...x, name } : x));
+                    done();
+                });
+                input.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } });
+            };
+            el('history-list').addEventListener('click', e => {
+                const btn = e.target.closest('[data-action]');
+                if (!btn) return;
+                const row = btn.closest('li'), id = row.dataset.id, d = loadHistory().find(x => x.id === id);
+                if (!d) { renderHistory(); return; }
+                if (btn.dataset.action === 'rename') { disarm(); rename(row, d); }
+                else if (btn.dataset.action === 'delete') {
+                    if (!confirmed(btn, 'delete' + id, 'Sure?')) return;
+                    storeHistory(loadHistory().filter(x => x.id !== id));
+                    say(`Deleted "${drawTitle(d)}".`);
+                    el('btn-history-new').focus();
+                } else {
+                    if (id === openDrawId && locked()) { setPicker(Number(d.ts)); setOpen(false); switchTab('generate'); return; }
+                    if (id === openDrawId && isAnnounced(d) && unsaved()) { setPicker(Number(d.ts)); setOpen(false); switchTab('timestamp'); return; }   // keeps the list being typed
+                    if (unsaved() && !confirmed(btn, 'open' + id, REPLACE)) return;
+                    setOpen(false); openDraw(id);
+                }
+            });
+
+            el('btn-history-export').addEventListener('click', () => {
+                const draws = loadHistory();
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'pokemon-perfect-pairings', format: 1, draws }, null, 1)], { type: 'application/json' }));
+                link.download = `pairings-history-${new Date().toISOString().slice(0, 10)}.json`;
+                document.body.append(link); link.click(); link.remove();
+                setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+                say(`Exported ${draws.length} draw${draws.length === 1 ? '' : 's'}.`);
+            });
+            el('btn-history-import').addEventListener('click', () => el('history-file').click());
+            el('history-file').addEventListener('change', async e => {
+                const file = e.target.files[0];
+                if (!file) return;
+                let r = null;
+                try { r = await importHistory(await file.text()); } catch (err) { /* unreadable file */ }
+                e.target.value = '';   // so the same file can be chosen again
+                if (!r) { say('That is not a history file exported from this page.'); return; }
+                say(`Added ${r.added} draw${r.added === 1 ? '' : 's'}.` + (r.known ? ` ${r.known} already here.` : '') + (r.bad ? ` ${r.bad} could not be read.` : ''));
+            });
+
+            // Until its list is posted, an announced draw takes its details, and so its name, from the Generate tab
+            ['gen-community', 'gen-tournament', 'gen-round', 'gen-author'].forEach(id => el(id).addEventListener('input', () => {
+                if (locked()) return;
+                const ts = el('gen-timestamp').value.trim(), draws = loadHistory();
+                const d = draws.find(x => isAnnounced(x) && x.id === (ts ? announcedId(ts) : openDrawId));
+                if (d) storeHistory(draws.map(x => x === d ? { ...d, event: eventFrom('gen'), author: el('gen-author').value } : x));
+            }));
+
+            // The author's name can still change after the draw is locked
+            el('gen-author').addEventListener('input', () => {
+                if (!openDrawId || !locked()) return;
+                const draws = loadHistory();
+                if (draws.some(d => d.id === openDrawId)) storeHistory(draws.map(d => d.id === openDrawId ? { ...d, author: el('gen-author').value } : d));
+            });
+            renderHistory();
+        }

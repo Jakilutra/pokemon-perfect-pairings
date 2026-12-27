@@ -67,6 +67,8 @@ never "the draw is no longer fair".
 - **No accidental server pings**: the "@ before names" option skips sign-ups called "everyone" or "here", and a name typed as "@everyone"
   or "@here" is refused before anything can be posted. Pairings posts made before this rule still verify.
 - A pairings post split into several messages verifies, pasted together or one part at a time.
+- **Draw history**: draws save themselves when the announcement or list post is copied or pairings are generated, reopen after a reload with identical posts,
+  and can be renamed, searched, deleted, exported and imported. An imported draw that does not match its own fingerprint is refused.
 - Tampering is caught (swapped players, wrong player, changed substitutes, list, timestamp or policy).
 - **The player list post is the commitment**: a draw redone after it was posted is never VERIFIED, and a pairings post or verify link
   on its own asks for the list post first. Posts copied from the screen fill the player lists, and editing the form clears the old result.

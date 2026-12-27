@@ -164,7 +164,7 @@
             // Output options: remembered, and applied straight away to a draw that is already on screen
             const optIds = { pad: 'opt-pad', at: 'opt-at', tags: 'opt-tags' };
             const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify(getOptions())); } catch (e) {} };
-            try {
+            restoreOptions = () => { try {
                 const saved = JSON.parse(localStorage.getItem('pp-options') || '{}');
                 Object.entries(optIds).forEach(([k, id]) => { if (typeof saved[k] === 'boolean') document.getElementById(id).checked = saved[k]; });
                 // Only restore a select value that really is one of its options
@@ -174,7 +174,8 @@
                 };
                 restoreSelect('opt-bye-cap', saved.byeCap);
                 restoreSelect('opt-fcfs', saved.fcfs);
-            } catch (e) {}
+            } catch (e) {} };
+            restoreOptions();
             const onOptionChange = () => {
                 saveOptions();
                 updateFingerprint();
@@ -333,6 +334,10 @@
                     showToast('Something went wrong, so that did not finish. Reload the page and try again.', 'error');
                 }); return queue; };
             };
+            // What History keeps about the draw on this tab
+            const drawInputs = opts => ({ ts: genTsInput.value.trim(), event: opts.event, author: document.getElementById('gen-author').value,
+                seeded: document.getElementById('gen-seeded').value, players: document.getElementById('gen-players').value,
+                pad: opts.pad, byeCap: opts.byeCap, fcfs: opts.fcfs, at: opts.at, tags: opts.tags });
             const runGenerate = async quiet => {
                 const validationError = inputError('gen', false);
                 if (validationError) {
@@ -396,6 +401,7 @@
                     }));
 
                     document.getElementById('gen-results-container').classList.remove('hidden');
+                    saveDraw(policyFingerprint, { ...drawInputs({ ...opts, event }), seed });
                     if (!quiet) showToast('Pairings generated and draw inputs locked. Copy the player-list commitment to publish the fingerprints.', 'success');
                 } catch (err) {
                     setPolicyLock(wasLockedBefore);
@@ -450,6 +456,7 @@
                         setPolicyLock(wasLocked);
                         return;
                     }
+                    saveDraw(policyFingerprint, drawInputs(opts));
                     if (ts * 1000 <= Date.now()) showToast('Copied and locked, but the draw time has already passed. The list must be posted before it.', 'error');
                     else showToast(copiedMessage(post, `Player list commitment copied as ${copyFormat === 'bb' ? 'BBCode' : 'Markdown'}. Timestamp, player lists and draw policy are now locked.`), 'success');
                 } catch (err) {
@@ -470,6 +477,7 @@
                 }
                 const ts = Number(tpOutput.textContent);
                 const copied = await copyText(renderDoc(announcementDoc(ts), copyFormat));
+                if (copied && saveAnnouncement(ts)) showToast('Announcement copied, and saved in History.', 'success');
                 if (copied && ts * 1000 <= Date.now()) showToast('Copied, but that time has already passed. Announce a future time.', 'error');
             });
 
@@ -749,12 +757,17 @@
             for (let h = 0; h < 24; h++) tpHour.add(new Option(String(h).padStart(2, '0'), h));
             for (let m = 0; m < 60; m++) tpMinute.add(new Option(String(m).padStart(2, '0'), m));
             // default: next full hour, at least 24 hours from now
-            const start = new Date(Math.ceil((Date.now() + 24 * 3600e3) / 3600e3) * 3600e3);
-            tpDate.value = start.toISOString().slice(0, 10);
-            tpHour.value = String(start.getUTCHours());
-            tpMinute.value = '0';
+            function setPicker(ts = Math.ceil((Date.now() + 24 * 3600e3) / 3600e3) * 3600) {
+                const at = new Date(ts * 1000);
+                tpDate.value = at.toISOString().slice(0, 10);
+                tpHour.value = String(at.getUTCHours());
+                tpMinute.value = String(at.getUTCMinutes());
+                showPicked(ts * 1000);   // the exact time, as a draw time can have seconds and the boxes cannot
+            }
             function updatePicker() {
-                const rawMs = Date.parse(`${tpDate.value}T${tpHour.value.padStart(2, '0')}:${tpMinute.value.padStart(2, '0')}:00Z`);
+                showPicked(Date.parse(`${tpDate.value}T${tpHour.value.padStart(2, '0')}:${tpMinute.value.padStart(2, '0')}:00Z`));
+            }
+            function showPicked(rawMs) {
                 const ms = rawMs / 1000 >= DRAND_GENESIS ? rawMs : NaN; // earlier than drand quicknet is not a usable draw time
                 tpOutput.textContent = isNaN(ms) ? '—' : String(ms / 1000);
                 document.getElementById('tp-utc-preview').textContent = isNaN(ms) ? '' : new Date(ms).toUTCString();
@@ -764,7 +777,7 @@
             tpDate.addEventListener('input', updatePicker);
             tpHour.addEventListener('change', updatePicker);
             tpMinute.addEventListener('change', updatePicker);
-            updatePicker();
+            setPicker();
             document.getElementById('btn-tp-use').addEventListener('click', () => {
                 if (!/^\d+$/.test(tpOutput.textContent)) {
                     showToast('Pick a valid date and time first.', 'error');
@@ -802,6 +815,7 @@
                 showToast(error, 'error');
             }, true);
 
+            setupHistory({ inOrder, runGenerate, setPicker });
             loadVerifyFromHash();
             window.addEventListener('hashchange', loadVerifyFromHash);
         });

@@ -39,6 +39,15 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       const [download] = await Promise.all([page.waitForEvent('download'), page.click('#btn-download-bracket')]);
       assert.ok(fs.statSync(await download.path()).size > 1000, `${name}: bracket PNG is empty`);
 
+      // The draw above is in History, and opens again after the page is reloaded
+      const drawn = await page.inputValue('#plain-text-output');
+      await page.reload();
+      await page.click('#btn-history');
+      await noSideScroll('History');
+      await page.click('#history-list [data-action="open"]');
+      await page.waitForFunction(() => document.getElementById('plain-text-output').value);
+      assert.equal(await page.inputValue('#plain-text-output'), drawn, `${name}: draw reopened from History`);
+
       await page.click('#tab-names');
       await page.click('#btn-names-sample');
       assert.match(await page.inputValue('#names-output'), /AshKetchum/, `${name}: name converter`);

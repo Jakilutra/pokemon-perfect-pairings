@@ -2134,3 +2134,257 @@ describe('posts with awkward names and split posts', () => {
     assert.equal(convert('see https://a.test/x\\_y', [], []).text, 'see [URL=https://a.test/x_y]https://a.test/x_y[/URL]');
   });
 });
+
+describe('draw history', () => {
+  const stored = c => JSON.parse(c.window.localStorage.getItem('pp-history') || '[]');
+  const rows = c => [...c.document.querySelectorAll('#history-list > li')];
+  const act = (row, action) => row.querySelector(`[data-action="${action}"]`);
+  const reopen = (c, opts) => H.boot({ storage: { 'pp-history': c.window.localStorage.getItem('pp-history') }, ...opts });
+  const idle = () => H.sleep(80);
+  const hosted = async (setup, before) => { const c = await H.boot(); before?.(c); return { c, d: await H.hostDraw(c, setup) }; };
+
+  test('copying the list post saves the draw, and generating updates the same entry', async () => {
+    const c = await H.boot();
+    H.fillGenerate(c, { seeded: 'Alice', players: 'Bob\nCy\nDee' });
+    await H.copyThrough(c, 'btn-copy-listpost');
+    assert.equal(stored(c).length, 1);
+    assert.equal(stored(c)[0].seed, '');
+    await H.fetchDrand(c);
+    await H.generate(c);
+    assert.equal(stored(c).length, 1);
+    assert.equal(stored(c)[0].seed, H.SEED);
+    await H.copyThrough(c, 'btn-copy-listpost');
+    assert.equal(stored(c)[0].seed, H.SEED, 'copying the list again keeps the result');
+  });
+
+  test('a draw reopened after the page was closed gives exactly the same posts, locked', async () => {
+    for (const setup of [{ seeded: 'Alice\nBob', players: 'Cy\nDee\nEve\nFay', cap: '0.25', fcfs: 0.625 }, { players: 'A\nB\nC', pad: false, fmt: 'bb' }]) {
+      const { c, d } = await hosted(setup, x => { x.$('gen-tournament').value = 'Winter Cup'; x.$('gen-round').value = '2'; x.$('gen-author').value = 'Lutra'; });
+      const n = await reopen(c, { drand: () => { throw new Error('no network needed'); } });
+      n.$('btn-history').click();
+      assert.match(rows(n)[0].textContent, /Winter Cup—Round 2.*Drawn/);
+      act(rows(n)[0], 'open').click();
+      await H.waitFor(() => n.$('plain-text-output').value, { message: 'reopened draw' });
+      await idle();
+      assert.equal(n.$('plain-text-output').value, d.plain);
+      assert.ok(n.$('gen-players').disabled);
+      assert.ok(n.$('history-drawer').classList.contains('hidden'));
+      n.document.querySelector('.fmt-select').value = setup.fmt || 'md';
+      n.document.querySelector('.fmt-select').dispatchEvent(new n.window.Event('change'));
+      assert.equal(await H.copyThrough(n, 'btn-copy-listpost'), d.listPost);
+      assert.equal(await H.copyThrough(n, 'btn-copy-results'), d.resultsPost);
+      assert.equal(stored(n).length, 1);
+    }
+  });
+
+  test('a draw still waiting for its time reopens ready to be drawn', async () => {
+    const c = await H.boot();
+    H.fillGenerate(c, { players: 'A\nB\nC\nD' });
+    const listPost = await H.copyThrough(c, 'btn-copy-listpost');
+    const n = await reopen(c);
+    act(rows(n)[0], 'open').click();
+    await idle();
+    assert.ok(n.$('gen-timestamp').disabled);
+    assert.match(H.toastText(n), /ready: click Fetch drand/);
+    await H.fetchDrand(n);
+    await H.generate(n);
+    const results = await H.copyThrough(n, 'btn-copy-results');
+    assert.match((await H.runVerify(await H.verifierFrom([listPost, results]))).banner, /VERIFIED/);
+  });
+
+  test('New draw clears the form and keeps the old draw, and asks first when a typed list is unsaved', async () => {
+    const { c } = await hosted({ players: 'A\nB\nC\nD' });
+    c.$('btn-history-new').click();
+    await idle();
+    assert.ok(!c.$('panel-timestamp').classList.contains('hidden'), 'a new draw starts at step 1');
+    for (const id of ['gen-timestamp', 'gen-seeded', 'gen-players', 'gen-drand-seed']) assert.equal(c.$(id).value, '', id);
+    assert.ok(!c.$('gen-players').disabled);
+    assert.ok(c.$('gen-results-container').classList.contains('hidden'));
+    assert.equal(stored(c).length, 1);
+    c.$('gen-players').value = 'Typed\nBy hand';
+    for (const btn of [c.$('btn-history-new'), act(rows(c)[0], 'open')]) {
+      btn.click();
+      await idle();
+      assert.equal(c.$('gen-players').value, 'Typed\nBy hand');
+      assert.match(btn.textContent, /Click again/);
+    }
+    act(rows(c)[0], 'open').click();
+    await H.waitFor(() => c.$('gen-players').value === 'A\nB\nC\nD', { message: 'second click opens it' });
+  });
+
+  test('opening an old draw does not change the remembered settings', async () => {
+    const { c } = await hosted({ players: 'A\nB\nC\nD\nE', cap: '0', fcfs: 0 });
+    const options = JSON.stringify({ pad: true, byeCap: '0.25', fcfs: 0.625, at: false, tags: true });
+    const n = await H.boot({ storage: { 'pp-history': c.window.localStorage.getItem('pp-history'), 'pp-options': options, 'pp-community': 'Mine' } });
+    act(rows(n)[0], 'open').click();
+    await H.waitFor(() => n.$('plain-text-output').value, { message: 'opened' });
+    await idle();
+    assert.equal(n.$('opt-bye-cap').value, '0');
+    assert.equal(n.window.localStorage.getItem('pp-options'), options);
+    n.$('btn-history-new').click();
+    await idle();
+    assert.equal(n.$('opt-bye-cap').value, '0.25');
+    assert.equal(n.$('gen-community').value, 'Mine');
+  });
+
+  test('draws can be renamed, searched by player, and deleted with two clicks', async () => {
+    const { c } = await hosted({ players: 'Pikachu\nB\nC\nD' });
+    c.$('btn-history-new').click();
+    await idle();
+    await H.hostDraw(c, { players: 'Eevee\nB\nC\nD' });
+    act(rows(c)[0], 'rename').click();
+    rows(c)[0].querySelector('input').value = '  Eevee <b>Cup</b> ';
+    rows(c)[0].querySelector('form').dispatchEvent(new c.window.Event('submit', { cancelable: true }));
+    assert.match(rows(c)[0].textContent, /Eevee <b>Cup<\/b>/);
+    assert.equal(c.document.querySelector('#history-list b'), null);
+    c.$('history-search').value = 'pika';
+    c.$('history-search').dispatchEvent(new c.window.Event('input'));
+    assert.equal(rows(c).length, 1);
+    act(rows(c)[0], 'delete').click();
+    assert.equal(stored(c).length, 2);
+    act(rows(c)[0], 'delete').click();
+    assert.deepEqual(stored(c).map(d => d.name), ['Eevee <b>Cup</b>']);
+  });
+
+  test('an export imports into another browser, without duplicates, and altered draws are refused', async () => {
+    const { c } = await hosted({ players: 'A\nB\nC\nD' });
+    const draws = stored(c), file = x => JSON.stringify({ app: 'pokemon-perfect-pairings', format: 1, draws: x });
+    const n = await H.boot();
+    const imp = t => H.page(n).plain('importHistory', t);
+    const altered = { ...draws[0], players: 'A\nB\nC\nZ' };
+    assert.deepEqual(await imp(file([...draws, altered, null, { id: 'x' }])), { added: 1, known: 0, bad: 3 });
+    assert.deepEqual(await imp(file(draws)), { added: 0, known: 1, bad: 0 });
+    assert.equal(rows(n).length, 1);
+    for (const bad of ['', 'not json', '[]', '{"draws":[]}', 'null']) assert.equal(await H.page(n).get('importHistory')(bad), null, bad);
+    // An entry still waiting here takes the result from the file, and keeps its own name
+    n.window.localStorage.setItem('pp-history', JSON.stringify([{ ...draws[0], seed: '', name: 'Kept' }]));
+    await imp(file(draws));
+    assert.equal(stored(n)[0].seed, H.SEED);
+    assert.equal(stored(n)[0].name, 'Kept');
+  });
+
+  const setTime = (c, date, hour, minute) => {
+    for (const [id, v] of [['tp-date', date], ['tp-hour', hour], ['tp-minute', minute]]) {
+      c.$(id).value = v;
+      c.$(id).dispatchEvent(new c.window.Event(id === 'tp-date' ? 'input' : 'change'));
+    }
+  };
+  const announce = async c => { c.$('btn-copy-announcement').click(); await idle(); };
+
+  test('an announcement starts the entry, which reopens and becomes the draw when its list is posted', async () => {
+    const c = await H.boot();
+    c.$('gen-tournament').value = 'Winter Cup';
+    setTime(c, '2090-01-02', '18', '45');
+    await announce(c);
+    await announce(c);
+    const ts = String(Date.UTC(2090, 0, 2, 18, 45) / 1000);
+    assert.equal(c.copied.length, 2);
+    assert.deepEqual(stored(c).map(d => d.ts), [ts]);
+    act(rows(c)[0], 'rename').click();
+    rows(c)[0].querySelector('input').value = 'My cup';
+    rows(c)[0].querySelector('form').dispatchEvent(new c.window.Event('submit', { cancelable: true }));
+
+    const n = await reopen(c);
+    assert.match(rows(n)[0].textContent, /My cup.*list not posted yet/);
+    act(rows(n)[0], 'open').click();
+    await idle();
+    assert.ok(!n.$('panel-timestamp').classList.contains('hidden'));
+    assert.deepEqual(['tp-date', 'tp-hour', 'tp-minute', 'gen-tournament', 'gen-timestamp'].map(id => n.$(id).value), ['2090-01-02', '18', '45', 'Winter Cup', ts]);
+    assert.ok(!n.$('gen-players').disabled);
+    await announce(n);
+    assert.equal(n.copied[0], c.copied[0]);
+    n.$('gen-players').value = 'A\nB\nC';
+    act(rows(n)[0], 'open').click();
+    await idle();
+    assert.equal(n.$('gen-players').value, 'A\nB\nC', 'opening it again keeps the list being typed');
+    await H.copyThrough(n, 'btn-copy-listpost');
+    assert.equal(stored(n).length, 1);
+    assert.match(stored(n)[0].id, /^[0-9a-f]{64}$/);
+    assert.equal(stored(n)[0].name, 'My cup');
+    await announce(n);
+    assert.equal(stored(n).length, 1, 'a reminder for a posted list adds nothing');
+  });
+
+  test('opening a draw sets the Announcement tab to its exact time, and New draw resets it', async () => {
+    const { c } = await hosted({ players: 'A\nB\nC\nD', ts: String(Number(H.TS) + 7) });
+    act(rows(c)[0], 'open').click();
+    await idle();
+    assert.equal(c.$('tp-output').textContent, String(Number(H.TS) + 7), 'seconds are kept');
+    c.$('btn-history-new').click();
+    await idle();
+    assert.ok(Number(c.$('tp-output').textContent) > Date.now() / 1000 + 23 * 3600);
+  });
+
+  test('names read like "Pokémon Perfect: Winter Cup—Round 1", leaving out what is missing', async () => {
+    const title = H.page(await H.boot()).get('drawTitle');
+    const name = (community, tournament, round) => title({ name: '', event: { community, tournament, round }, seeded: '', players: 'A\nB\nC\nD' });
+    assert.equal(name('Pokémon Perfect', 'Winter Cup', '1'), 'Pokémon Perfect: Winter Cup—Round 1');
+    assert.equal(name('Pokémon Perfect', 'Winter Cup', 'Semi-final'), 'Pokémon Perfect: Winter Cup—Semi-final');
+    assert.equal(name('Pokémon Perfect', '', '1'), 'Pokémon Perfect: Round 1');
+    assert.equal(name('Pokémon Perfect', '', ''), 'Pokémon Perfect');
+    assert.equal(name('', 'Winter Cup', '1'), 'Winter Cup—Round 1');
+    assert.equal(name('', '', ''), 'A, B, C…');
+  });
+
+  test('an announced draw is named as its details are typed, until its list is posted', async () => {
+    const type = (c, id, v) => { c.$(id).value = v; c.$(id).dispatchEvent(new c.window.Event('input', { bubbles: true })); };
+    const titles = c => rows(c).map(r => act(r, 'open').firstChild.textContent);
+    const c = await H.boot();
+    setTime(c, '2090-01-02', '18', '0');
+    await announce(c);
+    assert.deepEqual(titles(c), ['Announced draw']);
+    c.$('btn-tp-use').click();
+    type(c, 'gen-community', 'Pokémon Perfect');
+    type(c, 'gen-tournament', 'Winter Cup');
+    type(c, 'gen-round', '1');
+    assert.deepEqual(titles(c), ['Pokémon Perfect: Winter Cup—Round 1']);
+    // Details for a different draw time do not touch it
+    const ts = c.$('gen-timestamp').value;
+    c.$('gen-timestamp').value = H.TS;
+    type(c, 'gen-round', '9');
+    assert.deepEqual(titles(c), ['Pokémon Perfect: Winter Cup—Round 1']);
+    // A name chosen by hand stays
+    c.$('gen-timestamp').value = ts;
+    act(rows(c)[0], 'rename').click();
+    rows(c)[0].querySelector('input').value = 'Mine';
+    rows(c)[0].querySelector('form').dispatchEvent(new c.window.Event('submit', { cancelable: true }));
+    type(c, 'gen-round', '2');
+    assert.deepEqual(titles(c), ['Mine']);
+  });
+
+  test('announcing the next round while a draw is open leaves that draw alone', async () => {
+    const { c, d } = await hosted({ players: 'A\nB\nC\nD' }, x => { x.$('gen-community').value = 'PP'; x.$('gen-round').value = '1'; });
+    setTime(c, '2090-01-02', '18', '0');
+    await announce(c);
+    assert.equal(c.$('plain-text-output').value, d.plain);
+    assert.equal(stored(c).length, 2);
+    assert.deepEqual(stored(c).find(x => /^announced/.test(x.id)).event, { community: 'PP', tournament: '', round: '' });
+    assert.match(c.document.querySelector('#history-list [aria-current]').textContent, /Drawn/);
+    setTime(c, '2024-01-02', '18', '0');
+    await announce(c);
+    assert.equal(stored(c).length, 2, 'a time that has passed is not saved');
+    const n = await H.boot(), file = JSON.stringify({ app: 'pokemon-perfect-pairings', format: 1, draws: stored(c) });
+    assert.deepEqual(await H.page(n).plain('importHistory', file), { added: 2, known: 0, bad: 0 });
+  });
+
+  test('damaged or blocked storage never stops a draw', async () => {
+    const c = await H.boot({ storage: { 'pp-history': '{oops' } });
+    await H.hostDraw(c, { players: 'A\nB\nC\nD' });
+    assert.equal(stored(c).length, 1);
+    const b = await H.boot({ storageBlocked: true });
+    await H.hostDraw(b, { players: 'A\nB\nC\nD' });
+    assert.equal(rows(b).length, 1, 'kept until the page closes, so it can be exported');
+  });
+
+  test('the panel works from the keyboard', async () => {
+    const c = await H.boot();
+    assert.equal(c.document.querySelector('header button').id, 'btn-history', 'on the left, the side its panel opens from');
+    assert.equal(c.$('btn-history').getAttribute('aria-label'), 'History', 'small screens show only the icon');
+    c.$('btn-history').click();
+    assert.equal(c.document.activeElement.id, 'btn-history-new');
+    assert.equal(c.$('btn-history').getAttribute('aria-expanded'), 'true');
+    c.$('btn-history-new').dispatchEvent(new c.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.ok(c.$('history-drawer').classList.contains('hidden'));
+    assert.equal(c.document.activeElement.id, 'btn-history');
+  });
+});

@@ -134,6 +134,17 @@
             status.className = 'text-xs ' + (locked ? 'font-semibold text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400');
         }
 
+        // Unlocks the form and clears the draw. The lists, draw time and settings stay as they are.
+        function resetCommitment() {
+            setPolicyLock(false);
+            document.getElementById('gen-drand-seed').value = '';
+            document.getElementById('drand-round-info').textContent = '';
+            document.getElementById('plain-text-output').value = '';
+            document.getElementById('gen-results-container').classList.add('hidden');
+            lastDraw = null;
+            openDrawId = null;
+        }
+
         let newCommitmentArmed = false;
         let newCommitmentTimer = null;
         function startNewCommitment() {
@@ -162,12 +173,7 @@
                 btn.textContent = btn.dataset.origText;
                 btn.classList.remove('ring-2', 'ring-amber-500');
             }
-            setPolicyLock(false);
-            document.getElementById('gen-drand-seed').value = '';
-            document.getElementById('drand-round-info').textContent = '';
-            document.getElementById('plain-text-output').value = '';
-            document.getElementById('gen-results-container').classList.add('hidden');
-            lastDraw = null;
+            resetCommitment();
             updateTimestampPreview();
             showToast('New commitment started. Fetch fresh drand randomness before generating pairings.', 'info');
             updateFingerprint();
