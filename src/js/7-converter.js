@@ -4,8 +4,8 @@
         // Lines this page writes itself. They hold no player names, so a player called May or Bracket must not change them
         const OWN_LINE = new RegExp('^(?:(?:version|community|tournament|round|draw time|randomness|format|groups|maximum group size|group sizes|rounds|matches|bracket|maximum bye percentage|first-come-first-serve percentage|drand quicknet round #\\d+'
             + '|check it|verify|list fingerprint|draw policy fingerprint|sha-256 fingerprint of this list|bracket slots|players entering|byes|seeded entrants|unseeded entrants'
-            + '|first-come-first-serve admissions|sha-256 admissions|substitutes|substitutes \\(priority order\\)|replacement procedure|name conversions):'
-            + '|(?:final player list|pairings|pairings announcement|draw audit summary|unseeded admission audit|seeded players \\(in seed order\\)|unseeded players)$'
+            + '|first-come-first-serve admissions|sha-256 admissions|substitutes|substitutes \\(priority order\\)(?:, continued)?|replacement procedure|name conversions):'
+            + '|(?:final player list|pairings|pairings announcement|draw audit summary|unseeded admission audit|(?:seeded players \\(in seed order\\)|unseeded players)(?: \\(continued\\))?|(?:player list|pairings), part \\d+ of \\d+)$'
             + '|check the result at |the draw policy is committed with |the final player list \\(including |the published bye limit and |the published draw settings \\()', 'i');
         const STATUS = / — (?:admitted|substitute)(?: \([^)]*\))?$/i;   // the end of a line in the admission audit
         // "12 May" and "May 12th" are dates, even with a player called May
@@ -80,7 +80,7 @@
                     else if ((m = line.match(/^\s*\[HEADING(?:=\d)?\](.*?)\[\/HEADING\]\s*$/i))) done.push('## ' + inline(m[1]));
                     else done.push(inline(line));
                 } else {
-                    line = line.replace(/ {2,}$/, '');
+                    line = line.replace(/ {2,}$/, '').replace(/^-# /, '');   // small text, which only Discord has
                     if ((m = line.match(/^\s*>\s?(.*)$/))) { closeList(); (box = box || []).push(inline(m[1])); continue; }
                     closeBox();
                     if ((m = line.match(/^\s*(?:([-*+])|\d+[.)])\s+(.*)$/))) {
@@ -104,5 +104,6 @@
 
         function refreshPreviews() {
             ['tp-preview', 'list-preview', 'res-preview'].forEach(id => renderPreview(document.getElementById(id)));
+            Object.keys(PART_BOXES).forEach(showParts);
         }
 

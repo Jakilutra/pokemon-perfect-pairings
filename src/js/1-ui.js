@@ -60,11 +60,11 @@
             return fallbackCopyText(text, message);
         }
 
-        const DISCORD_LIMIT = 2000;
+        const DISCORD_LIMIT = 2000, DISCORD_NITRO_LIMIT = 4000;
         // What to say after copying a post: Discord turns a message over its limit into a text file
         function copiedMessage(text, message = 'Copied to clipboard!') {
-            if (copyFormat !== 'md' || text.length <= DISCORD_LIMIT) return message;
-            return `${message} It is ${text.length.toLocaleString('en-GB')} characters. Discord allows 2,000 (4,000 with Nitro), so it may need splitting into several messages.`;
+            if (copyFormat !== 'md' || text.length <= discordLimit()) return message;
+            return `${message} It is ${text.length.toLocaleString('en-GB')} characters. Discord allows ${discordLimit().toLocaleString('en-GB')}, so use the part buttons under this one there.`;
         }
 
         function escapeHtml(str) {

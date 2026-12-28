@@ -39,7 +39,7 @@
                 if (b.list) {
                     const items = b.items.map(l => inlineOut(l, fmt));
                     if (fmt === 'html') return `<${b.list}>${items.map(i => `<li>${i}</li>`).join('')}</${b.list}>`;
-                    if (fmt === 'md') return items.map((it, i) => (b.list === 'ol' ? `${i + 1}. ` : '- ') + it).join('\n');
+                    if (fmt === 'md') return items.map((it, i) => (b.list === 'ol' ? `${i + (b.start || 1)}. ` : '- ') + it).join('\n');
                     return `[LIST${b.list === 'ol' ? '=1' : ''}]\n${items.map(i => '[*]' + i).join('\n')}\n[/LIST]`;
                 }
                 const lines = b.lines.map(l => inlineOut(l, fmt));
@@ -77,7 +77,7 @@
                 if (m) { quote = true; line = m[1]; }
                 const raw = line.replace(/\u200B/g, '').trim(); // a name copied from the screen has to be kept exactly as shown
                 line = line.trim();
-                if (!bb) line = line.replace(/^#{1,6}\s+/, '');
+                if (!bb) line = line.replace(/^(?:#{1,6}|-#)\s+/, '');
                 if (!quote && !/^(?:[-*+]|\d+[.)])\s/.test(line) && !/^(?:\*\*)?(?:community|tournament|round):/i.test(line)) line = line.replace(/\*\*/g, '').replace(/`/g, '');
                 if (!bb) line = line.replace(/\\([\\`*_\[\]<>~#+\-.)])/g, '$1');
                 out.push({ text: line.replace(/\u200B/g, '').trim(), quote, raw });
@@ -161,13 +161,16 @@
                 res.ambiguousTs = all.ts.length > 1;
             }
 
+            const missing = missingParts(lines);
+            if (missing.length) res.missingParts = missing;
+
             const versions = [...plain.matchAll(/^Version:\s*(\d+)$/gim)].map(m => Number(m[1]));
             if (versions.length) res.rules = Math.max(...versions);
 
             const seeded = [], unseeded = [], listLines = new Set();
             let section = null, bare = null, sawList = false;
             // A post copied as it appears on screen has no bullets or numbers, so each line up to the next part is a name
-            const afterList = /^(?:sha-256 fingerprint|draw policy fingerprint|the draw policy is committed|check the result|final player list$|pairings$)/i;
+            const afterList = /^(?:sha-256 fingerprint|draw policy fingerprint|the draw policy is committed|check the result|final player list$|pairings$|(?:player list|pairings), part \d+ of \d+$)/i;
             for (const line of listPart ?? lines) {
                 const { text, quote } = line;
                 if (!text) continue;
@@ -310,14 +313,15 @@
                     [{ b: 'SHA-256 admissions:' }, ` ${!rr && lastDraw.pad === false ? 'N/A' : lastDraw.admissionRecords.filter(x => x.status === 'Admitted (SHA-256)').length}`],
                     [{ b: 'Substitutes:' }, ` ${lastDraw.substitutes.length}`]
                 ] },
-                ...(lastDraw.admissionRecords.length ? [{ h: 'Unseeded admission audit' }, { list: 'ul', items: lastDraw.admissionRecords.map(x => [`${x.name} — ${x.status}`]) }] : []),
-                ...(rr ? lastDraw.drawn.map(g => ({ quote: true, lines: groupLines(g).map(postLine) })) : [{ quote: true, lines: pairings.map(l => [l]) }]),
-                ...(lastDraw.substitutes?.length ? [{ quote: true, lines: [[{ b: 'Substitutes (priority order):' }], ...lastDraw.substitutes.map((n, i) => [`${i + 1}. ${n}`]), ['Replacement procedure: if an entrant withdraws before the tournament begins, the highest-priority available substitute takes that place. Mark the substitute as used on the post; for further withdrawals, take the next unused one.']] }] : [])
+                // How each player got in only says something when somebody did not
+                ...(lastDraw.substitutes.length ? [{ h: 'Unseeded admission audit' }, { list: 'ul', items: lastDraw.admissionRecords.map(x => [`${x.name} — ${x.status}`]) }] : []),
+                ...(rr ? lastDraw.drawn.map(g => ({ quote: true, rounds: true, lines: groupLines(g).map(postLine) })) : [{ quote: true, lines: pairings.map(l => [l]) }]),
+                ...(lastDraw.substitutes?.length ? [{ quote: true, again: [{ b: 'Substitutes (priority order), continued:' }], lines: [[{ b: 'Substitutes (priority order):' }], ...lastDraw.substitutes.map((n, i) => [`${i + 1}. ${n}`]), ['Replacement procedure: if an entrant withdraws before the tournament begins, the highest-priority available substitute takes that place. Mark the substitute as used on the post; for further withdrawals, take the next unused one.']] }] : [])
             ];
             if (pageUrl()) {
                 const link = verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), ...(lastDraw.version > 1 ? { v: lastDraw.version } : {}), ...(rr ? { k: 'rr', n: lastDraw.groups, m: lastDraw.groupMax } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
                 // The link holds the whole draw. With many matches it would be too long for a browser or a post, so then there is none.
-                if (!rr || link.length <= MAX_LINK) blocks.push({ lines: [[{ b: 'Verify:' }, ' ', { a: link, t: 'check this draw in the verifier' }]] });
+                if (!rr || link.length <= MAX_LINK) blocks.push({ optional: true, lines: [[{ b: 'Verify:' }, ' ', { a: link, t: 'check this draw in the verifier' }]] });
             }
             return blocks;
         }
@@ -344,5 +348,6 @@
             const el = document.getElementById(id);
             el._blocks = blocks;
             renderPreview(el);
+            if (PART_BOXES[id]) showParts(id);
         }
 

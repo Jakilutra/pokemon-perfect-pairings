@@ -153,6 +153,16 @@
                     refreshPreviews();
                 });
             });
+            try { hasNitro = localStorage.getItem('pp-nitro') === '1'; } catch (e) {}
+            document.querySelectorAll('.nitro-check').forEach(box => {
+                box.checked = hasNitro;
+                box.addEventListener('change', () => {
+                    hasNitro = box.checked;
+                    try { localStorage.setItem('pp-nitro', hasNitro ? '1' : '0'); } catch (e) {}
+                    document.querySelectorAll('.nitro-check').forEach(o => { o.checked = hasNitro; });
+                    Object.keys(PART_BOXES).forEach(showParts);
+                });
+            });
             refreshPreviews(); // draws the empty-state hint in each preview panel
             document.querySelectorAll('[data-source-toggle]').forEach(btn => btn.addEventListener('click', () => {
                 const el = document.getElementById(btn.dataset.sourceToggle);
@@ -441,7 +451,8 @@
 
             document.getElementById('btn-fill-post').addEventListener('click', fillVerifyFromPost);
 
-            const runCopyListPost = async () => {
+            // part: which Discord message to copy, or nothing for the whole post
+            const runCopyListPost = async part => {
                 const error = inputError('gen', true);
                 if (error) { showToast(error, 'error'); return; }
                 const seededRaw = document.getElementById('gen-seeded').value;
@@ -460,21 +471,30 @@
                     const hash = fpCache && fpCache.canon === canon ? fpCache.hash : await sha256Hex(canon);
                     const policyFingerprint = await drawPolicyHash(seeded, unseeded, opts, tsRaw);
                     const ts = Number(tsRaw);
-                    const post = renderDoc(listPostDoc(ts, seeded, unseeded, hash, policyFingerprint, opts), copyFormat);
+                    const doc = listPostDoc(ts, seeded, unseeded, hash, policyFingerprint, opts);
+                    const post = part === undefined ? renderDoc(doc, copyFormat) : splitPost(doc, discordLimit(), PART_BOXES['list-preview'].name)[part];
                     copied = await copyText(post);
                     if (!copied) {
                         setPolicyLock(wasLocked);
                         return;
                     }
                     saveDraw(policyFingerprint, drawInputs(opts));
+                    if (part !== undefined) partCopied('list-preview', part);
                     if (ts * 1000 <= Date.now()) showToast('Copied and locked, but the draw time has already passed. The list must be posted before it.', 'error');
+                    else if (part !== undefined) showToast(`Part ${part + 1} copied. Timestamp, player lists and draw policy are now locked.`, 'success');
                     else showToast(copiedMessage(post, `Player list commitment copied as ${copyFormat === 'bb' ? 'BBCode' : 'Markdown'}. Timestamp, player lists and draw policy are now locked.`), 'success');
                 } catch (err) {
                     setPolicyLock(wasLocked);
                     showToast('Failed to copy player list commitment: ' + err.message, 'error');
                 }
             };
-            document.getElementById('btn-copy-listpost').addEventListener('click', inOrder(runCopyListPost));
+            const queueCopyListPost = inOrder(runCopyListPost);
+            document.getElementById('btn-copy-listpost').addEventListener('click', () => queueCopyListPost());
+            document.getElementById('list-parts').addEventListener('click', e => { const b = e.target.closest('[data-part]'); if (b) queueCopyListPost(Number(b.dataset.part)); });
+            document.getElementById('res-parts').addEventListener('click', async e => {
+                const b = e.target.closest('[data-part]'), i = Number(b?.dataset.part);
+                if (b && await copyText(postParts('res-preview')[i], `Part ${i + 1} copied.`)) partCopied('res-preview', i);
+            });
 
             document.getElementById('btn-copy-pairings').addEventListener('click', () => {
                 copyText(document.getElementById('plain-text-output').value);

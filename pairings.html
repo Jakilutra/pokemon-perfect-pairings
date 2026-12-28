@@ -148,7 +148,7 @@
                                 <li><strong class="text-slate-800 dark:text-slate-100">At the draw time: Fetch drand, then Generate.</strong> Once the time has passed, click <strong class="text-slate-800 dark:text-slate-100">Fetch drand</strong> to get the random number (it asks three public drand servers and only accepts matching answers), then <strong class="text-slate-800 dark:text-slate-100">Generate Pairings</strong>. Click <strong class="text-slate-800 dark:text-slate-100">Copy pairings post</strong> and publish it.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">Verify Pairings tab: anyone can check.</strong> Paste the player list post published before the draw time, along with the pairings post, click <strong class="text-slate-800 dark:text-slate-100">Fill fields from post</strong>, then <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed. A pairings post or verify link on its own never earns it, because the host writes those after the draw.</li>
                             </ol>
-                            <p class="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Hosts: each draw is saved under History, at the top left of the page, when you copy its announcement or list post, or generate it. You can close the page and open the draw again later, even before its draw time.</p>
+                            <p class="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Hosts: each draw is saved under History, at the top left of the page, when you copy its announcement or list post, or generate it. You can close the page and open the draw again later, even before its draw time. If a post is too long for one Discord message, buttons to copy it in parts appear under it. When checking a draw, paste all of its parts together.</p>
                         </div>
                     </details>
                     <details id="guide-inside" class="pp-details rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
@@ -643,6 +643,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         Generate Pairings
                     </button>
                 </div>
+                <div id="list-parts" class="hidden mt-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 space-y-2">
+                    <p data-parts-text class="text-xs font-semibold text-slate-700 dark:text-slate-200"></p>
+                    <div data-parts-buttons class="flex flex-wrap gap-2 empty:hidden"></div>
+                    <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-600 dark:text-slate-300"><input type="checkbox" class="nitro-check w-4 h-4 accent-pp-blue shrink-0"> I have Discord Nitro (4,000 characters per message)</label>
+                </div>
             </div>
 
             <!-- Generated Results Area (Plain Text) -->
@@ -712,6 +717,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                                 Test in Verify Tab &rarr;
                             </button>
                         </div>
+                        <div id="res-parts" class="hidden mt-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 space-y-2">
+                    <p data-parts-text class="text-xs font-semibold text-slate-700 dark:text-slate-200"></p>
+                    <div data-parts-buttons class="flex flex-wrap gap-2 empty:hidden"></div>
+                    <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-600 dark:text-slate-300"><input type="checkbox" class="nitro-check w-4 h-4 accent-pp-blue shrink-0"> I have Discord Nitro (4,000 characters per message)</label>
+                </div>
                     </div>
                 </div>
 
@@ -1021,11 +1031,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             return fallbackCopyText(text, message);
         }
 
-        const DISCORD_LIMIT = 2000;
+        const DISCORD_LIMIT = 2000, DISCORD_NITRO_LIMIT = 4000;
         // What to say after copying a post: Discord turns a message over its limit into a text file
         function copiedMessage(text, message = 'Copied to clipboard!') {
-            if (copyFormat !== 'md' || text.length <= DISCORD_LIMIT) return message;
-            return `${message} It is ${text.length.toLocaleString('en-GB')} characters. Discord allows 2,000 (4,000 with Nitro), so it may need splitting into several messages.`;
+            if (copyFormat !== 'md' || text.length <= discordLimit()) return message;
+            return `${message} It is ${text.length.toLocaleString('en-GB')} characters. Discord allows ${discordLimit().toLocaleString('en-GB')}, so use the part buttons under this one there.`;
         }
 
         function escapeHtml(str) {
@@ -1861,6 +1871,16 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     refreshPreviews();
                 });
             });
+            try { hasNitro = localStorage.getItem('pp-nitro') === '1'; } catch (e) {}
+            document.querySelectorAll('.nitro-check').forEach(box => {
+                box.checked = hasNitro;
+                box.addEventListener('change', () => {
+                    hasNitro = box.checked;
+                    try { localStorage.setItem('pp-nitro', hasNitro ? '1' : '0'); } catch (e) {}
+                    document.querySelectorAll('.nitro-check').forEach(o => { o.checked = hasNitro; });
+                    Object.keys(PART_BOXES).forEach(showParts);
+                });
+            });
             refreshPreviews(); // draws the empty-state hint in each preview panel
             document.querySelectorAll('[data-source-toggle]').forEach(btn => btn.addEventListener('click', () => {
                 const el = document.getElementById(btn.dataset.sourceToggle);
@@ -2149,7 +2169,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
             document.getElementById('btn-fill-post').addEventListener('click', fillVerifyFromPost);
 
-            const runCopyListPost = async () => {
+            // part: which Discord message to copy, or nothing for the whole post
+            const runCopyListPost = async part => {
                 const error = inputError('gen', true);
                 if (error) { showToast(error, 'error'); return; }
                 const seededRaw = document.getElementById('gen-seeded').value;
@@ -2168,21 +2189,30 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     const hash = fpCache && fpCache.canon === canon ? fpCache.hash : await sha256Hex(canon);
                     const policyFingerprint = await drawPolicyHash(seeded, unseeded, opts, tsRaw);
                     const ts = Number(tsRaw);
-                    const post = renderDoc(listPostDoc(ts, seeded, unseeded, hash, policyFingerprint, opts), copyFormat);
+                    const doc = listPostDoc(ts, seeded, unseeded, hash, policyFingerprint, opts);
+                    const post = part === undefined ? renderDoc(doc, copyFormat) : splitPost(doc, discordLimit(), PART_BOXES['list-preview'].name)[part];
                     copied = await copyText(post);
                     if (!copied) {
                         setPolicyLock(wasLocked);
                         return;
                     }
                     saveDraw(policyFingerprint, drawInputs(opts));
+                    if (part !== undefined) partCopied('list-preview', part);
                     if (ts * 1000 <= Date.now()) showToast('Copied and locked, but the draw time has already passed. The list must be posted before it.', 'error');
+                    else if (part !== undefined) showToast(`Part ${part + 1} copied. Timestamp, player lists and draw policy are now locked.`, 'success');
                     else showToast(copiedMessage(post, `Player list commitment copied as ${copyFormat === 'bb' ? 'BBCode' : 'Markdown'}. Timestamp, player lists and draw policy are now locked.`), 'success');
                 } catch (err) {
                     setPolicyLock(wasLocked);
                     showToast('Failed to copy player list commitment: ' + err.message, 'error');
                 }
             };
-            document.getElementById('btn-copy-listpost').addEventListener('click', inOrder(runCopyListPost));
+            const queueCopyListPost = inOrder(runCopyListPost);
+            document.getElementById('btn-copy-listpost').addEventListener('click', () => queueCopyListPost());
+            document.getElementById('list-parts').addEventListener('click', e => { const b = e.target.closest('[data-part]'); if (b) queueCopyListPost(Number(b.dataset.part)); });
+            document.getElementById('res-parts').addEventListener('click', async e => {
+                const b = e.target.closest('[data-part]'), i = Number(b?.dataset.part);
+                if (b && await copyText(postParts('res-preview')[i], `Part ${i + 1} copied.`)) partCopied('res-preview', i);
+            });
 
             document.getElementById('btn-copy-pairings').addEventListener('click', () => {
                 copyText(document.getElementById('plain-text-output').value);
@@ -2768,7 +2798,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 if (b.list) {
                     const items = b.items.map(l => inlineOut(l, fmt));
                     if (fmt === 'html') return `<${b.list}>${items.map(i => `<li>${i}</li>`).join('')}</${b.list}>`;
-                    if (fmt === 'md') return items.map((it, i) => (b.list === 'ol' ? `${i + 1}. ` : '- ') + it).join('\n');
+                    if (fmt === 'md') return items.map((it, i) => (b.list === 'ol' ? `${i + (b.start || 1)}. ` : '- ') + it).join('\n');
                     return `[LIST${b.list === 'ol' ? '=1' : ''}]\n${items.map(i => '[*]' + i).join('\n')}\n[/LIST]`;
                 }
                 const lines = b.lines.map(l => inlineOut(l, fmt));
@@ -2806,7 +2836,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 if (m) { quote = true; line = m[1]; }
                 const raw = line.replace(/\u200B/g, '').trim(); // a name copied from the screen has to be kept exactly as shown
                 line = line.trim();
-                if (!bb) line = line.replace(/^#{1,6}\s+/, '');
+                if (!bb) line = line.replace(/^(?:#{1,6}|-#)\s+/, '');
                 if (!quote && !/^(?:[-*+]|\d+[.)])\s/.test(line) && !/^(?:\*\*)?(?:community|tournament|round):/i.test(line)) line = line.replace(/\*\*/g, '').replace(/`/g, '');
                 if (!bb) line = line.replace(/\\([\\`*_\[\]<>~#+\-.)])/g, '$1');
                 out.push({ text: line.replace(/\u200B/g, '').trim(), quote, raw });
@@ -2890,13 +2920,16 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 res.ambiguousTs = all.ts.length > 1;
             }
 
+            const missing = missingParts(lines);
+            if (missing.length) res.missingParts = missing;
+
             const versions = [...plain.matchAll(/^Version:\s*(\d+)$/gim)].map(m => Number(m[1]));
             if (versions.length) res.rules = Math.max(...versions);
 
             const seeded = [], unseeded = [], listLines = new Set();
             let section = null, bare = null, sawList = false;
             // A post copied as it appears on screen has no bullets or numbers, so each line up to the next part is a name
-            const afterList = /^(?:sha-256 fingerprint|draw policy fingerprint|the draw policy is committed|check the result|final player list$|pairings$)/i;
+            const afterList = /^(?:sha-256 fingerprint|draw policy fingerprint|the draw policy is committed|check the result|final player list$|pairings$|(?:player list|pairings), part \d+ of \d+$)/i;
             for (const line of listPart ?? lines) {
                 const { text, quote } = line;
                 if (!text) continue;
@@ -3039,14 +3072,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     [{ b: 'SHA-256 admissions:' }, ` ${!rr && lastDraw.pad === false ? 'N/A' : lastDraw.admissionRecords.filter(x => x.status === 'Admitted (SHA-256)').length}`],
                     [{ b: 'Substitutes:' }, ` ${lastDraw.substitutes.length}`]
                 ] },
-                ...(lastDraw.admissionRecords.length ? [{ h: 'Unseeded admission audit' }, { list: 'ul', items: lastDraw.admissionRecords.map(x => [`${x.name} — ${x.status}`]) }] : []),
-                ...(rr ? lastDraw.drawn.map(g => ({ quote: true, lines: groupLines(g).map(postLine) })) : [{ quote: true, lines: pairings.map(l => [l]) }]),
-                ...(lastDraw.substitutes?.length ? [{ quote: true, lines: [[{ b: 'Substitutes (priority order):' }], ...lastDraw.substitutes.map((n, i) => [`${i + 1}. ${n}`]), ['Replacement procedure: if an entrant withdraws before the tournament begins, the highest-priority available substitute takes that place. Mark the substitute as used on the post; for further withdrawals, take the next unused one.']] }] : [])
+                // How each player got in only says something when somebody did not
+                ...(lastDraw.substitutes.length ? [{ h: 'Unseeded admission audit' }, { list: 'ul', items: lastDraw.admissionRecords.map(x => [`${x.name} — ${x.status}`]) }] : []),
+                ...(rr ? lastDraw.drawn.map(g => ({ quote: true, rounds: true, lines: groupLines(g).map(postLine) })) : [{ quote: true, lines: pairings.map(l => [l]) }]),
+                ...(lastDraw.substitutes?.length ? [{ quote: true, again: [{ b: 'Substitutes (priority order), continued:' }], lines: [[{ b: 'Substitutes (priority order):' }], ...lastDraw.substitutes.map((n, i) => [`${i + 1}. ${n}`]), ['Replacement procedure: if an entrant withdraws before the tournament begins, the highest-priority available substitute takes that place. Mark the substitute as used on the post; for further withdrawals, take the next unused one.']] }] : [])
             ];
             if (pageUrl()) {
                 const link = verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), ...(lastDraw.version > 1 ? { v: lastDraw.version } : {}), ...(rr ? { k: 'rr', n: lastDraw.groups, m: lastDraw.groupMax } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
                 // The link holds the whole draw. With many matches it would be too long for a browser or a post, so then there is none.
-                if (!rr || link.length <= MAX_LINK) blocks.push({ lines: [[{ b: 'Verify:' }, ' ', { a: link, t: 'check this draw in the verifier' }]] });
+                if (!rr || link.length <= MAX_LINK) blocks.push({ optional: true, lines: [[{ b: 'Verify:' }, ' ', { a: link, t: 'check this draw in the verifier' }]] });
             }
             return blocks;
         }
@@ -3073,16 +3107,111 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const el = document.getElementById(id);
             el._blocks = blocks;
             renderPreview(el);
+            if (PART_BOXES[id]) showParts(id);
         }
 
+
+        // ============================================================
+        // SPLITTING A POST INTO DISCORD MESSAGES
+        // ============================================================
+        let hasNitro = false;
+        const discordLimit = () => hasNitro ? DISCORD_NITRO_LIMIT : DISCORD_LIMIT;
+
+        // The Markdown messages for a post, each within the limit. A group, list or box is only divided when it would not fit in a message by itself:
+        // a group between two rounds, anything else between two lines.
+        function splitPost(blocks, limit, name) {
+            const whole = renderDoc(blocks, 'md');
+            if (whole.length <= limit) return [whole];
+            const room = limit - 50;   // for the "part 1 of 3" line
+            const fits = list => renderDoc(list, 'md').length <= room;
+            const messages = [];
+            let current = [];
+            const send = () => { if (current.length) messages.push(current); current = []; };
+            for (let i = 0; i < blocks.length; i++) {
+                // A heading, or the title of a list, stays with what follows it
+                const unit = [blocks[i]];
+                while (i + 1 < blocks.length && (blocks[i].h !== undefined || (blocks[i].lines && !blocks[i].quote && blocks[i + 1].list))) unit.push(blocks[++i]);
+                if (fits([...current, ...unit])) { current.push(...unit); continue; }
+                if (fits(unit)) { send(); current = unit; continue; }
+                const big = unit[unit.length - 1];
+                if (big.optional) continue;   // a verify link longer than a message
+                splitUnit(unit.slice(0, -1), big);
+            }
+            send();
+
+            function splitUnit(lead, big) {
+                const isRound = line => /, round (?!1$)\d+$/.test(line[0]?.b ?? '');
+                let atoms = [];
+                for (const line of big.list ? big.items : big.lines) {
+                    if (big.quote && big.rounds && atoms.length && !isRound(line)) atoms[atoms.length - 1].push(line); else atoms.push([line]);
+                }
+                // What a continued part starts with, so it can still be told whose names these are: the list's title, or the box's first line
+                const again = lead.filter(b => b.lines).map(b => ({ lines: [[{ b: `${b.lines[0][0].b} (continued)` }]] }));
+                let done = 0, part = [];
+                const make = lines => done === 0 ? [...lead, big.list ? { ...big, items: lines } : { ...big, lines }]
+                    : big.list ? [...again, { ...big, items: lines, start: done + 1 }] : [{ ...big, lines: [...(big.again ? [big.again] : []), ...lines] }];
+                atoms = atoms.flatMap(a => fits(make(a)) ? [a] : a.map(line => [line]));   // a round longer than a message
+                for (const atom of atoms) {
+                    if (!fits([...current, ...make([...part, ...atom])])) {
+                        if (part.length) { current.push(...make(part)); done += part.length; part = []; }
+                        send();
+                    }
+                    part.push(...atom);
+                }
+                current.push(...make(part));
+            }
+            return messages.map((m, i) => `${renderDoc(m, 'md')}\n\n-# ${name}, part ${i + 1} of ${messages.length}`);
+        }
+
+        // "Player list, part 2 of 3": which parts of a split post are missing from a paste
+        const PART_LINE = /^(Player list|Pairings), part (\d+) of (\d+)$/i;
+        function missingParts(lines) {
+            const posts = new Map();
+            for (const l of lines) {
+                const m = !l.quote && l.text.match(PART_LINE);
+                if (!m) continue;
+                const name = m[1].toLowerCase(), total = Math.min(Number(m[3]), 500);
+                const missing = posts.get(name) || posts.set(name, new Set(Array.from({ length: total }, (_, i) => i + 1))).get(name);
+                missing.delete(Number(m[2]));
+            }
+            return [...posts].filter(([, missing]) => missing.size).map(([name, missing]) => `${missing.size === 1 ? 'part' : 'parts'} ${listed([...missing])} of the ${name} post`);
+        }
+
+        // The part buttons under the two long posts
+        const PART_BOXES = { 'list-preview': { box: 'list-parts', name: 'Player list' }, 'res-preview': { box: 'res-parts', name: 'Pairings' } };
+        const postParts = id => splitPost(document.getElementById(id)._blocks, discordLimit(), PART_BOXES[id].name);
+        function showParts(id) {
+            const { box: boxId } = PART_BOXES[id], box = document.getElementById(boxId), blocks = document.getElementById(id)._blocks;
+            const length = blocks && copyFormat === 'md' ? renderDoc(blocks, 'md').length : 0;
+            box.classList.toggle('hidden', length <= DISCORD_LIMIT);
+            if (length <= DISCORD_LIMIT) { box.dataset.parts = ''; return; }
+            const parts = postParts(id), key = parts.join('\u0000');
+            if (box.dataset.parts === key) return;   // unchanged, so the ticks of the parts already copied stay
+            box.dataset.parts = key;
+            const fitsOne = parts.length === 1;
+            box.querySelector('[data-parts-text]').textContent = fitsOne ? `${length.toLocaleString('en-GB')} characters: fits in one Discord message with Nitro.`
+                : `${length.toLocaleString('en-GB')} characters is too long for one Discord message. Copy and post these ${parts.length} parts in order:`;
+            box.querySelector('[data-parts-buttons]').replaceChildren(...(fitsOne ? [] : parts.map((_, i) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.dataset.part = i;
+                b.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition active:scale-95';
+                b.textContent = `Copy part ${i + 1}`;
+                return b;
+            })));
+        }
+        function partCopied(id, i) {
+            const b = document.querySelector(`#${PART_BOXES[id].box} [data-part="${i}"]`);
+            if (b) b.textContent = `✓ Part ${i + 1} copied`;
+        }
         // Translate a post written by this page between Markdown and BBCode, swapping listed names on the way.
         // Names are swapped in one pass (so swaps never chain) and only in visible text, never in links or code.
         const isBBCode = text => /(^|[^\\])\[\/?(b|s|quote|list|code|icode|url|heading)(=[^\]]*)?\]/i.test(text);
         // Lines this page writes itself. They hold no player names, so a player called May or Bracket must not change them
         const OWN_LINE = new RegExp('^(?:(?:version|community|tournament|round|draw time|randomness|format|groups|maximum group size|group sizes|rounds|matches|bracket|maximum bye percentage|first-come-first-serve percentage|drand quicknet round #\\d+'
             + '|check it|verify|list fingerprint|draw policy fingerprint|sha-256 fingerprint of this list|bracket slots|players entering|byes|seeded entrants|unseeded entrants'
-            + '|first-come-first-serve admissions|sha-256 admissions|substitutes|substitutes \\(priority order\\)|replacement procedure|name conversions):'
-            + '|(?:final player list|pairings|pairings announcement|draw audit summary|unseeded admission audit|seeded players \\(in seed order\\)|unseeded players)$'
+            + '|first-come-first-serve admissions|sha-256 admissions|substitutes|substitutes \\(priority order\\)(?:, continued)?|replacement procedure|name conversions):'
+            + '|(?:final player list|pairings|pairings announcement|draw audit summary|unseeded admission audit|(?:seeded players \\(in seed order\\)|unseeded players)(?: \\(continued\\))?|(?:player list|pairings), part \\d+ of \\d+)$'
             + '|check the result at |the draw policy is committed with |the final player list \\(including |the published bye limit and |the published draw settings \\()', 'i');
         const STATUS = / — (?:admitted|substitute)(?: \([^)]*\))?$/i;   // the end of a line in the admission audit
         // "12 May" and "May 12th" are dates, even with a player called May
@@ -3157,7 +3286,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     else if ((m = line.match(/^\s*\[HEADING(?:=\d)?\](.*?)\[\/HEADING\]\s*$/i))) done.push('## ' + inline(m[1]));
                     else done.push(inline(line));
                 } else {
-                    line = line.replace(/ {2,}$/, '');
+                    line = line.replace(/ {2,}$/, '').replace(/^-# /, '');   // small text, which only Discord has
                     if ((m = line.match(/^\s*>\s?(.*)$/))) { closeList(); (box = box || []).push(inline(m[1])); continue; }
                     closeBox();
                     if ((m = line.match(/^\s*(?:([-*+])|\d+[.)])\s+(.*)$/))) {
@@ -3181,6 +3310,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         function refreshPreviews() {
             ['tp-preview', 'list-preview', 'res-preview'].forEach(id => renderPreview(document.getElementById(id)));
+            Object.keys(PART_BOXES).forEach(showParts);
         }
 
         // The list post is the commitment. A pairings post or a verify link is written after the draw, so its fingerprints
@@ -3266,6 +3396,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 ? ` Could not read the ${unread.join(' or ')} from the post, so check ${unread.length > 1 ? 'them' : 'it'} by hand (the policy fingerprint will flag a wrong setting).`
                 : '';
             const namesNote = found.namesUnread ? ' Could not read the player names from the post, so enter them in the player boxes by hand.' : '';
+            const partsNote = found.missingParts ? ` Missing: ${listed(found.missingParts)}. Paste all the parts together.` : '';
             const conflicts = [...new Set([...(found.conflicts || []), ...verifyContext.conflicts])];
             const differ = listed(conflicts.map(k => COMMITTED[k]));
             const times = found.ambiguousTs ? ` Draw times found: ${found.timestamps.join(', ')}.` : '';
@@ -3273,8 +3404,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             else if (found.listPost && verifyContext.conflicts.length) showToast(`The list post gives a different ${differ} from what was filled in before, so the list post's values are used. If this is a different draw, press Clear Fields first.`, 'error');
             else if (conflicts.length) showToast(`Warning: the host's posts give a different ${differ}. Ask the host which is right.${times}${namesNote}`, 'error');
             else if (!filled.length && list && Object.keys(stated).length) showToast('Nothing to change: the list post already gave those values.', 'info');
-            else if (!filled.length) showToast(namesNote.trim() || 'Could not find a timestamp, player list or pairings in that text.', 'error');
-            else showToast(`Filled in: ${filled.join(', ')}.${unreadNote}${namesNote}`, namesNote ? 'error' : unreadNote ? 'info' : 'success');
+            else if (!filled.length) showToast((namesNote + partsNote).trim() || 'Could not find a timestamp, player list or pairings in that text.', 'error');
+            else showToast(`Filled in: ${filled.join(', ')}.${unreadNote}${namesNote}${partsNote}`, namesNote || partsNote ? 'error' : unreadNote ? 'info' : 'success');
         }
 
         function loadVerifyFromHash() {

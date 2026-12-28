@@ -81,6 +81,7 @@
                 ? ` Could not read the ${unread.join(' or ')} from the post, so check ${unread.length > 1 ? 'them' : 'it'} by hand (the policy fingerprint will flag a wrong setting).`
                 : '';
             const namesNote = found.namesUnread ? ' Could not read the player names from the post, so enter them in the player boxes by hand.' : '';
+            const partsNote = found.missingParts ? ` Missing: ${listed(found.missingParts)}. Paste all the parts together.` : '';
             const conflicts = [...new Set([...(found.conflicts || []), ...verifyContext.conflicts])];
             const differ = listed(conflicts.map(k => COMMITTED[k]));
             const times = found.ambiguousTs ? ` Draw times found: ${found.timestamps.join(', ')}.` : '';
@@ -88,8 +89,8 @@
             else if (found.listPost && verifyContext.conflicts.length) showToast(`The list post gives a different ${differ} from what was filled in before, so the list post's values are used. If this is a different draw, press Clear Fields first.`, 'error');
             else if (conflicts.length) showToast(`Warning: the host's posts give a different ${differ}. Ask the host which is right.${times}${namesNote}`, 'error');
             else if (!filled.length && list && Object.keys(stated).length) showToast('Nothing to change: the list post already gave those values.', 'info');
-            else if (!filled.length) showToast(namesNote.trim() || 'Could not find a timestamp, player list or pairings in that text.', 'error');
-            else showToast(`Filled in: ${filled.join(', ')}.${unreadNote}${namesNote}`, namesNote ? 'error' : unreadNote ? 'info' : 'success');
+            else if (!filled.length) showToast((namesNote + partsNote).trim() || 'Could not find a timestamp, player list or pairings in that text.', 'error');
+            else showToast(`Filled in: ${filled.join(', ')}.${unreadNote}${namesNote}${partsNote}`, namesNote || partsNote ? 'error' : unreadNote ? 'info' : 'success');
         }
 
         function loadVerifyFromHash() {

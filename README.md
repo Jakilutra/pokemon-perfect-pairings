@@ -110,6 +110,11 @@ never "the draw is no longer fair".
 - `version1-posts.json` holds posts made by the page before version 2. They must keep verifying, and so must their links.
 - A list posted under version 1 and reopened from History is still drawn the version 1 way.
 
+**discord-parts.test.js** (long posts copied as several Discord messages)
+- Every part is within 2,000 characters (4,000 with the Nitro box ticked), and the parts pasted together verify, also with Discord's author and time lines in between.
+- A group is only divided when it does not fit in one message by itself, and then between two rounds. Lists that run over repeat their title and carry on their numbers.
+- A missing part is pointed out. The verify link is left out when it is longer than a message.
+
 **appearance.test.js** (looks and wording; expected to change when you restyle)
 - Exact labels of the copy buttons and preview headings, the colour of the copy button, the placement of "Copy as".
 - Layout intent (not exact classes): the footer matches the main content's width, date fields can shrink, section arrows turn.
