@@ -115,14 +115,15 @@
                 document.getElementById('ver-bye-cap').value = d.q || 'half-minus-one';
                 document.getElementById('ver-fcfs').value = String(d.f ?? 0);
                 document.getElementById('ver-format').value = d.k === 'rr' ? 'rr' : 'bracket';
-                document.getElementById('ver-version').value = d.v === 2 ? '2' : '1';   // links from version 1 do not say
+                const version = d.k === 'rr' || d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
+                document.getElementById('ver-version').value = version;
                 document.getElementById('ver-groups').value = String(d.n ?? 1);
                 document.getElementById('ver-group-max').value = String(d.m ?? MAX_GROUP_SIZE);
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));
                 // A link is written after the draw, so its fingerprints wait to be checked against the list post
                 resetVerifyContext();
                 ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
-                verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version: d.v === 2 ? '2' : '1',
+                verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version,
                     ...(d.k === 'rr' ? { format: 'rr', groups: String(d.n), groupMax: String(d.m) } : { format: 'bracket', pad: d.p !== 0, byeCap: str(d.q) }),
                     fcfs: d.f === undefined ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
                 invalidateVerifyResult();
@@ -182,12 +183,11 @@
             };
             const lines = val('claimed').split(/\r?\n/);
             for (let i = 0; i < lines.length; i++) {
-                const [line] = normalizeClaimedPairings(lines[i]);
-                const [asTyped] = normalizeClaimedPairings(lines[i], true);
-                if (!asTyped || (rr && RR_LABEL.test(line))) continue;
+                const [line] = normalizeClaimedPairings(lines[i], names);
+                if (!line || (rr && RR_LABEL.test(line))) continue;
                 let ok = false;
                 // "[1]" is normally a seed number, but it can be part of a name, so try the line as it is as well
-                for (const text of [line, asTyped].flatMap(t => [t.replace(/^\[\d+\] /, '').replace(/ \[\d+\]$/, ''), t]).map(canon)) {
+                for (const text of [line.replace(/^\[\d+\] /, '').replace(/ \[\d+\]$/, ''), line].map(canon)) {
                     // A name may itself contain " vs ", so try every possible split point
                     for (let at = text.indexOf(' vs '); at >= 0 && !ok; at = text.indexOf(' vs ', at + 1)) {
                         ok = sideOk(text.slice(0, at)) && sideOk(text.slice(at + 4));

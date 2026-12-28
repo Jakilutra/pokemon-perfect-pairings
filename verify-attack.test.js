@@ -65,6 +65,25 @@ describe('honest and altered draws with hostile names', () => {
     }
   });
 
+  test('a number is never taken off when that would turn one player into another', async () => {
+    let tried = 0;
+    for (const format of ['rr', 'bracket']) for (let k = 0; k < 10; k++) {
+      H.closeOld(4);
+      const h = await boot(), extra = Array.from({ length: k }, (_, i) => `E${i}`), setup = { format, players: ['x', 'match 1: x', 'Bob', 'Cy', ...extra].join('\n') };
+      H.fillGenerate(h, setup);
+      h.$('opt-tags').checked = false; h.$('opt-tags').dispatchEvent(new h.window.Event('change'));
+      const d = await H.hostDraw(h, setup), v = await H.verifierFrom([d.listPost, d.resultsPost]);
+      const text = v.$('ver-claimed').value, line = text.split('\n').find(l => /^x vs /.test(l));
+      assert.match((await H.runVerify(v)).banner, /VERIFIED/);
+      assert.equal(v.$('verify-claimed-out').textContent.split('\n\nSubstitutes')[0], text.split('\n').filter(Boolean).join('\n'), 'shown as it was posted');
+      if (!line) continue;
+      v.$('ver-claimed').value = text.replace(line, 'match 1: ' + line);
+      assert.doesNotMatch((await H.runVerify(v)).banner, /VERIFIED/, line);
+      tried++;
+    }
+    assert.ok(tried >= 4, `only ${tried} draws had such a line`);
+  });
+
   test('a post with a version that does not exist is refused', async () => {
     const d = await H.hostDraw(await boot(), { players: 'Ann\nBob\nCy' });
     const v = await H.verifierFrom([d.listPost.replace(/(Version:\*\*) 2/, '$1 0')]);

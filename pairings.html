@@ -1163,14 +1163,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             return order;
         }
 
-        // Some hosts number their lines ("Match 1: Ann vs Bob"), but a player can also be called "match 1: x", so lines are tried with (keep) and without it
-        function normalizeClaimedPairings(raw, keep = false) {
+        // Some hosts number their lines ("Match 1: Ann vs Bob"). The number goes, unless it is part of a player's name ("match 1: x"):
+        // then taking it off could turn one player into another.
+        function normalizeClaimedPairings(raw, names = []) {
+            const plain = t => canon(t.toLowerCase()), numbered = names.filter(n => /^match ?\d+ ?:/i.test(n)).map(n => plain(n) + ' vs ');
             return raw
                 .split(/\r?\n/)
-                .map(line => line.replace(/\u200B/g, '').trim())
+                .map(line => line.replace(/\u200B/g, '').replace(/\s+/g, ' ').trim())
                 .filter(Boolean)
-                .map(line => line.replace(/\s+/g, ' ').trim())
-                .map(line => keep ? line : line.replace(/^match ?\d+ ?: ?/i, ''));
+                .map(line => numbered.some(n => plain(line).startsWith(n)) ? line : line.replace(/^match ?\d+ ?: ?/i, ''));
         }
 
         async function sha256Hex(message) {
@@ -2334,8 +2335,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 const ts = document.getElementById('ver-timestamp').value.trim();
                 const seeded = parsePlayers(document.getElementById('ver-seeded').value);
                 const unseeded = parsePlayers(document.getElementById('ver-players').value);
-                const claimedLines = normalizeClaimedPairings(document.getElementById('ver-claimed').value);
-                const claimedAsTyped = normalizeClaimedPairings(document.getElementById('ver-claimed').value, true);
+                const claimedLines = normalizeClaimedPairings(document.getElementById('ver-claimed').value, [...seeded, ...unseeded]);
 
                 
                 if (seeded.length + unseeded.length < 2) {
@@ -2400,8 +2400,10 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 const claimedSubs = parsePlayers(document.getElementById('ver-subs').value);
                 const subsUnchecked = !claimedSubs.length && substitutes.length > 0;
                 const subsMismatch = claimedSubs.length > 0 && (claimedSubs.length !== substitutes.length || !substitutes.every((n, k) => isListedAs(claimedSubs[k], n)));
-                const pairsMatch = claimedLines.length === matches.length && claimedLines.every((l, i) => [l, claimedAsTyped[i]].map(canon)
-                    .some(c => variants[i].includes(c) || swappedVariants[i].includes(c)));
+                const pairsMatch = claimedLines.length === matches.length && claimedLines.every((l, i) => {
+                    const c = canon(l);
+                    return variants[i].includes(c) || swappedVariants[i].includes(c);
+                });
 
                 const isMatch = pairsMatch && !subsMismatch;
 
@@ -3602,14 +3604,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 document.getElementById('ver-bye-cap').value = d.q || 'half-minus-one';
                 document.getElementById('ver-fcfs').value = String(d.f ?? 0);
                 document.getElementById('ver-format').value = d.k === 'rr' ? 'rr' : 'bracket';
-                document.getElementById('ver-version').value = d.v === 2 ? '2' : '1';   // links from version 1 do not say
+                const version = d.k === 'rr' || d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
+                document.getElementById('ver-version').value = version;
                 document.getElementById('ver-groups').value = String(d.n ?? 1);
                 document.getElementById('ver-group-max').value = String(d.m ?? MAX_GROUP_SIZE);
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));
                 // A link is written after the draw, so its fingerprints wait to be checked against the list post
                 resetVerifyContext();
                 ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
-                verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version: d.v === 2 ? '2' : '1',
+                verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version,
                     ...(d.k === 'rr' ? { format: 'rr', groups: String(d.n), groupMax: String(d.m) } : { format: 'bracket', pad: d.p !== 0, byeCap: str(d.q) }),
                     fcfs: d.f === undefined ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
                 invalidateVerifyResult();
@@ -3669,12 +3672,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             };
             const lines = val('claimed').split(/\r?\n/);
             for (let i = 0; i < lines.length; i++) {
-                const [line] = normalizeClaimedPairings(lines[i]);
-                const [asTyped] = normalizeClaimedPairings(lines[i], true);
-                if (!asTyped || (rr && RR_LABEL.test(line))) continue;
+                const [line] = normalizeClaimedPairings(lines[i], names);
+                if (!line || (rr && RR_LABEL.test(line))) continue;
                 let ok = false;
                 // "[1]" is normally a seed number, but it can be part of a name, so try the line as it is as well
-                for (const text of [line, asTyped].flatMap(t => [t.replace(/^\[\d+\] /, '').replace(/ \[\d+\]$/, ''), t]).map(canon)) {
+                for (const text of [line.replace(/^\[\d+\] /, '').replace(/ \[\d+\]$/, ''), line].map(canon)) {
                     // A name may itself contain " vs ", so try every possible split point
                     for (let at = text.indexOf(' vs '); at >= 0 && !ok; at = text.indexOf(' vs ', at + 1)) {
                         ok = sideOk(text.slice(0, at)) && sideOk(text.slice(at + 4));

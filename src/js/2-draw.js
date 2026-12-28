@@ -39,14 +39,15 @@
             return order;
         }
 
-        // Some hosts number their lines ("Match 1: Ann vs Bob"), but a player can also be called "match 1: x", so lines are tried with (keep) and without it
-        function normalizeClaimedPairings(raw, keep = false) {
+        // Some hosts number their lines ("Match 1: Ann vs Bob"). The number goes, unless it is part of a player's name ("match 1: x"):
+        // then taking it off could turn one player into another.
+        function normalizeClaimedPairings(raw, names = []) {
+            const plain = t => canon(t.toLowerCase()), numbered = names.filter(n => /^match ?\d+ ?:/i.test(n)).map(n => plain(n) + ' vs ');
             return raw
                 .split(/\r?\n/)
-                .map(line => line.replace(/\u200B/g, '').trim())
+                .map(line => line.replace(/\u200B/g, '').replace(/\s+/g, ' ').trim())
                 .filter(Boolean)
-                .map(line => line.replace(/\s+/g, ' ').trim())
-                .map(line => keep ? line : line.replace(/^match ?\d+ ?: ?/i, ''));
+                .map(line => numbered.some(n => plain(line).startsWith(n)) ? line : line.replace(/^match ?\d+ ?: ?/i, ''));
         }
 
         async function sha256Hex(message) {
