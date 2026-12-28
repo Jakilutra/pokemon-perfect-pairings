@@ -54,7 +54,7 @@ function referenceRoundRobin(randomness, S, U, { groups: G, groupMax, fcfs }) {
       matches.push([r, x, y]);
     }
     for (let r = 0; r < n - 1; r++) {
-      out.push(`Group ${letter}, round ${r + 1}`);
+      out.push(`Round ${r + 1}`);
       const inRound = matches.filter(m => m[0] === r).map(m => [Math.min(m[1], m[2]), Math.max(m[1], m[2])]).sort((a, b) => a[0] - b[0]);
       for (const [a, b] of shuffle(inRound.filter(m => players[m[1]] !== undefined))) out.push(pick(2) === 1 ? `${players[b]} vs ${players[a]}` : `${players[a]} vs ${players[b]}`);
       const sits = inRound.find(m => players[m[1]] === undefined);
@@ -266,7 +266,7 @@ describe('round robin from host to player', () => {
     const d = await H.hostDraw(h, { format: 'rr', seeded: 'Alice', players: names(8).join('\n'), groups: 2 });
     const shown = id => { const x = h.$(id).cloneNode(true); x.querySelectorAll('br').forEach(b => b.replaceWith('\n')); x.querySelectorAll('p,li,h2,blockquote').forEach(b => b.append('\n')); return x.textContent; };
     assert.match((await H.runVerify(await H.verifierFrom([shown('list-preview'), shown('res-preview')]))).banner, /VERIFIED/, 'copied from the screen');
-    const cut = d.resultsPost.indexOf('> **Group B, round 2');
+    const cut = d.resultsPost.indexOf('> **Round 2**', d.resultsPost.indexOf('**Group B:'));
     assert.match((await H.runVerify(await H.verifierFrom([d.listPost, d.resultsPost.slice(0, cut), d.resultsPost.slice(cut)]))).banner, /VERIFIED/, 'split');
     h.$('opt-at').checked = true; h.$('opt-at').dispatchEvent(new h.window.Event('change'));
     await H.waitFor(() => /@P1/.test(h.$('plain-text-output').value));
@@ -294,7 +294,7 @@ describe('round robin from host to player', () => {
     const change = async f => (await H.runVerify(await H.verifierFrom([d.listPost, d.resultsPost], v => { v.$('ver-claimed').value = f(v.$('ver-claimed').value); }))).banner;
     assert.match(await change(t => t), /VERIFIED/);
     const swap = (t, a, b) => t.replace(a, '\u0001').replace(b, a).replace('\u0001', b);
-    assert.match(await change(t => swap(t, 'Group A, round 1', 'Group A, round 2')), /MISMATCH/, 'two round headings swapped');
+    assert.match(await change(t => swap(t, 'Round 1\n', 'Round 2\n')), /MISMATCH/, 'two round headings swapped');
     assert.match(await change(t => t.replace(/Sits out: (\S+)/, m => m.endsWith('P1') ? 'Sits out: P2' : 'Sits out: P1')), /MISMATCH/, 'someone else sits out');
     assert.match(await change(t => t.split('\n').slice(0, -1).join('\n')), /MISMATCH/, 'a line left out');
     assert.match(await change(t => t.replace(/^(.+) vs (.+)$/m, '$2 vs $1')), /VERIFIED/, 'which name is first does not matter');
@@ -308,8 +308,20 @@ describe('round robin from host to player', () => {
   test('a group heading that a host adds to a bracket post is ignored, like any other note', async () => {
     const d = await H.hostDraw(await boot(), { players: names(4).join('\n') }), first = /^> (?=\\\[1)/m;
     assert.match(d.resultsPost, first);
-    for (const note of ['Group A, round 1\n', '> Group A, round 1\n'])
+    for (const note of ['Group A, round 1\n', '> Group A, round 1\n', '> Round 1\n', '> Group A: good luck\n'])
       assert.match((await H.runVerify(await H.verifierFrom([d.listPost, d.resultsPost.replace(first, note + '> ')]))).banner, /VERIFIED/, note);
+  });
+
+  test('a "Round 1" note above the groups is ignored, and headings in the first wording ("Group A, round 1") still verify', async () => {
+    const d = await H.hostDraw(await boot(), { format: 'rr', players: names(9).join('\n'), groups: 2 });
+    assert.doesNotMatch(d.resultsPost + d.plain, /Group [A-P], round/);
+    for (const note of ['Round 1\n\n', '> Round 1\n\n'])
+      assert.match((await H.runVerify(await H.verifierFrom([d.listPost, note + d.resultsPost]))).banner, /VERIFIED/, note);
+    let letter = '';
+    const first = d.resultsPost.split('\n').map(l => { letter = l.match(/^> \*\*Group ([A-P]):/)?.[1] || letter; return l.replace(/^> \*\*Round (\d+)\*\*/, `> **Group ${letter}, round $1**`); }).join('\n');
+    assert.match(first, /Group B, round 3/);
+    assert.match((await H.runVerify(await H.verifierFrom([d.listPost, first]))).banner, /VERIFIED/);
+    assert.match((await H.runVerify(await H.verifierFrom([d.listPost, first.replace('Group B, round 3', 'Group A, round 3')]))).banner, /MISMATCH/);
   });
 
   test('16 groups of 4 works start to finish, and a very long draw leaves out the link', async () => {
@@ -364,7 +376,7 @@ describe('round robin from host to player', () => {
     const d = await H.hostDraw(await boot(), { format: 'rr', players: 'Group\nA\nround\nBob\nCy', fmt: 'md' });
     const r = P.call('convertPost', d.resultsPost, ['Group', 'A', 'round', 'Bob', 'Cy'], ['G2', 'A2', 'r2', 'B2', 'C2']);
     assert.match(r.text, /\[B\]Group A:\[\/B\] G2, A2, r2, B2, C2/);
-    assert.match(r.text, /\[B\]Group A, round 1\[\/B\]/);
+    assert.match(r.text, /\[B\]Round 1\[\/B\]/);
     assert.match(r.text, /\[B\]Sits out:\[\/B\] (?:G2|A2|r2|B2|C2)\n/);
     assert.match(r.text, /Format:\[\/B\] round robin/);
   });
@@ -372,23 +384,23 @@ describe('round robin from host to player', () => {
 
 const GOLDEN = { subs: ["Sabrina"], lines: [
   'Group A: Misty, Brock, Erika',
-  'Group A, round 1',
+  'Round 1',
   'Erika vs Brock',
   'Sits out: Misty',
-  'Group A, round 2',
+  'Round 2',
   'Erika vs Misty',
   'Sits out: Brock',
-  'Group A, round 3',
+  'Round 3',
   'Brock vs Misty',
   'Sits out: Erika',
   'Group B: Ash, Gary, Koga',
-  'Group B, round 1',
+  'Round 1',
   'Koga vs Gary',
   'Sits out: Ash',
-  'Group B, round 2',
+  'Round 2',
   'Koga vs Ash',
   'Sits out: Gary',
-  'Group B, round 3',
+  'Round 3',
   'Ash vs Gary',
   'Sits out: Koga'
 ] };

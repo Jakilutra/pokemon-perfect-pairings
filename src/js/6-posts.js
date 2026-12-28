@@ -210,11 +210,14 @@
             const screen = isScreenCopy(raw, bb), vs = / vs\.? /i;
             const candidates = lines.filter(l => !subLines.has(l) && !listLines.has(l) && vs.test(l.text));
             // A round robin's headings are part of what is checked: they say which round a match is in
-            const heading = l => l.text.replace(/^\*\*(Group [A-P](?::|, round \d+)|Sits out:)\*\*/, '$1');
-            if (all.format.includes('rr') || !all.format.length && lines.some(l => /^Group [A-P], round \d+$/.test(heading(l)))) {
+            const heading = l => l.text.replace(/^\*\*(Group [A-P](?::|, round \d+| \(continued\))|Round \d+|Sits out:)\*\*/, '$1');
+            if (all.format.includes('rr') || !all.format.length && lines.some(l => /^Group [A-P](?:: .|, round \d+$| \(continued\)$)/.test(heading(l)))) {
                 res.format ??= 'rr';
                 lines.forEach(l => { if (!subLines.has(l) && !listLines.has(l) && RR_LABEL.test(heading(l))) { l.text = heading(l); if (!candidates.includes(l)) candidates.push(l); } });
                 candidates.sort((a, b) => lines.indexOf(a) - lines.indexOf(b));
+                // "Round 1" above the first group is a note by the host
+                const start = candidates.findIndex(l => /^Group [A-P]: /.test(l.text));
+                for (let i = start - 1; i >= 0; i--) if (/^Round \d+$/.test(candidates[i].text)) candidates.splice(i, 1);
             }
             let pairs = candidates.filter(l => l.quote && !/fingerprint[^\n]*[0-9a-f]{64}/i.test(l.text)).map(l => l.text);
             if (!pairs.length) {
@@ -317,7 +320,7 @@
                 ] },
                 // How each player got in only says something when somebody did not
                 ...(lastDraw.substitutes.length ? [{ h: 'Unseeded admission audit' }, { list: 'ul', items: lastDraw.admissionRecords.map(x => [`${x.name} — ${x.status}`]) }] : []),
-                ...(rr ? lastDraw.drawn.map(g => ({ quote: true, rounds: true, lines: groupLines(g).map(postLine) })) : [{ quote: true, lines: pairings.map(l => [l]) }]),
+                ...(rr ? lastDraw.drawn.map(g => ({ quote: true, rounds: true, again: [{ b: `Group ${g.letter} (continued)` }], lines: groupLines(g).map(postLine) })) : [{ quote: true, lines: pairings.map(l => [l]) }]),
                 ...(lastDraw.substitutes?.length ? [{ quote: true, again: [{ b: 'Substitutes (priority order), continued:' }], lines: [[{ b: 'Substitutes (priority order):' }], ...lastDraw.substitutes.map((n, i) => [`${i + 1}. ${n}`]), ['Replacement procedure: if an entrant withdraws before the tournament begins, the highest-priority available substitute takes that place. Mark the substitute as used on the post; for further withdrawals, take the next unused one.']] }] : [])
             ];
             if (pageUrl()) {

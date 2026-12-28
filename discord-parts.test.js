@@ -83,10 +83,10 @@ describe('posts split for Discord', () => {
     const { list, results } = await drawInParts(SETUPS['one group of 20, longer than a message']);
     const holding = results.filter(p => /\*\*Group A/.test(p));
     assert.ok(holding.length > 1);
-    holding.slice(1).forEach(p => assert.match(p, /^> \*\*Group A, round \d+\*\*/));
+    holding.slice(1).forEach(p => assert.match(p, /^> \*\*Group A \(continued\)\*\* *\n> \*\*Round \d+\*\*/));
     for (const p of [...list, ...results]) {
       const lines = p.split('\n').filter(Boolean);
-      assert.doesNotMatch(lines.at(-2), /^## |round \d+\*\*|players(?: \(.*\))?\*\*$/, 'a heading left alone at the end of a part');
+      assert.doesNotMatch(lines.at(-2), /^## |Round \d+\*\*|\(continued\)|players(?: \(.*\))?\*\*$/, 'a heading left alone at the end of a part');
     }
   });
 

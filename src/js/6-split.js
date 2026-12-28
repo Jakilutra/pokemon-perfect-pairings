@@ -28,7 +28,7 @@
             send();
 
             function splitUnit(lead, big) {
-                const isRound = line => /, round (?!1$)\d+$/.test(line[0]?.b ?? '');
+                const isRound = line => /^Round (?!1$)\d+$/.test(line[0]?.b ?? '');
                 let atoms = [];
                 for (const line of big.list ? big.items : big.lines) {
                     if (big.quote && big.rounds && atoms.length && !isRound(line)) atoms[atoms.length - 1].push(line); else atoms.push([line]);

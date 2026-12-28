@@ -112,18 +112,18 @@
                 admittedUnseeded: bySignup, pairs: [], bracketSize: plan.places };
         }
 
-        // Every published line of a group. A heading names its group and round, so a line that is moved to another round is noticed.
+        // Every published line of a group. The headings are checked with the matches, so a line that is moved to another round or group is noticed.
         const groupLines = g => [{ players: g.players, head: `Group ${g.letter}:` }, ...g.rounds.flatMap((r, i) => [
-            { head: `Group ${g.letter}, round ${i + 1}` },
+            { head: `Round ${i + 1}`, before: `Group ${g.letter}, round ${i + 1}` },   // "before": how the first round robin posts wrote it
             ...r.matches.map(pair => ({ pair })),
             ...(r.rest === null ? [] : [{ players: [r.rest], head: 'Sits out:' }])])];
         const rrName = (name, wrap, at) => { const n = atSign(name, at) + name; return wrap && needsWrap(name) ? `(${n})` : n; };
         const rrLine = (l, wrap = true, at = false) => l.pair ? l.pair.map(n => rrName(n, wrap, at)).join(' vs ')
             : l.players ? `${l.head} ${l.players.map(n => rrName(n, wrap, at)).join(', ')}` : l.head;
         // The lines above that are not matches
-        const RR_LABEL = /^(?:Group [A-P](?::(?= )|, round \d+$)|Sits out:(?= ))/;
+        const RR_LABEL = /^(?:Group [A-P](?::(?= )|, round \d+$)|Round \d+$|Sits out:(?= ))/;
         // Any way a host may write a line: with or without "@" and round brackets, and either player first
-        const rrVariants = l => (l.pair ? [l, { pair: [...l.pair].reverse() }] : [l]).flatMap(x =>
+        const rrVariants = l => l.before ? [l.head, l.before] : (l.pair ? [l, { pair: [...l.pair].reverse() }] : [l]).flatMap(x =>
             [true, false].flatMap(w => [true, 'post', false].map(a => canon(rrLine(x, w, a)))));
 
         const groupSizesText = sizes => {

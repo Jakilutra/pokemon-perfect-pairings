@@ -21,7 +21,7 @@
             const changes = new Map();   // one entry per player, however often they are mentioned
             const literal = (t, lineStart, keep) => {
                 if (names && !keep) {
-                    const start = t.match(/^(?:Group [A-P](?::|, round \d+$)|Sits out:)/)?.[0].length || 0;   // a round robin's own headings
+                    const start = t.match(/^(?:Group [A-P](?::|, round \d+$| \(continued\)$)|Round \d+$|Sits out:)/)?.[0].length || 0;   // a round robin's own headings
                     const end = STATUS.test(t) ? t.search(STATUS) : t.length, body = t.slice(start, end);
                     t = t.slice(0, start) + body.replace(names, (m, at) => {
                         if (isDate(m, body.slice(0, at), body.slice(at + m.length))) return m;
