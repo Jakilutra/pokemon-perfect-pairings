@@ -22,7 +22,7 @@
             const found = parsePost(document.getElementById('ver-paste').value);
             const filled = [];
             const set = (id, v, label) => { document.getElementById(id).value = v; filled.push(label); };
-            if (found.rules > 1) { showToast('That post uses a newer version than this page. Get the latest page to verify it.', 'error'); return; }
+            if (found.rules > VERSION) { showToast('That post uses a newer version than this page. Get the latest page to verify it.', 'error'); return; }
             invalidateVerifyResult();
             const stated = commitmentOf(found);
             const list = found.listPost ? null : verifyContext.list; // a list post filled earlier
@@ -53,6 +53,13 @@
                 else continue;
                 verifyContext.unconfirmed[found.listPost ? 'delete' : 'add'](id);
             }
+            // A part of a split post may not say what the format is, so then the one on the form stays
+            if ((found.format || found.ts) && !settled('format')) document.getElementById('ver-format').value = found.format === 'rr' ? 'rr' : 'bracket';
+            if (found.version && !settled('version')) document.getElementById('ver-version').value = found.version;
+            const rr = document.getElementById('ver-format').value === 'rr';
+            const inMenu = (id, v) => [...document.getElementById(id).options].some(o => o.value === v);
+            if (found.groups && !settled('groups') && inMenu('ver-groups', found.groups)) set('ver-groups', found.groups, 'number of groups');
+            if (found.groupMax && !settled('groupMax') && inMenu('ver-group-max', found.groupMax)) set('ver-group-max', found.groupMax, 'maximum group size');
             if ((found.ts || found.pairings) && !settled('pad')) document.getElementById('ver-pad').checked = found.pad !== false;
             if (found.byeCap && !settled('byeCap')) set('ver-bye-cap', found.byeCap, 'bye limit');
             if (found.fcfs !== undefined && !settled('fcfs')) set('ver-fcfs', found.fcfs, 'First-Come-First-Serve percentage');
@@ -62,10 +69,14 @@
             document.getElementById('ver-pad').dispatchEvent(new Event('change'));
             // Forum software can strip or reformat the policy lines. Say so, rather than leaving the dropdown defaults to be mistaken for the host's settings.
             const unread = [];
-            if (found.pad !== false && (found.ts || found.hash || found.pairings)) {
+            if (rr && (found.ts || found.hash || found.pairings)) {
+                for (const [key, label] of [['groups', 'number of groups'], ['groupMax', 'maximum group size'], ['fcfs', 'First-Come-First-Serve percentage']])
+                    if (found[key] === undefined && !settled(key)) unread.push(label);
+            } else if (found.pad !== false && (found.ts || found.hash || found.pairings)) {
                 if (!found.byeCap && !settled('byeCap')) unread.push('bye limit');
                 if (found.fcfs === undefined && !settled('fcfs')) unread.push('First-Come-First-Serve percentage');
             }
+            if (!rr && found.ts && !found.version && !settled('version')) unread.push('version');
             const unreadNote = unread.length
                 ? ` Could not read the ${unread.join(' or ')} from the post, so check ${unread.length > 1 ? 'them' : 'it'} by hand (the policy fingerprint will flag a wrong setting).`
                 : '';
@@ -101,11 +112,16 @@
                 document.getElementById('ver-pad').checked = d.p !== 0;
                 document.getElementById('ver-bye-cap').value = d.q || 'half-minus-one';
                 document.getElementById('ver-fcfs').value = String(d.f ?? 0);
+                document.getElementById('ver-format').value = d.k === 'rr' ? 'rr' : 'bracket';
+                document.getElementById('ver-version').value = d.v === 2 ? '2' : '1';   // links from version 1 do not say
+                document.getElementById('ver-groups').value = String(d.n ?? 1);
+                document.getElementById('ver-group-max').value = String(d.m ?? MAX_GROUP_SIZE);
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));
                 // A link is written after the draw, so its fingerprints wait to be checked against the list post
                 resetVerifyContext();
                 ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
-                verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), pad: d.p !== 0, byeCap: str(d.q),
+                verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version: d.v === 2 ? '2' : '1',
+                    ...(d.k === 'rr' ? { format: 'rr', groups: String(d.n), groupMax: String(d.m) } : { format: 'bracket', pad: d.p !== 0, byeCap: str(d.q) }),
                     fcfs: d.f === undefined ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
                 invalidateVerifyResult();
                 switchTab('verify');
@@ -141,7 +157,14 @@
             // Only when making a post: the Verify tab has to accept whatever was published
             const ping = prefix === 'gen' && names.map(n => n.match(/@(?:everyone|here)\b/i)?.[0]).find(Boolean);
             if (ping) return `A player name contains "${ping}", which could notify your whole Discord server. Remove the @ from it.`;
-            if (prefix !== 'ver') return names.length < 2 ? 'Enter at least 2 players.' : '';
+            if (names.length < 2 && prefix !== 'ver') return 'Enter at least 2 players.';
+            const tab = prefix === 'gen' ? 'opt' : 'ver', rr = document.getElementById(`${tab}-format`).value === 'rr';
+            if (rr) {
+                const count = id => parsePlayers(val(id)).length;
+                try { groupPlan(count('seeded'), count('players'), { groups: document.getElementById(`${tab}-groups`).value, groupMax: document.getElementById(`${tab}-group-max`).value }); }
+                catch (e) { return e.message; }
+            }
+            if (prefix !== 'ver') return '';
             let maxBracket = 2;
             while (maxBracket < names.length) maxBracket *= 2;
             const validNames = new Set([
@@ -158,7 +181,7 @@
             const lines = val('claimed').split(/\r?\n/);
             for (let i = 0; i < lines.length; i++) {
                 const [line] = normalizeClaimedPairings(lines[i]);
-                if (!line) continue;
+                if (!line || (rr && RR_LABEL.test(line))) continue;
                 let ok = false;
                 // "[1]" is normally a seed number, but it can be part of a name, so try the line as it is as well
                 for (const text of [line.replace(/^\[\d+\] /, '').replace(/ \[\d+\]$/, ''), line].map(canon)) {
@@ -167,7 +190,7 @@
                         ok = sideOk(text.slice(0, at)) && sideOk(text.slice(at + 4));
                     }
                 }
-                if (!ok) return `Pairings line ${i + 1} should be two names from the player list with "vs" between them.`;
+                if (!ok) return `Pairings line ${i + 1} should be two names from the player list with "vs" between them${rr ? ', or a group or round heading' : ''}.`;
             }
             return '';
         }

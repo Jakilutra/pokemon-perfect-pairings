@@ -1,0 +1,154 @@
+
+        // ============================================================
+        // ROUND ROBIN: groups, and a timetable for every group, all drawn from the drand randomness
+        // ============================================================
+        const MAX_GROUPS = 16, MAX_GROUP_SIZE = 20;
+        const isRR = opts => opts?.format === 'rr';
+        const groupLetter = i => String.fromCharCode(65 + i);
+        const plural = (n, one, many = one + 's') => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
+
+        // How many get in and how large each group is. Groups differ by at most one player, and the first ones get the extra player.
+        function groupPlan(seededCount, unseededCount, opts) {
+            const groups = Number(opts.groups), max = Number(opts.groupMax), total = seededCount + unseededCount;
+            const places = Math.min(total, groups * max);
+            if (seededCount > places) throw new Error(`${plural(groups, 'group')} of up to ${max} ${groups === 1 ? 'has' : 'have'} only ${plural(places, 'place')}, which is fewer than the ${seededCount} seeded players.`);
+            if (total < groups * 2) throw new Error(`${groups} groups need at least ${groups * 2} players, two for each. Choose fewer groups or add players.`);
+            const sizes = Array.from({ length: groups }, (_, g) => Math.floor(places / groups) + (g < places % groups ? 1 : 0));
+            const roundsIn = n => n + n % 2 - 1;   // an odd group has one player sitting out each round
+            return { groups, places, sizes, roundsIn, rounds: roundsIn(sizes[0]), matches: sizes.reduce((sum, n) => sum + n * (n - 1) / 2, 0),
+                admitted: places - seededCount, substitutes: total - places };
+        }
+
+        // Endless random numbers for one purpose: SHA-256("round robin|randomness|purpose|0"), then |1, |2 and so on, each cut into eight 32-bit numbers
+        const streamText = (randomness, purpose, block) => `round robin|${randomness}|${purpose}|${block}`;
+        function randomStream(randomness, purpose) {
+            let block = 0, numbers = [];
+            // A whole number from 0 to m - 1, each equally likely: a number from the uneven end of the range is skipped
+            return async function pick(m) {
+                const limit = Math.floor(2 ** 32 / m) * m;
+                for (;;) {
+                    if (!numbers.length) {
+                        const hashes = await Promise.all(Array.from({ length: 16 }, (_, i) => sha256Hex(streamText(randomness, purpose, block + i))));
+                        block += 16;
+                        numbers = hashes.flatMap(h => h.match(/.{8}/g).map(x => parseInt(x, 16))).reverse();
+                    }
+                    const x = numbers.pop();
+                    if (x < limit) return x % m;
+                }
+            };
+        }
+        async function shuffled(list, pick) {
+            const out = [...list];
+            for (let i = out.length - 1; i > 0; i--) { const j = await pick(i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+            return out;
+        }
+
+        const TIMETABLE_STEP_LIMIT = 20000;   // about 20 times more than the slowest of over a million test runs
+        // Who meets whom in which round, for n places. Repairs a half-filled timetable at random until every pair is in it, so any timetable can come up.
+        async function drawTimetable(n, pick, stepLimit = TIMETABLE_STEP_LIMIT) {
+            const size = n + n % 2, rounds = size - 1;   // the extra place of an odd group means sitting out
+            for (;;) {
+                const opponent = Array.from({ length: rounds }, () => Array(size).fill(-1));
+                const metIn = Array.from({ length: size }, () => Array(size).fill(-1));
+                const remove = (r, a, b) => { opponent[r][a] = opponent[r][b] = metIn[a][b] = metIn[b][a] = -1; };
+                for (let step = 0; step < stepLimit; step++) {
+                    const gaps = [];
+                    opponent.forEach((row, r) => row.forEach((o, x) => { if (o < 0) gaps.push([r, x]); }));
+                    if (!gaps.length) return opponent;
+                    const [r, x] = gaps[await pick(gaps.length)];
+                    const newOpponent = await pick(2) === 0;
+                    const options = [];
+                    for (let y = 0; y < size; y++) if (y !== x && (newOpponent ? metIn[x][y] : opponent[r][y]) < 0) options.push(y);
+                    const y = options[await pick(options.length)];
+                    if (opponent[r][y] >= 0) remove(r, y, opponent[r][y]);
+                    if (metIn[x][y] >= 0) remove(metIn[x][y], x, y);
+                    opponent[r][x] = y; opponent[r][y] = x; metIn[x][y] = metIn[y][x] = r;
+                }
+            }
+        }
+
+        // One group's rounds, with the order of the matches and of the two names in each also drawn
+        async function drawGroupRounds(players, pick) {
+            const table = await drawTimetable(players.length, pick), rounds = [];
+            for (const row of table) {
+                const matches = [];
+                let rest = null;
+                row.forEach((o, x) => {
+                    if (players[x] === undefined) rest = players[o];
+                    else if (x < o && players[o] !== undefined) matches.push([players[x], players[o]]);
+                });
+                const ordered = await shuffled(matches, pick);
+                for (const m of ordered) if (await pick(2) === 1) m.reverse();
+                rounds.push({ matches: ordered, rest });
+            }
+            return rounds;
+        }
+
+        async function computeRoundRobin(randomness, seededPlayers, unseededPlayers, opts) {
+            const plan = groupPlan(seededPlayers.length, unseededPlayers.length, opts);
+            const { admitted, substitutes, proof } = admitUnseeded(await hashUnseeded(randomness, unseededPlayers), plan.admitted, opts.fcfs);
+            const bySignup = admitted.sort((a, b) => a.index - b.index).map(p => p.name);
+
+            // Rows of one player per group: seeds in seed order, then the others shuffled. Each row is shuffled over the groups.
+            const pick = randomStream(randomness, 'groups');
+            const line = [...seededPlayers, ...await shuffled(bySignup, pick)];
+            const members = plan.sizes.map(() => new Set());
+            for (let i = 0; i < line.length; i += plan.groups) (await shuffled(line.slice(i, i + plan.groups), pick)).forEach((name, g) => members[g].add(name));
+
+            // Inside a group, players are listed in the order of the published lists, so the order tells nothing about the draw
+            const listOrder = [...seededPlayers, ...bySignup];
+            const groups = await Promise.all(members.map(async (set, g) => {
+                const letter = groupLetter(g), players = listOrder.filter(n => set.has(n));
+                return { letter, players, rounds: await drawGroupRounds(players, randomStream(randomness, `schedule ${letter}`)) };
+            }));
+            const lines = groups.flatMap(groupLines);
+            const streams = await Promise.all(['groups', ...groups.map(g => `schedule ${g.letter}`)].map(async purpose => {
+                const input = streamText(randomness, purpose, 0);
+                return { name: purpose === 'groups' ? '(all groups)' : `(group ${purpose.slice(-1)})`, input, hash: await sha256Hex(input),
+                    status: purpose === 'groups' ? 'Random numbers: who goes in which group' : 'Random numbers: who plays whom in which round' };
+            }));
+            return { format: 'rr', plan, groups, lines, matches: lines.map(l => rrLine(l, true, opts.at && 'post')), substitutes, streams,
+                proof: [...seededPlayers.map(name => ({ name, input: '(seeded)', hash: '— (always plays)' })), ...proof],
+                admittedUnseeded: bySignup, pairs: [], bracketSize: plan.places };
+        }
+
+        // Every published line of a group. A heading names its group and round, so a line that is moved to another round is noticed.
+        const groupLines = g => [{ players: g.players, head: `Group ${g.letter}:` }, ...g.rounds.flatMap((r, i) => [
+            { head: `Group ${g.letter}, round ${i + 1}` },
+            ...r.matches.map(pair => ({ pair })),
+            ...(r.rest === null ? [] : [{ players: [r.rest], head: 'Sits out:' }])])];
+        const rrName = (name, wrap, at) => { const n = atSign(name, at) + name; return wrap && needsWrap(name) ? `(${n})` : n; };
+        const rrLine = (l, wrap = true, at = false) => l.pair ? l.pair.map(n => rrName(n, wrap, at)).join(' vs ')
+            : l.players ? `${l.head} ${l.players.map(n => rrName(n, wrap, at)).join(', ')}` : l.head;
+        // The lines above that are not matches
+        const RR_LABEL = /^(?:Group [A-P](?::(?= )|, round \d+$)|Sits out:(?= ))/;
+        // Any way a host may write a line: with or without "@" and round brackets, and either player first
+        const rrVariants = l => (l.pair ? [l, { pair: [...l.pair].reverse() }] : [l]).flatMap(x =>
+            [true, false].flatMap(w => [true, 'post', false].map(a => canon(rrLine(x, w, a)))));
+
+        const groupSizesText = sizes => {
+            const big = sizes[0], small = sizes[sizes.length - 1], bigs = sizes.filter(n => n === big).length;
+            const part = (count, n) => `${plural(count, 'group')} of ${n}`;
+            return big === small ? part(sizes.length, big) : `${part(bigs, big)} and ${part(sizes.length - bigs, small)}`;
+        };
+
+        function showGroups(groups) {
+            const make = (tag, cls, text) => { const el = document.createElement(tag); el.className = cls; if (text !== undefined) el.textContent = text; return el; };
+            document.getElementById('group-view').replaceChildren(...groups.map(g => {
+                const card = make('section', 'min-w-0 p-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 space-y-3');
+                const players = make('p', 'text-xs text-slate-600 dark:text-slate-300 break-words', g.players.join(', '));
+                card.append(make('h4', 'text-sm font-bold text-slate-900 dark:text-white', `Group ${g.letter}`), players);
+                g.rounds.forEach((r, i) => {
+                    const round = make('div', 'space-y-0.5');
+                    round.append(make('div', 'text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400', `Round ${i + 1}`));
+                    r.matches.forEach(([a, b]) => {
+                        const row = make('div', 'text-sm break-words');
+                        row.append(make('span', 'font-semibold', a), make('span', 'text-slate-500 dark:text-slate-400', ' vs '), make('span', 'font-semibold', b));
+                        round.append(row);
+                    });
+                    if (r.rest !== null) round.append(make('div', 'text-xs text-slate-500 dark:text-slate-400 break-words', `Sits out: ${r.rest}`));
+                    card.append(round);
+                });
+                return card;
+            }));
+        }

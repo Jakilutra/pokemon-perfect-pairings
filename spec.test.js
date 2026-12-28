@@ -20,10 +20,10 @@ after(closeAll);
 const sha = text => createHash('sha256').update(text, 'utf8').digest('hex');
 
 // ---- reference implementation, written from the guide ----
-const listText = (ts, seeded, unseeded, ev = {}) =>
-  ['version 1', `community ${ev.community ?? ''}`, `tournament ${ev.tournament ?? ''}`, `round ${ev.round ?? ''}`, `ts ${ts}`, `seeded ${seeded.length}`, ...seeded, `unseeded ${unseeded.length}`, ...unseeded].join('\n');
-const policyText = (ts, seeded, unseeded, { pad, cap, share }, ev) =>
-  [listText(ts, seeded, unseeded, ev), `pad=${pad ? 1 : 0}`, `byeCap=${pad ? cap : 'n/a'}`, `fcfs=${pad ? String(share) : 'n/a'}`].join('\n');
+const listText = (ts, seeded, unseeded, ev = {}, version = 2) =>
+  [`version ${version}`, `community ${ev.community ?? ''}`, `tournament ${ev.tournament ?? ''}`, `round ${ev.round ?? ''}`, `ts ${ts}`, `seeded ${seeded.length}`, ...seeded, `unseeded ${unseeded.length}`, ...unseeded].join('\n');
+const policyText = (ts, seeded, unseeded, { pad, cap, share }, ev, version = 2) =>
+  [listText(ts, seeded, unseeded, ev, version), `pad=${pad ? 1 : 0}`, `byeCap=${pad ? cap : 'n/a'}`, `fcfs=${pad ? String(share) : 'n/a'}`].join('\n');
 
 function slotOrder(B) {                    // guide step 9
   let order = [1, 2];
@@ -31,9 +31,11 @@ function slotOrder(B) {                    // guide step 9
   return order;
 }
 
-function referenceDraw({ randomness, seeded, unseeded, pad, cap, share }) {
+function referenceDraw({ randomness, seeded, unseeded, pad, cap, share, version }) {
   const hash = name => sha(`${randomness}|${name}`);                           // step 4
   const lowestFirst = (a, b) => (hash(a) < hash(b) ? -1 : hash(a) > hash(b) ? 1 : 0);
+  const placementHash = name => (version === 1 ? hash(name) : sha(`bracket|${randomness}|${name}`));   // step 8
+  const lowestPlacement = (a, b) => (placementHash(a) < placementHash(b) ? -1 : 1);
   let slots, order, play, subs = [], B;
   if (pad) {                                                                    // step 7
     const limit = size => (cap === 'half-minus-one' ? size / 2 - 1 : Math.floor(size * Number(cap)));
@@ -47,13 +49,13 @@ function referenceDraw({ randomness, seeded, unseeded, pad, cap, share }) {
     const F = Math.floor(N * share);
     const first = unseeded.slice(0, F);
     const rest = unseeded.slice(F).sort(lowestFirst);
-    play = [...first, ...rest.slice(0, N - F)].sort(lowestFirst);              // step 8: placed by hash
+    play = [...first, ...rest.slice(0, N - F)].sort(lowestPlacement);          // step 8
     subs = share === 1 ? unseeded.slice(F) : rest.slice(N - F);
     slots = [...seeded, ...play];
     for (let k = E + 1; k <= B; k++) slots.push(`~BYE ${B - k + 1}`);
     order = slotOrder(B);
   } else {                                                                      // step 9, not padded
-    play = [...unseeded].sort(lowestFirst);
+    play = [...unseeded].sort(lowestPlacement);
     const n = seeded.length + play.length;
     B = Math.max(2, n + (n % 2));
     slots = [...seeded, ...play];
@@ -93,7 +95,7 @@ describe('the guide shown on the page', () => {
 
   test('it spells out the exact line formats that are hashed', () => {
     for (const piece of ['ts <Unix timestamp>', 'seeded <number of seeded players>', 'unseeded <number of unseeded players>',
-      'pad=', 'byeCap=', 'fcfs=', 'half-minus-one', 'byeCap=n/a', 'fcfs=n/a', 'SHA-256( randomness + "|" + name )', '~BYE 1'])
+      'pad=', 'byeCap=', 'fcfs=', 'half-minus-one', 'byeCap=n/a', 'fcfs=n/a', 'SHA-256( randomness + "|" + name )', 'SHA-256( "bracket|" + randomness + "|" + name )', '~BYE 1'])
       assert.ok(GUIDE.includes(piece), piece);
   });
 });
@@ -118,14 +120,14 @@ describe('the code follows the guide', () => {
       const seeded = Array.from({ length: Math.floor(rnd() * 4) }, (_, k) => `Seed ${k}`);
       const unseeded = Array.from({ length: 1 + Math.floor(rnd() * 12) }, (_, k) => pick(['Zoë', '日本', "O'Neil", 'x vs y', 'Plain']) + ' ' + k);
       const ts = String(1700000000 + Math.floor(rnd() * 100000000));
-      const pad = rnd() < 0.7, cap = pick(['half-minus-one', '0.25', '0.10', '0']), share = pick([1, 0.625, 0]);
-      assert.equal(await P.call('listHash', seeded, unseeded, ts), sha(listText(ts, seeded, unseeded)));
-      assert.equal(await P.call('drawPolicyHash', seeded, unseeded, { pad, byeCap: cap, fcfs: share }, ts),
-        sha(policyText(ts, seeded, unseeded, { pad, cap, share })));
+      const version = 1 + (i % 2), pad = rnd() < 0.7, cap = pick(['half-minus-one', '0.25', '0.10', '0']), share = pick([1, 0.625, 0]);
+      assert.equal(await P.call('listHash', seeded, unseeded, ts, {}, version), sha(listText(ts, seeded, unseeded, {}, version)));
+      assert.equal(await P.call('drawPolicyHash', seeded, unseeded, { pad, byeCap: cap, fcfs: share, version }, ts),
+        sha(policyText(ts, seeded, unseeded, { pad, cap, share }, {}, version)));
     }
   });
 
-  test('an independent implementation of steps 4 to 9 matches the page on 400 random drawings', async () => {
+  test('an independent implementation of steps 4 to 9 matches the page on 400 random drawings, in both versions', async () => {
     const rnd = mulberry32(2024);
     const pick = a => a[Math.floor(rnd() * a.length)];
     const hex = () => Array.from({ length: 64 }, () => '0123456789abcdef'[Math.floor(rnd() * 16)]).join('');
@@ -134,10 +136,10 @@ describe('the code follows the guide', () => {
     for (let i = 0; i < 400; i++) {
       const seeded = Array.from({ length: Math.floor(rnd() * 6) }, (_, k) => `Seed ${k + 1}`);
       const unseeded = Array.from({ length: Math.floor(rnd() * 32) + (seeded.length ? 0 : 2) }, (_, k) => `${pick(NAMES)} ${k + 1}`);
-      const opts = { randomness: hex(), seeded, unseeded, pad: rnd() < 0.8, cap: pick(['half-minus-one', '0.25', '0.10', '0']), share: pick([1, 0.625, 0]) };
+      const opts = { version: 1 + (i % 2), randomness: hex(), seeded, unseeded, pad: rnd() < 0.8, cap: pick(['half-minus-one', '0.25', '0.10', '0']), share: pick([1, 0.625, 0]) };
       const expected = referenceDraw(opts);
       let actual;
-      try { actual = plain(await P.call('computeDeterministicPairings', opts.randomness, seeded, unseeded, { pad: opts.pad, byeCap: opts.cap, fcfs: opts.share })); }
+      try { actual = plain(await P.call('computeDeterministicPairings', opts.randomness, seeded, unseeded, { pad: opts.pad, byeCap: opts.cap, fcfs: opts.share, version: opts.version })); }
       catch (e) { assert.equal(expected, null, `page refused but the guide says it fits: ${JSON.stringify(opts)}`); refused++; continue; }
       assert.ok(expected, `guide says no draw is possible but the page made one: ${JSON.stringify(opts)}`);
       const where = JSON.stringify({ ...opts, randomness: opts.randomness.slice(0, 8) + '…' });

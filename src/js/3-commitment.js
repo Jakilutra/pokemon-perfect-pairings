@@ -11,15 +11,48 @@
         // The event details on a tab ('gen' or 'ver'). Part of both fingerprints.
         const eventFrom = prefix => ({ community: cleanLabel(document.getElementById(`${prefix}-community`).value),
             tournament: cleanLabel(document.getElementById(`${prefix}-tournament`).value), round: cleanLabel(document.getElementById(`${prefix}-round`).value) });
-        function canonicalList(seeded, unseeded, ts = '', event = {}) {
-            const header = ['version 1', `community ${event.community ?? ''}`, `tournament ${event.tournament ?? ''}`, `round ${event.round ?? ''}`];
+        // Version 2 has round robins, and brackets that are placed by a hash of their own. Version 1 brackets are only made for draws that were committed
+        // before that (reopened from History) and checked for old posts. A page from before version 2 asks for an update instead of failing the check.
+        const VERSION = 2;
+        let drawVersion = VERSION;   // of the draw on the Generate tab
+        const versionOf = opts => isRR(opts) ? 2 : opts?.version ?? 1;
+        function canonicalList(seeded, unseeded, ts = '', event = {}, version = 1) {
+            const header = [`version ${version}`, `community ${event.community ?? ''}`, `tournament ${event.tournament ?? ''}`, `round ${event.round ?? ''}`];
             return [...header, `ts ${String(ts).trim()}`, `seeded ${seeded.length}`, ...seeded, `unseeded ${unseeded.length}`, ...unseeded].join('\n');
         }
-        const listHash = (seeded, unseeded, ts = '', event = {}) => sha256Hex(canonicalList(seeded, unseeded, ts, event));
+        const listHash = (seeded, unseeded, ts = '', event = {}, version = 1) => sha256Hex(canonicalList(seeded, unseeded, ts, event, version));
         function canonicalPolicy(seeded, unseeded, opts, ts = '') {
-            return [canonicalList(seeded, unseeded, ts, opts.event), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`].join('\n');
+            if (isRR(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=round-robin', `groups=${opts.groups}`, `groupMax=${opts.groupMax}`, `fcfs=${Number(opts.fcfs ?? 0)}`].join('\n');
+            return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`].join('\n');
         }
         const drawPolicyHash = (seeded, unseeded, opts, ts = '') => sha256Hex(canonicalPolicy(seeded, unseeded, opts, ts));
+
+        // Shows the settings that belong to the chosen format, on a tab ('opt' for Generate, 'ver' for Verify)
+        function showFormat(tab) {
+            const rr = document.getElementById(`${tab}-format`).value === 'rr', pad = document.getElementById(`${tab}-pad`).checked;
+            const show = (id, on) => document.getElementById(id).classList.toggle('hidden', !on);
+            show(`${tab}-groups-fields`, rr);
+            show(`${tab}-pad-field`, !rr);
+            show(`${tab}-bye-cap-field`, !rr);
+            if (tab === 'ver') show('ver-version-field', !rr);
+            show(tab === 'opt' ? 'pad-policy-selects' : 'ver-pad-policy', rr || pad);
+            if (tab === 'opt') { show('opt-tags-field', !rr); show('opt-bracket-note', !rr); show('opt-groups-note', rr); }
+        }
+
+        // What the chosen settings mean for the players on the form: group sizes, rounds, matches, and how many draws are possible
+        function showPlan(seeded, unseeded) {
+            const opts = getOptions(), el = document.getElementById('group-plan');
+            let text = '', bad = false;
+            if (isRR(opts) && seeded + unseeded) {
+                try {
+                    const p = groupPlan(seeded, unseeded, opts);
+                    text = [groupSizesText(p.sizes), plural(p.rounds, 'round'), plural(p.matches, 'match', 'matches'), p.substitutes ? plural(p.substitutes, 'substitute') : 'everyone plays'].join(' · ');
+                } catch (e) { text = e.message; bad = true; }
+            }
+            el.textContent = text;
+            el.className = 'text-xs font-semibold empty:hidden ' + (bad ? 'text-red-700 dark:text-red-300' : 'text-slate-700 dark:text-slate-200');
+            updateDrawCount(seeded, unseeded, opts);
+        }
 
         let fpToken = 0, fpCache = null;
         async function updateFingerprint() {
@@ -27,10 +60,11 @@
             const policyEl = document.getElementById('policy-fingerprint');
             const seeded = parsePlayers(document.getElementById('gen-seeded').value);
             const unseeded = parsePlayers(document.getElementById('gen-players').value);
+            showPlan(seeded.length, unseeded.length);
             if (seeded.length + unseeded.length < 1) { el.textContent = '—'; policyEl.textContent = '—'; fpCache = null; setPreview('list-preview', null); return; }
             const ts = document.getElementById('gen-timestamp').value.trim();
             const opts = { ...getOptions(), event: eventFrom('gen') };
-            const canon = canonicalList(seeded, unseeded, ts, opts.event);
+            const canon = canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts));
             const token = ++fpToken;
             const [hash, policyHash] = await Promise.all([sha256Hex(canon), drawPolicyHash(seeded, unseeded, opts, ts)]);
             if (token !== fpToken) return;
@@ -120,7 +154,7 @@
         // Once a draw is generated or its commitment is copied, lock every input that can change the committed draw.
         // Presentation-only options (such as @ prefixes and seed-number labels) remain editable.
         function setPolicyLock(locked) {
-            ['gen-timestamp', 'gen-seeded', 'gen-players', 'opt-pad', 'opt-bye-cap', 'opt-fcfs',
+            ['gen-timestamp', 'gen-seeded', 'gen-players', 'opt-pad', 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max',
              'btn-current-time', 'btn-load-sample', 'gen-community', 'gen-tournament', 'gen-round'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.disabled = locked;
@@ -143,6 +177,7 @@
             document.getElementById('gen-results-container').classList.add('hidden');
             lastDraw = null;
             openDrawId = null;
+            drawVersion = VERSION;
         }
 
         let newCommitmentArmed = false;

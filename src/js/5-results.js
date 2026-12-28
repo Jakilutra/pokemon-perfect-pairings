@@ -1,5 +1,9 @@
         function getOptions() {
             return {
+                version: drawVersion,
+                format: document.getElementById('opt-format').value,
+                groups: Number(document.getElementById('opt-groups').value),
+                groupMax: Number(document.getElementById('opt-group-max').value),
                 pad: document.getElementById('opt-pad').checked,
                 byeCap: document.getElementById('opt-bye-cap').value,
                 fcfs: Number(document.getElementById('opt-fcfs').value),
@@ -29,7 +33,7 @@
         // Two halves meeting at the final. Drawn with its own dark colours so it looks the same on screen and as a PNG.
         function renderBracket(pairs, opts, event = {}, caption = '') {
             const view = document.getElementById('bracket-view');
-            const show = opts.pad !== false && pairs.length > 0;
+            const show = !isRR(opts) && opts.pad !== false && pairs.length > 0;
             document.getElementById('bracket-section').classList.toggle('hidden', !show);
             view.replaceChildren();
             if (!show) return;

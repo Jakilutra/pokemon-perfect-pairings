@@ -1,6 +1,6 @@
 # Pokémon Perfect Pairings
 
-Provably fair tournament pairings in a single web page (`pairings.html`), using SHA-256 commitments and drand randomness.
+Provably fair tournament pairings (brackets and round robins) in a single web page (`pairings.html`), using SHA-256 commitments and drand randomness.
 
 ## Tests
 
@@ -10,6 +10,7 @@ Run them after **any** change to `pairings.html`.
 cd pokemon-perfect-pairings
 npm install              # once (installs jsdom)
 npm test                 # everything, a minute or two, no network needed
+npm run test:round-robin # only the round robin tests
 npm run test:contract    # only the tests that protect fairness, verification and behaviour
 npm run test:appearance  # only the tests that follow the look and wording
 ```
@@ -32,7 +33,7 @@ To test a different copy of the page: `PAIRINGS_HTML=/path/to/other.html npm tes
 
 ## Two kinds of tests
 
-**Contract tests** (`unit.test.js`, `spec.test.js`, `app.test.js`) guard what players rely on: the draw, the commitment format, verification,
+**Contract tests** (`unit.test.js`, `spec.test.js`, `app.test.js`, `round-robin.test.js`) guard what players rely on: the draw, the commitment format, verification,
 safety and the privacy claims. A failure here is serious. Do not "fix" it by editing the test unless you meant to change the rules.
 
 **Appearance tests** (`appearance.test.js`) pin exact button labels, headings, section order and a few CSS classes that were chosen on purpose.
@@ -96,6 +97,19 @@ never "the draw is no longer fair".
   a round-trip test keeps the two identical. The how-to steps only name buttons and tabs that exist, in the order the tool is used.
 - First-Come-First-Serve is spelled out everywhere (posts written with the old "FCFS" label still verify).
 
+**round-robin.test.js** (groups and schedules)
+- **Golden draw**, and a second implementation written only from steps 10 to 13 of the guide, compared on 150 random draws.
+- Every group size from 2 to 20 gives a complete schedule; groups are even; seeds are spread out; 16 groups of 20 work.
+- Evenness: all 720 schedules of 6 players come up equally often, and all six kinds of timetable for 8 players come up.
+- The numbers under "Possible draws", for brackets and round robins, against drawing small tournaments until every outcome has appeared.
+- Host to player in both formats: awkward names, substitutes, split posts, posts copied from the screen, the verify link, History and the Name Converter.
+- Tampering is caught: swapped round headings, a different player sitting out, a missing line, changed settings.
+
+**version-2.test.js** (brackets of version 2, and everything made before it)
+- How a player got in does not change their chance of meeting a seed, and the same check shows that it did in version 1.
+- `version1-posts.json` holds posts made by the page before version 2. They must keep verifying, and so must their links.
+- A list posted under version 1 and reopened from History is still drawn the version 1 way.
+
 **appearance.test.js** (looks and wording; expected to change when you restyle)
 - Exact labels of the copy buttons and preview headings, the colour of the copy button, the placement of "Copy as".
 - Layout intent (not exact classes): the footer matches the main content's width, date fields can shrink, section arrows turn.
@@ -131,13 +145,28 @@ Do this once on the real site, in a desktop browser and on an iPad or phone in S
 
 ## Version
 
-Posts carry "Version: 1". Community, tournament and round are part of both fingerprints.
+New posts carry "Version: 2". A copy of the page from before version 2 says it needs updating instead of reporting a mismatch.
+
+- **Version 2** added round robins, and gave brackets a second hash for the slots: `SHA-256("bracket|" + randomness + "|" + name)`.
+- **Version 1** was brackets only, and used one hash both to choose who gets in and to place them. At 62.5% First-Come-First-Serve with substitutes, players who got in
+  by a low hash were then placed ahead of early signups. With 8 seeds and 32 signups for 24 places, early signups met a seed in round one 48% of the time and the others 9%, instead of 33% each.
+  Draws at 0% or 100%, or without substitutes, were not affected. Version 1 posts still verify, and version 1 lists saved in History are still drawn as they were committed.
+
+Community, tournament and round are part of both fingerprints.
 
 ## Source and building
 
 `pairings.html` is built from `src/` (all in `pairings-source.zip`): `src/index.html`, `src/styles.css` and the numbered files in `src/js/`, joined in order. Tailwind (3.4.17) is compiled into the page, so there is no CDN script.
 
 Edit in `src/`, then `npm install` (once), `npm run build`, `npm test`. In the source folder a test fails if `pairings.html` does not match `src/`.
+
+## Round robins
+
+- 1 to 16 groups of up to 20 players. Any mix is allowed, up to 320 players.
+- The draw can produce every possible schedule. For groups of up to 6 players all schedules are equally likely. For 7 or more, some patterns of timetable are more likely than others
+  (nobody knows a practical way to pick among all of them exactly evenly for large groups), but all players in a group are treated alike.
+- The number of 1-factorizations is known exactly up to 14 players (OEIS A000438). For 16 and 18 the page uses the estimates of Dinitz, Garnick and McKay.
+  For 20 it uses our own estimate, from the same kind of random sampling, which gave 1.486e44 and 1.523e63 for 16 and 18 (published: 1.48e44 and 1.52e63).
 
 ## Safari (WebKit) check
 

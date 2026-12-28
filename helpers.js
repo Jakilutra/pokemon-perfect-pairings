@@ -113,7 +113,7 @@ const toastText = ctx => ctx.$('toast').textContent;
 const toastVisible = ctx => !ctx.$('toast').classList.contains('hidden');
 const resultVisible = ctx => !ctx.$('verify-result-container').classList.contains('hidden');
 
-function fillGenerate(ctx, { ts = TS, seeded = '', players, pad = true, cap = 'half-minus-one', fcfs = 1, fmt = 'md' }) {
+function fillGenerate(ctx, { ts = TS, seeded = '', players, pad = true, cap = 'half-minus-one', fcfs = 1, fmt = 'md', format = 'bracket', groups = 1, groupMax = 20 }) {
   const { $, window } = ctx;
   $('gen-timestamp').value = ts;
   $('gen-seeded').value = seeded;
@@ -121,6 +121,10 @@ function fillGenerate(ctx, { ts = TS, seeded = '', players, pad = true, cap = 'h
   $('opt-pad').checked = pad;
   $('opt-bye-cap').value = cap;
   $('opt-fcfs').value = String(fcfs);
+  $('opt-format').value = format;
+  $('opt-groups').value = String(groups);
+  $('opt-group-max').value = String(groupMax);
+  $('opt-format').dispatchEvent(new window.Event('change'));
   $('opt-pad').dispatchEvent(new window.Event('change'));
   ctx.document.querySelectorAll('.fmt-select').forEach(s => { s.value = fmt; s.dispatchEvent(new window.Event('change')); });
 }

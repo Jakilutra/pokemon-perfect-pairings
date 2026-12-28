@@ -86,7 +86,7 @@
         }
 
         // The parts of a draw that a post can state. The host writes every post, so they must not contradict each other
-        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', pad: 'bracket setting', byeCap: 'bye limit',
+        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', version: 'version', format: 'format', groups: 'number of groups', groupMax: 'maximum group size', pad: 'bracket setting', byeCap: 'bye limit',
             fcfs: 'First-Come-First-Serve percentage', community: 'community', tournament: 'tournament', round: 'round' };
         const EVENT_KEYS = ['community', 'tournament', 'round'];
         const listed = items => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items.join('');
@@ -101,6 +101,10 @@
                 // The policy line also says "fingerprint", so take it out before looking for the list's
                 hash: all(/fingerprint[^\n]*?\b([0-9a-f]{64})\b/gi, sha, plain.replace(/draw policy fingerprint[^\n]*/gi, '')),
                 policyHash: all(/draw policy fingerprint[^\n]*?\b([0-9a-f]{64})\b/gi, sha),
+                version: all(/^version:\s*(\d+)$/gim, m => m[1]),
+                format: all(/^(?:format:\s*(round robin)|bracket:\s*(?:not )?padded|maximum bye percentage:)/gim, m => m[1] ? 'rr' : 'bracket'),
+                groups: all(/^groups:\s*(\d+)$/gim, m => m[1]),
+                groupMax: all(/^maximum group size:\s*(\d+)$/gim, m => m[1]),
                 pad: all(/^(?:bracket:\s*(not )?padded|maximum bye percentage:)/gim, m => !m[1]),
                 byeCap: all(/^maximum bye percentage:\s*(50% \[?-1\]?|25%|10%|0%)/gim, m => /^50/.test(m[1]) ? 'half-minus-one' : ({ '25%': '0.25', '10%': '0.10', '0%': '0' })[m[1]]),
                 fcfs: all(/^(?:fcfs|first-come-first-serve) percentage:\s*(100|62\.5|0)%/gim, m => String(parseFloat(m[1]) / 100))
@@ -200,6 +204,13 @@
 
             const screen = isScreenCopy(raw, bb), vs = / vs\.? /i;
             const candidates = lines.filter(l => !subLines.has(l) && !listLines.has(l) && vs.test(l.text));
+            // A round robin's headings are part of what is checked: they say which round a match is in
+            const heading = l => l.text.replace(/^\*\*(Group [A-P](?::|, round \d+)|Sits out:)\*\*/, '$1');
+            if (all.format.includes('rr') || lines.some(l => /^Group [A-P], round \d+$/.test(heading(l)))) {
+                res.format ??= 'rr';
+                lines.forEach(l => { if (!subLines.has(l) && !listLines.has(l) && RR_LABEL.test(heading(l))) { l.text = heading(l); if (!candidates.includes(l)) candidates.push(l); } });
+                candidates.sort((a, b) => lines.indexOf(a) - lines.indexOf(b));
+            }
             let pairs = candidates.filter(l => l.quote && !/fingerprint[^\n]*[0-9a-f]{64}/i.test(l.text)).map(l => l.text);
             if (!pairs.length) {
                 pairs = candidates.filter(l => !l.quote && !/^(?:\*\*)?(?:version|community|tournament|round|author):/i.test(l.text) && (screen || !LIST_ITEM.test(l.text))
@@ -233,72 +244,80 @@
                     [{ b: 'Randomness:' }, ` drand quicknet round #${roundFor(ts).round}`]
                 ] },
                 { lines: [['The final player list (including unseeded signup order), its SHA-256 fingerprint and the draw-policy fingerprint will be posted before this time.']] },
-                { quote: true, lines: [['The published bye limit and First-Come-First-Serve percentage determine which unseeded players enter the bracket. First-Come-First-Serve places are reserved in signup order; remaining places and substitute priority are determined by ', { code: 'SHA-256(randomness + "|" + name)' }, '.']] }
+                { quote: true, lines: [['The published draw settings (the First-Come-First-Serve percentage, and the bye limit or the number and size of groups) determine which unseeded players get in. First-Come-First-Serve places are reserved in signup order; remaining places and substitute priority are determined by ', { code: 'SHA-256(randomness + "|" + name)' }, '.']] }
             ];
             if (pageUrl()) blocks.push({ lines: [['Check the result at ', { a: pageUrl(), t: pageUrl() }]] });
             return blocks;
         }
 
         // Community, tournament, round and author: a heading for the posts. All but the author are in the fingerprints.
-        function eventBlocks() {
+        function eventBlocks(opts) {
             const lines = [['Community:', 'gen-community'], ['Tournament:', 'gen-tournament'], ['Round:', 'gen-round'], ['Author:', 'gen-author']]
                 .map(([title, id]) => [title, document.getElementById(id).value.replace(/\s+/g, ' ').trim()])
                 .filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
-            return [{ lines: [[{ b: 'Version:' }, ' 1'], ...lines] }];
+            return [{ lines: [[{ b: 'Version:' }, ` ${versionOf(opts)}`], ...lines] }];
         }
+
+        const groupSettings = d => [[{ b: 'Format:' }, ' round robin'], [{ b: 'Groups:' }, ` ${d.groups}`], [{ b: 'Maximum group size:' }, ` ${d.groupMax}`],
+            [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(d.fcfs) * 100}%`]];
 
         function listPostDoc(ts, seeded, unseeded, hash, policyFingerprint, opts) {
             const blocks = [
                 { h: 'Final player list' },
-                ...eventBlocks(),
+                ...eventBlocks(opts),
                 { lines: [
                     [{ b: 'Draw time:' }, ` ${new Date(ts * 1000).toUTCString()} (Unix timestamp `, { code: String(ts) }, ')'],
-                    [{ b: 'Bracket:' }, opts.pad === false ? ' not padded to a power of 2 (first plays last)' : ' padded to a power of 2'],
-                    ...(opts.pad === false ? [] : [[{ b: 'Maximum bye percentage:' }, ` ${opts.byeCap === 'half-minus-one' ? '50% [-1]' : Number(opts.byeCap) * 100 + '%'}`], [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(opts.fcfs) * 100}%`]])
+                    ...(isRR(opts) ? groupSettings(opts) : [[{ b: 'Bracket:' }, opts.pad === false ? ' not padded to a power of 2 (first plays last)' : ' padded to a power of 2']]),
+                    ...(isRR(opts) || opts.pad === false ? [] : [[{ b: 'Maximum bye percentage:' }, ` ${opts.byeCap === 'half-minus-one' ? '50% [-1]' : Number(opts.byeCap) * 100 + '%'}`], [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(opts.fcfs) * 100}%`]])
                 ] }
             ];
             if (seeded.length) blocks.push({ lines: [[{ b: 'Seeded players (in seed order)' }]] }, { list: 'ol', items: seeded.map(n => [n]) });
             if (unseeded.length) blocks.push({ lines: [[{ b: 'Unseeded players' }]] }, { list: 'ul', items: unseeded.map(n => [n]) });
             blocks.push({ quote: true, lines: [['SHA-256 fingerprint of this list: ', { code: hash }], ['Draw policy fingerprint: ', { code: policyFingerprint }]] });
-            blocks.push({ quote: true, lines: [['The draw policy is committed with this fingerprint. Changing bracket padding, the maximum bye percentage or the First-Come-First-Serve percentage changes the policy fingerprint. Publish a new commitment if any setting must change.']] });
+            blocks.push({ quote: true, lines: [['The draw policy is committed with this fingerprint. ' + (isRR(opts) ? 'Changing the format, the number of groups, the maximum group size' : 'Changing bracket padding, the maximum bye percentage') + ' or the First-Come-First-Serve percentage changes the policy fingerprint. Publish a new commitment if any setting must change.']] });
             if (pageUrl()) blocks.push({ lines: [['Check the result at ', { a: pageUrl(), t: pageUrl() }]] });
             return blocks;
         }
 
+        const MAX_LINK = 8000;
         function resultsDoc() {
             if (!lastDraw || !/^\d+$/.test(lastDraw.ts)) return null;
             const ts = Number(lastDraw.ts);
             const { round } = roundFor(ts);
             const pairings = document.getElementById('plain-text-output').value.split(/\r?\n/).filter(Boolean);
+            const rr = isRR(lastDraw), plan = lastDraw.plan;
+            const postLine = l => l.pair ? [rrLine(l, true, lastDraw.at && 'post')] : [{ b: l.head }, ...(l.players ? [rrLine(l, true, lastDraw.at && 'post').slice(l.head.length)] : [])];
             const blocks = [
                 { h: 'Pairings' },
-                ...eventBlocks(),
+                ...eventBlocks(lastDraw),
                 { lines: [
                     [{ b: 'Draw time:' }, ` ${new Date(ts * 1000).toUTCString()} (Unix timestamp `, { code: lastDraw.ts }, ')'],
                     [{ b: `drand quicknet round #${round}:` }, ' ', { code: lastDraw.seed }],
                     [{ b: 'Check it:' }, ' ', { a: drandUrl(round), t: drandUrl(round) }],
                     [{ b: 'List fingerprint:' }, ' ', { code: lastDraw.hash }],
-                    ...(lastDraw.pad === false ? [[{ b: 'Bracket:' }, ' not padded to a power of 2 (first plays last)']] : [[{ b: 'Maximum bye percentage:' }, ` ${lastDraw.byeCap === 'half-minus-one' ? '50% [-1]' : Number(lastDraw.byeCap) * 100 + '%'}`], [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(lastDraw.fcfs) * 100}%`]]),
+                    ...(rr ? groupSettings(lastDraw) : lastDraw.pad === false ? [[{ b: 'Bracket:' }, ' not padded to a power of 2 (first plays last)']] : [[{ b: 'Maximum bye percentage:' }, ` ${lastDraw.byeCap === 'half-minus-one' ? '50% [-1]' : Number(lastDraw.byeCap) * 100 + '%'}`], [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(lastDraw.fcfs) * 100}%`]]),
                     [{ b: 'Draw policy fingerprint:' }, ' ', { code: lastDraw.policyHash }]
                 ] },
                 { h: 'Draw audit summary' },
                 { lines: [
-                    [{ b: 'Bracket slots:' }, ` ${lastDraw.bracketSize}`],
+                    ...(rr ? [[{ b: 'Group sizes:' }, ` ${groupSizesText(plan.sizes)}`]] : [[{ b: 'Bracket slots:' }, ` ${lastDraw.bracketSize}`]]),
                     [{ b: 'Players entering:' }, ` ${lastDraw.seededCount + lastDraw.admittedUnseeded.length}`],
-                    [{ b: 'Byes:' }, ` ${lastDraw.bracketSize - lastDraw.seededCount - lastDraw.admittedUnseeded.length}`],
+                    ...(rr ? [[{ b: 'Rounds:' }, ` ${plan.rounds}`], [{ b: 'Matches:' }, ` ${plan.matches}`]]
+                        : [[{ b: 'Byes:' }, ` ${lastDraw.bracketSize - lastDraw.seededCount - lastDraw.admittedUnseeded.length}`]]),
                     [{ b: 'Seeded entrants:' }, ` ${lastDraw.seededCount}`],
                     [{ b: 'Unseeded entrants:' }, ` ${lastDraw.admittedUnseeded.length}`],
-                    [{ b: 'First-Come-First-Serve admissions:' }, ` ${lastDraw.pad === false ? 'N/A' : lastDraw.admissionRecords.filter(x => x.status === 'Admitted (First-Come-First-Serve)').length}`],
-                    [{ b: 'SHA-256 admissions:' }, ` ${lastDraw.pad === false ? 'N/A' : lastDraw.admissionRecords.filter(x => x.status === 'Admitted (SHA-256)').length}`],
+                    [{ b: 'First-Come-First-Serve admissions:' }, ` ${!rr && lastDraw.pad === false ? 'N/A' : lastDraw.admissionRecords.filter(x => x.status === 'Admitted (First-Come-First-Serve)').length}`],
+                    [{ b: 'SHA-256 admissions:' }, ` ${!rr && lastDraw.pad === false ? 'N/A' : lastDraw.admissionRecords.filter(x => x.status === 'Admitted (SHA-256)').length}`],
                     [{ b: 'Substitutes:' }, ` ${lastDraw.substitutes.length}`]
                 ] },
                 ...(lastDraw.admissionRecords.length ? [{ h: 'Unseeded admission audit' }, { list: 'ul', items: lastDraw.admissionRecords.map(x => [`${x.name} — ${x.status}`]) }] : []),
-                { quote: true, lines: pairings.map(l => [l]) },
+                ...(rr ? lastDraw.drawn.map(g => ({ quote: true, lines: groupLines(g).map(postLine) })) : [{ quote: true, lines: pairings.map(l => [l]) }]),
                 ...(lastDraw.substitutes?.length ? [{ quote: true, lines: [[{ b: 'Substitutes (priority order):' }], ...lastDraw.substitutes.map((n, i) => [`${i + 1}. ${n}`]), ['Replacement procedure: if an entrant withdraws before the tournament begins, the highest-priority available substitute takes that place. Mark the substitute as used on the post; for further withdrawals, take the next unused one.']] }] : [])
             ];
             if (pageUrl()) {
-                const link = verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
-                blocks.push({ lines: [[{ b: 'Verify:' }, ' ', { a: link, t: 'check this draw in the verifier' }]] });
+                const link = verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), ...(lastDraw.version > 1 ? { v: lastDraw.version } : {}), ...(rr ? { k: 'rr', n: lastDraw.groups, m: lastDraw.groupMax } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
+                // The link holds the whole draw. With many matches it would be too long for a browser or a post, so then there is none.
+                if (!rr || link.length <= MAX_LINK) blocks.push({ lines: [[{ b: 'Verify:' }, ' ', { a: link, t: 'check this draw in the verifier' }]] });
             }
             return blocks;
         }

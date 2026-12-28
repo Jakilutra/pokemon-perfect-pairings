@@ -2,11 +2,11 @@
         // Names are swapped in one pass (so swaps never chain) and only in visible text, never in links or code.
         const isBBCode = text => /(^|[^\\])\[\/?(b|s|quote|list|code|icode|url|heading)(=[^\]]*)?\]/i.test(text);
         // Lines this page writes itself. They hold no player names, so a player called May or Bracket must not change them
-        const OWN_LINE = new RegExp('^(?:(?:version|community|tournament|round|draw time|randomness|bracket|maximum bye percentage|first-come-first-serve percentage|drand quicknet round #\\d+'
+        const OWN_LINE = new RegExp('^(?:(?:version|community|tournament|round|draw time|randomness|format|groups|maximum group size|group sizes|rounds|matches|bracket|maximum bye percentage|first-come-first-serve percentage|drand quicknet round #\\d+'
             + '|check it|verify|list fingerprint|draw policy fingerprint|sha-256 fingerprint of this list|bracket slots|players entering|byes|seeded entrants|unseeded entrants'
             + '|first-come-first-serve admissions|sha-256 admissions|substitutes|substitutes \\(priority order\\)|replacement procedure|name conversions):'
             + '|(?:final player list|pairings|pairings announcement|draw audit summary|unseeded admission audit|seeded players \\(in seed order\\)|unseeded players)$'
-            + '|check the result at |the draw policy is committed with |the final player list \\(including |the published bye limit and )', 'i');
+            + '|check the result at |the draw policy is committed with |the final player list \\(including |the published bye limit and |the published draw settings \\()', 'i');
         const STATUS = / — (?:admitted|substitute)(?: \([^)]*\))?$/i;   // the end of a line in the admission audit
         // "12 May" and "May 12th" are dates, even with a player called May
         const MONTH_OR_DAY = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?)$/i;
@@ -20,8 +20,9 @@
             const changes = new Map();   // one entry per player, however often they are mentioned
             const literal = (t, lineStart, keep) => {
                 if (names && !keep) {
-                    const end = STATUS.test(t) ? t.search(STATUS) : t.length, body = t.slice(0, end);
-                    t = body.replace(names, (m, at) => {
+                    const start = t.match(/^(?:Group [A-P](?::|, round \d+$)|Sits out:)/)?.[0].length || 0;   // a round robin's own headings
+                    const end = STATUS.test(t) ? t.search(STATUS) : t.length, body = t.slice(start, end);
+                    t = t.slice(0, start) + body.replace(names, (m, at) => {
                         if (isDate(m, body.slice(0, at), body.slice(at + m.length))) return m;
                         changes.set(m, map.get(m));
                         return map.get(m);

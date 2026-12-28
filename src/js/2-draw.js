@@ -56,57 +56,77 @@
                 .join('');
         }
 
+        // Who gets in when there are "count" places: the First-Come-First-Serve share in signup order, then the lowest hashes. Shared by both formats.
+        async function hashUnseeded(seed, unseededPlayers) {
+            const hashed = await Promise.all(unseededPlayers.map(async (name, index) => {
+                const input = `${seed}|${name}`;
+                return { name, index, input, hash: await sha256Hex(input) };
+            }));
+            return hashed.sort(byHash);
+        }
+        function admitUnseeded(unseededHashed, count, share) {
+            const fcfs = Math.max(0, Math.min(1, Number(share ?? 0)));
+            const fcfsCount = Math.floor(count * fcfs + 1e-9);
+            const byInput = [...unseededHashed].sort((a, b) => a.index - b.index);
+            const guaranteed = byInput.slice(0, fcfsCount);
+            const remainingSlots = count - guaranteed.length;
+            const randomPool = byInput.slice(fcfsCount).sort((a, b) => byHash(a, b));
+            const randomSelected = randomPool.slice(0, remainingSlots);
+            const admitted = [...guaranteed, ...randomSelected];
+            const admittedSet = new Set(admitted.map(p => p.name));
+            const substitutePool = fcfs >= 1
+                ? byInput.slice(fcfsCount) // With 100% FCFS, the waiting list also follows signup order.
+                : randomPool.slice(remainingSlots); // Otherwise, non-FCFS substitutes follow their hash ranking.
+            const substituteSet = new Set(substitutePool.map(p => p.name));
+            // Proof rows are listed in hash order; the status column shows how each player was admitted.
+            const proof = unseededHashed.map(p => ({ name: p.name, input: p.input, hash: p.hash,
+                status: admittedSet.has(p.name) ? (guaranteed.includes(p) ? 'Admitted (First-Come-First-Serve)' : 'Admitted (SHA-256)')
+                    : substituteSet.has(p.name) ? (fcfs >= 1 ? 'Substitute (First-Come-First-Serve priority)' : 'Substitute (SHA-256 priority)') : 'Substitute' }));
+            return { admitted, substitutes: substitutePool.map(p => p.name), proof };
+        }
+
+        // How many unseeded players fit in a padded bracket without going over the bye limit
+        function bracketPlan(seededCount, unseededCount, cap = 'half-minus-one') {
+            const maxAllowedByes = size => cap === 'half-minus-one'
+                ? Math.floor(size / 2) - 1
+                : Math.floor(size * Number(cap) + 1e-9);
+            for (let count = unseededCount; count >= 0; count--) {
+                const entrants = seededCount + count;
+                let size = 2;
+                while (size < entrants) size *= 2;
+                if (size - entrants <= maxAllowedByes(size)) return { admitted: count, bracketSize: size };
+            }
+            throw new Error('The selected bye limit cannot be met with the current seeded players. Reduce the number of seeds or choose a higher bye limit.');
+        }
+
         async function computeDeterministicPairings(seed, seededPlayers, unseededPlayers, opts = {}) {
+            if (isRR(opts)) return computeRoundRobin(seed, seededPlayers, unseededPlayers, opts);
             const pad = opts.pad !== false, at = !!opts.at, tags = opts.tags !== false;
             const proof = [];
             seededPlayers.forEach(name => proof.push({ name, input: '(seeded)', hash: '— (fixed seed order)' }));
 
-            const unseededHashed = await Promise.all(unseededPlayers.map(async (name, index) => {
-                const input = `${seed}|${name}`;
-                return { name, index, input, hash: await sha256Hex(input) };
-            }));
-            unseededHashed.sort((a, b) => byHash(a, b));
+            const unseededHashed = await hashUnseeded(seed, unseededPlayers);
+
+            // Version 1 placed players by the hash that also decided who got in. With some places reserved for early signups and others won by a low hash,
+            // the winners were then placed ahead of the early signups. Version 2 places by a second hash, so how a player got in says nothing about their slot.
+            const placement = versionOf(opts) === 1 ? null : new Map(await Promise.all(unseededPlayers.map(async name => {
+                const input = `bracket|${seed}|${name}`;
+                return [name, { name, input, hash: await sha256Hex(input) }];
+            })));
+            const place = players => players.sort((a, b) => placement ? byHash(placement.get(a.name), placement.get(b.name)) : byHash(a, b));
 
             let admitted = [...unseededHashed];
             let substitutes = [];
             let bracketSize = 2;
             if (pad) {
-                const cap = opts.byeCap ?? 'half-minus-one';
-                const maxAllowedByes = size => cap === 'half-minus-one'
-                    ? Math.floor(size / 2) - 1
-                    : Math.floor(size * Number(cap) + 1e-9);
-                let selectedCount = -1;
-                for (let count = unseededPlayers.length; count >= 0; count--) {
-                    const entrants = seededPlayers.length + count;
-                    let size = 2;
-                    while (size < entrants) size *= 2;
-                    if (size - entrants <= maxAllowedByes(size)) { selectedCount = count; bracketSize = size; break; }
-                }
-                if (selectedCount < 0) throw new Error('The selected bye limit cannot be met with the current seeded players. Reduce the number of seeds or choose a higher bye limit.');
-
-                const fcfs = Math.max(0, Math.min(1, Number(opts.fcfs ?? 0)));
-                const fcfsCount = Math.floor(selectedCount * fcfs + 1e-9);
-                const byInput = [...unseededHashed].sort((a, b) => a.index - b.index);
-                const guaranteed = byInput.slice(0, fcfsCount);
-                const remainingSlots = selectedCount - guaranteed.length;
-                const randomPool = byInput.slice(fcfsCount).sort((a, b) => byHash(a, b));
-                const randomSelected = randomPool.slice(0, remainingSlots);
-                admitted = [...guaranteed, ...randomSelected];
-                // FCFS / hash decide who gets in; bracket placement is then decided by hash alone,
-                // so signup order never buys a better slot or a bye.
-                admitted.sort((a, b) => byHash(a, b));
-                const admittedSet = new Set(admitted.map(p => p.name));
-                const substitutePool = fcfs >= 1
-                    ? byInput.slice(fcfsCount) // With 100% FCFS, the waiting list also follows signup order.
-                    : randomPool.slice(remainingSlots); // Otherwise, non-FCFS substitutes follow their hash ranking.
-                substitutes = substitutePool.map(p => p.name);
-                const substituteSet = new Set(substitutePool.map(p => p.name));
-                // Proof rows are listed in hash order; the status column shows how each player was admitted.
-                proof.push(...unseededHashed.map(p => ({ name: p.name, input: p.input, hash: p.hash,
-                    status: admittedSet.has(p.name) ? (guaranteed.includes(p) ? 'Admitted (First-Come-First-Serve)' : 'Admitted (SHA-256)')
-                        : substituteSet.has(p.name) ? (fcfs >= 1 ? 'Substitute (First-Come-First-Serve priority)' : 'Substitute (SHA-256 priority)') : 'Substitute' })));
+                const plan = bracketPlan(seededPlayers.length, unseededPlayers.length, opts.byeCap);
+                bracketSize = plan.bracketSize;
+                const entry = admitUnseeded(unseededHashed, plan.admitted, opts.fcfs);
+                admitted = place(entry.admitted);
+                substitutes = entry.substitutes;
+                proof.push(...entry.proof);
             } else {
-                admitted = [...unseededHashed];
+                admitted = place([...unseededHashed]);
                 proof.push(...unseededHashed.map(p => ({ name: p.name, input: p.input, hash: p.hash })));
             }
 
@@ -123,6 +143,8 @@
                 matches.push(formatMatch(p1, p2, slotOrder[i], slotOrder[i + 1], tags, true, at && 'post'));
                 pairs.push([p1, p2, slotOrder[i], slotOrder[i + 1]]);
             }
-            return { matches, pairs, proof, substitutes, admittedUnseeded: admitted.map(p => p.name), bracketSize };
+            // Shown under the proof table: the second hash of everyone who plays, in slot order
+            const streams = placement ? admitted.map((p, i) => ({ ...placement.get(p.name), status: `Placed in slot ${seededPlayers.length + i + 1}` })) : [];
+            return { matches, pairs, proof, streams, substitutes, admittedUnseeded: admitted.map(p => p.name), bracketSize };
         }
 

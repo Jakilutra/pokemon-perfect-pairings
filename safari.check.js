@@ -39,12 +39,29 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       const [download] = await Promise.all([page.waitForEvent('download'), page.click('#btn-download-bracket')]);
       assert.ok(fs.statSync(await download.path()).size > 1000, `${name}: bracket PNG is empty`);
 
+      // A round robin, then back to a bracket
+      await page.click('#btn-new-commitment'); await page.click('#btn-new-commitment');
+      await page.selectOption('#opt-format', 'rr');
+      await page.selectOption('#opt-groups', '2');
+      await page.click('#draw-count summary');
+      await page.click('#btn-fetch-drand');
+      await page.waitForFunction(() => document.getElementById('gen-drand-seed').value);
+      await page.click('#btn-generate');
+      await page.waitForSelector('#group-view section');
+      await noSideScroll('round robin');
+      await page.click('#btn-new-commitment'); await page.click('#btn-new-commitment');
+      await page.selectOption('#opt-format', 'bracket');
+      await page.click('#btn-fetch-drand');
+      await page.waitForFunction(() => document.getElementById('gen-drand-seed').value);
+      await page.click('#btn-generate');
+      await page.waitForSelector('#bracket-view svg');
+
       // The draw above is in History, and opens again after the page is reloaded
       const drawn = await page.inputValue('#plain-text-output');
       await page.reload();
       await page.click('#btn-history');
       await noSideScroll('History');
-      await page.click('#history-list [data-action="open"]');
+      await page.locator('#history-list li', { hasNotText: 'round robin' }).locator('[data-action="open"]').click();
       await page.waitForFunction(() => document.getElementById('plain-text-output').value);
       assert.equal(await page.inputValue('#plain-text-output'), drawn, `${name}: draw reopened from History`);
 

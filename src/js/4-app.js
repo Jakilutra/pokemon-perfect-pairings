@@ -174,7 +174,14 @@
                 };
                 restoreSelect('opt-bye-cap', saved.byeCap);
                 restoreSelect('opt-fcfs', saved.fcfs);
+                restoreSelect('opt-format', saved.format);
+                restoreSelect('opt-groups', saved.groups);
+                restoreSelect('opt-group-max', saved.groupMax);
             } catch (e) {} };
+            for (const tab of ['opt', 'ver']) {
+                for (let n = 1; n <= MAX_GROUPS; n++) document.getElementById(`${tab}-groups`).add(new Option(String(n), n));
+                for (let n = 3; n <= MAX_GROUP_SIZE; n++) document.getElementById(`${tab}-group-max`).add(new Option(String(n), n, n === MAX_GROUP_SIZE, n === MAX_GROUP_SIZE));
+            }
             restoreOptions();
             const onOptionChange = () => {
                 saveOptions();
@@ -185,7 +192,7 @@
                     regenQuiet = false;
                 }
             };
-            [...Object.values(optIds), 'opt-bye-cap', 'opt-fcfs'].forEach(id => document.getElementById(id).addEventListener('change', onOptionChange));
+            [...Object.values(optIds), 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max'].forEach(id => document.getElementById(id).addEventListener('change', onOptionChange));
             // Do not restore a lock without restoring the exact committed inputs too.
             setPolicyLock(false);
             document.getElementById('btn-new-commitment').addEventListener('click', startNewCommitment);
@@ -249,13 +256,10 @@
 
             // Player count badges
             document.getElementById('gen-seeded').addEventListener('input', updatePlayerCounts);
-            const updatePadPolicyVisibility = () => {
-                document.getElementById('pad-policy-selects').classList.toggle('hidden', !document.getElementById('opt-pad').checked);
-                document.getElementById('ver-pad-policy').classList.toggle('hidden', !document.getElementById('ver-pad').checked);
-            };
-            document.getElementById('opt-pad').addEventListener('change', updatePadPolicyVisibility);
-            document.getElementById('ver-pad').addEventListener('change', updatePadPolicyVisibility);
-            updatePadPolicyVisibility();
+            for (const tab of ['opt', 'ver']) {
+                for (const id of ['pad', 'format']) document.getElementById(`${tab}-${id}`).addEventListener('change', () => showFormat(tab));
+                showFormat(tab);
+            }
             document.getElementById('gen-players').addEventListener('input', updatePlayerCounts);
 
             // Timestamp input helpers
@@ -337,7 +341,7 @@
             // What History keeps about the draw on this tab
             const drawInputs = opts => ({ ts: genTsInput.value.trim(), event: opts.event, author: document.getElementById('gen-author').value,
                 seeded: document.getElementById('gen-seeded').value, players: document.getElementById('gen-players').value,
-                pad: opts.pad, byeCap: opts.byeCap, fcfs: opts.fcfs, at: opts.at, tags: opts.tags });
+                pad: opts.pad, byeCap: opts.byeCap, fcfs: opts.fcfs, at: opts.at, tags: opts.tags, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, version: versionOf(opts) });
             const runGenerate = async quiet => {
                 const validationError = inputError('gen', false);
                 if (validationError) {
@@ -360,19 +364,25 @@
                 setPolicyLock(true);
                 const event = eventFrom('gen');
                 try {
-                    const { matches, pairs, proof, substitutes, admittedUnseeded, bracketSize } = await computeDeterministicPairings(seed, seeded, unseeded, opts);
+                    const { matches, pairs, proof, substitutes, admittedUnseeded, bracketSize, groups, plan, streams = [] } = await computeDeterministicPairings(seed, seeded, unseeded, opts);
                     const tsVal = genTsInput.value.trim();
-                    const fingerprint = await listHash(seeded, unseeded, tsVal, event);
+                    const fingerprint = await listHash(seeded, unseeded, tsVal, event, versionOf(opts));
                     const policyFingerprint = await drawPolicyHash(seeded, unseeded, { ...opts, event }, tsVal);
-                    document.getElementById('plain-text-output').value = matches.join('\n');
+                    // In a round robin, an empty line sets the groups apart
+                    document.getElementById('plain-text-output').value = groups
+                        ? groups.map(g => groupLines(g).map(l => rrLine(l, true, opts.at && 'post')).join('\n')).join('\n\n') : matches.join('\n');
+                    showGroups(groups || []);
                     showBoxes(pairs, opts);
+                    ['pair-boxes', 'pair-note'].forEach(id => document.getElementById(id).classList.toggle('hidden', !!groups));
+                    document.getElementById('group-view').classList.toggle('hidden', !groups);
                     const subWrap = document.getElementById('substitute-output');
                     const subList = document.getElementById('substitute-list');
                     subList.replaceChildren(...substitutes.map(name => { const li = document.createElement('li'); li.textContent = name; return li; }));
                     subWrap.classList.toggle('hidden', substitutes.length === 0);
-                    document.getElementById('results-match-count').textContent = `${matches.length} match${matches.length === 1 ? '' : 'es'}`;
+                    document.getElementById('results-match-count').textContent = plural(plan ? plan.matches : matches.length, 'match', 'matches');
                     document.getElementById('results-ts-display').textContent = seed;
                     lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, byeCap: opts.byeCap, fcfs: opts.fcfs,
+                        version: versionOf(opts), format: opts.format, groups: opts.groups, groupMax: opts.groupMax, plan, drawn: groups, at: opts.at,
                         seeded: document.getElementById('gen-seeded').value,
                         players: document.getElementById('gen-players').value, substitutes, proof, admittedUnseeded, bracketSize,
                         seededCount: seeded.length, admissionRecords: proof.filter(x => x.status) };
@@ -382,7 +392,7 @@
                         `Draw time: ${new Date(Number(lastDraw.ts) * 1000).toUTCString()} · drand quicknet round #${roundFor(Number(lastDraw.ts)).round}`;
 
                     const tbody = document.getElementById('proof-table-body');
-                    tbody.replaceChildren(...proof.map((row, idx) => {
+                    tbody.replaceChildren(...[...proof, ...streams].map((row, idx) => {
                         const tr = document.createElement('tr');
                         tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/40';
                         [
@@ -446,7 +456,7 @@
                 setPolicyLock(true);
                 let copied = false;
                 try {
-                    const canon = canonicalList(seeded, unseeded, tsRaw, opts.event);
+                    const canon = canonicalList(seeded, unseeded, tsRaw, opts.event, versionOf(opts));
                     const hash = fpCache && fpCache.canon === canon ? fpCache.hash : await sha256Hex(canon);
                     const policyFingerprint = await drawPolicyHash(seeded, unseeded, opts, tsRaw);
                     const ts = Number(tsRaw);
@@ -498,6 +508,10 @@
                 ['community', 'tournament', 'round'].forEach(k => { document.getElementById(`ver-${k}`).value = lastDraw.event[k]; });
                 document.getElementById('ver-bye-cap').value = lastDraw.byeCap || 'half-minus-one';
                 document.getElementById('ver-fcfs').value = String(lastDraw.fcfs ?? 0);
+                document.getElementById('ver-format').value = lastDraw.format;
+                document.getElementById('ver-version').value = String(lastDraw.version);
+                document.getElementById('ver-groups').value = String(lastDraw.groups);
+                document.getElementById('ver-group-max').value = String(lastDraw.groupMax);
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));
                 switchTab('verify');
                 showToast('Copied to Verify tab!', 'info');
@@ -550,20 +564,22 @@
                     return;
                 }
 
-                const verifyOpts = { pad: document.getElementById('ver-pad').checked, byeCap: document.getElementById('ver-bye-cap').value, fcfs: Number(document.getElementById('ver-fcfs').value),
+                const verifyOpts = { version: Number(document.getElementById('ver-version').value), format: document.getElementById('ver-format').value, groups: Number(document.getElementById('ver-groups').value), groupMax: Number(document.getElementById('ver-group-max').value),
+                    pad: document.getElementById('ver-pad').checked, byeCap: document.getElementById('ver-bye-cap').value, fcfs: Number(document.getElementById('ver-fcfs').value),
                     event: eventFrom('ver') };
-                let matches, pairs, substitutes, proof, admittedUnseeded, bracketSize;
-                try { ({ matches, pairs, substitutes, proof, admittedUnseeded, bracketSize } = await computeDeterministicPairings(seed, seeded, unseeded, verifyOpts)); }
+                const rr = isRR(verifyOpts);
+                let matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, plan;
+                try { ({ matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, plan } = await computeDeterministicPairings(seed, seeded, unseeded, verifyOpts)); }
                 catch (err) { showToast(err.message, 'error'); return; }
                 const computedText = matches.join('\n');
                 const claimedText = claimedLines.join('\n');
                 // Seed numbers, round brackets and @ are optional in the host's lines, but seed numbers must be right if present
-                const variants = pairs.map(([p1, p2, r1, r2]) => {
+                const variants = rr ? lines.map(rrVariants) : pairs.map(([p1, p2, r1, r2]) => {
                     const out = [];
                     for (const t of [true, false]) for (const w of [true, false]) for (const a of [true, 'post', false]) out.push(canon(formatMatch(p1, p2, r1, r2, t, w, a)));
                     return out;
                 });
-                const swappedVariants = pairs.map(([p1, p2, r1, r2]) => {
+                const swappedVariants = rr ? variants : pairs.map(([p1, p2, r1, r2]) => {
                     const out = [];
                     for (const t of [true, false]) for (const w of [true, false]) for (const a of [true, 'post', false]) out.push(canon(formatMatch(p2, p1, r2, r1, t, w, a)));
                     return out;
@@ -589,7 +605,7 @@
 
                 const roundTime = DRAND_GENESIS + (round - 1) * DRAND_PERIOD;
                 const roundNote = `<p class="text-xs mt-2 break-all">drand quicknet round #${round} (${new Date(roundTime * 1000).toUTCString()}) · ${relayNote(relays)} · <a href="${drandUrl(round)}" target="_blank" rel="noopener noreferrer" class="underline font-semibold">check it on drand</a><br>${seed}</p><p class="text-xs mt-2 font-semibold">The community, tournament and round entered here are part of both fingerprints. This tool cannot tell when the host posted. Check that the player list and fingerprints were posted before the draw time above and have not been edited since.</p>`;
-                const fp = await listHash(seeded, unseeded, ts, verifyOpts.event);
+                const fp = await listHash(seeded, unseeded, ts, verifyOpts.event, versionOf(verifyOpts));
                 const policyFp = await drawPolicyHash(seeded, unseeded, verifyOpts, ts);
                 if (epoch !== verifyEpoch) { showToast('The form changed while checking, so that result was dropped.', 'info'); return; }
                 const published = document.getElementById('ver-listhash').value.trim().toLowerCase();
@@ -610,7 +626,7 @@
                     ? `<p class="text-xs mt-2 break-all">No published draw policy fingerprint was supplied. Computed policy fingerprint: ${policyFp}</p>`
                     : policyMatches
                         ? `<p class="text-xs mt-2 break-all">✅ Draw policy fingerprint matches.<br>${policyFp}</p>`
-                        : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The bracket, bye-limit and First-Come-First-Serve settings differ from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}`;
+                        : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The ${rr ? 'group' : 'bracket, bye-limit'} and First-Come-First-Serve settings differ from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}`;
                 const banner = document.getElementById('verify-status-banner');
                 // Fingerprints only cover one set of event names, so posts that disagree never earn a green pass
                 const conflicts = [...new Set([...(parsePost(document.getElementById('ver-paste').value).conflicts || []), ...verifyContext.conflicts])];
@@ -652,7 +668,7 @@
                         <div class="text-2xl leading-none">✅</div>
                         <div>
                             <h3 class="font-bold text-base">VERIFIED — Exact Match!</h3>
-                            <p class="text-xs sm:text-sm mt-1">The pairings, player-list fingerprint and draw-policy fingerprint all match. The selected bracket, bye limit and First-Come-First-Serve policy are committed.</p>
+                            <p class="text-xs sm:text-sm mt-1">The pairings, player-list fingerprint and draw-policy fingerprint all match. ${rr ? 'The number of groups, the largest group size' : 'The selected bracket, bye limit'} and First-Come-First-Serve policy are committed.</p>
                             ${roundNote}${fpNote}
                         </div>
                     `;
@@ -676,7 +692,7 @@
                         ? 'The pairings reproduce from drand, but neither the supplied list fingerprint nor the draw policy fingerprint matches this timestamp, player list, and settings.'
                         : fingerprintMismatch
                             ? 'The pairings reproduce from drand, but the supplied list fingerprint does not match this timestamp and player list.'
-                            : 'The pairings reproduce from drand, but the supplied draw policy fingerprint does not match the timestamp, player list, and selected bracket padding, bye limit and First-Come-First-Serve settings.';
+                            : `The pairings reproduce from drand, but the supplied draw policy fingerprint does not match the timestamp, player list, and selected ${rr ? 'groups' : 'bracket padding, bye limit'} and First-Come-First-Serve settings.`;
                     banner.className = 'p-5 rounded-2xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-4';
                     banner.innerHTML = `
                         <div class="text-2xl leading-none">⚠️</div>
@@ -699,7 +715,7 @@
                 }
 
                 const admittedRows = proof.filter(x => x.status && x.status.startsWith('Admitted'));
-                const auditText = `\n\nDRAW AUDIT SUMMARY\nBracket slots: ${bracketSize}\nPlayers entering: ${seeded.length + admittedUnseeded.length}\nByes: ${bracketSize - seeded.length - admittedUnseeded.length}\nSeeded entrants: ${seeded.length}\nUnseeded entrants: ${admittedUnseeded.length}\nFirst-Come-First-Serve admissions: ${verifyOpts.pad === false ? 'N/A' : admittedRows.filter(x => x.status === 'Admitted (First-Come-First-Serve)').length}\nSHA-256 admissions: ${verifyOpts.pad === false ? 'N/A' : admittedRows.filter(x => x.status === 'Admitted (SHA-256)').length}\nSubstitutes: ${substitutes.length}`;
+                const auditText = `\n\nDRAW AUDIT SUMMARY\n${rr ? `Group sizes: ${groupSizesText(plan.sizes)}\nPlayers entering: ${plan.places}\nRounds: ${plan.rounds}\nMatches: ${plan.matches}` : `Bracket slots: ${bracketSize}\nPlayers entering: ${seeded.length + admittedUnseeded.length}\nByes: ${bracketSize - seeded.length - admittedUnseeded.length}`}\nSeeded entrants: ${seeded.length}\nUnseeded entrants: ${admittedUnseeded.length}\nFirst-Come-First-Serve admissions: ${!rr && verifyOpts.pad === false ? 'N/A' : admittedRows.filter(x => x.status === 'Admitted (First-Come-First-Serve)').length}\nSHA-256 admissions: ${!rr && verifyOpts.pad === false ? 'N/A' : admittedRows.filter(x => x.status === 'Admitted (SHA-256)').length}\nSubstitutes: ${substitutes.length}`;
                 const admissionText = proof.some(x => x.status) ? `\n\nUNSEEDED ADMISSION AUDIT\n${proof.filter(x => x.status).map(x => `${x.name} — ${x.status}`).join('\n')}` : '';
                 const substituteText = substitutes.length ? `\n\nSubstitutes (priority order):\n${substitutes.map((n, i) => `${i + 1}. ${n}`).join('\n')}\nReplacement procedure: before the tournament begins, the highest-priority available substitute replaces a withdrawing entrant. Mark the substitute as used on the post.` : '';
                 document.getElementById('verify-computed-out').textContent = computedText + auditText + admissionText + substituteText;
@@ -732,6 +748,10 @@
             document.getElementById('btn-clear-verify').addEventListener('click', () => {
                 ['ver-paste', 'ver-timestamp', 'ver-seeded', 'ver-players', 'ver-claimed', 'ver-subs', 'ver-listhash', 'ver-policyhash', 'ver-community', 'ver-tournament', 'ver-round'].forEach(id => document.getElementById(id).value = '');
                 document.getElementById('ver-pad').checked = true;
+                document.getElementById('ver-format').value = 'bracket';
+                document.getElementById('ver-version').value = String(VERSION);
+                document.getElementById('ver-groups').value = '1';
+                document.getElementById('ver-group-max').value = String(MAX_GROUP_SIZE);
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));   // re-shows the bye limit / First-Come-First-Serve rows
                 document.getElementById('ver-bye-cap').selectedIndex = 0;                 // first option is the default in both
                 document.getElementById('ver-fcfs').selectedIndex = 0;

@@ -537,11 +537,11 @@ describe('the calculation guide is formatted, and still copies as plain text', (
     assert.deepEqual(flatten(c.$('hash-guide-body')), sourceLines(c));
   });
 
-  test('it has the ten numbered headings, code blocks for formats and examples, and a tip callout', async () => {
+  test('it has the fourteen numbered headings, code blocks for formats and examples, and a tip callout', async () => {
     const c = await boot();
     const body = c.$('hash-guide-body');
     const heads = [...body.querySelectorAll('h4')].map(h => h.textContent);
-    assert.equal(heads.length, 10);
+    assert.equal(heads.length, 14);
     heads.forEach((h, i) => assert.match(h, new RegExp(`^${i + 1}\\. \\S`)));
     assert.ok(body.querySelectorAll('pre').length >= 12, 'formats and examples are code blocks');
     const tip = [...body.querySelectorAll('p')].find(p => p.textContent.startsWith('Tip for checking with a chatbot'));
@@ -585,7 +585,7 @@ describe('the calculation guide is formatted, and still copies as plain text', (
     const tabs = [...c.document.querySelectorAll('#tabbar button')].map(b => b.textContent.replace(/\s+/g, ' ').trim());
     const buttons = [...c.document.querySelectorAll('button')].map(b => b.textContent.replace(/\s+/g, ' ').trim());
     const where = [...c.$('hash-guide-body').querySelectorAll('p')].map(p => p.textContent).find(t => t.startsWith('Generate Pairings tab'));
-    assert.ok(where, 'section 10 mentions the Generate Pairings tab');
+    assert.ok(where, 'the last section mentions the Generate Pairings tab');
     assert.ok(tabs.includes('Generate Pairings'));
     assert.ok(tabs.includes('Verify Pairings'));
     assert.ok(buttons.some(b => b.startsWith('Show Proof / Hash Table')), '"Show Proof / Hash Table" is a real button');
@@ -1677,7 +1677,7 @@ describe('event names and version', () => {
 
   test('a post from newer version is refused rather than reported as a mismatch', async () => {
     const { d } = await hosted('md');
-    const v = await H.verifierFrom([d.listPost.replace(/(Version:\*\*) 1/, '$1 2')]);
+    const v = await H.verifierFrom([d.listPost.replace(/(Version:\*\*) 2/, '$1 3')]);
     assert.match(v.$('toast').textContent, /newer version/);
   });
 });
@@ -1980,7 +1980,7 @@ describe('smaller fixes', () => {
     await H.hostDraw(c, { seeded: 'Alice\nBob', players: 'Cy\nDee' });
     const rows = [...c.document.querySelectorAll('#proof-table-body tr')].map(r => [r.children[1].textContent, r.children[4].textContent]);
     assert.deepEqual(rows.filter(r => r[1] === 'Seeded').map(r => r[0]), ['Alice', 'Bob']);
-    assert.equal(rows.length, 4);
+    assert.equal(rows.length, 6, 'four players, then the placement hash of the two unseeded ones');
   });
 
   test('announcing a time in the past warns, and the warning stays', async () => {
