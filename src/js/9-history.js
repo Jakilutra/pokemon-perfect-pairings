@@ -180,6 +180,7 @@
             el('history-backdrop').addEventListener('click', () => setOpen(false));
             drawer.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.target.closest('form')) setOpen(false); });
             el('history-search').addEventListener('input', () => { disarm(); renderHistory(); });
+            window.addEventListener('storage', e => { if (e.key === HISTORY_KEY) renderProgress(); });   // another tab may have checked this draw
             window.addEventListener('storage', e => { if (e.key === HISTORY_KEY && !drawer.classList.contains('hidden') && !drawer.querySelector('form')) { disarm(); renderHistory(); } });
 
             const locked = () => el('gen-timestamp').disabled;

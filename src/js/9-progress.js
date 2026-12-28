@@ -3,11 +3,15 @@
         // PROGRESS OF THE DRAW ON THE GENERATE TAB, above the tabs
         // ============================================================
         const STEPS = [['Announced', 'timestamp'], ['List posted', 'generate'], ['Drawn', 'generate'], ['Verified', 'verify']];
-        let activeTab = 'timestamp';
+        let activeTab = 'timestamp', lastEntry;
 
         // The draw time, and which steps are done. A step that was passed over (a test draw is never announced) stays marked as missing.
         function drawProgress() {
-            const draws = loadHistory(), entry = draws.find(d => d.id === openDrawId), typed = document.getElementById('gen-timestamp').value.trim();
+            const draws = loadHistory();
+            // Deleting the open draw from History does not undo what was done with it
+            const entry = draws.find(d => d.id === openDrawId) || (openDrawId && lastEntry?.id === openDrawId ? lastEntry : undefined);
+            lastEntry = entry;
+            const typed = document.getElementById('gen-timestamp').value.trim();
             const ts = /^\d+$/.test(typed) && !timestampRangeProblem(typed) ? typed : entry && isAnnounced(entry) ? entry.ts : '';
             const committed = entry && !isAnnounced(entry);
             return { ts, title: entry ? drawTitle(entry) : '', done: [

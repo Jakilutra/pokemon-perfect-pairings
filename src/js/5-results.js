@@ -41,8 +41,8 @@
             const slot = (name, rank) => ({ name: atSign(name, opts.at && 'post') + name,
                 rank: opts.tags !== false && !isBye(name) ? rank : null, bye: isBye(name) });
             const first = pairs.map(([a, b, ra, rb]) => [slot(a, ra), slot(b, rb)]);
-            const chars = Math.min(28, Math.max(14, ...first.flat().map(x => textWidth(x.name) + 5)));
-            const W = chars * 8 + 16, G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
+            const tagRoom = opts.tags === false ? 0 : textWidth(`[${size}]`, 10) + 8;
+            const W = Math.ceil(Math.min(240, Math.max(128, ...first.flat().map(x => textWidth(x.name, 13, 600) + tagRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
             const half = Math.max(1, size / 4) * unit;
             const width = Math.max(460, M * 2 + cols * W + (cols - 1) * G), height = top + Math.max(half, unit * 2) + M;
             const mid = top + (height - top - M) / 2, left = (width - cols * W - (cols - 1) * G) / 2;
@@ -54,7 +54,7 @@
                 add('rect', { x, y: y - H / 2, width: W, height: H, rx: 4, fill: entry && !entry.bye ? '#1e293b' : '#0f172a', stroke: colour });
                 if (entry && !entry.bye) add('rect', { x, y: y - H / 2, width: 4, height: H, rx: 2, fill: colour });
                 if (!entry) return;
-                add('text', { x: x + 11, y: y + 4, 'font-size': 13, 'font-weight': entry.bye ? 400 : 600, fill: entry.bye ? '#94a3b8' : '#f1f5f9' }, shorten(entry.name, chars - (entry.rank ? 5 : 0))).append(
+                add('text', { x: x + 11, y: y + 4, 'font-size': 13, 'font-weight': entry.bye ? 400 : 600, fill: entry.bye ? '#94a3b8' : '#f1f5f9' }, shorten(entry.name, W - 19 - (entry.rank ? tagRoom : 0), 13, 600)).append(
                     Object.assign(document.createElementNS(SVG_NS, 'title'), { textContent: entry.name }));
                 if (entry.rank) add('text', { x: x + W - 8, y: y + 4, 'font-size': 10, 'text-anchor': 'end', fill: '#94a3b8' }, `[${entry.rank}]`);
             };

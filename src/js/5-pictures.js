@@ -16,11 +16,18 @@
 
         const SVG_NS = 'http://www.w3.org/2000/svg', TITLE_FONT = "'Jersey 15', system-ui, sans-serif";
         const eventTitle = (event, otherwise) => [event.community, event.tournament, event.round && (/^\d+$/.test(event.round) ? `Round ${event.round}` : event.round)].filter(Boolean).join(' · ') || otherwise;
-        const textWidth = t => [...t].reduce((n, c) => n + (c.codePointAt(0) > 0x2E7F ? 2 : 1), 0);   // in letters, where Chinese or Japanese ones and emoji count twice
-        function shorten(name, room) {
-            if (textWidth(name) <= room) return name;
-            const c = [...name];
-            while (textWidth(c.join('')) > room - 1) c.pop();
+        // How wide a text is in pixels. Names differ a lot ("WWWW" and "illi"), so it is measured where the browser can.
+        let ruler;
+        function textWidth(text, size, weight = 400, family = 'system-ui, sans-serif') {
+            ruler ??= typeof CanvasRenderingContext2D === 'function' && document.createElement('canvas').getContext('2d');
+            if (!ruler) return [...text].reduce((n, c) => n + (c.codePointAt(0) > 0x2E7F ? 2 : 1), 0) * size * 0.58;
+            ruler.font = `${weight} ${size}px ${family}`;
+            return ruler.measureText(text).width;
+        }
+        function shorten(text, room, ...font) {
+            if (textWidth(text, ...font) <= room) return text;
+            const c = [...text];
+            while (c.length && textWidth(c.join('') + '…', ...font) > room) c.pop();
             return c.join('') + '…';
         }
 
@@ -37,16 +44,15 @@
             };
             add('rect', { width, height, fill: '#0f172a' });
             GROUP_COLOURS.forEach(([fill], i) => add('rect', { x: width / 16 * i, y: 0, width: width / 16 + 1, height: 6, fill }));
-            add('text', { x: 16, y: 42, 'font-size': 30, 'font-family': TITLE_FONT, fill: '#ffffff' }, shorten(title, Math.floor((width - 32) / 13)));
-            caption.forEach((line, i) => add('text', { x: 16, y: 62 + i * 15, 'font-size': 11, fill: '#94a3b8' }, shorten(line, Math.floor((width - 32) / 5.6))));
+            add('text', { x: 16, y: 42, 'font-size': 30, 'font-family': TITLE_FONT, fill: '#ffffff' }, shorten(title, width - 32, 30, 400, TITLE_FONT));
+            caption.forEach((line, i) => add('text', { x: 16, y: 62 + i * 15, 'font-size': 11, fill: '#94a3b8' }, shorten(line, width - 32, 11)));
             return { svg, add, top: 62 + caption.length * 15 };
         }
 
         // Every group with its grid, laid out as close to a wide screen's shape as the number of groups allows
         function groupsPicture(groups, event, caption) {
             const most = Math.max(...groups.map(g => g.players.length)), S = 26, M = 16, GAP = 14;
-            const chars = Math.min(22, Math.max(8, ...groups.flatMap(g => g.players.map(textWidth))));
-            const nameW = chars * 8 + 14, W = Math.max(150, 30 + nameW + most * S + 10), H = 34 + S + most * S + 10;
+            const room = Math.ceil(Math.min(190, Math.max(64, ...groups.flatMap(g => g.players.map(n => textWidth(n, 14, 600)))))), nameW = room + 14, W = Math.max(150, 30 + nameW + most * S + 10), H = 34 + S + most * S + 10;
             // Rows that are not full look unfinished, so they count against a layout
             const shape = c => { const r = Math.ceil(groups.length / c); return Math.abs(Math.log((c * (W + GAP)) / (r * (H + GAP) + 90) / 1.5)) + (r * c - groups.length) / groups.length; };
             let cols = 1;
@@ -64,7 +70,7 @@
                     if (a % 2 === 0) add('rect', { x: x + 6, y: gy + a * S, width: W - 12, height: S, fill: '#27364d' });
                     cell(gx + a * S, gy - S, a + 1, { fill: '#94a3b8' });
                     cell(x + 4, gy + a * S, a + 1, { fill: '#94a3b8' });
-                    add('text', { x: x + 32, y: gy + a * S + S / 2 + 5, 'font-size': 14, 'font-weight': 600, fill: '#f1f5f9' }, shorten(name, chars));
+                    add('text', { x: x + 32, y: gy + a * S + S / 2 + 5, 'font-size': 14, 'font-weight': 600, fill: '#f1f5f9' }, shorten(name, room, 14, 600));
                     add('rect', { x: gx + a * S + 2, y: gy + a * S + 2, width: S - 4, height: S - 4, rx: 3, fill });
                     g.players.forEach((_, b) => { if (a !== b) cell(gx + b * S, gy + a * S, meets[a][b]); });
                 });

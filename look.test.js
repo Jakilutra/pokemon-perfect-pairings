@@ -109,6 +109,24 @@ describe('the progress bar', () => {
     change('opt-pad');
   });
 
+  test('a check in another tab counts, and deleting the draw from History does not rewrite what happened', async () => {
+    const c = await boot();
+    await H.hostDraw(c, { players: 'Ann\nBob\nCy' });
+    const key = 'pp-history', stored = JSON.parse(c.window.localStorage.getItem(key));
+    c.window.localStorage.setItem(key, JSON.stringify(stored.map(d => ({ ...d, verified: true }))));   // what another tab would save
+    c.window.dispatchEvent(new c.window.StorageEvent('storage', { key }));
+    assert.equal(steps(c), 'missed done done done');
+    const title = c.$('progress-title').textContent;
+    c.$('btn-history').click();
+    const del = () => c.document.querySelector('#history-list [data-action="delete"]').click();
+    del(); del();
+    assert.equal(JSON.parse(c.window.localStorage.getItem(key)).length, 0);
+    assert.equal(steps(c), 'missed done done done');
+    assert.equal(c.$('progress-title').textContent, title);
+    c.$('btn-new-commitment').click(); c.$('btn-new-commitment').click();
+    assert.equal(steps(c), 'next later later later');
+  });
+
   test('steps that were passed over are marked as skipped, not as done', async () => {
     const c = await boot();
     H.fillGenerate(c, { players: 'Ann\nBob\nCy' });

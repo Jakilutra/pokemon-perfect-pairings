@@ -2672,11 +2672,18 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         const SVG_NS = 'http://www.w3.org/2000/svg', TITLE_FONT = "'Jersey 15', system-ui, sans-serif";
         const eventTitle = (event, otherwise) => [event.community, event.tournament, event.round && (/^\d+$/.test(event.round) ? `Round ${event.round}` : event.round)].filter(Boolean).join(' · ') || otherwise;
-        const textWidth = t => [...t].reduce((n, c) => n + (c.codePointAt(0) > 0x2E7F ? 2 : 1), 0);   // in letters, where Chinese or Japanese ones and emoji count twice
-        function shorten(name, room) {
-            if (textWidth(name) <= room) return name;
-            const c = [...name];
-            while (textWidth(c.join('')) > room - 1) c.pop();
+        // How wide a text is in pixels. Names differ a lot ("WWWW" and "illi"), so it is measured where the browser can.
+        let ruler;
+        function textWidth(text, size, weight = 400, family = 'system-ui, sans-serif') {
+            ruler ??= typeof CanvasRenderingContext2D === 'function' && document.createElement('canvas').getContext('2d');
+            if (!ruler) return [...text].reduce((n, c) => n + (c.codePointAt(0) > 0x2E7F ? 2 : 1), 0) * size * 0.58;
+            ruler.font = `${weight} ${size}px ${family}`;
+            return ruler.measureText(text).width;
+        }
+        function shorten(text, room, ...font) {
+            if (textWidth(text, ...font) <= room) return text;
+            const c = [...text];
+            while (c.length && textWidth(c.join('') + '…', ...font) > room) c.pop();
             return c.join('') + '…';
         }
 
@@ -2693,16 +2700,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             };
             add('rect', { width, height, fill: '#0f172a' });
             GROUP_COLOURS.forEach(([fill], i) => add('rect', { x: width / 16 * i, y: 0, width: width / 16 + 1, height: 6, fill }));
-            add('text', { x: 16, y: 42, 'font-size': 30, 'font-family': TITLE_FONT, fill: '#ffffff' }, shorten(title, Math.floor((width - 32) / 13)));
-            caption.forEach((line, i) => add('text', { x: 16, y: 62 + i * 15, 'font-size': 11, fill: '#94a3b8' }, shorten(line, Math.floor((width - 32) / 5.6))));
+            add('text', { x: 16, y: 42, 'font-size': 30, 'font-family': TITLE_FONT, fill: '#ffffff' }, shorten(title, width - 32, 30, 400, TITLE_FONT));
+            caption.forEach((line, i) => add('text', { x: 16, y: 62 + i * 15, 'font-size': 11, fill: '#94a3b8' }, shorten(line, width - 32, 11)));
             return { svg, add, top: 62 + caption.length * 15 };
         }
 
         // Every group with its grid, laid out as close to a wide screen's shape as the number of groups allows
         function groupsPicture(groups, event, caption) {
             const most = Math.max(...groups.map(g => g.players.length)), S = 26, M = 16, GAP = 14;
-            const chars = Math.min(22, Math.max(8, ...groups.flatMap(g => g.players.map(textWidth))));
-            const nameW = chars * 8 + 14, W = Math.max(150, 30 + nameW + most * S + 10), H = 34 + S + most * S + 10;
+            const room = Math.ceil(Math.min(190, Math.max(64, ...groups.flatMap(g => g.players.map(n => textWidth(n, 14, 600)))))), nameW = room + 14, W = Math.max(150, 30 + nameW + most * S + 10), H = 34 + S + most * S + 10;
             // Rows that are not full look unfinished, so they count against a layout
             const shape = c => { const r = Math.ceil(groups.length / c); return Math.abs(Math.log((c * (W + GAP)) / (r * (H + GAP) + 90) / 1.5)) + (r * c - groups.length) / groups.length; };
             let cols = 1;
@@ -2720,7 +2726,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     if (a % 2 === 0) add('rect', { x: x + 6, y: gy + a * S, width: W - 12, height: S, fill: '#27364d' });
                     cell(gx + a * S, gy - S, a + 1, { fill: '#94a3b8' });
                     cell(x + 4, gy + a * S, a + 1, { fill: '#94a3b8' });
-                    add('text', { x: x + 32, y: gy + a * S + S / 2 + 5, 'font-size': 14, 'font-weight': 600, fill: '#f1f5f9' }, shorten(name, chars));
+                    add('text', { x: x + 32, y: gy + a * S + S / 2 + 5, 'font-size': 14, 'font-weight': 600, fill: '#f1f5f9' }, shorten(name, room, 14, 600));
                     add('rect', { x: gx + a * S + 2, y: gy + a * S + 2, width: S - 4, height: S - 4, rx: 3, fill });
                     g.players.forEach((_, b) => { if (a !== b) cell(gx + b * S, gy + a * S, meets[a][b]); });
                 });
@@ -2826,8 +2832,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const slot = (name, rank) => ({ name: atSign(name, opts.at && 'post') + name,
                 rank: opts.tags !== false && !isBye(name) ? rank : null, bye: isBye(name) });
             const first = pairs.map(([a, b, ra, rb]) => [slot(a, ra), slot(b, rb)]);
-            const chars = Math.min(28, Math.max(14, ...first.flat().map(x => textWidth(x.name) + 5)));
-            const W = chars * 8 + 16, G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
+            const tagRoom = opts.tags === false ? 0 : textWidth(`[${size}]`, 10) + 8;
+            const W = Math.ceil(Math.min(240, Math.max(128, ...first.flat().map(x => textWidth(x.name, 13, 600) + tagRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
             const half = Math.max(1, size / 4) * unit;
             const width = Math.max(460, M * 2 + cols * W + (cols - 1) * G), height = top + Math.max(half, unit * 2) + M;
             const mid = top + (height - top - M) / 2, left = (width - cols * W - (cols - 1) * G) / 2;
@@ -2839,7 +2845,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 add('rect', { x, y: y - H / 2, width: W, height: H, rx: 4, fill: entry && !entry.bye ? '#1e293b' : '#0f172a', stroke: colour });
                 if (entry && !entry.bye) add('rect', { x, y: y - H / 2, width: 4, height: H, rx: 2, fill: colour });
                 if (!entry) return;
-                add('text', { x: x + 11, y: y + 4, 'font-size': 13, 'font-weight': entry.bye ? 400 : 600, fill: entry.bye ? '#94a3b8' : '#f1f5f9' }, shorten(entry.name, chars - (entry.rank ? 5 : 0))).append(
+                add('text', { x: x + 11, y: y + 4, 'font-size': 13, 'font-weight': entry.bye ? 400 : 600, fill: entry.bye ? '#94a3b8' : '#f1f5f9' }, shorten(entry.name, W - 19 - (entry.rank ? tagRoom : 0), 13, 600)).append(
                     Object.assign(document.createElementNS(SVG_NS, 'title'), { textContent: entry.name }));
                 if (entry.rank) add('text', { x: x + W - 8, y: y + 4, 'font-size': 10, 'text-anchor': 'end', fill: '#94a3b8' }, `[${entry.rank}]`);
             };
@@ -3861,6 +3867,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             el('history-backdrop').addEventListener('click', () => setOpen(false));
             drawer.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.target.closest('form')) setOpen(false); });
             el('history-search').addEventListener('input', () => { disarm(); renderHistory(); });
+            window.addEventListener('storage', e => { if (e.key === HISTORY_KEY) renderProgress(); });   // another tab may have checked this draw
             window.addEventListener('storage', e => { if (e.key === HISTORY_KEY && !drawer.classList.contains('hidden') && !drawer.querySelector('form')) { disarm(); renderHistory(); } });
 
             const locked = () => el('gen-timestamp').disabled;
@@ -4016,11 +4023,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // PROGRESS OF THE DRAW ON THE GENERATE TAB, above the tabs
         // ============================================================
         const STEPS = [['Announced', 'timestamp'], ['List posted', 'generate'], ['Drawn', 'generate'], ['Verified', 'verify']];
-        let activeTab = 'timestamp';
+        let activeTab = 'timestamp', lastEntry;
 
         // The draw time, and which steps are done. A step that was passed over (a test draw is never announced) stays marked as missing.
         function drawProgress() {
-            const draws = loadHistory(), entry = draws.find(d => d.id === openDrawId), typed = document.getElementById('gen-timestamp').value.trim();
+            const draws = loadHistory();
+            // Deleting the open draw from History does not undo what was done with it
+            const entry = draws.find(d => d.id === openDrawId) || (openDrawId && lastEntry?.id === openDrawId ? lastEntry : undefined);
+            lastEntry = entry;
+            const typed = document.getElementById('gen-timestamp').value.trim();
             const ts = /^\d+$/.test(typed) && !timestampRangeProblem(typed) ? typed : entry && isAnnounced(entry) ? entry.ts : '';
             const committed = entry && !isAnnounced(entry);
             return { ts, title: entry ? drawTitle(entry) : '', done: [
