@@ -96,8 +96,10 @@
             const plain = lines.map(l => l.text).join('\n');
             const all = (re, value, text = plain) => [...new Set([...text.matchAll(re)].map(value))];
             const sha = m => m[1].toLowerCase();
+            // Only the line that gives the draw time, if there is one: a player can be called "Unix timestamp 1700000000"
+            const timeLines = lines.filter(l => !l.quote && /^draw time:/i.test(l.text)).map(l => l.text).join('\n');
             const found = {
-                ts: all(/Unix timestamp\s*:?\s*(\d{9,})/gi, m => m[1]),
+                ts: all(/Unix timestamp\s*:?\s*(\d{9,})/gi, m => m[1], timeLines || plain),
                 // The policy line also says "fingerprint", so take it out before looking for the list's
                 hash: all(/fingerprint[^\n]*?\b([0-9a-f]{64})\b/gi, sha, plain.replace(/draw policy fingerprint[^\n]*/gi, '')),
                 policyHash: all(/draw policy fingerprint[^\n]*?\b([0-9a-f]{64})\b/gi, sha),
@@ -209,7 +211,7 @@
             const candidates = lines.filter(l => !subLines.has(l) && !listLines.has(l) && vs.test(l.text));
             // A round robin's headings are part of what is checked: they say which round a match is in
             const heading = l => l.text.replace(/^\*\*(Group [A-P](?::|, round \d+)|Sits out:)\*\*/, '$1');
-            if (all.format.includes('rr') || lines.some(l => /^Group [A-P], round \d+$/.test(heading(l)))) {
+            if (all.format.includes('rr') || !all.format.length && lines.some(l => /^Group [A-P], round \d+$/.test(heading(l)))) {
                 res.format ??= 'rr';
                 lines.forEach(l => { if (!subLines.has(l) && !listLines.has(l) && RR_LABEL.test(heading(l))) { l.text = heading(l); if (!candidates.includes(l)) candidates.push(l); } });
                 candidates.sort((a, b) => lines.indexOf(a) - lines.indexOf(b));

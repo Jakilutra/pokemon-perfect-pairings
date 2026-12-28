@@ -132,7 +132,7 @@
                 const row = document.createElement('div');
                 row.className = 'contents text-sm';
                 const num = document.createElement('span');
-                num.className = 'text-xs text-slate-400 text-right';
+                num.className = 'text-xs text-slate-500 dark:text-slate-400 text-right';
                 num.textContent = idx + 1;
                 row.append(num);
                 [[p1, r1], [p2, r2]].forEach(([name, rank], i) => {
@@ -149,7 +149,7 @@
                     text.textContent = name;
                     if (tags) {
                         const seed = document.createElement('span');
-                        seed.className = 'text-xs text-slate-400 shrink-0' + (i ? ' ml-auto' : '');
+                        seed.className = 'text-xs text-slate-500 dark:text-slate-400 shrink-0' + (i ? ' ml-auto' : '');
                         seed.textContent = `[${rank}]`;
                         if (i) box.append(text, seed); else box.append(seed, text);
                     } else {

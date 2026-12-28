@@ -46,6 +46,17 @@ describe('footer', () => {
 });
 
 // ---------------------------------------------------------------------------------------------
+describe('readable and reachable', () => {
+  test('no faint text or unlabelled boxes come back, and scrolling areas can be reached with the keyboard', async () => {
+    const c = await boot();
+    const visible = [...c.document.querySelectorAll('main *, #history-drawer *')];
+    // slate-400 on a light background and slate-500 on a dark one are too faint for words (placeholders may use them)
+    assert.deepEqual(visible.filter(e => e.classList.contains('text-slate-400') || e.classList.contains('dark:text-slate-500')).map(e => e.textContent.trim().slice(0, 40)), []);
+    for (const box of c.document.querySelectorAll('textarea, select, input:not([type="file"])')) assert.ok(box.labels.length || box.getAttribute('aria-label'), `no label: ${box.id || box.className}`);
+    for (const id of ['hash-guide-body', 'bracket-view', 'group-view']) assert.ok(c.$(id).tabIndex === 0 && c.$(id).getAttribute('aria-label'), id);
+  });
+});
+
 describe('Generate tab controls', () => {
   const options = (c, id) => [...c.$(id).options].map(o => [o.value, o.textContent.trim()]);
   const EXPECTED = [['half-minus-one', '50% [-1]'], ['0.25', '25% [Smogon (New)]'], ['0.10', '10% [Smogon (Old)]'], ['0', '0%']];

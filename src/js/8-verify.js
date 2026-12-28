@@ -23,6 +23,7 @@
             const filled = [];
             const set = (id, v, label) => { document.getElementById(id).value = v; filled.push(label); };
             if (found.rules > VERSION) { showToast('That post uses a newer version than this page. Get the latest page to verify it.', 'error'); return; }
+            if (found.version && !['1', String(VERSION)].includes(found.version)) { showToast(`That post says it is version ${found.version}, which does not exist. Ask the host for the original post.`, 'error'); return; }
             invalidateVerifyResult();
             const stated = commitmentOf(found);
             const list = found.listPost ? null : verifyContext.list; // a list post filled earlier
@@ -182,10 +183,11 @@
             const lines = val('claimed').split(/\r?\n/);
             for (let i = 0; i < lines.length; i++) {
                 const [line] = normalizeClaimedPairings(lines[i]);
-                if (!line || (rr && RR_LABEL.test(line))) continue;
+                const [asTyped] = normalizeClaimedPairings(lines[i], true);
+                if (!asTyped || (rr && RR_LABEL.test(line))) continue;
                 let ok = false;
                 // "[1]" is normally a seed number, but it can be part of a name, so try the line as it is as well
-                for (const text of [line.replace(/^\[\d+\] /, '').replace(/ \[\d+\]$/, ''), line].map(canon)) {
+                for (const text of [line, asTyped].flatMap(t => [t.replace(/^\[\d+\] /, '').replace(/ \[\d+\]$/, ''), t]).map(canon)) {
                     // A name may itself contain " vs ", so try every possible split point
                     for (let at = text.indexOf(' vs '); at >= 0 && !ok; at = text.indexOf(' vs ', at + 1)) {
                         ok = sideOk(text.slice(0, at)) && sideOk(text.slice(at + 4));

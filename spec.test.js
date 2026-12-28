@@ -102,6 +102,8 @@ describe('the guide shown on the page', () => {
 
 describe('the code follows the guide', () => {
   test('player lists are normalised as step 2 says', async () => {
+    assert.deepEqual(plain(P.call('parsePlayers', 'Al\u200Bice\nNon\u00A0 Breaking\n\u200B\n\u3000Wide\uFEFF')), ['Alice', 'Non Breaking', 'Wide']);
+    assert.match(GUIDE, /Zero-width spaces \(U\+200B\) are removed.*non-breaking spaces/);
     assert.deepEqual(plain(P.call('parsePlayers', '  Al \t  Bo \n\n  Cy  \r\n')), ['Al Bo', 'Cy']);
   });
 

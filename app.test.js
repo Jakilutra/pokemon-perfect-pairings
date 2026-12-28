@@ -540,7 +540,7 @@ describe('the calculation guide is formatted, and still copies as plain text', (
   test('it has the fourteen numbered headings, code blocks for formats and examples, and a tip callout', async () => {
     const c = await boot();
     const body = c.$('hash-guide-body');
-    const heads = [...body.querySelectorAll('h4')].map(h => h.textContent);
+    const heads = [...body.querySelectorAll('h3')].map(h => h.textContent);
     assert.equal(heads.length, 14);
     heads.forEach((h, i) => assert.match(h, new RegExp(`^${i + 1}\\. \\S`)));
     assert.ok(body.querySelectorAll('pre').length >= 12, 'formats and examples are code blocks');
@@ -568,7 +568,7 @@ describe('the calculation guide is formatted, and still copies as plain text', (
     assert.ok(body.textContent.includes('<Unix timestamp>'));
     assert.ok(body.textContent.includes('<round>'));
     assert.equal(body.querySelector('unix, round'), null);
-    assert.deepEqual([...new Set([...body.querySelectorAll('*')].map(e => e.tagName))].sort(), ['H4', 'P', 'PRE']);
+    assert.deepEqual([...new Set([...body.querySelectorAll('*')].map(e => e.tagName))].sort(), ['H3', 'P', 'PRE']);
   });
 
   test('the copy button still copies the plain source, not the formatted version', async () => {
@@ -2129,6 +2129,12 @@ describe('posts with awkward names and split posts', () => {
     assert.match(banner, /VERIFIED/, toast);
   });
 
+  test('a clan tag like [S] does not make a Discord post look like BBCode', async () => {
+    const convert = H.page(await H.boot()).get('convertPost');
+    assert.equal(convert('## Round 1\n> [S]Ash vs Gary', ['Gary'], ['Oak']).text.split('\n\n')[0], '[HEADING=2]Round 1[/HEADING]\n[QUOTE]\n[\u200BS]Ash vs Oak\n[/QUOTE]');
+    for (const bb of ['[B]Ash[/B] vs Gary', '[QUOTE]\nAsh vs Gary\n[/QUOTE]', '[*]Ash']) assert.equal(convert(bb, [], []).format, 'md', bb);
+  });
+
   test('an address with an underscore converts without a stray backslash', async () => {
     const convert = H.page(await H.boot()).get('convertPost');
     assert.equal(convert('see https://a.test/x\\_y', [], []).text, 'see [URL=https://a.test/x_y]https://a.test/x_y[/URL]');
@@ -2270,6 +2276,58 @@ describe('draw history', () => {
     }
   };
   const announce = async c => { c.$('btn-copy-announcement').click(); await idle(); };
+
+  test('a random number from an imported file is checked with drand before anything is drawn from it', async () => {
+    const h = await H.boot(), d = await H.hostDraw(h, { players: 'Ann\nBob\nCy\nDee\nEve\nFay' });
+    const entry = JSON.parse(h.window.localStorage.getItem('pp-history'))[0];
+    const open = async (seed, bootOpts = {}) => {
+      const c = await H.boot(bootOpts);
+      await H.page(c).call('importHistory', JSON.stringify({ app: 'pokemon-perfect-pairings', format: 1, draws: [{ ...entry, seed, unchecked: false }] }));
+      c.$('btn-history').click();
+      c.document.querySelector('#history-list [data-action="open"]').click();
+      await H.waitFor(() => /^Opened/.test(H.toastText(c)), { message: 'opened' });
+      return c;
+    };
+    const good = await open(H.SEED);
+    assert.equal(good.$('plain-text-output').value, d.plain);
+    assert.equal(good.fetched.length, 3, 'drand was asked');
+    assert.doesNotMatch(H.toastText(good), /different|could not/);
+    const asked = good.fetched.length;
+    good.$('btn-new-commitment').click(); good.$('btn-new-commitment').click();
+    good.document.querySelector('#history-list [data-action="open"]').click();
+    if (!good.$('plain-text-output').value) { good.document.querySelector('#history-list [data-action="open"]').click(); }
+    await H.waitFor(() => good.$('plain-text-output').value === d.plain);
+    assert.equal(good.fetched.length, asked, 'once is enough');
+
+    const forged = await open('ab'.repeat(32));
+    assert.match(H.toastText(forged), /different random number than drand published/);
+    assert.equal(forged.$('plain-text-output').value, d.plain, 'the real number is used');
+    assert.equal(JSON.parse(forged.window.localStorage.getItem('pp-history'))[0].seed, H.SEED);
+
+    const offline = await open('ab'.repeat(32), { drand: () => new Error('offline') });
+    assert.match(H.toastText(offline), /could not be checked with drand/);
+    assert.equal(offline.$('plain-text-output').value, '');
+    assert.equal(offline.$('gen-drand-seed').value, '');
+  });
+
+  test('while an imported number is being checked, the form is locked, and a new commitment is not overwritten', async () => {
+    const h = await H.boot(), d = await H.hostDraw(h, { players: 'Ann\nBob\nCy' });
+    const file = JSON.stringify({ app: 'pokemon-perfect-pairings', format: 1, draws: JSON.parse(h.window.localStorage.getItem('pp-history')) });
+    for (const restart of [false, true]) {
+      let answer;
+      const c = await H.boot({ drand: () => new Promise(r => { const before = answer; answer = () => { before?.(); r(H.SEED); }; }) });
+      await H.page(c).call('importHistory', file);
+      c.$('btn-history').click();
+      c.document.querySelector('#history-list [data-action="open"]').click();
+      await H.waitFor(() => c.fetched.length === 3);
+      assert.ok(c.$('gen-players').disabled, 'nothing can be typed that would be lost');
+      if (restart) { c.$('btn-new-commitment').click(); c.$('btn-new-commitment').click(); c.$('gen-players').value = 'My\nOwn\nList'; }
+      answer();
+      if (restart) await H.sleep(100); else await H.waitFor(() => c.$('plain-text-output').value === d.plain);
+      assert.equal(c.$('gen-players').value, restart ? 'My\nOwn\nList' : 'Ann\nBob\nCy');
+      assert.equal(c.$('gen-players').disabled, !restart);
+    }
+  });
 
   test('an announcement starts the entry, which reopens and becomes the draw when its list is posted', async () => {
     const c = await H.boot();

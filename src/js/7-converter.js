@@ -1,6 +1,7 @@
         // Translate a post written by this page between Markdown and BBCode, swapping listed names on the way.
         // Names are swapped in one pass (so swaps never chain) and only in visible text, never in links or code.
-        const isBBCode = text => /(^|[^\\])\[\/?(b|s|quote|list|code|icode|url|heading)(=[^\]]*)?\]/i.test(text);
+        // BBCode always closes its tags (a piece of a list has "[*]"). A lone "[S]" in a Discord post is somebody's clan tag.
+        const isBBCode = text => /(^|[^\\])\[(?:\/(?:b|s|quote|list|code|icode|url|heading)|\*)\]/i.test(text);
         // Lines this page writes itself. They hold no player names, so a player called May or Bracket must not change them
         const OWN_LINE = new RegExp('^(?:(?:version|community|tournament|round|draw time|randomness|format|groups|maximum group size|group sizes|rounds|matches|bracket|maximum bye percentage|first-come-first-serve percentage|drand quicknet round #\\d+'
             + '|check it|verify|list fingerprint|draw policy fingerprint|sha-256 fingerprint of this list|bracket slots|players entering|byes|seeded entrants|unseeded entrants'

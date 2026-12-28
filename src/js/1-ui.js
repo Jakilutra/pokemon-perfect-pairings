@@ -16,7 +16,7 @@
             const toast = document.getElementById('toast');
             if (!toast) return;
             const styles = {
-                success: 'bg-emerald-600 text-white border-emerald-700',
+                success: 'bg-emerald-700 text-white border-emerald-800',
                 error: 'bg-red-600 text-white border-red-700',
                 info: 'bg-slate-800 text-white border-slate-700'
             };

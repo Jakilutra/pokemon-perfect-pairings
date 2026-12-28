@@ -11,7 +11,7 @@
         const choose = (n, k) => k < 0 || k > n ? 0n : factorial(n) / (factorial(k) * factorial(n - k));
 
         // Which signups get in, and the order of the waiting list. Both are fixed by signup order at 100% First-Come-First-Serve.
-        function admissionCount(unseeded, admitted, share) {
+        function admissionCount(unseeded, admitted, share = 0) {
             const first = Math.floor(admitted * Number(share) + 1e-9), pool = unseeded - first, random = admitted - first;
             return Number(share) >= 1 ? { who: 1n, waiting: 1n } : { who: choose(pool, random), waiting: factorial(pool - random) };
         }
@@ -58,7 +58,7 @@
             const pad = opts.pad !== false;
             const { admitted, bracketSize } = pad ? bracketPlan(seeded, unseeded, opts.byeCap)
                 : { admitted: unseeded, bracketSize: Math.max(2, seeded + unseeded + (seeded + unseeded) % 2) };
-            const { who, waiting } = pad ? admissionCount(unseeded, admitted, opts.fcfs ?? 0) : { who: 1n, waiting: 1n };
+            const { who, waiting } = pad ? admissionCount(unseeded, admitted, opts.fcfs) : { who: 1n, waiting: 1n };
             const entrants = seeded + admitted;
             const kind = slot => slot <= seeded ? `seed ${slot}` : slot <= entrants ? 'player' : 'bye';
             const order = pad ? generateBracketOrder(bracketSize) : generateFoldOrder(bracketSize);

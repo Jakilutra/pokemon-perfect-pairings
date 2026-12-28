@@ -39,13 +39,14 @@
             return order;
         }
 
-        function normalizeClaimedPairings(raw) {
+        // Some hosts number their lines ("Match 1: Ann vs Bob"), but a player can also be called "match 1: x", so lines are tried with (keep) and without it
+        function normalizeClaimedPairings(raw, keep = false) {
             return raw
                 .split(/\r?\n/)
                 .map(line => line.replace(/\u200B/g, '').trim())
                 .filter(Boolean)
-                .map(line => line.replace(/\s+/g, ' ')
-                    .replace(/^match ?\d+ ?: ?/i, ''));
+                .map(line => line.replace(/\s+/g, ' ').trim())
+                .map(line => keep ? line : line.replace(/^match ?\d+ ?: ?/i, ''));
         }
 
         async function sha256Hex(message) {

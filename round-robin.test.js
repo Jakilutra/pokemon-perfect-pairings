@@ -216,6 +216,7 @@ describe('how many draws are possible', () => {
   test('known values: 8 players have 6,240 1-factorizations, and big numbers are shortened', () => {
     assert.equal(steps('roundRobinCounts', 0, 8, RR(1))['1-factorizations'], 6240);
     assert.equal(steps('roundRobinCounts', 0, 20, RR(1))['1-factorizations'], 1.76e86);
+    assert.equal(steps('roundRobinCounts', 0, 4, { groups: 1, groupMax: 4 }).Permutations, 3072, 'no percentage given counts as 0%');
     const big = n => P.call('bigText', ctx.window.eval(n + 'n'));
     assert.equal(big('6240'), '6,240');
     assert.equal(big('999999999999999'), '999,999,999,999,999');
@@ -302,6 +303,13 @@ describe('round robin from host to player', () => {
     assert.match((await H.runVerify(v)).banner, /Draw Policy Fingerprint Does Not Match/);
     const other = await H.verifierFrom([d.listPost, d.resultsPost.replace(/(Groups:\*\*) 2/, '$1 3')]);
     assert.match((await H.runVerify(other)).banner, /Posts Disagree/);
+  });
+
+  test('a group heading that a host adds to a bracket post is ignored, like any other note', async () => {
+    const d = await H.hostDraw(await boot(), { players: names(4).join('\n') }), first = /^> (?=\\\[1)/m;
+    assert.match(d.resultsPost, first);
+    for (const note of ['Group A, round 1\n', '> Group A, round 1\n'])
+      assert.match((await H.runVerify(await H.verifierFrom([d.listPost, d.resultsPost.replace(first, note + '> ')]))).banner, /VERIFIED/, note);
   });
 
   test('16 groups of 4 works start to finish, and a very long draw leaves out the link', async () => {

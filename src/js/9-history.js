@@ -26,7 +26,8 @@
             return { id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
                 author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version: format === 'rr' || d.version === 2 ? 2 : 1,
-                at: d.at === true, tags: d.tags !== false, seed: /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '' };
+                at: d.at === true, tags: d.tags !== false, seed: /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
+                unchecked: d.unchecked === true };   // the random number came from a file, and has not been compared with drand yet
         }
         const drawId = async d => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, event: d.event }, d.ts);
 
@@ -110,8 +111,8 @@
                 const open = button('open', '', '', 'flex-1 min-w-0 text-left px-2 py-2 rounded-lg');
                 if (d.id === openDrawId) open.setAttribute('aria-current', 'true');
                 const line = (text, cls) => { const s = document.createElement('span'); s.className = 'block ' + cls; s.textContent = text; return s; };
-                open.append(line(title, 'text-sm font-semibold break-words text-slate-800 dark:text-slate-100'), ...drawDetails(d).map(t => line(t, 'text-xs text-slate-500 dark:text-slate-400')));
-                const small = 'shrink-0 px-2 py-2 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+                open.append(line(title, 'text-sm font-semibold break-words text-slate-800 dark:text-slate-100'), ...drawDetails(d).map(t => line(t, 'text-xs text-slate-600 dark:text-slate-300')));
+                const small = 'shrink-0 px-2 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
                 row.append(open, button('rename', `Rename ${title}`, 'Rename', small), button('delete', `Delete ${title}`, 'Delete', small));
                 return row;
             }));
@@ -130,6 +131,7 @@
             let bad = 0;
             for (const raw of file.draws) {
                 const d = cleanDraw(raw);
+                if (d) d.unchecked = !!d.seed;   // the fingerprint does not cover the random number, so a file could hold any number
                 if (d && (isAnnounced(d) || countNames(d) >= 2) && await drawId(d) === d.id) good.push(d); else bad++;   // the contents must match their own fingerprint
             }
             const draws = new Map(loadHistory().map(d => [d.id, d]));
@@ -139,7 +141,7 @@
                 if (isAnnounced(d) && [...draws.values(), ...good].some(x => x.ts === d.ts && !isAnnounced(x))) { known++; continue; }
                 if (!mine) { draws.set(d.id, d); added++; continue; }
                 known++;
-                if (!mine.seed && d.seed) draws.set(d.id, { ...mine, seed: d.seed, updated: d.updated });
+                if (!mine.seed && d.seed) draws.set(d.id, { ...mine, seed: d.seed, unchecked: true, updated: d.updated });
             }
             if (good.length) storeHistory([...draws.values()]);
             return { added, known, bad };
@@ -222,12 +224,27 @@
                 openDrawId = id;
                 setPolicyLock(true);   // it was committed, so it opens the way it was left
                 switchTab('generate');
+                let imported = '';
+                if (d.seed && d.unchecked) {
+                    showToast('Checking the imported random number with drand…', 'info');
+                    try {
+                        const { randomness } = await fetchDrand(roundFor(Number(d.ts)).round);
+                        if (openDrawId !== id) return;   // a new commitment was started while waiting
+                        if (randomness !== d.seed) imported = ' The imported file had a different random number than drand published, so the real one is used. Any pairings already posted from that file are wrong.';
+                        Object.assign(d, { seed: randomness, unchecked: false });
+                        storeHistory(loadHistory().map(x => x.id === id ? { ...x, seed: d.seed, unchecked: false } : x));
+                    } catch (e) {
+                        if (openDrawId !== id) return;
+                        d.seed = '';   // never draw from a number that could not be checked
+                        imported = ' Its imported random number could not be checked with drand. Click Fetch drand to try again, then Generate Pairings.';
+                    }
+                }
                 if (d.seed) {
                     el('gen-drand-seed').value = d.seed;
                     el('drand-round-info').textContent = `drand quicknet round #${roundFor(Number(d.ts)).round} (saved with this draw)`;
                     await runGenerate(true);
                 }
-                if (lastDraw || !d.seed) showToast(`Opened "${drawTitle(d)}".` + (d.seed ? '' : Number(d.ts) * 1000 > Date.now() ? ' It is still waiting for its draw time.' : ' It is ready: click Fetch drand, then Generate Pairings.'), 'success');
+                if (lastDraw || !d.seed) showToast(`Opened "${drawTitle(d)}".` + (imported || (d.seed ? '' : Number(d.ts) * 1000 > Date.now() ? ' It is still waiting for its draw time.' : ' It is ready: click Fetch drand, then Generate Pairings.')), imported ? 'error' : 'success');
             });
             const REPLACE = 'Click again to replace the unsaved list on the Generate tab';
             el('btn-history-new').addEventListener('click', e => {

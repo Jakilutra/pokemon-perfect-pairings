@@ -69,7 +69,7 @@ never "the draw is no longer fair".
   or "@here" is refused before anything can be posted. Pairings posts made before this rule still verify.
 - A pairings post split into several messages verifies, pasted together or one part at a time.
 - **Draw history**: draws save themselves when the announcement or list post is copied or pairings are generated, reopen after a reload with identical posts,
-  and can be renamed, searched, deleted, exported and imported. An imported draw that does not match its own fingerprint is refused.
+  and can be renamed, searched, deleted, exported and imported. An imported draw that does not match its own fingerprint is refused, and an imported random number is checked with drand before it is used.
 - Tampering is caught (swapped players, wrong player, changed substitutes, list, timestamp or policy).
 - **The player list post is the commitment**: a draw redone after it was posted is never VERIFIED, and a pairings post or verify link
   on its own asks for the list post first. Posts copied from the screen fill the player lists, and editing the form clears the old result.
@@ -114,6 +114,10 @@ never "the draw is no longer fair".
 - Every part is within 2,000 characters (4,000 with the Nitro box ticked), and the parts pasted together verify, also with Discord's author and time lines in between.
 - A group is only divided when it does not fit in one message by itself, and then between two rounds. Lists that run over repeat their title and carry on their numbers.
 - A missing part is pointed out. The verify link is left out when it is longer than a message.
+
+**verify-attack.test.js** (attacks on the Verify tab)
+- 60 random draws whose names are built from the page's own labels and from Markdown, BBCode and HTML: every honest one verifies, and none does after a line is swapped, dropped or repeated or the time is changed.
+- Names meant to confuse the checker ("Unix timestamp 1700000000", "match 1: x"), and posts with a version that does not exist.
 
 **appearance.test.js** (looks and wording; expected to change when you restyle)
 - Exact labels of the copy buttons and preview headings, the colour of the copy button, the placement of "Copy as".

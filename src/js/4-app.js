@@ -56,7 +56,7 @@
                     current.lines.push(line);
                 });
                 blocks.forEach(block => {
-                    const el = document.createElement(block.type === 'head' ? 'h4' : block.type === 'code' ? 'pre' : 'p');
+                    const el = document.createElement(block.type === 'head' ? 'h3' : block.type === 'code' ? 'pre' : 'p');
                     if (block.type === 'head') {
                         el.className = 'pt-3 text-xs sm:text-sm font-bold text-slate-900 dark:text-white';
                         el.textContent = block.lines[0];
@@ -421,7 +421,7 @@
                     }));
 
                     document.getElementById('gen-results-container').classList.remove('hidden');
-                    saveDraw(policyFingerprint, { ...drawInputs({ ...opts, event }), seed });
+                    saveDraw(policyFingerprint, { ...drawInputs({ ...opts, event }), seed, unchecked: false });
                     if (!quiet) showToast('Pairings generated and draw inputs locked. Copy the player-list commitment to publish the fingerprints.', 'success');
                 } catch (err) {
                     setPolicyLock(wasLockedBefore);
@@ -552,6 +552,7 @@
                 const seeded = parsePlayers(document.getElementById('ver-seeded').value);
                 const unseeded = parsePlayers(document.getElementById('ver-players').value);
                 const claimedLines = normalizeClaimedPairings(document.getElementById('ver-claimed').value);
+                const claimedAsTyped = normalizeClaimedPairings(document.getElementById('ver-claimed').value, true);
 
                 
                 if (seeded.length + unseeded.length < 2) {
@@ -616,10 +617,8 @@
                 const claimedSubs = parsePlayers(document.getElementById('ver-subs').value);
                 const subsUnchecked = !claimedSubs.length && substitutes.length > 0;
                 const subsMismatch = claimedSubs.length > 0 && (claimedSubs.length !== substitutes.length || !substitutes.every((n, k) => isListedAs(claimedSubs[k], n)));
-                const pairsMatch = claimedLines.length === matches.length && claimedLines.every((l, i) => {
-                    const c = canon(l);
-                    return variants[i].includes(c) || swappedVariants[i].includes(c);
-                });
+                const pairsMatch = claimedLines.length === matches.length && claimedLines.every((l, i) => [l, claimedAsTyped[i]].map(canon)
+                    .some(c => variants[i].includes(c) || swappedVariants[i].includes(c)));
 
                 const isMatch = pairsMatch && !subsMismatch;
 
@@ -835,6 +834,7 @@
                 const order = ['timestamp', 'generate', 'verify', 'names'];
                 const current = order.findIndex(k => document.getElementById('tab-' + k) === document.activeElement);
                 if (current < 0) return;
+                e.preventDefault();   // the arrows would also scroll a page that is wider than the screen
                 const next = order[(current + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length];
                 switchTab(next);
                 document.getElementById('tab-' + next).focus();
