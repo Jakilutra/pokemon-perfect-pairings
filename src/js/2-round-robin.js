@@ -133,22 +133,34 @@
         };
 
         function showGroups(groups) {
-            const make = (tag, cls, text) => { const el = document.createElement(tag); el.className = cls; if (text !== undefined) el.textContent = text; return el; };
-            document.getElementById('group-view').replaceChildren(...groups.map(g => {
-                const card = make('section', 'min-w-0 p-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 space-y-3');
-                const players = make('p', 'text-xs text-slate-600 dark:text-slate-300 break-words', g.players.join(', '));
-                card.append(make('h4', 'text-sm font-bold text-slate-900 dark:text-white', `Group ${g.letter}`), players);
-                g.rounds.forEach((r, i) => {
-                    const round = make('div', 'space-y-0.5');
-                    round.append(make('div', 'text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400', `Round ${i + 1}`));
-                    r.matches.forEach(([a, b]) => {
-                        const row = make('div', 'text-sm break-words');
-                        row.append(make('span', 'font-semibold', a), make('span', 'text-slate-500 dark:text-slate-400', ' vs '), make('span', 'font-semibold', b));
-                        round.append(row);
-                    });
-                    if (r.rest !== null) round.append(make('div', 'text-xs text-slate-500 dark:text-slate-400 break-words', `Sits out: ${r.rest}`));
-                    card.append(round);
-                });
+            const make = (tag, cls, ...content) => { const el = document.createElement(tag); if (cls) el.className = cls; el.append(...content); return el; };
+            const most = Math.max(0, ...groups.map(g => g.players.length)), view = document.getElementById('group-view');
+            // Small groups sit side by side. The rounds of a large one do.
+            view.style.gridTemplateColumns = `repeat(auto-fill, minmax(min(100%, ${most <= 5 ? 17 : most <= 8 ? 24 : 60}rem), 1fr))`;
+            view.replaceChildren(...groups.map(g => {
+                const [fill, ink] = groupColour(g.letter), meets = groupGrid(g);
+                const card = make('section', 'min-w-0 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800');
+                card.style.setProperty('--group', fill);
+                const head = make('h4', 'px-4 py-1.5 font-title font-normal text-2xl leading-tight', `Group ${g.letter}`);
+                Object.assign(head.style, { background: fill, color: ink });
+                const table = make('table', 'group-grid', make('caption', 'sr-only', `Group ${g.letter}: the round in which each pair meets`),
+                    make('thead', '', make('tr', 'text-slate-600 dark:text-slate-300', make('td', ''), ...g.players.map((name, i) => { const th = make('th', 'font-normal', String(i + 1)); th.scope = 'col'; th.setAttribute('aria-label', name); return th; }))),
+                    make('tbody', '', ...g.players.map((name, a) => {
+                        const th = make('th', '', make('span', 'inline-block w-6 font-normal text-slate-600 dark:text-slate-300', String(a + 1)), name);
+                        th.scope = 'row';
+                        return make('tr', '', th, ...g.players.map((_, b) => a === b ? make('td', 'self', make('span', '')) : make('td', '', String(meets[a][b]))));
+                    })));
+                const rounds = make('div', 'grid gap-x-6 gap-y-3');
+                rounds.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 13rem), 1fr))';
+                rounds.append(...g.rounds.map((r, i) => {
+                    const round = make('div', 'min-w-0 space-y-0.5', make('h5', 'text-xs font-bold text-slate-600 dark:text-slate-300', `Round ${i + 1}`));
+                    r.matches.forEach(([a, b]) => round.append(make('div', 'text-sm break-words', make('span', 'font-semibold', a), make('span', 'text-slate-600 dark:text-slate-300', ' vs '), make('span', 'font-semibold', b))));
+                    if (r.rest !== null) round.append(make('div', 'text-xs text-slate-600 dark:text-slate-300 break-words', `Sits out: ${r.rest}`));
+                    return round;
+                }));
+                const scroll = make('div', 'overflow-x-auto', table);
+                if (most > 8) scroll.tabIndex = 0;
+                card.append(head, make('div', 'p-3 space-y-4', scroll, rounds));
                 return card;
             }));
         }

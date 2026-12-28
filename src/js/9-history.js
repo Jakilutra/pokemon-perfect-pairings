@@ -27,7 +27,8 @@
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
                 author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version: format === 'rr' || d.version === 2 ? 2 : 1,
                 at: d.at === true, tags: d.tags !== false, seed: /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
-                unchecked: d.unchecked === true };   // the random number came from a file, and has not been compared with drand yet
+                unchecked: d.unchecked === true,
+                announced: d.announced !== false, listed: d.listed !== false, verified: d.verified === true };   // the random number came from a file, and has not been compared with drand yet
         }
         const drawId = async d => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, event: d.event }, d.ts);
 
@@ -48,6 +49,7 @@
             try { localStorage.setItem(HISTORY_KEY, JSON.stringify(draws)); historyStored = true; }
             catch (e) { historyStored = false; }
             renderHistory();
+            renderProgress();
             if (!historyStored && !historyWarned) {
                 historyWarned = true;
                 showToast('This browser would not save the draw to History. Export your history before closing the page.', 'error');
@@ -57,7 +59,8 @@
         // Saves the draw on the Generate tab. A draw already in the list is updated, and randomness it already has is kept.
         function saveDraw(id, details) {
             const draws = loadHistory(), old = draws.find(d => d.id === id), now = Date.now();
-            const draw = cleanDraw({ name: draws.find(d => d.id === announcedId(details.ts))?.name || '', created: now, seed: '', ...old, ...details, id });
+            const announcement = draws.find(d => d.id === announcedId(details.ts));
+            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, ...old, ...details, id });
             if (!draw) return;
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;
@@ -131,6 +134,7 @@
             let bad = 0;
             for (const raw of file.draws) {
                 const d = cleanDraw(raw);
+                if (d) d.verified = false;   // this browser has not checked it
                 if (d) d.unchecked = !!d.seed;   // the fingerprint does not cover the random number, so a file could hold any number
                 if (d && (isAnnounced(d) || countNames(d) >= 2) && await drawId(d) === d.id) good.push(d); else bad++;   // the contents must match their own fingerprint
             }

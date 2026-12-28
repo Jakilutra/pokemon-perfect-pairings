@@ -1,3 +1,5 @@
+        /* Jersey 15 by Sarah Cadigan-Fried, SIL Open Font License (src/jersey-15-LICENSE.txt). Kept in the page, so no server is asked for it. */
+        @font-face { font-family: 'Jersey 15'; src: url(build:font) format('woff2'); font-display: block; }
         /* Click-to-open sections: custom arrow that turns when the section is open */
         details.pp-details > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; }
         details.pp-details > summary::-webkit-details-marker { display: none; }
@@ -40,4 +42,31 @@
         .numbered-list-input textarea { padding-left: 3.35rem !important; }
         .rich ol { list-style: decimal; padding-left: 1.4rem; margin: .25rem 0 .75rem; }
         .rich ul { list-style: disc; padding-left: 1.4rem; margin: .25rem 0 .75rem; }
-    
+        #intro.folded .intro-text > :not(h2) { display: none; }
+        /* Progress: a track with one mark per step */
+        #progress-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .step { position: relative; display: flex; flex-direction: column; align-items: center; gap: .35rem; text-align: center; font-size: .75rem; line-height: 1rem; font-weight: 600; color: rgb(var(--slate-500)); }
+        .step + .step::before { content: ""; position: absolute; top: calc(1rem - 2px); right: calc(50% + 1rem); width: calc(100% - 2rem); height: 4px; background: rgb(var(--slate-200)); }
+        .step-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 9999px; border: 2px solid rgb(var(--slate-300)); font-size: .875rem; font-weight: 700; }
+        .step[data-state="done"], .step[data-state="next"] { color: rgb(var(--slate-900)); }
+        .step[data-state="done"] .step-mark { background: #047857; border-color: #047857; color: #fff; }
+        .step[data-state="done"]::before { background: #047857 !important; }
+        .step[data-state="next"] .step-mark { background: rgb(var(--pp-red)); border-color: rgb(var(--pp-red)); color: #fff; }
+        .step[data-state="missed"] .step-mark { border-style: dashed; }
+        .dark .step { color: rgb(var(--slate-400)); }
+        .dark .step-mark { border-color: rgb(var(--slate-600)); }
+        .dark .step + .step::before { background: rgb(var(--slate-700)); }
+        .dark .step[data-state="done"], .dark .step[data-state="next"] { color: #fff; }
+        /* A group's grid: who meets whom in which round */
+        .group-grid { border-collapse: collapse; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+        .group-grid th, .group-grid td { height: 1.75rem; }
+        .group-grid tbody tr:nth-child(odd) { background: rgb(var(--slate-100)); }
+        .dark .group-grid tbody tr:nth-child(odd) { background: rgb(var(--slate-700) / .45); }
+        .group-grid td, .group-grid thead th { min-width: 1.75rem; text-align: center; }
+        .group-grid tbody th { text-align: left; font-weight: 600; padding: 0 .75rem 0 .5rem; white-space: nowrap; }
+        .group-grid .self { padding: 3px; }
+        .group-grid .self span { display: block; height: 100%; border-radius: 3px; background: var(--group); }
+        /* The seal of a verified draw */
+        .seal-check { stroke-dasharray: 60; animation: seal .45s .1s ease-out backwards; }
+        @keyframes seal { from { stroke-dashoffset: 60; } }
+        @media (prefers-reduced-motion: reduce) { .seal-check { animation: none; } }

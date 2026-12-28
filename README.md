@@ -119,6 +119,12 @@ never "the draw is no longer fair".
 - 60 random draws whose names are built from the page's own labels and from Markdown, BBCode and HTML: every honest one verifies, and none does after a line is swapped, dropped or repeated or the time is changed.
 - Names meant to confuse the checker ("Unix timestamp 1700000000", "match 1: x"), and posts with a version that does not exist.
 
+**look.test.js** (group colours, grids, pictures, progress bar, seal)
+- All 16 group colours are different and their headings readable. Every box of a grid is the round in which the two players meet.
+- The pictures hold every player, keep hostile names as text and carry the title font. That font (Jersey 15, open licence) is part of the page, so no server is asked for it.
+- The progress bar marks a step as done only when it was, and as skipped when it was passed over. Only a green result gets the seal and the last step.
+- The introduction folds away on a second visit, and opens again for the guide links.
+
 **appearance.test.js** (looks and wording; expected to change when you restyle)
 - Exact labels of the copy buttons and preview headings, the colour of the copy button, the placement of "Copy as".
 - Layout intent (not exact classes): the footer matches the main content's width, date fields can shrink, section arrows turn.
@@ -165,7 +171,7 @@ Community, tournament and round are part of both fingerprints.
 
 ## Source and building
 
-`pairings.html` is built from `src/` (all in `pairings-source.zip`): `src/index.html`, `src/styles.css` and the numbered files in `src/js/`, joined in order. Tailwind (3.4.17) is compiled into the page, so there is no CDN script.
+`pairings.html` is built from `src/` (all in `pairings-source.zip`): `src/index.html`, `src/styles.css`, the title font `src/jersey-15.woff2` and the numbered files in `src/js/`, joined in order. Tailwind (3.4.17) is compiled into the page, so there is no CDN script.
 
 Edit in `src/`, then `npm install` (once), `npm run build`, `npm test`. In the source folder a test fails if `pairings.html` does not match `src/`.
 

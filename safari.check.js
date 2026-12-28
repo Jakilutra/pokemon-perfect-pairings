@@ -48,6 +48,8 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       await page.waitForFunction(() => document.getElementById('gen-drand-seed').value);
       await page.click('#btn-generate');
       await page.waitForSelector('#group-view section');
+      const [groups] = await Promise.all([page.waitForEvent('download'), page.click('#group-tools .picture-download')]);
+      assert.ok(fs.statSync(await groups.path()).size > 1000, `${name}: groups PNG is empty`);
       await noSideScroll('round robin');
       await page.click('#btn-new-commitment'); await page.click('#btn-new-commitment');
       await page.selectOption('#opt-format', 'bracket');

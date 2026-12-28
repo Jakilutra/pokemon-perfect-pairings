@@ -209,7 +209,9 @@
 
             // Tabs
             document.getElementById('tab-generate').addEventListener('click', () => switchTab('generate'));
-            document.getElementById('btn-download-bracket').addEventListener('click', downloadBracket);
+            document.querySelectorAll('.picture-copy').forEach(b => b.addEventListener('click', copyPicture));
+            document.querySelectorAll('.picture-download').forEach(b => b.addEventListener('click', downloadPicture));
+            setupIntro();
             document.getElementById('tab-names').addEventListener('click', () => switchTab('names'));
 
             const el = id => document.getElementById(id);
@@ -384,7 +386,7 @@
                     showGroups(groups || []);
                     showBoxes(pairs, opts);
                     ['pair-boxes', 'pair-note'].forEach(id => document.getElementById(id).classList.toggle('hidden', !!groups));
-                    document.getElementById('group-view').classList.toggle('hidden', !groups);
+                    ['group-view', 'group-tools'].forEach(id => document.getElementById(id).classList.toggle('hidden', !groups));
                     const subWrap = document.getElementById('substitute-output');
                     const subList = document.getElementById('substitute-list');
                     subList.replaceChildren(...substitutes.map(name => { const li = document.createElement('li'); li.textContent = name; return li; }));
@@ -397,7 +399,7 @@
                         players: document.getElementById('gen-players').value, substitutes, proof, admittedUnseeded, bracketSize,
                         seededCount: seeded.length, admissionRecords: proof.filter(x => x.status) };
                     setPreview('res-preview', resultsDoc());
-                    renderBracket(pairs, opts, event, `drand quicknet round #${roundFor(Number(lastDraw.ts)).round} · list fingerprint ${fingerprint}`);
+                    renderBracket(pairs, opts, event, pictureCaption(lastDraw));
                     document.getElementById('results-draw-info').textContent =
                         `Draw time: ${new Date(Number(lastDraw.ts) * 1000).toUTCString()} · drand quicknet round #${roundFor(Number(lastDraw.ts)).round}`;
 
@@ -478,7 +480,7 @@
                         setPolicyLock(wasLocked);
                         return;
                     }
-                    saveDraw(policyFingerprint, drawInputs(opts));
+                    saveDraw(policyFingerprint, { ...drawInputs(opts), listed: true });
                     if (part !== undefined) partCopied('list-preview', part);
                     if (ts * 1000 <= Date.now()) showToast('Copied and locked, but the draw time has already passed. The list must be posted before it.', 'error');
                     else if (part !== undefined) showToast(`Part ${part + 1} copied. Timestamp, player lists and draw policy are now locked.`, 'success');
@@ -682,11 +684,12 @@
                         </div>
                     `;
                 } else if (isMatch && commitmentsMatch) {
-                    banner.className = 'p-5 rounded-2xl border bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 flex items-start gap-4';
+                    markVerified(policyFp);
+                    banner.className = 'p-5 sm:p-6 rounded-2xl border-2 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-700 dark:border-emerald-600 text-emerald-900 dark:text-emerald-200 flex flex-col sm:flex-row items-start gap-4 sm:gap-6';
                     banner.innerHTML = `
-                        <div class="text-2xl leading-none">✅</div>
-                        <div>
-                            <h3 class="font-bold text-base">VERIFIED — Exact Match!</h3>
+                        ${sealSvg()}
+                        <div class="min-w-0">
+                            <h3 class="font-title font-normal text-4xl sm:text-5xl leading-none text-emerald-800 dark:text-emerald-200">VERIFIED <span class="sr-only">— </span><span class="block font-sans font-bold text-base mt-1">Exact Match!</span></h3>
                             <p class="text-xs sm:text-sm mt-1">The pairings, player-list fingerprint and draw-policy fingerprint all match. ${rr ? 'The number of groups, the largest group size' : 'The selected bracket, bye limit'} and First-Come-First-Serve policy are committed.</p>
                             ${roundNote}${fpNote}
                         </div>
@@ -842,6 +845,7 @@
 
             updateCountdowns();
             setInterval(updateCountdowns, 1000);
+            renderProgress();
 
             // Format checks run before Generate / Verify; bad input stops here
             document.addEventListener('click', e => {

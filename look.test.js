@@ -1,0 +1,163 @@
+'use strict';
+// The look of a draw: group colours, grids, pictures, the progress bar and the seal. What they show must be true.
+const { describe, test, after, afterEach } = require('node:test');
+const assert = require('node:assert/strict');
+const H = require('./helpers');
+const { boot, TS } = H;
+after(H.closeAll);
+afterEach(() => H.closeOld(4));
+
+const names = n => Array.from({ length: n }, (_, i) => `P${i + 1}`);
+const steps = c => [...c.document.querySelectorAll('#progress-steps li')].map(li => li.dataset.state).join(' ');
+const light = hex => { const [r, g, b] = hex.match(/\w\w/g).map(x => parseInt(x, 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+describe('groups', () => {
+  test('sixteen different colours, each with a readable heading', async () => {
+    const colours = H.page(await boot()).get('GROUP_COLOURS');
+    assert.equal(new Set(colours.map(c => c[0])).size, 16);
+    for (const [fill, ink] of colours) assert.ok(contrast(fill, ink) >= 4.5, `${fill} ${ink}: ${contrast(fill, ink).toFixed(2)}`);
+  });
+
+  test('every box of a grid is the round in which the two players meet', async () => {
+    const c = await boot();
+    await H.hostDraw(c, { format: 'rr', players: names(13).join('\n'), groups: 3 });
+    const cards = [...c.$('group-view').children];
+    assert.equal(cards.length, 3);
+    let boxes = 0;
+    for (const card of cards) {
+      const list = [...card.querySelectorAll('tbody th')].map(th => th.lastChild.textContent), meet = {};
+      card.querySelectorAll('h5').forEach((h, i) => { assert.equal(h.textContent, `Round ${i + 1}`); for (const row of h.parentElement.querySelectorAll('.text-sm')) { const [a, b] = row.textContent.split(' vs '); meet[`${a}|${b}`] = meet[`${b}|${a}`] = i + 1; } });
+      card.querySelectorAll('tbody tr').forEach((tr, a) => tr.querySelectorAll('td').forEach((td, b) => {
+        if (a === b) assert.ok(td.classList.contains('self') && !td.textContent);
+        else { assert.equal(Number(td.textContent), meet[`${list[a]}|${list[b]}`]); boxes++; }
+      }));
+    }
+    assert.equal(boxes, 5 * 4 + 4 * 3 * 2);
+  });
+});
+
+describe('pictures', () => {
+  test('the groups picture holds every group and player, and hostile names stay text', async () => {
+    const c = await boot();
+    await H.hostDraw(c, { format: 'rr', players: [...names(9), '<img src=x onerror=alert(1)>'].join('\n'), groups: 2 });
+    const svg = c.window.eval('currentPicture()'), texts = [...svg.querySelectorAll('text')].map(t => t.textContent);
+    for (const t of ['Group A', 'Group B', ...names(9)]) assert.ok(texts.includes(t), t);
+    assert.ok(texts.some(t => t.startsWith('<img src=x')));
+    assert.equal(svg.querySelectorAll('img, script, foreignObject').length, 0);
+  });
+
+  test('every number of groups gets a layout without overlaps, inside the picture', async () => {
+    const c = await boot(), P = H.page(c);
+    for (let G = 1; G <= 16; G++) {
+      const r = await P.call('computeDeterministicPairings', H.SEED, [], names(G * 4 + (G % 3)), { format: 'rr', groups: G, groupMax: 20, fcfs: 1 });
+      const svg = P.call('groupsPicture', r.groups, { community: '', tournament: '', round: '' }, ['x']);
+      const cards = [...svg.querySelectorAll('rect[rx="8"]')].map(e => ['x', 'y', 'width', 'height'].map(k => Number(e.getAttribute(k))));
+      assert.equal(cards.length, G);
+      cards.forEach(([x, y, w, h], i) => {
+        assert.ok(x >= 0 && x + w <= Number(svg.getAttribute('width')) && y + h <= Number(svg.getAttribute('height')), `group ${i} of ${G}`);
+        cards.slice(i + 1).forEach(([X, Y]) => assert.ok(X >= x + w || Y >= y + h || X + w <= x, `groups overlap, ${G}`));
+      });
+    }
+  });
+
+  test('"Copy picture" puts a PNG on the clipboard, or says what to do instead', async () => {
+    const c = await boot();
+    await H.hostDraw(c, { format: 'rr', players: names(4).join('\n') });
+    c.document.querySelector('#group-tools .picture-copy').click();
+    assert.match(H.toastText(c), /cannot copy pictures. Use Download PNG/);
+    const got = [];
+    c.window.ClipboardItem = class { constructor(x) { this.x = x; } };
+    c.window.navigator.clipboard.write = async items => got.push(...items);
+    c.window.eval("picturePng = async () => 'png'");
+    c.document.querySelector('#group-tools .picture-copy').click();
+    await H.waitFor(() => /Picture copied/.test(H.toastText(c)));
+    assert.equal(await got[0].x['image/png'], 'png');
+  });
+
+  test('the title font is inside the page', async () => {
+    const css = [...(await boot()).document.querySelectorAll('style')].map(s => s.textContent).join('');
+    assert.match(css, /font-family: 'Jersey 15'; src: url\(data:font\/woff2;base64,d09GMg/);
+  });
+});
+
+describe('the progress bar', () => {
+  test('follows a draw from the announcement to the green check', async () => {
+    const c = await boot(), change = id => c.$(id).dispatchEvent(new c.window.Event('change'));
+    assert.equal(steps(c), 'next later later later');
+    assert.match(c.$('progress-note').textContent, /Pick a draw time/);
+    c.$('btn-copy-announcement').click();
+    await H.waitFor(() => steps(c) === 'done next later later');
+    assert.match(c.$('progress-clock').textContent, /^1d|^2\dh|^23h/);
+    assert.equal(c.document.querySelector('#progress-steps [aria-current="step"]').textContent, '2List posted');
+    c.$('btn-tp-use').click();
+    c.$('gen-players').value = 'Ann\nBob\nCy'; c.$('gen-players').dispatchEvent(new c.window.Event('input', { bubbles: true }));
+    c.$('btn-copy-listpost').click();
+    await H.waitFor(() => steps(c) === 'done done next later');
+    await H.fetchDrand(c);
+    await H.generate(c);
+    assert.equal(steps(c), 'done done done next');
+    c.$('btn-send-to-verify').click();
+    assert.match((await H.runVerify(c)).banner, /VERIFIED/);
+    assert.equal(steps(c), 'done done done done');
+    // and it is remembered
+    const later = await boot({ storage: { 'pp-history': c.window.localStorage.getItem('pp-history') } });
+    later.$('btn-history').click(); later.document.querySelector('#history-list [data-action="open"]').click();
+    await H.waitFor(() => steps(later) === 'done done done done');
+    c.$('btn-new-commitment').click(); c.$('btn-new-commitment').click();
+    assert.doesNotMatch(steps(c), /done$/);
+    change('opt-pad');
+  });
+
+  test('steps that were passed over are marked as skipped, not as done', async () => {
+    const c = await boot();
+    H.fillGenerate(c, { players: 'Ann\nBob\nCy' });
+    await H.fetchDrand(c); await H.generate(c);
+    assert.equal(steps(c), 'missed missed done next');
+    assert.match(c.$('progress-steps').textContent, /List posted \(skipped\)/);
+  });
+
+  test('a check that is not green, or of another draw, does not complete it', async () => {
+    const c = await boot();
+    await H.hostDraw(c, { players: 'Ann\nBob\nCy\nDee' });
+    c.$('btn-send-to-verify').click();
+    c.$('ver-listhash').value = '0'.repeat(64);
+    assert.doesNotMatch((await H.runVerify(c)).banner, /VERIFIED/);
+    assert.equal(c.$('verify-status-banner').querySelector('.seal-check'), null, 'no seal');
+    assert.equal(steps(c), 'missed done done next');
+    const other = await H.hostDraw(await boot(), { players: 'Xi\nYu\nZoe' });
+    c.$('btn-clear-verify').click();
+    c.$('ver-paste').value = [other.listPost, other.resultsPost].join('\n\n'); c.$('btn-fill-post').click();
+    assert.match((await H.runVerify(c)).banner, /VERIFIED/);
+    assert.ok(c.$('verify-status-banner').querySelector('.seal-check'), 'the seal');
+    assert.equal(steps(c), 'missed done done next', 'the draw on the Generate tab was not the one checked');
+  });
+
+  test('an imported draw is not taken as verified, and players who only verify do not see the bar', async () => {
+    const c = await boot(), d = await H.hostDraw(c, { players: 'Ann\nBob' });
+    const [entry] = JSON.parse(c.window.localStorage.getItem('pp-history'));
+    const other = await boot();
+    await H.page(other).call('importHistory', JSON.stringify({ app: 'pokemon-perfect-pairings', format: 1, draws: [{ ...entry, verified: true }] }));
+    assert.equal(JSON.parse(other.window.localStorage.getItem('pp-history'))[0].verified, false);
+    const v = await H.verifierFrom([d.listPost, d.resultsPost]);
+    v.$('tab-verify').click();
+    assert.ok(v.$('progress').classList.contains('hidden'));
+  });
+});
+
+describe('the introduction', () => {
+  test('is open on a first visit, folded on the next, and remembers a choice', async () => {
+    const first = await boot(), folded = c => c.$('intro').classList.contains('folded');
+    assert.equal(folded(first), false);
+    const next = await boot({ storage: { 'pp-seen': '1' } });
+    assert.ok(folded(next));
+    assert.equal(next.$('btn-intro').getAttribute('aria-expanded'), 'false');
+    next.$('btn-intro').click();
+    assert.equal(folded(next), false);
+    assert.equal(folded(await boot({ storage: { 'pp-seen': '1', 'pp-intro': 'show' } })), false);
+    const linked = await boot({ storage: { 'pp-seen': '1' } });
+    linked.document.querySelector('[data-open-guide]').click();
+    assert.equal(folded(linked), false, 'the guide links open it');
+    assert.ok(linked.$('hash-guide').open);
+  });
+});

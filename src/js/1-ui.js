@@ -77,6 +77,7 @@
         }
 
         function switchTab(active) {
+            activeTab = active;
             const tabs = {
                 generate: { btn: document.getElementById('tab-generate'), panel: document.getElementById('panel-generate') },
                 verify: { btn: document.getElementById('tab-verify'), panel: document.getElementById('panel-verify') },
@@ -102,5 +103,6 @@
                     btn.classList.add(...inactiveCls);
                 }
             });
+            renderProgress();
         }
 

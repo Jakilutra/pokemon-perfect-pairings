@@ -61,6 +61,7 @@
             const seeded = parsePlayers(document.getElementById('gen-seeded').value);
             const unseeded = parsePlayers(document.getElementById('gen-players').value);
             showPlan(seeded.length, unseeded.length);
+            renderProgress();
             if (seeded.length + unseeded.length < 1) { el.textContent = '—'; policyEl.textContent = '—'; fpCache = null; setPreview('list-preview', null); return; }
             const ts = document.getElementById('gen-timestamp').value.trim();
             const opts = { ...getOptions(), event: eventFrom('gen') };
@@ -96,6 +97,7 @@
             const g = document.getElementById('gen-timestamp').value.trim();
             document.getElementById('timestamp-countdown').textContent = /^\d+$/.test(g) ? countdownText(Number(g)) : '';
             const t = document.getElementById('tp-output').textContent;
+            updateProgressClock();
             document.getElementById('tp-countdown').textContent = /^\d+$/.test(t) ? countdownText(Number(t)) : '';
         }
 
@@ -178,6 +180,7 @@
             lastDraw = null;
             openDrawId = null;
             drawVersion = VERSION;
+            renderProgress();
         }
 
         let newCommitmentArmed = false;

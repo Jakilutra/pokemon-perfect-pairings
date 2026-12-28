@@ -13,6 +13,7 @@ function build() {
   // Tailwind comes after the page's own styles, the order the old CDN script produced
   return read('src/index.html')
     .replace('/* build:styles */\n', () => read('src/styles.css'))
+    .replace('build:font', () => 'data:font/woff2;base64,' + fs.readFileSync(path.join(__dirname, 'src/jersey-15.woff2')).toString('base64'))
     .replace('/* build:tailwind */', () => css.trim())
     .replace('/* build:script */\n', () => script);
 }

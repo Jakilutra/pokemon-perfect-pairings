@@ -42,7 +42,7 @@
                     <div class="w-3.5 h-3.5 rounded-full bg-white border-2 border-slate-800 z-10"></div>
                 </div>
                 <div>
-                    <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">Pokémon Perfect Pairings</h1>
+                    <h1 class="font-title font-normal text-2xl sm:text-3xl leading-none text-slate-900 dark:text-white">Pokémon Perfect Pairings</h1>
                     <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Friendly, Provably Fair Brackets and Round Robins (SHA-256 + drand)</p>
                 </div>
             </div>
@@ -72,15 +72,16 @@
     <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
 
         <!-- How It Works & Anti-Cherry-Picking Banner -->
-        <section class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm transition-colors duration-200">
-            <div class="flex flex-col sm:flex-row gap-3 sm:items-start">
+        <section id="intro" class="relative bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm transition-colors duration-200">
+            <button type="button" id="btn-intro" aria-expanded="true" class="absolute right-4 top-4 sm:right-5 sm:top-5 px-2 py-1 text-xs font-semibold text-pp-blue dark:text-blue-300 hover:underline underline-offset-2"><span>Hide</span><span class="sr-only"> how provably fair pairings work</span></button>
+            <div class="flex flex-row gap-3 items-start">
                 <div class="w-8 h-8 rounded-lg bg-pp-blueLight dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 flex items-center justify-center shrink-0 text-pp-blue dark:text-blue-300">
                     <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/>
                     </svg>
                 </div>
-                <div class="space-y-2">
-                    <h2 class="text-sm font-semibold text-slate-900 dark:text-white">How provably fair pairings work</h2>
+                <div class="intro-text space-y-2 min-w-0 flex-1">
+                    <h2 class="pr-14 min-h-8 flex items-center text-sm font-semibold text-slate-900 dark:text-white">How provably fair pairings work</h2>
                     <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                         In short: the host commits to the player list and the rules first, the random number comes from a public source nobody controls, and anyone can re-run the draw to check it. Open a section below to read more.
                     </p>
@@ -313,15 +314,25 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 transition-all duration-300"></div>
         <div id="sr-live" class="sr-only" role="status" aria-live="polite"></div>
 
+        <!-- Where the host's draw has got to -->
+        <section id="progress" aria-label="Progress of your draw" class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-center">
+            <div class="min-w-0">
+                <h2 id="progress-title" class="text-sm font-semibold text-slate-900 dark:text-white break-words"></h2>
+                <p id="progress-clock" class="font-title text-4xl sm:text-5xl leading-none text-pp-blue dark:text-blue-300 empty:hidden" role="timer"></p>
+                <p id="progress-note" class="text-xs text-slate-600 dark:text-slate-300"></p>
+            </div>
+            <ol id="progress-steps"></ol>
+        </section>
+
         <!-- Tab Switcher -->
         <div id="tabbar" role="tablist" aria-label="Sections" class="grid grid-cols-2 gap-1 md:flex p-1 bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-xl w-full md:w-fit shadow-sm">
-            <button id="tab-timestamp" type="button" class="flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 flex items-center justify-center gap-2">
+            <button id="tab-timestamp" type="button" class="flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 bg-pp-blue text-white shadow-sm flex items-center justify-center gap-2">
                 <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
                 Announcement
             </button>
-            <button id="tab-generate" type="button" class="flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 bg-pp-blue text-white shadow-sm flex items-center justify-center gap-2">
+            <button id="tab-generate" type="button" class="flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 flex items-center justify-center gap-2">
                 <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/>
                 </svg>
@@ -624,12 +635,16 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         </div>
 
                     <div id="pair-boxes" style="display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:.5rem;align-items:center;width:fit-content;max-width:100%"></div>
-                    <div id="group-view" tabindex="0" role="region" aria-label="Groups and rounds" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[70vh] overflow-y-auto overscroll-contain"></div>
+                    <div id="group-tools" class="hidden flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-xs text-slate-600 dark:text-slate-300">The number in a box is the round in which those two players meet.</p>
+                        <div class="flex gap-4"><button type="button" class="picture-copy text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline">Copy picture</button><button type="button" class="picture-download text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline">Download PNG</button></div>
+                    </div>
+                    <div id="group-view" tabindex="0" role="region" aria-label="Groups and rounds" class="hidden grid gap-4 max-h-[70vh] overflow-y-auto overscroll-contain"></div>
                     <p id="pair-note" class="text-xs text-slate-500 dark:text-slate-400"></p>
                     <div id="bracket-section" class="hidden space-y-2">
                         <div class="flex items-center justify-between gap-2">
                             <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Bracket</h3>
-                            <button type="button" id="btn-download-bracket" class="text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline">Download PNG</button>
+                            <div class="flex gap-4"><button type="button" class="picture-copy text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline">Copy picture</button><button type="button" id="btn-download-bracket" class="picture-download text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline">Download PNG</button></div>
                         </div>
                         <div id="bracket-view" tabindex="0" role="region" aria-label="Bracket picture" class="overflow-auto max-h-[70vh] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-900"></div>
                     </div>

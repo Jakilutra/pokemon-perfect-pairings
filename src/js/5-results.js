@@ -31,98 +31,62 @@
         }
 
         // Two halves meeting at the final. Drawn with its own dark colours so it looks the same on screen and as a PNG.
-        function renderBracket(pairs, opts, event = {}, caption = '') {
+        function renderBracket(pairs, opts, event = {}, caption = []) {
             const view = document.getElementById('bracket-view');
             const show = !isRR(opts) && opts.pad !== false && pairs.length > 0;
             document.getElementById('bracket-section').classList.toggle('hidden', !show);
             view.replaceChildren();
             if (!show) return;
             const size = pairs.length * 2, rounds = Math.round(Math.log2(size)), cols = rounds * 2 - 1;
-            const wide = t => [...t].reduce((n, c) => n + (c.codePointAt(0) > 0x2E7F ? 2 : 1), 0);
             const slot = (name, rank) => ({ name: atSign(name, opts.at && 'post') + name,
                 rank: opts.tags !== false && !isBye(name) ? rank : null, bye: isBye(name) });
             const first = pairs.map(([a, b, ra, rb]) => [slot(a, ra), slot(b, rb)]);
-            const chars = Math.min(28, Math.max(14, ...first.flat().map(x => wide(x.name) + 5)));
-            const W = chars * 8 + 16, G = 28, H = 24, unit = 62, M = 16, top = 76;
+            const chars = Math.min(28, Math.max(14, ...first.flat().map(x => textWidth(x.name) + 5)));
+            const W = chars * 8 + 16, G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
             const half = Math.max(1, size / 4) * unit;
-            const width = M * 2 + cols * W + (cols - 1) * G, height = top + Math.max(half, unit * 2) + M;
-            const mid = top + (height - top - M) / 2;
-            const NS = 'http://www.w3.org/2000/svg';
-            const add = (tag, attrs, text) => {
-                const el = document.createElementNS(NS, tag);
-                Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
-                if (text !== undefined) el.textContent = text;
-                svg.append(el);
-                return el;
-            };
-            const svg = document.createElementNS(NS, 'svg');
-            Object.entries({ xmlns: NS, width, height, viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': `Bracket for ${size} slots`,
-                'font-family': 'system-ui, sans-serif' }).forEach(([k, v]) => svg.setAttribute(k, v));
-            add('rect', { width, height, fill: '#0f172a' });
-            const title = [event.community, event.tournament, event.round && `Round ${event.round}`].filter(Boolean).join(' · ') || 'Bracket';
-            add('text', { x: M, y: 24, 'font-size': 16, 'font-weight': 700, fill: '#f1f5f9' }, title);
-            add('text', { x: M, y: 42, 'font-size': 11, fill: '#94a3b8' }, caption);
+            const width = Math.max(460, M * 2 + cols * W + (cols - 1) * G), height = top + Math.max(half, unit * 2) + M;
+            const mid = top + (height - top - M) / 2, left = (width - cols * W - (cols - 1) * G) / 2;
+            const { svg, add } = startPicture(width, height, `Bracket for ${size} slots`, eventTitle(event, 'Bracket'), caption);
+            // Each quarter of the bracket has a colour, so a path to the final is easy to follow
+            const quarter = (side, r, i) => rounds > 2 && r < rounds - 2 ? GROUP_COLOURS[side * 2 + (i >= (size >> (r + 3)) ? 1 : 0)][0] : '#64748b';
             const label = r => r === rounds - 1 ? 'Final' : r === rounds - 2 ? 'Semifinals' : r === rounds - 3 ? 'Quarterfinals' : `Round of ${size >> r}`;
-            const box = (x, y, entry) => {   // y is the middle of the slot
-                add('rect', { x, y: y - H / 2, width: W, height: H, rx: 4, fill: entry && !entry.bye ? '#1e293b' : '#0f172a', stroke: '#475569' });
+            const box = (x, y, entry, colour = '#475569') => {   // y is the middle of the slot
+                add('rect', { x, y: y - H / 2, width: W, height: H, rx: 4, fill: entry && !entry.bye ? '#1e293b' : '#0f172a', stroke: colour });
+                if (entry && !entry.bye) add('rect', { x, y: y - H / 2, width: 4, height: H, rx: 2, fill: colour });
                 if (!entry) return;
-                let name = entry.name;
-                const room = chars - (entry.rank ? 5 : 0);
-                if (wide(name) > room) { const c = [...name]; while (wide(c.join('')) > room - 1) c.pop(); name = c.join('') + '…'; }
-                add('text', { x: x + 8, y: y + 4, 'font-size': 13, fill: entry.bye ? '#64748b' : '#f1f5f9' }, name).append(
-                    Object.assign(document.createElementNS(NS, 'title'), { textContent: entry.name }));
+                add('text', { x: x + 11, y: y + 4, 'font-size': 13, 'font-weight': entry.bye ? 400 : 600, fill: entry.bye ? '#94a3b8' : '#f1f5f9' }, shorten(entry.name, chars - (entry.rank ? 5 : 0))).append(
+                    Object.assign(document.createElementNS(SVG_NS, 'title'), { textContent: entry.name }));
                 if (entry.rank) add('text', { x: x + W - 8, y: y + 4, 'font-size': 10, 'text-anchor': 'end', fill: '#94a3b8' }, `[${entry.rank}]`);
             };
-            const line = (x1, y1, x2, y2) => add('path', { d: `M${x1} ${y1}H${(x1 + x2) / 2}V${y2}H${x2}`, fill: 'none', stroke: '#64748b' });
-            const colX = c => M + c * (W + G);
+            const line = (x1, y1, x2, y2, stroke) => add('path', { d: `M${x1} ${y1}H${(x1 + x2) / 2}V${y2}H${x2}`, fill: 'none', stroke, 'stroke-width': 1.5 });
+            const colX = c => left + c * (W + G);
+            const head = (c, text) => add('text', { x: colX(c) + W / 2, y: top - 12, 'font-size': 18, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#e2e8f0' }, text);
             // Only byes are known in advance: whoever has one is already in round two
             const through = m => m && (m[0].bye ? m[1] : m[1].bye ? m[0] : null);
             const centre = (r, i) => mid - half / 2 + (i + 0.5) * unit * 2 ** r;
             for (const side of [0, 1]) {
                 for (let r = 0; r < rounds - 1; r++) {
                     const col = side ? cols - 1 - r : r, count = size >> (r + 2);
-                    add('text', { x: colX(col) + W / 2, y: 64, 'font-size': 11, 'font-weight': 700, 'text-anchor': 'middle', fill: '#cbd5e1' }, label(r));
+                    head(col, label(r));
                     for (let i = 0; i < count; i++) {
                         const n = side * count + i, y = centre(r, i);
                         const entries = r === 0 ? first[n] : r === 1 ? [through(first[2 * n]), through(first[2 * n + 1])] : [null, null];
-                        box(colX(col), y - H / 2, entries[0]);
-                        box(colX(col), y + H / 2, entries[1]);
+                        const colour = quarter(side, r, i);
+                        box(colX(col), y - H / 2, entries[0], colour);
+                        box(colX(col), y + H / 2, entries[1], colour);
                         const last = r === rounds - 2;
                         const py = last ? mid + (side ? H / 2 : -H / 2) : centre(r + 1, i >> 1) + (i % 2 ? H / 2 : -H / 2);
                         const next = side ? col - 1 : col + 1;
-                        line(colX(col) + (side ? 0 : W), y, colX(next) + (side ? W : 0), py);
+                        line(colX(col) + (side ? 0 : W), y, colX(next) + (side ? W : 0), py, colour);
                     }
                 }
             }
             const c = rounds - 1;
-            add('text', { x: colX(c) + W / 2, y: 64, 'font-size': 11, 'font-weight': 700, 'text-anchor': 'middle', fill: '#cbd5e1' }, 'Final');
+            head(c, 'Final');
             const finalists = rounds === 1 ? first[0] : rounds === 2 ? [through(first[0]), through(first[1])] : [null, null];
-            box(colX(c), mid - H / 2, finalists[0]);
-            box(colX(c), mid + H / 2, finalists[1]);
+            box(colX(c), mid - H / 2, finalists[0], '#F6C927');
+            box(colX(c), mid + H / 2, finalists[1], '#F6C927');
             view.append(svg);
-        }
-
-        async function downloadBracket() {
-            const svg = document.querySelector('#bracket-view svg');
-            if (!svg) return;
-            try {
-                const img = new Image();
-                img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
-                await img.decode();
-                const w = Number(svg.getAttribute('width')), h = Number(svg.getAttribute('height'));
-                const scale = Math.min(2, Math.sqrt(16e6 / (w * h)), 8192 / Math.max(w, h));   // Safari limits canvas size
-                const canvas = document.createElement('canvas');
-                canvas.width = Math.floor(w * scale); canvas.height = Math.floor(h * scale);
-                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-                const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-                const link = document.createElement('a');
-                link.href = URL.createObjectURL(blob);
-                link.download = (svg.querySelector('text').textContent.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'bracket') + '.png';
-                document.body.append(link); link.click(); link.remove();
-                setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-            } catch (e) {
-                showToast('Could not create the image in this browser.', 'error');
-            }
         }
 
         function showBoxes(pairs, opts = {}) {
