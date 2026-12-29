@@ -15,7 +15,7 @@
             const ts = /^\d+$/.test(typed) && !timestampRangeProblem(typed) ? typed : entry && isAnnounced(entry) ? entry.ts : '';
             const committed = entry && !isAnnounced(entry);
             return { ts, title: entry ? drawTitle(entry) : '', done: [
-                !!ts && (draws.some(d => d.id === announcedId(ts)) || !!committed && entry.announced),
+                !!ts && (committed ? entry.announced : !!findAnnouncement(draws, ts, eventFrom('gen'))),
                 !!committed && entry.listed, !!lastDraw, !!lastDraw && !!committed && entry.verified,
                 !!lastDraw && !!playState()?.complete] };
         }

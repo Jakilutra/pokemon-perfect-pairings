@@ -965,4 +965,43 @@ describe('from groups to a bracket', () => {
     assert.deepEqual([later.$('gen-players').value, later.$('gen-seeded').value, later.window.eval('apartLetters()')], [players, seeded, apart]);
     await new Promise(r => setTimeout(r, 300));   // the page is still updating the possible draws; closing it now would fail the run
   });
+
+  test('two brackets announced for the same time stay apart: names, players, group stage and progress', async () => {
+    const { c } = await played({ groups: 4, players: names(16, 'P').map(n => n.padStart(3, '0')).join('\n') }), stage = stored(c)[0].id;
+    const type = (id, v) => { c.$(id).value = v; c.$(id).dispatchEvent(new c.window.Event('input', { bubbles: true })); }, ts = String(Math.floor(Date.now() / 1000) + 86400);
+    const announced = () => stored(c).filter(d => /^announced/.test(d.id)), find = t => stored(c).find(d => d.event.tournament === t);
+    c.$('btn-stage').click();
+    await H.waitFor(() => /Announce a draw time/.test(H.toastText(c)));
+    type('gen-tournament', 'Main Cup'); c.$('gen-timestamp').value = ts;
+    assert.ok(c.window.eval('saveAnnouncement')(Number(ts)));
+    const players = c.$('gen-players').value;
+    // The plate: a new draw at the same time, with its own names
+    c.$('btn-history').click(); c.$('btn-history-new').click(); if (/again/.test(c.$('btn-history-new').textContent)) c.$('btn-history-new').click();
+    await H.waitFor(() => /New draw started/.test(H.toastText(c)));
+    c.$('gen-timestamp').value = ts; type('gen-tournament', 'Plate');
+    assert.equal(announced().length, 1); assert.equal(find('Main Cup').waiting.players, players, 'typing the other name does not rename it');
+    assert.equal(c.window.eval('drawProgress().done[0]'), false, 'the plate is not announced yet');
+    assert.ok(c.window.eval('saveAnnouncement')(Number(ts)));
+    assert.equal(c.window.eval('drawProgress().done[0]'), true);
+    assert.deepEqual(announced().map(d => [d.event.tournament, !!d.waiting, d.from]).sort(), [['Main Cup', true, stage], ['Plate', false, '']]);
+    // Copied again, it is still the same one
+    c.window.eval('saveAnnouncement')(Number(ts)); assert.equal(announced().length, 2);
+    // Its list replaces its own announcement only
+    c.$('opt-format').value = 'bracket';
+    type('gen-players', ['w', 'x', 'y', 'z'].join('\n')); c.$('btn-copy-listpost').click();
+    await H.waitFor(() => stored(c).some(d => d.event.tournament === 'Plate' && !/^announced/.test(d.id)));
+    assert.deepEqual(announced().map(d => d.event.tournament), ['Main Cup']);
+    assert.deepEqual([find('Plate').from, find('Plate').announced], ['', true]);
+    // The main cup opens with its players, and is linked to its groups once it is posted
+    const id = announced()[0].id; await c.window.eval('openSavedDraw')(id);
+    await H.waitFor(() => c.$('gen-players').value === players);
+    c.$('btn-copy-listpost').click();
+    await H.waitFor(() => !announced().length);
+    assert.equal(find('Main Cup').from, stage);
+    // Both survive a move to another browser that has announced something for that time as well
+    const waiting = { ...find('Plate'), id: `announced-${ts}`, seeded: '', players: '', event: { community: '', tournament: 'Third', round: '' } }, other = await boot({ storage: { 'pp-history': JSON.stringify([waiting]) } });
+    const file = t => ({ ...waiting, event: { community: '', tournament: t, round: '' } });
+    assert.deepEqual(plain(await other.window.eval('importHistory')(JSON.stringify({ app: 'pokemon-perfect-pairings', draws: [file('Third'), file('Fourth'), { ...file('x'), id: `announced-${ts}-x` }] }))), { added: 1, known: 1, bad: 1 });
+    assert.deepEqual(stored(other).map(d => d.event.tournament).sort(), ['Fourth', 'Third']);
+  });
 });

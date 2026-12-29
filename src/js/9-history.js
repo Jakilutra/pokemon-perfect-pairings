@@ -9,9 +9,17 @@
         let stageFrom = '';                 // set while a bracket is being made from a group stage
         let openDrawId = null;              // the history entry now on the Generate tab
 
-        // A draw that has only been announced has no lists to fingerprint yet, so its id is made from its time
-        const announcedId = ts => `announced-${ts}`;
-        const isAnnounced = d => d.id === announcedId(d.ts);
+        // A draw that has only been announced has no lists to fingerprint yet, so its id is made from its time, with a number if several are announced for that time
+        const isAnnounced = d => /^announced-\d+(-[1-9]\d{0,5})?$/.test(d.id) && d.id.split('-')[1] === d.ts;
+        const newAnnouncedId = (draws, ts) => { for (let n = 1; ; n++) { const id = `announced-${ts}${n > 1 ? `-${n}` : ''}`; if (!draws.some(d => d.id === id)) return id; } };
+        const sameEvent = (a, b) => ['community', 'tournament', 'round'].every(k => cleanLabel(a[k]) === cleanLabel(b[k])), unnamed = e => !e.tournament && !e.round;
+        // The announcement that a draw with this time and event belongs to: the one that is open, the one with the same names, or one that a name is missing for
+        function findAnnouncement(draws, ts, event) {
+            const all = draws.filter(d => isAnnounced(d) && d.ts === String(ts));
+            return all.find(d => d.id === openDrawId) || all.find(d => sameEvent(d.event, event)) || all.find(d => unnamed(d.event)) || (all.length === 1 && unnamed(event) ? all[0] : undefined);
+        }
+        // Once a draw's list is committed, its entry takes the place of the announcement
+        const takenOver = (a, draws) => draws.some(d => !isAnnounced(d) && d.ts === a.ts && (sameEvent(a.event, d.event) || unnamed(a.event)));
 
         // One saved draw, or null if it is not usable. Everything may come from an imported file, so nothing is taken on trust.
         // The id is the draw policy fingerprint, which covers the lists, the draw time, the event names and the settings.
@@ -30,10 +38,10 @@
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
                 author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version: apart ? 3 : format === 'rr' || d.version === 2 ? 2 : 1, apart,
                 at: d.at === true, tags: d.tags !== false, seed: typeof d.seed === 'string' && /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
-                unchecked: d.unchecked === true,
+                unchecked: d.unchecked === true,   // the random number came from a file, and has not been compared with drand yet
                 announced: d.announced !== false, listed: d.listed !== false, verified: d.verified === true,
                 results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, order: cleanOrder(d.order), ranking: cleanRanking(d.ranking), diagonal: typeof d.diagonal === 'boolean' ? d.diagonal : null, log: cleanLog(d.log), deadlines: cleanDeadlines(d.deadlines),
-                from: typeof d.from === 'string' && /^[0-9a-f]{64}$/.test(d.from) ? d.from : '' };   // the group stage a bracket was made from   // the random number came from a file, and has not been compared with drand yet
+                from: typeof d.from === 'string' && /^[0-9a-f]{64}$/.test(d.from) ? d.from : '' };   // the group stage a bracket was made from
         }
         const drawId = async d => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, apart: d.apart, event: d.event }, d.ts);
 
@@ -47,9 +55,8 @@
         }
 
         function storeHistory(draws) {
-            // Once a draw's list is committed, its entry takes the place of the announcement
-            const committed = new Set(draws.filter(d => !isAnnounced(d)).map(d => d.ts));
-            draws = draws.filter(d => !isAnnounced(d) || !committed.has(d.ts));
+            const committed = draws.filter(d => !isAnnounced(d));
+            draws = draws.filter(d => !isAnnounced(d) || !takenOver(d, committed));
             historyMemory = draws;
             try { localStorage.setItem(HISTORY_KEY, JSON.stringify(draws)); historyStored = true; }
             catch (e) { historyStored = false; }
@@ -64,23 +71,23 @@
         // Saves the draw on the Generate tab. A draw already in the list is updated, and randomness it already has is kept.
         function saveDraw(id, details) {
             const draws = loadHistory(), old = draws.find(d => d.id === id), now = Date.now();
-            const announcement = draws.find(d => d.id === announcedId(details.ts));
-            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: announcement?.from || stageFrom, ...old, ...details, id });
+            const announcement = old || isAnnounced({ id, ts: details.ts }) ? undefined : findAnnouncement(draws, details.ts, details.event);
+            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from, ...old, ...details, id });
             if (!draw) return;
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;
-            storeHistory([draw, ...draws.filter(d => d.id !== id)]);
+            storeHistory([draw, ...draws.filter(d => d.id !== id && d.id !== announcement?.id)]);
         }
 
         // Copying an announcement starts an entry, unless that draw is already further along or its time has passed
         function saveAnnouncement(ts) {
-            const draws = loadHistory(), id = announcedId(String(ts));
-            if (ts * 1000 <= Date.now() || draws.some(d => d.ts === String(ts) && !isAnnounced(d))) return false;
             // A locked Generate tab holds another draw, so its tournament and round do not belong to this one
-            const other = document.getElementById('gen-timestamp').disabled, event = eventFrom('gen'), open = openDrawId;
-            const old = draws.find(d => d.id === id);
+            const draws = loadHistory(), other = document.getElementById('gen-timestamp').disabled, event = eventFrom('gen'), open = openDrawId;
+            if (ts * 1000 <= Date.now() || draws.some(d => d.ts === String(ts) && !isAnnounced(d) && (other || d.id === open || sameEvent(d.event, event)))) return false;
+            const old = other ? draws.find(d => isAnnounced(d) && d.ts === String(ts) && d.event.community === event.community) : findAnnouncement(draws, ts, event), id = old?.id || newAnnouncedId(draws, ts);
             saveDraw(id, { ts: String(ts), seeded: '', players: '', pad: true, byeCap: 'half-minus-one', fcfs: 1, author: document.getElementById('gen-author').value,
                 event: other ? (old?.event || { community: event.community }) : event,
+                from: !other && stageFrom || old?.from || '',
                 // The players of a next stage are known already, so they are kept for when the announcement is opened again
                 waiting: !other && stageFrom ? { seeded: document.getElementById('gen-seeded').value, players: document.getElementById('gen-players').value, apart: apartLetters() } : old?.waiting });
             if (other) { openDrawId = open; renderHistory(); }
@@ -148,8 +155,12 @@
             const draws = new Map(loadHistory().map(d => [d.id, d]));
             let added = 0, known = 0;
             for (const d of good) {
+                if (isAnnounced(d)) {
+                    const all = [...draws.values()];
+                    if (takenOver(d, [...all, ...good]) || all.some(x => isAnnounced(x) && x.ts === d.ts && sameEvent(x.event, d.event))) { known++; continue; }
+                    d.id = draws.has(d.id) ? newAnnouncedId(all, d.ts) : d.id;   // another draw is announced for the same time here
+                }
                 const mine = draws.get(d.id);
-                if (isAnnounced(d) && [...draws.values(), ...good].some(x => x.ts === d.ts && !isAnnounced(x))) { known++; continue; }
                 if (!mine) { draws.set(d.id, d); added++; continue; }
                 known++;
                 // Results entered on another device, for a draw that has none here
@@ -365,7 +376,9 @@
             ['gen-community', 'gen-tournament', 'gen-round', 'gen-author'].forEach(id => el(id).addEventListener('input', () => {
                 if (locked()) return;
                 const ts = el('gen-timestamp').value.trim(), draws = loadHistory();
-                const d = draws.find(x => isAnnounced(x) && x.id === (ts ? announcedId(ts) : openDrawId));
+                // The one that is open, or else one for this time without a name. Another tournament at the same time keeps its own.
+                const all = draws.filter(x => isAnnounced(x) && (!ts || x.ts === ts)), d = all.find(x => x.id === openDrawId) || (ts && all.find(x => unnamed(x.event)));
+                if (d) openDrawId = d.id;
                 if (d) storeHistory(draws.map(x => x === d ? { ...d, event: eventFrom('gen'), author: el('gen-author').value } : x));
             }));
 
