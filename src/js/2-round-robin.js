@@ -16,7 +16,8 @@
             if (total < groups * 2) throw new Error(`${groups} groups need at least ${groups * 2} players, two for each. Choose fewer groups or add players.`);
             const sizes = Array.from({ length: groups }, (_, g) => Math.floor(places / groups) + (g < places % groups ? 1 : 0));
             const roundsIn = n => n + n % 2 - 1;   // an odd group has one player sitting out each round
-            return { groups, places, sizes, roundsIn, rounds: roundsIn(sizes[0]), matches: sizes.reduce((sum, n) => sum + n * (n - 1) / 2, 0),
+            return { groups, places, sizes, roundsIn, rounds: Math.max(...sizes.map(n => n % 2 ? (n + 1) / 2 : n - 1)),   // as they are shown, see shownRounds
+                 matches: sizes.reduce((sum, n) => sum + n * (n - 1) / 2, 0),
                 admitted: places - seededCount, substitutes: total - places };
         }
 
@@ -103,19 +104,32 @@
                 const letter = groupLetter(g), players = listOrder.filter(n => set.has(n));
                 return { letter, players, rounds: await drawGroupRounds(players, randomStream(randomness, `schedule ${letter}`)) };
             }));
-            const lines = groups.flatMap(groupLines);
+            const lines = groups.flatMap(g => groupLines(g)), singleLines = groups.some(inTwos) ? groups.flatMap(g => groupLines(g, true)) : null;
             const streams = await Promise.all(['groups', ...groups.map(g => `schedule ${g.letter}`)].map(async purpose => {
                 const input = streamText(randomness, purpose, 0);
                 return { name: purpose === 'groups' ? '(all groups)' : `(group ${purpose.slice(-1)})`, input, hash: await sha256Hex(input),
                     status: purpose === 'groups' ? 'Random numbers: who goes in which group' : 'Random numbers: who plays whom in which round' };
             }));
-            return { format: 'rr', plan, groups, lines, matches: lines.map(l => rrLine(l, true, opts.at && 'post')), substitutes, streams,
+            return { format: 'rr', plan, groups, lines, singleLines, matches: lines.map(l => rrLine(l, true, opts.at && 'post')), substitutes, streams,
                 proof: [...seededPlayers.map(name => ({ name, input: '(seeded)', hash: '— (always plays)' })), ...proof],
                 admittedUnseeded: bySignup, pairs: [], bracketSize: plan.places };
         }
 
+        // In a group with an odd number of players someone sits out every round, so the rounds are shown in twos: 1 and 2 as round 1, 3 and 4 as round 2, and so on.
+        // Nobody has more than two matches in one of them. The last one stays on its own, with the player who has no match in it.
+        // The draw itself, and the keys of the results, keep the single rounds.
+        const inTwos = g => !g.swiss && g.players.length % 2 === 1;
+        const shownRound = (g, r) => inTwos(g) ? Math.floor(r / 2) + 1 : r + 1;   // r counts from 0
+        function shownRounds(g) {
+            if (!inTwos(g)) return g.rounds;
+            const out = [];
+            for (let r = 0; r < g.rounds.length; r += 2) { const two = g.rounds.slice(r, r + 2); out.push(two.length === 2 ? { matches: two.flatMap(x => x.matches), rest: null } : two[0]); }
+            return out;
+        }
+
         // Every published line of a group. The headings are checked with the matches, so a line that is moved to another round or group is noticed.
-        const groupLines = g => [{ players: g.players, head: `Group ${g.letter}:` }, ...g.rounds.flatMap((r, i) => [
+        // single: with every round on its own, as they were posted before
+        const groupLines = (g, single = false) => [{ players: g.players, head: `Group ${g.letter}:` }, ...(single ? g.rounds : shownRounds(g)).flatMap((r, i) => [
             { head: `Round ${i + 1}`, before: `Group ${g.letter}, round ${i + 1}` },   // "before": how the first round robin posts wrote it
             ...r.matches.map(pair => ({ pair })),
             ...(r.rest === null ? [] : [{ players: [r.rest], head: 'Sits out:' }])])];
@@ -155,7 +169,7 @@
                 nameColumn(table, g.players);
                 const rounds = make('div', 'grid gap-x-6 gap-y-3');
                 rounds.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 13rem), 1fr))';
-                rounds.append(...g.rounds.map((r, i) => {
+                rounds.append(...shownRounds(g).map((r, i) => {
                     const round = make('div', 'min-w-0 space-y-0.5', make('h5', 'text-xs font-bold text-slate-600 dark:text-slate-300', `Round ${i + 1}`));
                     r.matches.forEach(([a, b]) => round.append(make('div', 'text-sm break-words', make('span', 'font-semibold', a), make('span', 'text-slate-600 dark:text-slate-300', ' vs '), make('span', 'font-semibold', b))));
                     if (r.rest !== null) round.append(make('div', 'text-xs text-slate-600 dark:text-slate-300 break-words', `Sits out: ${r.rest}`));

@@ -442,7 +442,7 @@ Cut the line into rows of G players (the last row can be shorter). In order, shu
 Then write each group's players in the order of the published lists: its seeds in seed order, then its other players in signup order. Step 13 numbers them 0, 1, 2 and so on.
 
 13. Round robin: who plays whom in which round
-Do this for every group. If the number of players is odd, add one extra place with the highest number: whoever is drawn against it sits out that round. With n places there are n - 1 rounds, numbered from 0 here and from 1 in the posts.
+Do this for every group. If the number of players is odd, add one extra place with the highest number: whoever is drawn against it sits out that round. With n places there are n - 1 rounds, numbered from 0 here.
 
 Start with an empty timetable and repeat these steps until it has no gaps. A gap is a round and a player who has no match in that round yet.
 
@@ -459,6 +459,8 @@ e. Put x against y in round r.
 If there are still gaps after 20000 repeats, empty the timetable and start again, carrying on with the next random numbers. (This has not happened in more than a million test runs.)
 
 Last, go through the rounds in order. List the round's matches by their lowest player number, with that player first and without the match against the extra place. Shuffle that list. Then, for each match in its new order, swap the two names if pick(2) is 1.
+
+The posts number the rounds from 1. In a group with an odd number of players they show two rounds as one: rounds 0 and 1 are "Round 1", rounds 2 and 3 are "Round 2", and so on, with the matches of the lower one first. The last round is left on its own, and only there the post says who sits out. In older posts every round is on its own and always says who sits out. Both are the same draw.
 
 Example, with the randomness of step 4 and one group of Ash, Alice, Bob, Cara (seeded: Ash):
   Round 1
@@ -1214,7 +1216,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 <div id="next-round" class="hidden bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
                     <div>
                         <h2 id="next-round-title" class="text-base font-bold text-slate-900 dark:text-white">Next round</h2>
-                        <p class="text-sm text-slate-600 dark:text-slate-300">Set it up when all results are in. You then announce its draw time, post the player list with the points so far, and draw it, as for this round.</p>
+                        <p id="next-round-about" class="text-sm text-slate-600 dark:text-slate-300"></p>
                     </div>
                     <p id="next-round-note" class="text-sm text-slate-700 dark:text-slate-200 break-words empty:hidden"></p>
                     <p id="next-round-problem" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden"></p>
@@ -1762,7 +1764,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             if (total < groups * 2) throw new Error(`${groups} groups need at least ${groups * 2} players, two for each. Choose fewer groups or add players.`);
             const sizes = Array.from({ length: groups }, (_, g) => Math.floor(places / groups) + (g < places % groups ? 1 : 0));
             const roundsIn = n => n + n % 2 - 1;   // an odd group has one player sitting out each round
-            return { groups, places, sizes, roundsIn, rounds: roundsIn(sizes[0]), matches: sizes.reduce((sum, n) => sum + n * (n - 1) / 2, 0),
+            return { groups, places, sizes, roundsIn, rounds: Math.max(...sizes.map(n => n % 2 ? (n + 1) / 2 : n - 1)),   // as they are shown, see shownRounds
+                 matches: sizes.reduce((sum, n) => sum + n * (n - 1) / 2, 0),
                 admitted: places - seededCount, substitutes: total - places };
         }
 
@@ -1849,19 +1852,32 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 const letter = groupLetter(g), players = listOrder.filter(n => set.has(n));
                 return { letter, players, rounds: await drawGroupRounds(players, randomStream(randomness, `schedule ${letter}`)) };
             }));
-            const lines = groups.flatMap(groupLines);
+            const lines = groups.flatMap(g => groupLines(g)), singleLines = groups.some(inTwos) ? groups.flatMap(g => groupLines(g, true)) : null;
             const streams = await Promise.all(['groups', ...groups.map(g => `schedule ${g.letter}`)].map(async purpose => {
                 const input = streamText(randomness, purpose, 0);
                 return { name: purpose === 'groups' ? '(all groups)' : `(group ${purpose.slice(-1)})`, input, hash: await sha256Hex(input),
                     status: purpose === 'groups' ? 'Random numbers: who goes in which group' : 'Random numbers: who plays whom in which round' };
             }));
-            return { format: 'rr', plan, groups, lines, matches: lines.map(l => rrLine(l, true, opts.at && 'post')), substitutes, streams,
+            return { format: 'rr', plan, groups, lines, singleLines, matches: lines.map(l => rrLine(l, true, opts.at && 'post')), substitutes, streams,
                 proof: [...seededPlayers.map(name => ({ name, input: '(seeded)', hash: '— (always plays)' })), ...proof],
                 admittedUnseeded: bySignup, pairs: [], bracketSize: plan.places };
         }
 
+        // In a group with an odd number of players someone sits out every round, so the rounds are shown in twos: 1 and 2 as round 1, 3 and 4 as round 2, and so on.
+        // Nobody has more than two matches in one of them. The last one stays on its own, with the player who has no match in it.
+        // The draw itself, and the keys of the results, keep the single rounds.
+        const inTwos = g => !g.swiss && g.players.length % 2 === 1;
+        const shownRound = (g, r) => inTwos(g) ? Math.floor(r / 2) + 1 : r + 1;   // r counts from 0
+        function shownRounds(g) {
+            if (!inTwos(g)) return g.rounds;
+            const out = [];
+            for (let r = 0; r < g.rounds.length; r += 2) { const two = g.rounds.slice(r, r + 2); out.push(two.length === 2 ? { matches: two.flatMap(x => x.matches), rest: null } : two[0]); }
+            return out;
+        }
+
         // Every published line of a group. The headings are checked with the matches, so a line that is moved to another round or group is noticed.
-        const groupLines = g => [{ players: g.players, head: `Group ${g.letter}:` }, ...g.rounds.flatMap((r, i) => [
+        // single: with every round on its own, as they were posted before
+        const groupLines = (g, single = false) => [{ players: g.players, head: `Group ${g.letter}:` }, ...(single ? g.rounds : shownRounds(g)).flatMap((r, i) => [
             { head: `Round ${i + 1}`, before: `Group ${g.letter}, round ${i + 1}` },   // "before": how the first round robin posts wrote it
             ...r.matches.map(pair => ({ pair })),
             ...(r.rest === null ? [] : [{ players: [r.rest], head: 'Sits out:' }])])];
@@ -1901,7 +1917,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 nameColumn(table, g.players);
                 const rounds = make('div', 'grid gap-x-6 gap-y-3');
                 rounds.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 13rem), 1fr))';
-                rounds.append(...g.rounds.map((r, i) => {
+                rounds.append(...shownRounds(g).map((r, i) => {
                     const round = make('div', 'min-w-0 space-y-0.5', make('h5', 'text-xs font-bold text-slate-600 dark:text-slate-300', `Round ${i + 1}`));
                     r.matches.forEach(([a, b]) => round.append(make('div', 'text-sm break-words', make('span', 'font-semibold', a), make('span', 'text-slate-600 dark:text-slate-300', ' vs '), make('span', 'font-semibold', b))));
                     if (r.rest !== null) round.append(make('div', 'text-xs text-slate-600 dark:text-slate-300 break-words', `Sits out: ${r.rest}`));
@@ -2192,7 +2208,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 ['Groups', 'Who is grouped with whom, before the groups get their letters.', lettered / letters, 'Combinations so far'],
                 G > 1 && ['Group letters', 'Which group is A, B, C and so on.', letters],
                 ['1-factorizations', 'Which matches are played in the same round.', each(n => TIMETABLES[n + n % 2]), null, sizes[0] > EXACT_TIMETABLES],
-                ['Order of the rounds', 'Which of those comes first, second and so on.', each(n => factorial(plan.roundsIn(n))), 'Different schedules so far'],
+                ['Order of the rounds', `Which of those comes first, second and so on.${sizes.some(n => n % 2) ? ' Odd groups are drawn in single rounds and shown in twos.' : ''}`, each(n => factorial(plan.roundsIn(n))), 'Different schedules so far'],
                 ['Order of the matches', 'How each round is listed.', inRound(factorial)],
                 ['Order of the names', 'Which player of each match is written first.', inRound(m => 2n ** BigInt(m))],
                 waiting > 1n && ['Order of the substitutes', 'Who is first in line for a free place.', waiting]
@@ -3146,9 +3162,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     swiss: swissFields(), rulesHash: document.getElementById('ver-rules').value.trim().toLowerCase(), event: eventFrom('ver') };
                 const rr = isRR(verifyOpts), swiss = isSwiss(verifyOpts);
                 if (!rr && !swiss && versionOf(verifyOpts) > 1 && !verifyOpts.apart && document.getElementById('ver-apart').value.trim()) { showToast('The kept-apart groups can only hold the letters A to P and hyphens. Copy them from the host\'s post.', 'error'); return; }
-                let matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, plan;
-                try { ({ matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, plan } = await computeDeterministicPairings(seed, seeded, unseeded, verifyOpts)); }
+                let matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, singleLines, plan;
+                try { ({ matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, singleLines, plan } = await computeDeterministicPairings(seed, seeded, unseeded, verifyOpts)); }
                 catch (err) { showToast(err.message, 'error'); return; }
+                // Round robins used to be posted with every round of an odd group on its own. That is the same draw.
+                if (singleLines?.length === claimedLines.length) { lines = singleLines; matches = lines.map(l => rrLine(l)); }
                 const computedText = matches.join('\n');
                 const claimedText = claimedLines.join('\n');
                 // Seed numbers, round brackets and @ are optional in the host's lines, but seed numbers must be right if present
@@ -3448,7 +3466,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // The round in which two players of a group meet, as a table: meets[a][b], by their place in the group's list
         function groupGrid(g) {
             const at = new Map(g.players.map((n, i) => [n, i])), meets = g.players.map(() => []);
-            g.rounds.forEach((r, i) => r.matches.forEach(([a, b]) => { meets[at.get(a)][at.get(b)] = meets[at.get(b)][at.get(a)] = i + 1; }));
+            g.rounds.forEach((r, i) => r.matches.forEach(([a, b]) => { meets[at.get(a)][at.get(b)] = meets[at.get(b)][at.get(a)] = shownRound(g, i); }));
             return meets;
         }
 
@@ -3748,7 +3766,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const k = Math.log2(size), all = n => Array.from({ length: n }, (_, i) => i), rounds = [];
             const add = (title, part, from) => rounds.push({ title, part, from }) - 1;
             if (!isTwoLives(kind)) {
-                for (let r = 1; r <= (kind ? k : 1); r++) add(kind ? bracketRoundName(r, size >> r) : 'First round', 'W', all(kind ? size >> r : size / 2).map(i => r === 1 ? null : [[r - 2, 2 * i], [r - 2, 2 * i + 1]]));
+                for (let r = 1; r <= (kind ? k : 1); r++) add(kind ? bracketRoundName(r, size >> r) : 'Matches', 'W', all(kind ? size >> r : size / 2).map(i => r === 1 ? null : [[r - 2, 2 * i], [r - 2, 2 * i + 1]]));
                 return rounds;
             }
             const drops = dropPlaces(size), name = count => { const n = bracketRoundName(1, count); return `Winners ${n[0].toLowerCase()}${n.slice(1)}`; };
@@ -3815,7 +3833,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const key = `${g.letter}.${r + 1}.${i + 1}`, now = ids.map(n => holder(log, n, key)), off = now.some(x => x.gone?.void), given = off ? null : cleanResult(results[key]);
 const walkover = given || off ? null : walkoverIn(now, log), result = given || walkover;
             // "off": it does not count, because none of the matches of someone who withdrew do
-            return { key, round: r + 1, ids, sides: now.map(x => x.name), off, known: !off, result, walkover: !!walkover, at: result?.at || 0, side: goesOn(result) ?? -1, winner: isSide(result?.win) ? now[result.win].name : null };
+            return { key, round: shownRound(g, r), ids, sides: now.map(x => x.name), off, known: !off, result, walkover: !!walkover, at: result?.at || 0, side: goesOn(result) ?? -1, winner: isSide(result?.win) ? now[result.win].name : null };
         }));
 
         // ---- Ranking a group ----
@@ -3905,7 +3923,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                     holders: groups.flatMap(x => x.table), empty: groups.flatMap(x => x.table).filter(x => x.gone).map(x => x.name), leavers: groups.flatMap(x => x.table).filter(x => !x.gone).map(x => x.name) };
             }
             const knockout = bracketKind(lastDraw), rounds = bracketRounds(lastDraw.pairs, results, knockout, log), all = rounds.flat(), matches = all.filter(m => !m.bye && !m.skip), played = matches.filter(m => m.result).length;
-            const winner = knockout ? bracketWinner(rounds) : null, holders = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(n => !isBye(n)).map(id => ({ id, ...holder(log, id) }));
+            const winner = knockout ? bracketWinner(rounds) : lastDraw.pairs.length === 1 ? rounds[0][0].winner : null, holders = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(n => !isBye(n)).map(id => ({ id, ...holder(log, id) }));
             const loser = m => m.ids[1 - m.side], out = new Set(all.filter(m => m.result && m.side >= 0 && (m.out || !knockout)).map(loser));   // whoever is out has no more matches to drop out of
             // An empty place can still be filled, unless that would undo results that were entered since
             const fillable = id => { const kept = matches.filter(m => m.ids.includes(id) && m.result && !m.walkover).map(m => m.key); return Object.keys(unaffectedResults(lastDraw.pairs, results, knockout, log, [...log, { id, in: '?', kept }])).length === Object.keys(results).length; };
@@ -5389,7 +5407,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const swiss = format === 'swiss' ? cleanSwiss(d.swiss, parsePlayers(d.players)) : undefined;
             if (swiss === null && !isAnnounced(d)) return null;
             const rulesHash = typeof d.rulesHash === 'string' && /^[0-9a-f]{64}$/.test(d.rulesHash) && typeof d.rules === 'string' && d.rules && d.rules.length <= 1e5 ? d.rulesHash : '';   // the announced format and its fingerprint
-            const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)), kind: ['double', 'double1', 'swiss'].includes(w.kind) ? w.kind : 'bracket', ...(w.kind === 'swiss' ? { swiss: cleanSwiss(w.swiss, parsePlayers(w.players)), carry: cleanPlay(w.carry || {}) } : {}) } : null;
+            const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)), kind: ['double', 'double1', 'swiss', 'round'].includes(w.kind) ? w.kind : 'bracket', ...(w.kind === 'swiss' ? { swiss: cleanSwiss(w.swiss, parsePlayers(w.players)), carry: cleanPlay(w.carry || {}) } : {}) } : null;
             if (waiting && waiting.swiss === null) return null;
             return { ...(waiting ? { waiting } : {}), ...(swiss ? { swiss } : {}), id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
@@ -5431,7 +5449,9 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const announcement = old || isAnnounced({ id, ts: details.ts }) ? undefined : findAnnouncement(draws, details.ts, details.event);
             // A new draw starts with the set length and the ranking that were announced for it
             const play = !old && details.rulesHash && !isAnnounced({ id, ts: details.ts }) ? playRules(readFormat(details.rules), details) : {};
-            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from, ...play, ...(!old && isSwiss(details) ? swissFrom?.carry : {}), ...old, ...details, id });
+            // The next round of a bracket is played like the round before
+            const before = !old && details.format === 'bracket' && details.pad === false && draws.find(d => d.id === (stageFrom || announcement?.from) && d.format === 'bracket');
+            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from, ...play, ...(before ? { bestOf: before.bestOf } : {}), ...(!old && isSwiss(details) ? swissFrom?.carry : {}), ...old, ...details, id });
             if (!draw) return;
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;
@@ -5452,7 +5472,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 // The players of a next stage are known already, so they are kept for when the announcement is opened again
                 waiting: !other && stageFrom ? { seeded: document.getElementById('gen-seeded').value, players: document.getElementById('gen-players').value, apart: apartLetters(),
                     ...(swissFrom ? { swiss: getOptions().swiss, carry: swissFrom.carry } : {}),
-                    kind: swissFrom ? 'swiss' : isDouble(getOptions()) ? getOptions().reset ? 'double' : 'double1' : 'bracket' } : old?.waiting });
+                    kind: swissFrom ? 'swiss' : isDouble(getOptions()) ? getOptions().reset ? 'double' : 'double1' : getOptions().pad ? 'bracket' : 'round' } : old?.waiting });
             if (other) { openDrawId = open; renderHistory(); }
             else { droppedFormat = null; updateFingerprint(); }
             return true;
@@ -5592,7 +5612,8 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 switchTab('timestamp');
                 showToast('New draw started. Your other draws are in History.', 'info');
             });
-            const stageSettings = (kind = 'bracket') => { el('opt-format').value = ['bracket', 'swiss'].includes(kind) ? kind : 'double'; if (kind === 'swiss') el('opt-rounds').value = String(swissFrom.rounds); el('opt-reset').checked = kind !== 'double1'; el('opt-pad').checked = true; el('opt-bye-cap').value = 'half-minus-one'; el('opt-fcfs').value = '1'; };
+            // 'round': a bracket of one round
+            const stageSettings = (kind = 'bracket') => { el('opt-format').value = kind === 'round' ? 'bracket' : ['bracket', 'swiss'].includes(kind) ? kind : 'double'; if (kind === 'swiss') el('opt-rounds').value = String(swissFrom.rounds); el('opt-reset').checked = kind !== 'double1'; el('opt-pad').checked = kind !== 'round'; el('opt-bye-cap').value = 'half-minus-one'; el('opt-fcfs').value = '1'; };
             const openDraw = inOrder(async id => {
                 const d = loadHistory().find(x => x.id === id);
                 if (!d) { showToast('That draw is no longer in History.', 'error'); return; }
@@ -5867,8 +5888,8 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             get('play-picture').classList.toggle('hidden', !state.groups && !state.knockout);
             get('play-winner').classList.toggle('hidden', !state.winner);
             get('play-winner').textContent = state.winner ? `Winner: ${state.winner}` : '';
-            const later = state.swiss && loadHistory().find(d => isSwiss(d) && d.from === state.entry?.id);
-            get('play-hint').textContent = 'Click a match to enter its result.' + (later ? ` Round ${later.swiss.round} has been set up from these results. Correct a result there: it does not change here, or the other way round.` : state.swiss ? ' In the table, #3 means the opponent who is third in it.' : state.groups ? ' In the table, R1, R2 and so on mean still to be played, in that round.' : '');
+            const later = state.swiss && loadHistory().find(d => isSwiss(d) && d.from === state.entry?.id), drawn = isOneRound(state) && state.entry && loadHistory().some(d => d.from === state.entry.id);
+            get('play-hint').textContent = 'Click a match to enter its result.' + (later ? ` Round ${later.swiss.round} has been set up from these results. Correct a result there: it does not change here, or the other way round.` : drawn ? ' The next round has already been set up from these results, so a change here does not change it.' : state.swiss ? ' In the table, #3 means the opponent who is third in it.' : state.groups ? ' In the table, R1, R2 and so on mean still to be played, in that round.' : '');
             const format = readFormat(lastDraw.rules), changes = playChanges(format, lastDraw, state);
             formatBox('play-format', changes.length > 0, !lastDraw.rulesHash || !Object.keys(playRules(format, lastDraw)).length ? '' : changes.length ? `Different from the format you announced. ${changes.join('. ')}. The results post will say so.` : `${state.groups ? 'Played and ranked' : 'Played'} by the format you announced.`);
             get('btn-play-format').classList.toggle('hidden', !changes.length);
@@ -5892,7 +5913,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const draws = loadHistory(), box = document.getElementById('play-links');
             const link = (text, d) => { const b = element('button', 'font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2 mr-4', text); b.type = 'button'; b.addEventListener('click', () => openSavedDraw(d.id)); return b; };
             const parent = state.entry?.from && draws.find(d => d.id === state.entry.from), children = draws.filter(d => state.entry && d.from === state.entry.id);
-            box.replaceChildren(...(parent ? [link(isSwiss(parent) ? isSwiss(lastDraw) ? `Back to round ${parent.swiss.round}` : 'Back to the Swiss rounds' : 'Back to the groups', parent)] : []), ...children.map(d => link(isSwiss(d) || d.waiting?.kind === 'swiss' ? `Open round ${(d.swiss || d.waiting.swiss).round}` : `Open the bracket: ${drawTitle(d)}`, d)));
+            box.replaceChildren(...(parent ? [link(!isRanked(parent) ? 'Back to the round before' : isSwiss(parent) ? isSwiss(lastDraw) ? `Back to round ${parent.swiss.round}` : 'Back to the Swiss rounds' : 'Back to the groups', parent)] : []), ...children.map(d => link(isSwiss(d) || d.waiting?.kind === 'swiss' ? `Open round ${(d.swiss || d.waiting.swiss).round}` : `Open the ${isOneRound(state) ? 'next round' : 'bracket'}: ${drawTitle(d)}`, d)));
         }
 
         const markClasses = { b: 'font-bold', i: 'italic', u: 'underline underline-offset-2', s: 'line-through' };
@@ -5938,7 +5959,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 nameColumn(grid, rows.map(r => r.name));
                 const rounds = element('div', 'grid gap-x-6 gap-y-3');
                 rounds.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 17rem), 1fr))';
-                rounds.append(...g.rounds.map((r, i) => element('div', 'min-w-0', element('h4', 'px-2 text-xs font-bold text-slate-600 dark:text-slate-300', `Round ${i + 1}`),
+                rounds.append(...shownRounds(g).map((r, i) => element('div', 'min-w-0', element('h4', 'px-2 text-xs font-bold text-slate-600 dark:text-slate-300', `Round ${i + 1}`),
                     ...matches.filter(m => m.round === i + 1).map(m => matchRow(m, state)), ...(r.rest === null ? [] : [element('div', 'px-2 text-xs text-slate-600 dark:text-slate-300 break-words', `Sits out: ${r.rest}`)]))));
                 const scroll = element('div', 'overflow-x-auto', grid);
                 scroll.tabIndex = 0;
@@ -6027,7 +6048,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                     if (g.swiss) {
                         const n = g.rounds.length, { rest } = g.rounds[n - 1], bye = rest === null ? [] : [[{ t: holder(state.log, rest).name, b: 1 }, ' has the bye']];
                         blocks.push({ lines: [[{ b: `Round ${n}` }]] }, { list: 'ul', items: [...matches.filter(m => m.round === n && !m.off).map(line), ...bye] });
-                    } else g.rounds.forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && !m.off)));
+                    } else shownRounds(g).forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && !m.off)));
                 }
             } else state.rounds.forEach(matches => part(matches[0].title, matches.filter(m => m.known)));
             if (state.log.length) blocks.push({ lines: [[{ b: 'Withdrawals' }]] }, { list: 'ul', items: state.log.map(e => [`${utcText(e.at)}: ${withdrawalText(e)}`]) });
@@ -6051,7 +6072,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
 
         // ---- deadlines ----
         // Every round with its number and name
-        const roundNames = state => state.groups ? Array.from({ length: Math.max(...state.groups.map(x => x.g.rounds.length)) }, (_, i) => [i + 1, `Round ${i + 1}`])
+        const roundNames = state => state.groups ? Array.from({ length: Math.max(...state.groups.map(x => shownRounds(x.g).length)) }, (_, i) => [i + 1, `Round ${i + 1}`])
             : state.rounds.filter(matches => !matches.every(m => m.bye)).map(matches => [matches[0].round, matches[0].title]);
         // Unix time to and from a date field, which has the time of this device
         const toField = at => { const d = new Date(at * 1000); return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); };
@@ -6256,10 +6277,35 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             return { mode, fixed, tiers, seeds: fixed ? fixedSeeds(tiers) : mode === 'part' ? tiers[0] : [], drawn: fixed ? [] : tiers.slice(mode === 'part' ? 1 : 0).flat(), problem,
                 canPart, apart: canPart && document.getElementById('stage-apart').checked };
         }
+        const isOneRound = state => !!state && !state.groups && !state.knockout;   // a bracket that is not padded, so every round is a draw of its own
+        // The next round of such a bracket: whoever goes on, with the seeds still seeded, in the order of the lists
+        function nextOneRound(state) {
+            const { seeded, players, event } = state.entry, all = [...state.all].filter(m => m.through !== null), now = id => holder(state.log, id);
+            const left = state.total - state.played, open = state.matches.filter(m => m.result && m.side < 0 && m.result.how !== 'D');
+            const on = new Set(all.map(m => m.through).filter(id => !now(id).gone)), names = list => parsePlayers(list).filter(id => on.has(id)).map(id => now(id).name);
+            const next = { seeded: names(seeded), players: names(players) }, count = next.seeded.length + next.players.length;
+            // "1" or "Round 1" goes up by one. Without a number, count the rounds that were played.
+            const number = event.round.match(/^(.*?)(\d+)$/), draws = loadHistory();
+            let played = 1;
+            for (let d = state.entry; (d = draws.find(x => x.id === d.from)) && d.format === 'bracket' && d.pad === false && played < 99;) played++;
+            return { ...next, count, round: number ? number[1] + (Number(number[2]) + 1) : `Round ${played + 1}`,
+                problem: left ? `${plural(left, 'match', 'matches')} still to be played.` : open.length ? `${open[0].sides.join(' and ')} tied. Click that match and choose who goes through.` : count < 2 ? 'Fewer than 2 players are left.' : '' };
+        }
         function renderStage(state) {
             const get = id => document.getElementById(id);
             get('stage').classList.toggle('hidden', !state?.groups || !state.over);
-            get('next-round').classList.toggle('hidden', !state?.swiss || state.over);
+            const oneRound = isOneRound(state) && !!state.entry && lastDraw.pairs.length > 1;
+            get('next-round').classList.toggle('hidden', !oneRound && (!state?.swiss || state.over));
+            get('next-round-about').textContent = `Set it up when all results are in. You then announce its draw time, post the player list${oneRound ? '' : ' with the points so far'}, and draw it, as for this round.${oneRound ? ' Seeds who won stay seeded. You can still move them on the Generate tab.' : ''}`;
+            if (oneRound) {
+                const next = nextOneRound(state), list = names => names.join(', ');
+                get('next-round-title').textContent = 'Next round';
+                get('next-round-note').textContent = next.problem ? '' : `${plural(next.count, 'player')} go on. ${next.seeded.length ? `Seeded: ${list(next.seeded)}. ${next.players.length ? `Unseeded: ${list(next.players)}.` : ''}` : `${list(next.players)}.`}`;
+                get('next-round-problem').textContent = next.problem;
+                get('btn-next-round').textContent = 'Set up the next round';
+                get('btn-next-round').disabled = !!next.problem;
+                return;
+            }
             if (state?.swiss && !state.over) {
                 const next = nextSwissRound(state);
                 get('next-round-title').textContent = `Next: round ${next.round} of ${next.rounds}`;
@@ -6456,7 +6502,13 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             get('stage-mode').addEventListener('change', e => { get('stage-apart').checked = e.target.value !== 'full'; });
             ['stage-count', 'stage-kind', 'stage-mode', 'stage-apart'].forEach(id => get(id).addEventListener('change', () => renderStage(playState())));
             get('btn-next-round').addEventListener('click', () => {
-                const state = playState(), next = state?.swiss && !state.over && state.entry && nextSwissRound(state);
+                const now = playState();
+                if (isOneRound(now) && now.entry && lastDraw.pairs.length > 1) {
+                    const { problem, seeded, players, round } = nextOneRound(now);
+                    if (!problem) startStage({ from: now.entry.id, kind: 'round', rules: now.entry.rules, rulesHash: now.entry.rulesHash, seeded, players, author: now.entry.author, event: { ...lastDraw.event, round } });
+                    return;
+                }
+                const state = now, next = state?.swiss && !state.over && state.entry && nextSwissRound(state);
                 if (!next || next.problem) return;
                 startStage({ from: state.entry.id, kind: 'swiss', swiss: next, rules: state.entry.rules, rulesHash: state.entry.rulesHash, seeded: [], players: next.names, author: state.entry.author,
                     event: { ...lastDraw.event, round: String(next.round) } });

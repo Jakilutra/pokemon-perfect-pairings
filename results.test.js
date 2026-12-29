@@ -1046,3 +1046,64 @@ describe('from groups to a bracket', () => {
     assert.deepEqual(stored(other).map(d => d.event.tournament).sort(), ['Fourth', 'Third']);
   });
 });
+
+describe('the next round of a bracket that is drawn one round at a time', () => {
+  const res = (win, more = {}) => ({ win, go: null, a: win === 0 ? 2 : win === 1 ? 0 : 1, b: win === 1 ? 2 : win === 0 ? 0 : 1, t: 0, how: '', at: 0, note: '', ...more });
+  const stored = c => JSON.parse(c.window.localStorage.getItem('pp-history')), P = n => Array.from({ length: n }, (_, i) => `P${i + 1}`), wait = () => new Promise(r => setTimeout(r, 60));
+  const start = async (seeded, players, round = '1') => {
+    const c = await H.boot(); c.$('gen-round').value = round;
+    await H.hostDraw(c, { seeded: seeded.join('\n'), players: players.join('\n'), pad: false }); c.$('btn-to-play').click(); return c;
+  };
+  const shown = (c, id) => !c.$(id).classList.contains('hidden'), state = c => c.window.eval('playState()');
+  const go = async c => { const was = c.$('gen-round').value; c.$('btn-next-round').click(); await H.waitFor(() => c.$('gen-round').value !== was); await wait(); };
+  const drawIt = async c => { c.$('gen-timestamp').value = H.TS; c.$('gen-timestamp').dispatchEvent(new c.window.Event('input')); await wait(); await H.fetchDrand(c); const l = await H.copyThrough(c, 'btn-copy-listpost'); await H.generate(c); const r = await H.copyThrough(c, 'btn-copy-results'); c.$('btn-to-play').click(); return [l, r]; };
+
+  test('from the first round to the winner: players, seeds, round and settings are filled in, and every round verifies', async () => {
+    const c = await start(['S1', 'S2', 'S3'], P(8)); c.$('play-best-of').value = '7'; c.$('play-best-of').dispatchEvent(new c.window.Event('change'));
+    assert.equal(shown(c, 'next-round'), true); assert.equal(shown(c, 'stage'), false); assert.match(c.$('next-round-problem').textContent, /still to be played/); assert.equal(c.$('btn-next-round').disabled, true);
+    let left = 11;
+    for (let round = 1; ; round++) {
+      // S2 loses the first round. Otherwise the seeds win, or whoever is named first
+      for (const m of state(c).matches) { const win = m.sides[0] === 'S2' ? 1 : m.sides[1] === 'S2' ? 0 : /^S/.test(m.sides[1]) && !/^S/.test(m.sides[0]) ? 1 : 0; c.window.eval('setResult')(m.key, res(win)); }
+      const s = state(c), on = [...s.all].map(m => m.through); left = Math.ceil(left / 2); assert.equal(on.length, left);
+      if (left === 1) { assert.equal(s.winner, on[0]); assert.equal(shown(c, 'next-round'), false); assert.equal(c.$('play-winner').textContent, `Winner: ${on[0]}`); break; }
+      assert.equal(c.$('btn-next-round').disabled, false); await go(c);
+      assert.deepEqual([c.$('gen-round').value, c.$('opt-format').value, c.$('opt-pad').checked, c.$('gen-timestamp').value], [String(round + 1), 'bracket', false, '']);
+      const seeded = c.$('gen-seeded').value.split('\n').filter(Boolean), players = c.$('gen-players').value.split('\n').filter(Boolean);
+      assert.deepEqual([...seeded, ...players].sort(), [...on].sort()); assert.deepEqual(seeded, ['S1', 'S3'].filter(x => on.includes(x))); assert.deepEqual(players, P(8).filter(x => on.includes(x)), 'in the order of the list');
+      const posts = await drawIt(c), v = await H.runVerify(await H.verifierFrom(posts)); assert.match(v.banner, /VERIFIED/);
+      assert.doesNotMatch(c.$('panel-play').textContent, /First round/);
+      assert.equal(c.$('play-best-of').value, '7', 'sets are as long as before'); assert.match(c.$('play-links').textContent, /Back to the round before/);
+    }
+    assert.deepEqual(stored(c).map(d => d.event.round).sort(), ['1', '2', '3', '4']);
+  });
+
+  test('a tie needs somebody who goes through, a substitute goes on, and someone who left does not', async () => {
+    const c = await start([], P(8)), [m1, m2, m3, m4] = [...state(c).matches], set = (m, r) => c.window.eval('setResult')(m.key, r);
+    set(m1, res(null)); set(m2, res(0)); set(m3, res(1)); set(m4, res(0));
+    assert.match(c.$('next-round-problem').textContent, new RegExp(`${m1.sides[0]} and ${m1.sides[1]} tied`)); set(m1, res(null, { go: 1 })); assert.equal(c.$('next-round-problem').textContent, '');
+    const log = (id, inn, kept) => ({ at: 9, id, out: id, in: inn, kept, void: false, late: false, note: '' });
+    c.window.eval('saveResults')(() => ({ log: [log(m2.sides[0], 'Sub', [m2.key]), log(m3.sides[1], '', [m3.key])] }));
+    assert.match(c.$('next-round-note').textContent, /^3 players go on/); await go(c);
+    assert.deepEqual(c.$('gen-players').value.split('\n').sort(), [m1.sides[1], 'Sub', m4.sides[0]].sort());
+  });
+
+  test('the round goes up from any name that ends with a number, and is counted when it has none', async () => {
+    for (const [from, to] of [['Round 1', 'Round 2'], ['R9', 'R10'], ['', 'Round 2'], ['Qualifier', 'Round 2']]) {
+      const c = await start([], P(4), from); state(c).matches.forEach(m => c.window.eval('setResult')(m.key, res(0))); await go(c); assert.equal(c.$('gen-round').value, to, from);
+    }
+  });
+
+  test('an announced next round keeps its players and stays one round, and the round before says so', async () => {
+    const c = await start(['S1'], P(7)); state(c).matches.forEach(m => c.window.eval('setResult')(m.key, res(0))); await go(c); const lists = [c.$('gen-seeded').value, c.$('gen-players').value];
+    c.$('btn-copy-announcement').click(); await wait(); const id = stored(c).find(d => /^announced/.test(d.id)).id, first = stored(c).find(d => !/^announced/.test(d.id)).id;
+    const later = await H.boot({ storage: Object.fromEntries(Object.entries(c.window.localStorage)) }); await later.window.eval('openSavedDraw')(id); await wait();
+    assert.deepEqual([later.$('gen-seeded').value, later.$('gen-players').value, later.$('opt-pad').checked, later.$('gen-round').value], [...lists, false, '2']);
+    await later.window.eval('openSavedDraw')(first); await H.waitFor(() => /next round has already been set up/.test(later.$('play-hint').textContent)); assert.match(later.$('play-links').textContent, /Open the next round/);
+  });
+
+  test('a padded bracket, groups and a single match do not offer it', async () => {
+    const c = await H.boot(); await H.hostDraw(c, { players: P(4).join('\n') }); c.$('btn-to-play').click(); assert.equal(shown(c, 'next-round'), false);
+    const one = await start([], P(2)); assert.equal(shown(one, 'next-round'), false);
+  });
+});

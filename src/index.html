@@ -342,7 +342,7 @@ Cut the line into rows of G players (the last row can be shorter). In order, shu
 Then write each group's players in the order of the published lists: its seeds in seed order, then its other players in signup order. Step 13 numbers them 0, 1, 2 and so on.
 
 13. Round robin: who plays whom in which round
-Do this for every group. If the number of players is odd, add one extra place with the highest number: whoever is drawn against it sits out that round. With n places there are n - 1 rounds, numbered from 0 here and from 1 in the posts.
+Do this for every group. If the number of players is odd, add one extra place with the highest number: whoever is drawn against it sits out that round. With n places there are n - 1 rounds, numbered from 0 here.
 
 Start with an empty timetable and repeat these steps until it has no gaps. A gap is a round and a player who has no match in that round yet.
 
@@ -359,6 +359,8 @@ e. Put x against y in round r.
 If there are still gaps after 20000 repeats, empty the timetable and start again, carrying on with the next random numbers. (This has not happened in more than a million test runs.)
 
 Last, go through the rounds in order. List the round's matches by their lowest player number, with that player first and without the match against the extra place. Shuffle that list. Then, for each match in its new order, swap the two names if pick(2) is 1.
+
+The posts number the rounds from 1. In a group with an odd number of players they show two rounds as one: rounds 0 and 1 are "Round 1", rounds 2 and 3 are "Round 2", and so on, with the matches of the lower one first. The last round is left on its own, and only there the post says who sits out. In older posts every round is on its own and always says who sits out. Both are the same draw.
 
 Example, with the randomness of step 4 and one group of Ash, Alice, Bob, Cara (seeded: Ash):
   Round 1
@@ -1114,7 +1116,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 <div id="next-round" class="hidden bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
                     <div>
                         <h2 id="next-round-title" class="text-base font-bold text-slate-900 dark:text-white">Next round</h2>
-                        <p class="text-sm text-slate-600 dark:text-slate-300">Set it up when all results are in. You then announce its draw time, post the player list with the points so far, and draw it, as for this round.</p>
+                        <p id="next-round-about" class="text-sm text-slate-600 dark:text-slate-300"></p>
                     </div>
                     <p id="next-round-note" class="text-sm text-slate-700 dark:text-slate-200 break-words empty:hidden"></p>
                     <p id="next-round-problem" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden"></p>

@@ -39,7 +39,7 @@
             const swiss = format === 'swiss' ? cleanSwiss(d.swiss, parsePlayers(d.players)) : undefined;
             if (swiss === null && !isAnnounced(d)) return null;
             const rulesHash = typeof d.rulesHash === 'string' && /^[0-9a-f]{64}$/.test(d.rulesHash) && typeof d.rules === 'string' && d.rules && d.rules.length <= 1e5 ? d.rulesHash : '';   // the announced format and its fingerprint
-            const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)), kind: ['double', 'double1', 'swiss'].includes(w.kind) ? w.kind : 'bracket', ...(w.kind === 'swiss' ? { swiss: cleanSwiss(w.swiss, parsePlayers(w.players)), carry: cleanPlay(w.carry || {}) } : {}) } : null;
+            const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)), kind: ['double', 'double1', 'swiss', 'round'].includes(w.kind) ? w.kind : 'bracket', ...(w.kind === 'swiss' ? { swiss: cleanSwiss(w.swiss, parsePlayers(w.players)), carry: cleanPlay(w.carry || {}) } : {}) } : null;
             if (waiting && waiting.swiss === null) return null;
             return { ...(waiting ? { waiting } : {}), ...(swiss ? { swiss } : {}), id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
@@ -81,7 +81,9 @@
             const announcement = old || isAnnounced({ id, ts: details.ts }) ? undefined : findAnnouncement(draws, details.ts, details.event);
             // A new draw starts with the set length and the ranking that were announced for it
             const play = !old && details.rulesHash && !isAnnounced({ id, ts: details.ts }) ? playRules(readFormat(details.rules), details) : {};
-            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from, ...play, ...(!old && isSwiss(details) ? swissFrom?.carry : {}), ...old, ...details, id });
+            // The next round of a bracket is played like the round before
+            const before = !old && details.format === 'bracket' && details.pad === false && draws.find(d => d.id === (stageFrom || announcement?.from) && d.format === 'bracket');
+            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from, ...play, ...(before ? { bestOf: before.bestOf } : {}), ...(!old && isSwiss(details) ? swissFrom?.carry : {}), ...old, ...details, id });
             if (!draw) return;
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;
@@ -102,7 +104,7 @@
                 // The players of a next stage are known already, so they are kept for when the announcement is opened again
                 waiting: !other && stageFrom ? { seeded: document.getElementById('gen-seeded').value, players: document.getElementById('gen-players').value, apart: apartLetters(),
                     ...(swissFrom ? { swiss: getOptions().swiss, carry: swissFrom.carry } : {}),
-                    kind: swissFrom ? 'swiss' : isDouble(getOptions()) ? getOptions().reset ? 'double' : 'double1' : 'bracket' } : old?.waiting });
+                    kind: swissFrom ? 'swiss' : isDouble(getOptions()) ? getOptions().reset ? 'double' : 'double1' : getOptions().pad ? 'bracket' : 'round' } : old?.waiting });
             if (other) { openDrawId = open; renderHistory(); }
             else { droppedFormat = null; updateFingerprint(); }
             return true;
@@ -242,7 +244,8 @@
                 switchTab('timestamp');
                 showToast('New draw started. Your other draws are in History.', 'info');
             });
-            const stageSettings = (kind = 'bracket') => { el('opt-format').value = ['bracket', 'swiss'].includes(kind) ? kind : 'double'; if (kind === 'swiss') el('opt-rounds').value = String(swissFrom.rounds); el('opt-reset').checked = kind !== 'double1'; el('opt-pad').checked = true; el('opt-bye-cap').value = 'half-minus-one'; el('opt-fcfs').value = '1'; };
+            // 'round': a bracket of one round
+            const stageSettings = (kind = 'bracket') => { el('opt-format').value = kind === 'round' ? 'bracket' : ['bracket', 'swiss'].includes(kind) ? kind : 'double'; if (kind === 'swiss') el('opt-rounds').value = String(swissFrom.rounds); el('opt-reset').checked = kind !== 'double1'; el('opt-pad').checked = kind !== 'round'; el('opt-bye-cap').value = 'half-minus-one'; el('opt-fcfs').value = '1'; };
             const openDraw = inOrder(async id => {
                 const d = loadHistory().find(x => x.id === id);
                 if (!d) { showToast('That draw is no longer in History.', 'error'); return; }

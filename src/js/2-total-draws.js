@@ -36,7 +36,7 @@
                 ['Groups', 'Who is grouped with whom, before the groups get their letters.', lettered / letters, 'Combinations so far'],
                 G > 1 && ['Group letters', 'Which group is A, B, C and so on.', letters],
                 ['1-factorizations', 'Which matches are played in the same round.', each(n => TIMETABLES[n + n % 2]), null, sizes[0] > EXACT_TIMETABLES],
-                ['Order of the rounds', 'Which of those comes first, second and so on.', each(n => factorial(plan.roundsIn(n))), 'Different schedules so far'],
+                ['Order of the rounds', `Which of those comes first, second and so on.${sizes.some(n => n % 2) ? ' Odd groups are drawn in single rounds and shown in twos.' : ''}`, each(n => factorial(plan.roundsIn(n))), 'Different schedules so far'],
                 ['Order of the matches', 'How each round is listed.', inRound(factorial)],
                 ['Order of the names', 'Which player of each match is written first.', inRound(m => 2n ** BigInt(m))],
                 waiting > 1n && ['Order of the substitutes', 'Who is first in line for a free place.', waiting]

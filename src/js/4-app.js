@@ -610,9 +610,11 @@
                     swiss: swissFields(), rulesHash: document.getElementById('ver-rules').value.trim().toLowerCase(), event: eventFrom('ver') };
                 const rr = isRR(verifyOpts), swiss = isSwiss(verifyOpts);
                 if (!rr && !swiss && versionOf(verifyOpts) > 1 && !verifyOpts.apart && document.getElementById('ver-apart').value.trim()) { showToast('The kept-apart groups can only hold the letters A to P and hyphens. Copy them from the host\'s post.', 'error'); return; }
-                let matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, plan;
-                try { ({ matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, plan } = await computeDeterministicPairings(seed, seeded, unseeded, verifyOpts)); }
+                let matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, singleLines, plan;
+                try { ({ matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, singleLines, plan } = await computeDeterministicPairings(seed, seeded, unseeded, verifyOpts)); }
                 catch (err) { showToast(err.message, 'error'); return; }
+                // Round robins used to be posted with every round of an odd group on its own. That is the same draw.
+                if (singleLines?.length === claimedLines.length) { lines = singleLines; matches = lines.map(l => rrLine(l)); }
                 const computedText = matches.join('\n');
                 const claimedText = claimedLines.join('\n');
                 // Seed numbers, round brackets and @ are optional in the host's lines, but seed numbers must be right if present

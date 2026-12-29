@@ -114,6 +114,10 @@ never "the draw is no longer fair".
 - Nobody meets a group rival in round one, every such bracket is equally likely, and their number is counted exactly (checked by trying every one).
 - Posts, links, History and exports carry the groups. Other letters, another version or a missing line never give a green pass.
 
+**Next rounds and odd groups** (in results.test.js and round-robin.test.js)
+- A bracket without padding is drawn one round at a time. "Set up the next round" fills in the winners, keeps the seeds, counts the round up, and every round verifies.
+- Groups with an odd number of players show their rounds in twos. The draw is the same as before, so older posts with single rounds still verify, and saved results keep their matches.
+
 **double.test.js** (double elimination)
 - A second implementation written only from step 9 of the guide, compared on 2,000 tournaments played to the end, with byes and with one or two sets in the grand final.
 - **Golden table** of where losers drop in, and proof that rematches before the grand final are much rarer than with simple patterns.
