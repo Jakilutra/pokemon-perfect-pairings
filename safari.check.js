@@ -54,13 +54,13 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       // The ranking list can be dragged into another order
       await page.click('#btn-to-play');
       await page.click('#ranking summary');
-      const grip = page.locator('[data-rule="battleDiff"] .rank-grip');
+      const grip = page.locator('[data-rule="headToHead"] .rank-grip');
       await page.locator('#ranking-list li').nth(1).evaluate(row => row.scrollIntoView({ block: 'center' }));
       const from = await grip.boundingBox(), top = await page.locator('#ranking-list li').first().boundingBox();
       assert.ok(top.y > 0 && from.y + 20 < page.viewportSize().height, `${name}: the first rows are on the screen`);
       await page.mouse.move(from.x + 8, from.y + 12); await page.mouse.down();
       await page.mouse.move(from.x + 8, top.y + 4, { steps: 10 }); await page.mouse.up();
-      assert.match(await page.textContent('#ranking-text'), /^Ranked by battle difference, then set points/, `${name}: dragging a ranking rule`);
+      assert.match(await page.textContent('#ranking-text'), /^Ranked by head-to-head, then set points/, `${name}: dragging a ranking rule`);
       await noSideScroll('Results of groups');
       await page.click('#tab-generate');
       await page.click('#btn-new-commitment'); await page.click('#btn-new-commitment');

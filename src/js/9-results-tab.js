@@ -13,13 +13,15 @@
             get('play-body').classList.toggle('hidden', !state);
             if (!state) return;
             get('play-title').textContent = eventTitle(lastDraw.event, state.groups ? 'Groups' : 'Bracket');
-            get('play-count').textContent = `${state.played} of ${plural(state.total, 'match', 'matches')} played`;
+            const broken = (state.all || state.matches).filter(incomplete).length;
+            get('play-count').textContent = `${state.played} of ${plural(state.total, 'match', 'matches')} played${broken ? `, ${broken} not completed` : ''}`;
             get('play-best-of').value = String(state.bestOf);
             get('play-picture').classList.toggle('hidden', !state.groups && !state.knockout);
             get('play-winner').classList.toggle('hidden', !state.winner);
             get('play-winner').textContent = state.winner ? `Winner: ${state.winner}` : '';
             get('play-hint').textContent = 'Click a match to enter its result.' + (state.groups ? ' In the table, R1, R2 and so on mean still to be played, in that round.' : '');
             renderRanking(state);
+            renderDeadlines(state);
             renderWithdrawals(state);
             renderPlayLinks(state);
             const view = get('play-view'), left = view.scrollLeft;
@@ -27,7 +29,7 @@
             view.replaceChildren(...(state.groups ? groupCards(state) : state.knockout ? [clickableBracket(state)] : [element('div', 'max-w-xl space-y-1', ...state.matches.map(m => matchRow(m, state)))]));
             view.classList.toggle('grid', !!state.groups);
             view.classList.toggle('gap-4', !!state.groups);
-            if (state.groups) view.style.gridTemplateColumns = `repeat(auto-fill, minmax(min(100%, ${Math.max(...state.groups.map(x => x.table.length)) <= 5 ? 26 : 60}rem), 1fr))`;
+            if (state.groups) view.style.gridTemplateColumns = `repeat(auto-fill, minmax(min(100%, ${Math.max(...state.groups.map(x => x.table.length)) <= 5 && rankingColumns(state.ranking).length <= 2 ? 26 : 60}rem), 1fr))`;
             view.scrollLeft = left;
             renderStage(state);
             setPreview('play-preview', state.played || state.log.length ? playDoc(state) : null);
@@ -41,35 +43,45 @@
             box.replaceChildren(...(parent ? [link('Back to the groups', parent)] : []), ...children.map(d => link(`Open the bracket: ${drawTitle(d)}`, d)));
         }
 
-        // A match as a button: both names, with the score or "vs" between them
+        const markClasses = { b: 'font-bold', i: 'italic', u: 'underline underline-offset-2', s: 'line-through' };
+        // A match as a button: both names in your markup, with the score or "vs" between them
         function matchRow(m, state) {
-            const name = side => element('span', 'min-w-0 break-words ' + (side ? 'text-left ' : 'text-right ') + (m.result ? m.result[0] === side ? 'font-bold' : 'text-slate-600 dark:text-slate-300' : 'font-semibold'), m.sides[side]);
-            const b = element('button', 'w-full grid grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-center gap-1 px-2 py-1 rounded-lg text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition',
-                name(0), element('span', 'text-center ' + (m.result ? 'font-bold rounded bg-slate-200 dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'), m.off ? '–' : m.walkover ? 'W.O.' : m.result ? m.result.length > 1 ? scoreFor(m.result, 0) : m.result[0] ? 'L–W' : 'W–L' : 'vs'), name(1));
+            const marks = side => sideMarkup(m, side, !state.groups), dim = side => m.empty || m.result && m.result.win !== side && m.result.win !== null;
+            const name = side => element('span', 'min-w-0 break-words ' + (side ? 'text-left ' : 'text-right ') + (m.result || m.off ? '' : 'font-semibold ') + (dim(side) ? 'text-slate-600 dark:text-slate-300 ' : '')
+                + Object.entries(marks(side)).filter(([, on]) => on).map(([k]) => markClasses[k]).join(' '), m.sides[side]);
+            const prefix = state.prefixes.get(m.key), prefixed = state.prefixes.size > 0, played = m.result || m.empty;
+            const b = element('button', 'w-full grid items-center gap-1 px-2 py-1 rounded-lg text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition',
+                ...(prefixed ? [element('span', 'text-xs text-left text-slate-600 dark:text-slate-300', prefix || '')] : []),
+                name(0), element('span', 'px-1 text-center whitespace-nowrap ' + (played ? 'font-bold rounded bg-slate-200 dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'), m.empty ? scoreFor(DEAD, 0) : m.off ? '–' : m.result ? scoreFor(m.result, 0) : 'vs'), name(1));
+            state.wide ??= state.matches.some(x => x.empty || x.result && scoreFor(x.result, 0).length > 4);   // room for "1*W–0" in every row, or in none
+            b.style.gridTemplateColumns = `${prefixed ? '2.5rem ' : ''}minmax(0,1fr) ${state.wide ? 4.75 : 3}rem minmax(0,1fr)`;
             // Spaces between the parts, for screen readers; the grid does not show them
             [...b.children].slice(1).forEach(part => part.before(' '));
             b.type = 'button';
             b.dataset.match = m.key;
             b.disabled = !!m.off;
-            b.setAttribute('aria-label', `${matchTitle(state, m)}: ${m.off ? `${b.textContent}, does not count` : m.walkover ? `${b.textContent}, ${resultText(m)}` : m.result ? `${b.textContent}, ${m.winner} won` : resultText(m)}`);
+            if (m.result?.note) b.title = m.result.note;
+            const text = b.textContent.trim(), r = m.result;
+            b.setAttribute('aria-label', `${matchTitle(state, m)}: ${m.off || m.walkover ? `${text}, ${resultText(m)}` : !r ? resultText(m)
+                : `${text}, ${r.win === null ? `a tie${r.go === null ? '' : `, ${m.sides[r.go]} goes through`}` : `${m.sides[r.win]} won`}${r.how ? `, ${HOW[r.how].name.toLowerCase()}` : ''}`}`);
             return b;
         }
 
         function groupCards(state) {
             return state.groups.map(ranked => {
-                const { g, table, matches } = ranked, [fill, ink] = groupColour(g.letter), rows = groupRows(g, ranked), columns = rankingColumns(state.ranking).map(id => RANKINGS[id]);
+                const { g, table, matches } = ranked, [fill, ink] = groupColour(g.letter), ties = state.groups.some(hasTies), rows = groupRows(g, ranked), columns = rankingColumns(state.ranking).map(id => RANKINGS[id]);
                 const card = element('section', 'min-w-0 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800');
                 card.style.setProperty('--group', fill);
                 const head = element('h3', 'px-4 py-1.5 font-title font-normal text-2xl leading-tight', `Group ${g.letter}`);
                 Object.assign(head.style, { background: fill, color: ink });
                 const col = (text, label) => { const th = element('th', 'font-normal', text); th.scope = 'col'; if (label) th.setAttribute('aria-label', label); return th; };
                 const grid = element('table', 'group-grid', element('caption', 'sr-only', `Group ${g.letter}: standings and scores`),
-                    element('thead', '', element('tr', 'text-slate-600 dark:text-slate-300', element('td', ''), ...rows.map((r, i) => col(String(i + 1), r.name)), col('W–L', 'Won and lost'), ...columns.map(c => { const th = col(c.short, c.name); th.classList.add('px-2', 'whitespace-nowrap'); return th; }))),
+                    element('thead', '', element('tr', 'text-slate-600 dark:text-slate-300', element('td', ''), ...rows.map((r, i) => col(String(i + 1), r.name)), col(ties ? 'W–T–L' : 'W–L', ties ? 'Won, tied and lost' : 'Won and lost'), ...columns.map(c => { const th = col(c.short, c.name); th.classList.add('px-2', 'whitespace-nowrap'); return th; }))),
                     element('tbody', '', ...rows.map(r => {
                         const th = element('th', '', element('span', 'inline-block w-7 font-normal text-slate-600 dark:text-slate-300', r.gone ? '–' : `${r.pos}${r.level && ranked.played ? '=' : ''}`), r.gone ? element('s', 'font-normal text-slate-600 dark:text-slate-300', r.name) : r.name, ...(r.gone ? [element('span', 'sr-only', ' (withdrew)')] : []));
                         th.scope = 'row';
                         return element('tr', '', th, ...r.cells.map((box, b) => rows[b] === r ? element('td', 'self', element('span', '')) : element('td', box.state || 'open', box.text)),
-                            element('td', 'px-2 font-bold whitespace-nowrap', `${r.won}–${r.lost}`), ...columns.map(c => element('td', 'px-2', c.show(c.value(r)))));
+                            element('td', 'px-2 font-bold whitespace-nowrap', recordText(r, ties)), ...columns.map(c => element('td', 'px-2', c.show(c.value(r)))));
                     })));
                 const rounds = element('div', 'grid gap-x-6 gap-y-3');
                 rounds.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 17rem), 1fr))';
@@ -112,23 +124,66 @@
         }
 
         // ---- the post ----
+        const utcText = at => new Date(at * 1000).toUTCString().replace(/:\d\d GMT$/, ' UTC');
         function playDoc(state) {
-            const event = lastDraw.event, side = (m, i) => m.result?.[0] === i ? { b: m.sides[i] } : m.sides[i];
-            const line = m => m.walkover ? [{ b: m.winner }, ` without playing: ${m.sides[1 - m.result[0]]} withdrew`] : m.result ? [side(m, 0), ` ${m.result.length > 1 ? scoreFor(m.result, 0) : m.result[0] ? 'lost to' : 'beat'} `, side(m, 1)] : [m.sides[0], ' vs ', m.sides[1], ' (to be played)'];
+            const event = lastDraw.event, ties = !!state.groups?.some(hasTies), side = (m, i) => ({ t: m.sides[i], ...sideMarkup(m, i, !state.groups) });
+            // "[0.0] Ann 2-1 Bob (a short explanation)"
+            const line = m => {
+                if (!m.result && !m.empty) return [side(m, 0), ' vs ', side(m, 1), ' (to be played)'];
+                const why = m.result?.note || (m.empty ? 'neither player was left' : m.walkover ? [`${m.sides[1 - m.result.win]} withdrew`, holderNote(state, m)].filter(Boolean).join(': ') : '');
+                return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), side(m, 0), ` ${scoreFor(m.result || DEAD, 0, '-')} `, side(m, 1), ...(why ? [` (${why})`] : [])];
+            };
             const blocks = [{ h: state.complete ? 'Final results' : 'Results so far' }];
             const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
             if (about.length) blocks.push({ lines: about });
+            const due = roundNames(state).flatMap(([round, name]) => state.deadlines[round] ? [[{ b: `Deadline for ${name.toLowerCase()}:` }, ` ${utcText(state.deadlines[round])}`]] : []);
+            if (due.length) blocks.push({ lines: due });
             const part = (title, matches) => { if (matches.length) blocks.push({ lines: [[{ b: title }]] }, { list: 'ul', items: matches.map(line) }); };
             if (state.groups) {
                 blocks.push({ lines: [[rankingText(state.ranking)]] });
                 const extra = r => { const parts = rankingColumns(state.ranking).map(id => `${RANKINGS[id].short} ${RANKINGS[id].show(RANKINGS[id].value(r))}`); return parts.length ? ` (${parts.join(', ')})` : ''; };
                 for (const { g, table, matches } of state.groups) {
-                    blocks.push({ lines: [[{ b: `Group ${g.letter}, standings` }]] }, { list: 'ol', items: table.map(r => [`${r.name}: ${r.won}–${r.lost}${extra(r)}${r.gone ? ', withdrew' : r.level ? ', level' : ''}`]) });
-                    g.rounds.forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && !m.off)));
+                    blocks.push({ lines: [[{ b: `Group ${g.letter}, standings` }]] }, { list: 'ol', items: table.map(r => [`${r.name}: ${recordText(r, ties)}${extra(r)}${r.gone ? ', withdrew' : r.level ? ', level' : ''}`]) });
+                    g.rounds.forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && (!m.off || m.empty))));
                 }
-            } else state.rounds.forEach((matches, i) => part(state.knockout ? bracketRoundName(i + 1, matches.length) : 'First round', matches.filter(m => m.known && !m.empty)));
-            if (state.log.length) blocks.push({ lines: [[{ b: 'Withdrawals' }]] }, { list: 'ul', items: state.log.map(e => [`${new Date(e.at * 1000).toUTCString().replace(/:\d\d GMT$/, ' UTC')}: ${withdrawalText(e)}`]) });
+            } else state.rounds.forEach((matches, i) => part(state.knockout ? bracketRoundName(i + 1, matches.length) : 'First round', matches.filter(m => m.known)));
+            if (state.log.length) blocks.push({ lines: [[{ b: 'Withdrawals' }]] }, { list: 'ul', items: state.log.map(e => [`${utcText(e.at)}: ${withdrawalText(e)}`]) });
             return blocks;
+        }
+        // Why the player who lost by a walkover had left
+        const holderNote = (state, m) => holder(state.log, m.ids[1 - m.result.win], m.key).gone?.note || '';
+
+        // What the symbols in the post mean, to put in a post of its own. Kept out of the results, where every "*" stands for one match.
+        const keyDoc = () => [
+            { h: 'Key to the results' },
+            { lines: [[{ b: 'Relative completion prefixes' }]] },
+            { list: 'ul', items: [['[0.0] before a match means it was the first match of its round to finish (0), within the deadline (0).'], ['[1.1] means it was the second to finish (1), after the deadline (1).']] },
+            { lines: [[{ b: 'Player markup' }]] },
+            { list: 'ul', items: [[{ t: 'Bold', b: 1 }, ' means the player won the match.'], [{ t: 'Underlined', u: 1 }, ' means the player goes through although bold alone would not show it, or was subbed in.'], [{ t: 'Struck through', s: 1 }, ' means the player was eliminated.'], [{ t: 'Italic', i: 1 }, ' means the player tied.']] },
+            { lines: [[{ b: 'Score symbols' }]] },
+            { list: 'ul', items: [[{ code: '*A' }, ' (adjudged): the host decided the match in favour of this player.'], [{ code: '*D' }, ' (dead): a tie, and no coin flip was needed for anyone to go through.'], [{ code: '*F' }, ' (flip): the host decided the match by a coin flip in favour of this player.'],
+                [{ code: '*F²' }, ' (weighted flip): the same, with a 75% to 25% chance.'], [{ code: '*W' }, ' (walkover): the opponent withdrew early, by choice or because of a ban.'], [{ code: 'U' }, ' (unknown): nobody can tell how many battles this player won.']] },
+            { lines: [['The number beside a symbol is the battles won before that. A symbol on its own means none.'], ['Tied battles are in the middle: 3-1-2 means 3 won, 1 tied and 2 lost.'], ['Every match that was not completed has one * in its score.']] }
+        ];
+
+        // ---- deadlines ----
+        // Every round with its number and name
+        const roundNames = state => state.groups ? Array.from({ length: Math.max(...state.groups.map(x => x.g.rounds.length)) }, (_, i) => [i + 1, `Round ${i + 1}`])
+            : state.rounds.map((matches, i) => [i + 1, state.knockout ? bracketRoundName(i + 1, matches.length) : 'First round']);
+        // Unix time to and from a date field, which has the time of this device
+        const toField = at => { const d = new Date(at * 1000); return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); };
+        const fromField = text => unixTime(Math.floor(new Date(text).getTime() / 1000));
+        function renderDeadlines(state) {
+            const list = document.getElementById('deadline-list'), names = roundNames(state), set = names.filter(([r]) => state.deadlines[r]).length;
+            document.getElementById('deadline-text').textContent = set ? `Deadlines: ${set} of ${plural(names.length, 'round')} set` : 'Deadlines: none set';
+            if (list.contains(document.activeElement) && list.dataset.draw === state.entry?.id) return;   // still typing
+            list.dataset.draw = state.entry?.id || '';
+            list.replaceChildren(...names.map(([round, name]) => {
+                const field = element('input', 'mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100');
+                field.type = 'datetime-local'; field.dataset.round = round;
+                if (state.deadlines[round]) field.value = toField(state.deadlines[round]);
+                return element('label', 'min-w-0 text-xs font-semibold text-slate-700 dark:text-slate-200', name, field);
+            }));
         }
 
         // ---- how a group is ranked ----
@@ -150,9 +205,9 @@
                 row.append(grip, element('label', 'flex-1 min-w-0 flex items-center gap-2 cursor-pointer', box, element('span', on ? '' : 'text-slate-600 dark:text-slate-300', element('span', 'block text-sm font-semibold', rule.name), element('span', 'block text-xs text-slate-600 dark:text-slate-300', rule.note))), move(-1, '↑'), move(1, '↓'));
                 return row;
             }));
-            const on = activeRules(state.ranking), bare = state.matches.filter(m => m.result && m.result.length === 1).length;
+            const on = activeRules(state.ranking), bare = state.matches.filter(m => m.result && (m.result.a === null || m.result.b === null)).length;
             get('ranking-note').textContent = [!on.length && 'With nothing ticked everyone is level, and you choose the order when a group is finished.',
-                bare && on.some(id => id.startsWith('battle')) && `${plural(bare, 'match', 'matches')} ${bare === 1 ? 'has' : 'have'} no score, so ${bare === 1 ? 'it adds' : 'they add'} nothing to the battle figures.`].filter(Boolean).join(' ');
+                bare && on.some(id => id.startsWith('battle')) && `The battles of ${plural(bare, 'match', 'matches')} are not fully known (U), so the unknown ones add nothing to the battle figures.`].filter(Boolean).join(' ');
         }
         // The order chosen by hand for level players belonged to the old rules, so it goes
         function saveRanking(ranking) {
@@ -201,7 +256,7 @@
         }
 
         // ---- withdrawals ----
-        const withdrawalText = e => e.late ? `${e.in} came in for ${e.out}` : `${e.out} dropped out, ${e.in ? `${e.in} came in` : `nobody came in${e.void ? ', and none of their matches count' : ''}`}`;
+        const withdrawalText = e => e.late ? `${e.in} came in for ${e.out}${e.note ? ` (${e.note})` : ''}` : `${e.out} dropped out, ${e.in ? `${e.in} came in` : `nobody came in${e.void ? ', and none of their matches count' : ''}`}${e.note ? ` (${e.note})` : ''}`;
         function renderWithdrawals(state) {
             const get = id => document.getElementById(id), list = get('wd-log');
             list.replaceChildren(...state.log.map(e => {
@@ -232,8 +287,9 @@
                 get('wd-out').replaceChildren(...state.leavers.map(n => new Option(n, n)), ...state.empty.map(n => new Option(`${n} (already out, place still empty)`, n)));
                 get('wd-in').replaceChildren(...subs.map((s, i) => new Option(`${s.name} (substitute ${s.number}${i ? '' : ', next in line'})`, `sub ${s.number}`)), new Option('Someone else', 'other'), new Option('Nobody', 'none'));
                 get('wd-name').value = '';
+                get('wd-reason').value = '';
                 get('wd-rest').value = 'lose';
-                get('wd-at').value = new Date(now - now.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+                get('wd-at').value = toField(now / 1000);
                 fields();
                 get('wd-form').classList.remove('hidden');
                 get('wd-buttons').classList.add('hidden');
@@ -243,7 +299,7 @@
             get('wd-cancel').addEventListener('click', () => { closeWithdrawal(); get('wd-open').focus(); });
             get('wd-form').addEventListener('submit', e => {
                 e.preventDefault();
-                const state = playState(), out = get('wd-out').value, choice = get('wd-in').value, at = Math.floor(new Date(get('wd-at').value).getTime() / 1000);
+                const state = playState(), out = get('wd-out').value, choice = get('wd-in').value, at = fromField(get('wd-at').value);
                 const name = choice === 'none' ? '' : choice === 'other' ? parsePlayers(get('wd-name').value)[0] || '' : lastDraw.substitutes[Number(choice.slice(4)) - 1];
                 const place = state.holders.find(h => h.name === out), taken = state.holders.map(h => h.name);
                 const problem = !place ? 'That player is no longer in the draw.' : !(at > 0) ? 'Enter the date and time.' : choice === 'none' ? (place.gone ? `${out} is already logged as out. Choose who comes in.` : '') : !name ? 'Enter the name of the new player.'
@@ -252,7 +308,7 @@
                 get('wd-problem').textContent = problem;
                 if (problem) return;
                 const kept = name ? state.matches.filter(m => m.ids.includes(place.id) && m.result && !m.walkover).map(m => m.key) : [];
-                const entry = { at, id: place.id, out, in: name, kept, void: !name && !!state.groups && get('wd-rest').value === 'void', late: !!place.gone };
+                const entry = { at, id: place.id, out, in: name, kept, void: !name && !!state.groups && get('wd-rest').value === 'void', late: !!place.gone, note: cleanLabel(get('wd-reason').value) };
                 if (!saveResults(d => ({ log: [...d.log, entry] }))) return;
                 closeWithdrawal();
                 get('wd-open').focus();
@@ -321,7 +377,22 @@
 
         function setupPlay() {
             const get = id => document.getElementById(id), dialog = get('match-dialog');
-            let open = null;
+            let open = null, started = 0, bracket = false;
+            // The form for everything that is not a plain score
+            const battles = id => get(id).value.trim() === '' ? null : Number(get(id).value);
+            const favourLabel = () => {
+                const how = get('match-how').value, [a, b] = [battles('match-a'), battles('match-b')];
+                if (how && how !== 'D') return 'In favour of';
+                if (!how && (a === null || b === null)) return 'Who won';
+                return bracket && (how === 'D' || a === b) ? 'Who goes through' : '';
+            };
+            const fields = () => {
+                const label = favourLabel();
+                get('match-favour-field').classList.toggle('hidden', !label);
+                get('match-favour-text').textContent = label;
+            };
+            // An untouched time keeps its seconds, so matches entered one after the other stay in order
+            const details = () => ({ at: get('match-at').value === toField(started) ? started : fromField(get('match-at').value), note: cleanLabel(get('match-text').value) });
             const close = () => {
                 const key = open;
                 open = null;
@@ -335,24 +406,36 @@
                 if (!m) return;
                 open = key;
                 get('match-title').textContent = matchTitle(state, m);
-                const need = (state.bestOf + 1) / 2, same = r => m.result && !m.walkover && r.length === m.result.length && r.every((n, i) => n === m.result[i]);
+                const need = battlesToWin(state.bestOf), r = m.walkover ? null : m.result, same = x => r && ['win', 'a', 'b', 't', 'how'].every(k => x[k] === r[k]);
+                started = r?.at || Math.floor(Date.now() / 1000);
+                get('match-at').value = toField(started);
+                get('match-text').value = r?.note || '';
+                const quiet = 'px-3 py-2 rounded-xl text-base font-bold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700';
+                const pick = (text, label, result, cls = quiet) => {
+                    const b = element('button', cls + (same(result) ? ' ring-2 ring-emerald-600' : ''), text);
+                    b.type = 'button'; b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', String(!!same(result)));
+                    b.addEventListener('click', () => save({ ...result, ...details() }));
+                    return b;
+                };
+                const plain = (win, a, b) => ({ win, go: null, a, b, t: 0, how: '' });
                 get('match-sides').replaceChildren(...m.sides.map((name, side) => {
-                    const pick = (text, label, result, cls) => {
-                        const b = element('button', cls + (same(result) ? ' ring-2 ring-emerald-600' : ''), text);
-                        b.type = 'button'; b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', String(!!same(result)));
-                        b.addEventListener('click', () => save(result));
-                        return b;
-                    };
-                    const quiet = 'px-3 py-2 rounded-xl text-base font-bold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700';
-                    const scores = state.bestOf === 1 ? [] : Array.from({ length: need }, (_, lost) => { const r = side ? [1, lost, need] : [0, need, lost]; return pick(`${r[1]}–${r[2]}`, `${r[1]}–${r[2]}, ${name} wins`, r, quiet); });
-                    return element('div', 'min-w-0 flex flex-col gap-2', element('p', 'text-lg font-bold leading-tight text-center break-words text-slate-900 dark:text-white', name),
-                        ...scores, pick('Wins', `${name} wins, no score`, [side], state.bestOf === 1 ? quiet : quiet.replace('text-base font-bold', 'text-xs font-semibold')));
+                    const scores = Array.from({ length: need }, (_, lost) => { const [a, b] = side ? [lost, need] : [need, lost]; return pick(`${a}–${b}`, `${a}–${b}, ${name} wins`, plain(side, a, b)); });
+                    return element('div', 'min-w-0 flex flex-col gap-2', element('p', 'text-lg font-bold leading-tight text-center break-words text-slate-900 dark:text-white', name), ...scores,
+                        ...(state.bestOf === 1 ? [] : [pick('Wins, battles unknown', `Wins, battles unknown: ${name}`, plain(side, null, null), quiet.replace('text-base font-bold', 'text-xs font-semibold'))]));
                 }));
-                [['match-a', 0], ['match-b', 1]].forEach(([id, side]) => { get(id).value = m.result?.length > 1 && !m.walkover ? m.result[1 + side] : ''; get(id).setAttribute('aria-label', `Score of ${m.sides[side]}`); });
+                [['match-a', 0], ['match-b', 1]].forEach(([id, side]) => get(id).setAttribute('aria-label', `Battles won by ${m.sides[side]}`));
+                get('match-a').value = (r || m.result)?.a ?? ''; get('match-b').value = (r || m.result)?.b ?? ''; get('match-t').value = r?.t || '';
+                get('match-how').value = (r || m.result)?.how || '';
+                get('match-favour').replaceChildren(new Option('Choose…', ''), ...m.sides.map((n, i) => new Option(n, String(i))));
+                get('match-favour').value = String(goesOn(r || m.result) ?? '');
+                bracket = !state.groups;
+                fields();
+                get('match-more').open = !!r && ![...dialog.querySelectorAll('[aria-pressed="true"]')].length || !!m.walkover;
                 get('match-problem').textContent = '';
                 const later = state.rounds ? changeBracket(lastDraw.pairs, state.results, key, null, state.knockout, state.log).cleared.length : 0;
-                get('match-note').textContent = m.walkover ? `${resultText(m)}. Enter a result if they did play, or to give this win a score.` : m.result && later ? `If someone else goes through, ${plural(later, 'later result')} on that path will be removed.` : '';
+                get('match-note').textContent = m.walkover ? `${resultText(m)}. Enter a result if they did play, or the battles that were completed.` : m.result && later ? `If someone else goes through, ${plural(later, 'later result')} on that path will be removed.` : '';
                 get('match-clear').classList.toggle('hidden', !m.result || m.walkover);
+                get('toast').classList.add('hidden');   // it would cover the buttons on a phone
                 dialog.classList.remove('hidden');
                 document.querySelectorAll('body > header, body > main, body > footer').forEach(x => { x.inert = true; });
                 (dialog.querySelector('[aria-pressed="true"]') || dialog.querySelector('#match-sides button')).focus();
@@ -368,16 +451,32 @@
             });
             get('match-form').addEventListener('submit', e => {
                 e.preventDefault();
-                const [a, b] = [Number(get('match-a').value), Number(get('match-b').value)];
-                if (![a, b].every(n => Number.isInteger(n) && n >= 0 && n <= MAX_SCORE)) get('match-problem').textContent = `Scores are whole numbers from 0 to ${MAX_SCORE}.`;
-                else if (a === b) get('match-problem').textContent = 'A match needs a winner, so the two scores cannot be the same.';
-                else save([a > b ? 0 : 1, a, b]);
+                const [a, b, t] = ['match-a', 'match-b', 'match-t'].map(battles), how = get('match-how').value, label = favourLabel(), side = get('match-favour').value;
+                const problem = [a, b, t].some(n => n !== null && !(Number.isInteger(n) && n >= 0 && n <= MAX_SCORE)) ? `Battles are whole numbers from 0 to ${MAX_SCORE}.`
+                    : label && side === '' ? `${label === 'Who won' ? 'Not all battles are filled in, so choose who won' : label === 'In favour of' ? 'Choose who it was decided for' : 'Choose who goes through'}.` : '';
+                get('match-problem').textContent = problem;
+                if (problem) return;
+                const chosen = label ? Number(side) : null, through = label === 'Who goes through';
+                save({ win: through || how === 'D' ? null : chosen ?? (a > b ? 0 : a < b ? 1 : null), go: through ? chosen : null, a, b, t: t ?? 0, how, ...details() });
             });
             get('match-clear').addEventListener('click', () => save(null));
             get('match-cancel').addEventListener('click', close);
             get('match-backdrop').addEventListener('click', close);
             dialog.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
 
+            get('match-how').addEventListener('change', e => {
+                // Nothing played is the usual case, and an empty box means unknown
+                if (e.target.value && battles('match-a') === null && battles('match-b') === null) { get('match-a').value = 0; get('match-b').value = 0; }
+                fields();
+            });
+            ['match-a', 'match-b'].forEach(id => get(id).addEventListener('input', fields));
+            get('deadline-list').addEventListener('change', e => {
+                const at = fromField(e.target.value), round = e.target.dataset.round;
+                saveResults(d => { const deadlines = { ...d.deadlines }; if (at) deadlines[round] = at; else delete deadlines[round]; return { deadlines }; });
+            });
+            get('play-key').innerHTML = renderDoc(keyDoc().slice(1), 'html');
+            get('btn-copy-key').addEventListener('click', () => { const post = renderDoc(keyDoc(), copyFormat); copyText(post, copiedMessage(post, 'Key copied.')); });
+            get('play-best-of').replaceChildren(...BEST_OF.map(n => new Option(firstTo(n), String(n))));
             setupRanking();
             setupWithdrawals();
             get('play-best-of').addEventListener('change', e => saveResults(() => ({ bestOf: Number(e.target.value) })));

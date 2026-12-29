@@ -927,12 +927,19 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <p id="play-links" class="text-sm empty:hidden"></p>
                         </div>
                         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-                            <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">Best of <select id="play-best-of" class="px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option>1</option><option>3</option><option>5</option><option>7</option></select></label>
+                            <select aria-label="How a set is won" id="play-best-of" class="px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select>
                             <span id="play-picture" class="flex gap-4"><button type="button" class="picture-copy text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline">Copy picture</button><button type="button" class="picture-download text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline">Download PNG</button></span>
                         </div>
                     </div>
                     <p id="play-winner" class="hidden px-4 py-3 rounded-xl bg-[#F6C927] text-[#1b1b1f] font-title text-3xl leading-tight break-words"></p>
                     <p id="play-hint" class="text-xs text-slate-600 dark:text-slate-300"></p>
+                    <details id="deadlines" class="pp-details">
+                        <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100"><span id="deadline-text"></span></summary>
+                        <div class="pt-3 space-y-2">
+                            <p class="text-xs text-slate-600 dark:text-slate-300">In your local time. A match that finished later gets a 1 after the point, as in [0.1].</p>
+                            <div id="deadline-list" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+                        </div>
+                    </details>
                     <details id="ranking" class="pp-details">
                         <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100"><span id="ranking-text"></span></summary>
                         <div class="pt-3 max-w-xl space-y-2">
@@ -957,6 +964,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <label id="wd-rest-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Their matches<select id="wd-rest" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="lose">Opponents win those still to be played</option><option value="void">None of them count, played or not</option></select></label>
                             <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">When (your local time)<input id="wd-at" type="datetime-local" required class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
                         </div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200">Reason (optional)<input id="wd-reason" type="text" maxlength="300" autocomplete="off" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
                         <p id="wd-note" class="text-xs text-slate-600 dark:text-slate-300 empty:hidden"></p>
                         <p id="wd-problem" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden" role="alert"></p>
                         <div class="flex flex-wrap gap-2"><button id="wd-save" class="px-4 py-2 rounded-xl text-xs font-semibold bg-pp-blue hover:bg-blue-800 text-white">Save withdrawal</button><button type="button" id="wd-cancel" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button></div>
@@ -994,6 +1002,10 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <button type="button" id="btn-copy-play" class="w-full sm:w-auto px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">Copy results post</button>
                         <button type="button" id="btn-clear-play" class="w-full sm:w-auto sm:ml-auto px-4 py-2 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 transition active:scale-95">Clear all results</button>
                     </div>
+                    <details class="pp-details mt-4">
+                        <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100">What the markup means</summary>
+                        <div class="pt-3 space-y-3"><div id="play-key" class="rich text-sm text-slate-800 dark:text-slate-100"></div><button type="button" id="btn-copy-key" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Copy the key</button></div>
+                    </details>
                     <div id="play-parts" class="hidden mt-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 space-y-2">
                     <p data-parts-text class="text-xs font-semibold text-slate-700 dark:text-slate-200"></p>
                     <div data-parts-buttons class="flex flex-wrap gap-2 empty:hidden"></div>
@@ -1066,10 +1078,24 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         <div class="relative w-full max-w-md max-h-full overflow-y-auto p-5 rounded-2xl bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-700 shadow-xl space-y-4">
             <h2 id="match-title" class="text-sm font-semibold text-slate-600 dark:text-slate-300"></h2>
             <div id="match-sides" class="grid grid-cols-2 gap-3"></div>
-            <form id="match-form" class="flex flex-wrap items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-                <span>Other score</span>
-                <input id="match-a" aria-label="First score" type="number" inputmode="numeric" min="0" max="99" required class="w-16 px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100 text-center"><span aria-hidden="true">–</span><input id="match-b" aria-label="Second score" type="number" inputmode="numeric" min="0" max="99" required class="w-16 px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100 text-center">
-                <button class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-pp-blue hover:bg-blue-800 text-white">Save score</button>
+            <form id="match-form" class="space-y-3">
+                <div class="grid sm:grid-cols-2 gap-3">
+                    <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Finished (your local time)<input id="match-at" type="datetime-local" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                    <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Note (optional)<input id="match-text" type="text" maxlength="300" autocomplete="off" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                </div>
+                <details id="match-more" class="pp-details">
+                    <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100">Other score or outcome</summary>
+                    <div class="pt-3 space-y-3">
+                        <div class="text-xs font-semibold text-slate-700 dark:text-slate-200">Battles won, tied and won. Leave a box empty if nobody knows.
+                            <div class="mt-1.5 flex items-center gap-2">
+                                <input id="match-a" aria-label="First score" type="number" inputmode="numeric" min="0" max="99" placeholder="U" class="w-16 text-center px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><span aria-hidden="true">–</span><input id="match-t" aria-label="Tied battles" type="number" inputmode="numeric" min="0" max="99" placeholder="0" class="w-16 text-center px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><span aria-hidden="true">–</span><input id="match-b" aria-label="Second score" type="number" inputmode="numeric" min="0" max="99" placeholder="U" class="w-16 text-center px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100">
+                            </div>
+                        </div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200">Decided by<select id="match-how" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="">The battles</option><option value="W">Walkover: the opponent withdrew (*W)</option><option value="A">The host: adjudged (*A)</option><option value="F">Coin flip (*F)</option><option value="F2">Weighted coin flip, 75% to 25% (*F²)</option><option value="D">Nothing: a dead match, a tie (*D)</option></select></label>
+                        <label id="match-favour-field" class="block text-xs font-semibold text-slate-700 dark:text-slate-200"><span id="match-favour-text"></span><select id="match-favour" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                        <button class="px-4 py-2 rounded-xl text-xs font-semibold bg-pp-blue hover:bg-blue-800 text-white">Save this outcome</button>
+                    </div>
+                </details>
             </form>
             <p id="match-problem" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden" role="alert"></p>
             <p id="match-note" class="text-xs text-slate-600 dark:text-slate-300 empty:hidden"></p>

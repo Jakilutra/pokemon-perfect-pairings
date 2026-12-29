@@ -90,7 +90,7 @@
         .group-grid tbody th { text-align: left; font-weight: 600; padding: 0 .75rem 0 .5rem; white-space: nowrap; }
         .group-grid .self { padding: 3px; }
         .group-grid .self span { display: block; height: 100%; border-radius: 3px; background: var(--group); }
-        #play-view .group-grid td, #play-view .group-grid thead th { min-width: 2.25rem; }
+        #play-view .group-grid td, #play-view .group-grid thead th { min-width: 2.25rem; padding: 0 .2rem; white-space: nowrap; }
         .rank-row { display: flex; align-items: center; gap: .5rem; padding: .375rem .5rem; border-radius: .75rem; border: 1px solid rgb(var(--slate-300)); background: rgb(var(--slate-50)); }
         .dark .rank-row { border-color: rgb(var(--slate-700)); background: rgb(var(--slate-800)); }
         .rank-row.dragging { outline: 2px solid rgb(var(--pp-red)); box-shadow: 0 6px 16px rgb(0 0 0 / .25); position: relative; z-index: 1; }
@@ -103,6 +103,8 @@
         .group-grid .won { font-weight: 700; color: #166534; }
         .group-grid .lost { color: #991b1b; }
         .group-grid .open { color: rgb(var(--slate-600)); font-size: .75rem; }
+        .group-grid .tied { font-style: italic; font-weight: 600; color: #854d0e; }
+        .dark .group-grid .tied { color: #fde68a; }
         .dark .group-grid .won { color: #86efac; }
         .dark .group-grid .lost { color: #fca5a5; }
         .dark .group-grid .open { color: rgb(var(--slate-300)); }
@@ -119,7 +121,7 @@
             html { scroll-padding-bottom: 4rem; }
         }
     </style>
-    <style id="tailwind">*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(147,197,253,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(147,197,253,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/*! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com*/*,:after,:before{box-sizing:border-box;border:0 solid #e5e7eb}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:Inter,system-ui,-apple-system,sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0}fieldset,legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}.visible{visibility:visible}.\!fixed{position:fixed!important}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0}.inset-y-0{top:0;bottom:0}.bottom-5{bottom:1.25rem}.left-0{left:0}.right-0{right:0}.right-4{right:1rem}.right-5{right:1.25rem}.top-0{top:0}.top-4{top:1rem}.z-10{z-index:10}.z-30{z-index:30}.z-40{z-index:40}.z-50{z-index:50}.col-span-2{grid-column:span 2/span 2}.mx-auto{margin-left:auto;margin-right:auto}.mb-1{margin-bottom:.25rem}.mb-1\.5{margin-bottom:.375rem}.mb-2{margin-bottom:.5rem}.mb-3{margin-bottom:.75rem}.mb-5{margin-bottom:1.25rem}.ml-auto{margin-left:auto}.mr-4{margin-right:1rem}.mt-0\.5{margin-top:.125rem}.mt-1{margin-top:.25rem}.mt-1\.5{margin-top:.375rem}.mt-10{margin-top:2.5rem}.mt-2{margin-top:.5rem}.mt-3{margin-top:.75rem}.mt-4{margin-top:1rem}.mt-5{margin-top:1.25rem}.block{display:block}.inline-block{display:inline-block}.inline{display:inline}.flex{display:flex}.inline-flex{display:inline-flex}.table{display:table}.grid{display:grid}.contents{display:contents}.hidden{display:none}.h-1\.5{height:.375rem}.h-1\/2{height:50%}.h-10{height:2.5rem}.h-24{height:6rem}.h-3\.5{height:.875rem}.h-4{height:1rem}.h-8{height:2rem}.max-h-72{max-height:18rem}.max-h-96{max-height:24rem}.max-h-\[70vh\]{max-height:70vh}.max-h-\[75vh\]{max-height:75vh}.max-h-full{max-height:100%}.min-h-0{min-height:0}.min-h-6{min-height:1.5rem}.min-h-8{min-height:2rem}.min-h-\[1rem\]{min-height:1rem}.min-h-screen{min-height:100vh}.w-1\.5{width:.375rem}.w-10{width:2.5rem}.w-16{width:4rem}.w-24{width:6rem}.w-3\.5{width:.875rem}.w-4{width:1rem}.w-48{width:12rem}.w-6{width:1.5rem}.w-7{width:1.75rem}.w-8{width:2rem}.w-96{width:24rem}.w-fit{width:-moz-fit-content;width:fit-content}.w-full{width:100%}.min-w-0{min-width:0}.max-w-2xl{max-width:42rem}.max-w-5xl{max-width:64rem}.max-w-\[90vw\]{max-width:90vw}.max-w-full{max-width:100%}.max-w-md{max-width:28rem}.max-w-xl{max-width:36rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.border-collapse{border-collapse:collapse}.rotate-180{--tw-rotate:180deg}.rotate-180,.transform{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.resize-y{resize:vertical}.list-inside{list-style-position:inside}.list-decimal{list-style-type:decimal}.list-disc{list-style-type:disc}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-cols-\[minmax\(0\2c 1fr\)_3rem_minmax\(0\2c 1fr\)\]{grid-template-columns:minmax(0,1fr) 3rem minmax(0,1fr)}.grid-cols-\[minmax\(0\2c 1fr\)_auto\]{grid-template-columns:minmax(0,1fr) auto}.flex-row{flex-direction:row}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-end{align-items:flex-end}.items-center{align-items:center}.items-baseline{align-items:baseline}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:.25rem}.gap-1\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-2\.5{gap:.625rem}.gap-3{gap:.75rem}.gap-4{gap:1rem}.gap-5{gap:1.25rem}.gap-6{gap:1.5rem}.gap-x-4{-moz-column-gap:1rem;column-gap:1rem}.gap-x-5{-moz-column-gap:1.25rem;column-gap:1.25rem}.gap-x-6{-moz-column-gap:1.5rem;column-gap:1.5rem}.gap-y-1{row-gap:.25rem}.gap-y-2{row-gap:.5rem}.gap-y-3{row-gap:.75rem}.space-y-0\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.125rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.125rem*var(--tw-space-y-reverse))}.space-y-1>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.25rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.25rem*var(--tw-space-y-reverse))}.space-y-1\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.375rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.375rem*var(--tw-space-y-reverse))}.space-y-2>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.5rem*var(--tw-space-y-reverse))}.space-y-3>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.75rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.75rem*var(--tw-space-y-reverse))}.space-y-4>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem*var(--tw-space-y-reverse))}.space-y-5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem*var(--tw-space-y-reverse))}.space-y-6>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.5rem*var(--tw-space-y-reverse))}.divide-y>:not([hidden])~:not([hidden]){--tw-divide-y-reverse:0;border-top-width:calc(1px*(1 - var(--tw-divide-y-reverse)));border-bottom-width:calc(1px*var(--tw-divide-y-reverse))}.divide-slate-200>:not([hidden])~:not([hidden]){--tw-divide-opacity:1;border-color:rgb(var(--slate-200)/var(--tw-divide-opacity,1))}.self-start{align-self:flex-start}.self-center{align-self:center}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.overscroll-contain{overscroll-behavior:contain}.truncate{overflow:hidden;text-overflow:ellipsis}.truncate,.whitespace-nowrap{white-space:nowrap}.whitespace-pre{white-space:pre}.whitespace-pre-wrap{white-space:pre-wrap}.text-balance{text-wrap:balance}.break-words{overflow-wrap:break-word}.break-all{word-break:break-all}.rounded{border-radius:.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:.5rem}.rounded-xl{border-radius:.75rem}.rounded-t-none{border-top-left-radius:0;border-top-right-radius:0}.border{border-width:1px}.border-2{border-width:2px}.border-b{border-bottom-width:1px}.border-b-2{border-bottom-width:2px}.border-b-4{border-bottom-width:4px}.border-l-2{border-left-width:2px}.border-r{border-right-width:1px}.border-t{border-top-width:1px}.border-amber-200{--tw-border-opacity:1;border-color:rgb(253 230 138/var(--tw-border-opacity,1))}.border-amber-300{--tw-border-opacity:1;border-color:rgb(252 211 77/var(--tw-border-opacity,1))}.border-amber-400{--tw-border-opacity:1;border-color:rgb(251 191 36/var(--tw-border-opacity,1))}.border-blue-100{--tw-border-opacity:1;border-color:rgb(var(--blue-100)/var(--tw-border-opacity,1))}.border-blue-200{--tw-border-opacity:1;border-color:rgb(var(--blue-200)/var(--tw-border-opacity,1))}.border-emerald-200{--tw-border-opacity:1;border-color:rgb(167 243 208/var(--tw-border-opacity,1))}.border-emerald-700{--tw-border-opacity:1;border-color:rgb(4 120 87/var(--tw-border-opacity,1))}.border-emerald-800{--tw-border-opacity:1;border-color:rgb(6 95 70/var(--tw-border-opacity,1))}.border-pp-blue{--tw-border-opacity:1;border-color:rgb(var(--pp-blue)/var(--tw-border-opacity,1))}.border-pp-blue\/30{border-color:rgb(var(--pp-blue)/.3)}.border-pp-border{--tw-border-opacity:1;border-color:rgb(var(--pp-border)/var(--tw-border-opacity,1))}.border-pp-red{--tw-border-opacity:1;border-color:rgb(var(--pp-red)/var(--tw-border-opacity,1))}.border-red-300{--tw-border-opacity:1;border-color:rgb(252 165 165/var(--tw-border-opacity,1))}.border-red-700{--tw-border-opacity:1;border-color:rgb(185 28 28/var(--tw-border-opacity,1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(var(--slate-200)/var(--tw-border-opacity,1))}.border-slate-300{--tw-border-opacity:1;border-color:rgb(var(--slate-300)/var(--tw-border-opacity,1))}.border-slate-700{--tw-border-opacity:1;border-color:rgb(var(--slate-700)/var(--tw-border-opacity,1))}.border-slate-800{--tw-border-opacity:1;border-color:rgb(var(--slate-800)/var(--tw-border-opacity,1))}.bg-\[\#F6C927\]{--tw-bg-opacity:1;background-color:rgb(246 201 39/var(--tw-bg-opacity,1))}.bg-amber-50{--tw-bg-opacity:1;background-color:rgb(255 251 235/var(--tw-bg-opacity,1))}.bg-amber-50\/50{background-color:rgba(255,251,235,.5)}.bg-amber-50\/70{background-color:rgba(255,251,235,.7)}.bg-black\/40{background-color:rgba(0,0,0,.4)}.bg-black\/50{background-color:rgba(0,0,0,.5)}.bg-blue-50\/50{background-color:rgb(var(--blue-50)/.5)}.bg-blue-50\/60{background-color:rgb(var(--blue-50)/.6)}.bg-emerald-50{--tw-bg-opacity:1;background-color:rgb(236 253 245/var(--tw-bg-opacity,1))}.bg-emerald-500{--tw-bg-opacity:1;background-color:rgb(16 185 129/var(--tw-bg-opacity,1))}.bg-emerald-700{--tw-bg-opacity:1;background-color:rgb(4 120 87/var(--tw-bg-opacity,1))}.bg-pp-blue{--tw-bg-opacity:1;background-color:rgb(var(--pp-blue)/var(--tw-bg-opacity,1))}.bg-pp-blueLight{--tw-bg-opacity:1;background-color:rgb(var(--pp-blue-light)/var(--tw-bg-opacity,1))}.bg-pp-blueLight\/70{background-color:rgb(var(--pp-blue-light)/.7)}.bg-pp-cream{--tw-bg-opacity:1;background-color:rgb(var(--pp-cream)/var(--tw-bg-opacity,1))}.bg-pp-red{--tw-bg-opacity:1;background-color:rgb(var(--pp-red)/var(--tw-bg-opacity,1))}.bg-red-50{--tw-bg-opacity:1;background-color:rgb(254 242 242/var(--tw-bg-opacity,1))}.bg-red-600{--tw-bg-opacity:1;background-color:rgb(220 38 38/var(--tw-bg-opacity,1))}.bg-slate-100{--tw-bg-opacity:1;background-color:rgb(var(--slate-100)/var(--tw-bg-opacity,1))}.bg-slate-200{--tw-bg-opacity:1;background-color:rgb(var(--slate-200)/var(--tw-bg-opacity,1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(var(--slate-50)/var(--tw-bg-opacity,1))}.bg-slate-50\/70{background-color:rgb(var(--slate-50)/.7)}.bg-slate-800{--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(var(--slate-900)/var(--tw-bg-opacity,1))}.bg-white{--tw-bg-opacity:1;background-color:rgb(var(--white)/var(--tw-bg-opacity,1))}.p-1{padding:.25rem}.p-2{padding:.5rem}.p-2\.5{padding:.625rem}.p-3{padding:.75rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.px-1{padding-left:.25rem;padding-right:.25rem}.px-1\.5{padding-left:.375rem;padding-right:.375rem}.px-2{padding-left:.5rem;padding-right:.5rem}.px-2\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-3\.5{padding-left:.875rem;padding-right:.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.py-0\.5{padding-top:.125rem;padding-bottom:.125rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-2\.5{padding-top:.625rem;padding-bottom:.625rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.pb-1{padding-bottom:.25rem}.pb-3{padding-bottom:.75rem}.pl-1{padding-left:.25rem}.pl-2{padding-left:.5rem}.pl-3{padding-left:.75rem}.pr-1{padding-right:.25rem}.pr-14{padding-right:3.5rem}.pt-1{padding-top:.25rem}.pt-2{padding-top:.5rem}.pt-2\.5{padding-top:.625rem}.pt-3{padding-top:.75rem}.pt-4{padding-top:1rem}.text-left{text-align:left}.text-center{text-align:center}.text-right{text-align:right}.font-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}.font-sans{font-family:Inter,system-ui,-apple-system,sans-serif}.font-title{font-family:Jersey\ 15,Inter,system-ui,sans-serif}.text-2xl{font-size:1.5rem;line-height:2rem}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-4xl{font-size:2.25rem;line-height:2.5rem}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:.875rem;line-height:1.25rem}.text-xs{font-size:.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-normal{font-weight:400}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.lowercase{text-transform:lowercase}.normal-case{text-transform:none}.leading-none{line-height:1}.leading-relaxed{line-height:1.625}.leading-tight{line-height:1.25}.tracking-wider{letter-spacing:.05em}.text-\[\#1b1b1f\]{--tw-text-opacity:1;color:rgb(27 27 31/var(--tw-text-opacity,1))}.text-amber-700{--tw-text-opacity:1;color:rgb(180 83 9/var(--tw-text-opacity,1))}.text-amber-800{--tw-text-opacity:1;color:rgb(146 64 14/var(--tw-text-opacity,1))}.text-amber-900{--tw-text-opacity:1;color:rgb(120 53 15/var(--tw-text-opacity,1))}.text-emerald-700{--tw-text-opacity:1;color:rgb(4 120 87/var(--tw-text-opacity,1))}.text-emerald-800{--tw-text-opacity:1;color:rgb(6 95 70/var(--tw-text-opacity,1))}.text-emerald-900{--tw-text-opacity:1;color:rgb(6 78 59/var(--tw-text-opacity,1))}.text-pp-blue{--tw-text-opacity:1;color:rgb(var(--pp-blue)/var(--tw-text-opacity,1))}.text-red-700{--tw-text-opacity:1;color:rgb(185 28 28/var(--tw-text-opacity,1))}.text-red-900{--tw-text-opacity:1;color:rgb(127 29 29/var(--tw-text-opacity,1))}.text-slate-500{--tw-text-opacity:1;color:rgb(var(--slate-500)/var(--tw-text-opacity,1))}.text-slate-600{--tw-text-opacity:1;color:rgb(var(--slate-600)/var(--tw-text-opacity,1))}.text-slate-700{--tw-text-opacity:1;color:rgb(var(--slate-700)/var(--tw-text-opacity,1))}.text-slate-800{--tw-text-opacity:1;color:rgb(var(--slate-800)/var(--tw-text-opacity,1))}.text-slate-900{--tw-text-opacity:1;color:rgb(var(--slate-900)/var(--tw-text-opacity,1))}.text-white{--tw-text-opacity:1;color:rgb(var(--white)/var(--tw-text-opacity,1))}.underline{text-decoration-line:underline}.line-through{text-decoration-line:line-through}.underline-offset-2{text-underline-offset:2px}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.placeholder-slate-400::-moz-placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-400)/var(--tw-placeholder-opacity,1))}.placeholder-slate-400::placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-400)/var(--tw-placeholder-opacity,1))}.accent-pp-blue{accent-color:rgb(var(--pp-blue)/1)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color),0 4px 6px -4px var(--tw-shadow-color)}.shadow-lg,.shadow-sm{box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgba(0,0,0,.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgba(0,0,0,.1),0 8px 10px -6px rgba(0,0,0,.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color),0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.ring-2{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}.ring-amber-500{--tw-ring-opacity:1;--tw-ring-color:rgb(245 158 11/var(--tw-ring-opacity,1))}.ring-emerald-600{--tw-ring-opacity:1;--tw-ring-color:rgb(5 150 105/var(--tw-ring-opacity,1))}.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,-webkit-backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-colors{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-transform{transition-property:transform;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.duration-200{transition-duration:.2s}.duration-300{transition-duration:.3s}.selection\:bg-blue-200 ::-moz-selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:bg-blue-200 ::selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:text-blue-900 ::-moz-selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.selection\:text-blue-900 ::selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.selection\:bg-blue-200::-moz-selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:bg-blue-200::selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:text-blue-900::-moz-selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.selection\:text-blue-900::selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.empty\:hidden:empty{display:none}.hover\:bg-amber-50:hover{--tw-bg-opacity:1;background-color:rgb(255 251 235/var(--tw-bg-opacity,1))}.hover\:bg-blue-800:hover{--tw-bg-opacity:1;background-color:rgb(var(--blue-800)/var(--tw-bg-opacity,1))}.hover\:bg-emerald-800:hover{--tw-bg-opacity:1;background-color:rgb(6 95 70/var(--tw-bg-opacity,1))}.hover\:bg-pp-redDark:hover{--tw-bg-opacity:1;background-color:rgb(var(--pp-red-dark)/var(--tw-bg-opacity,1))}.hover\:bg-slate-100:hover{--tw-bg-opacity:1;background-color:rgb(var(--slate-100)/var(--tw-bg-opacity,1))}.hover\:bg-slate-200:hover{--tw-bg-opacity:1;background-color:rgb(var(--slate-200)/var(--tw-bg-opacity,1))}.hover\:bg-slate-50:hover{--tw-bg-opacity:1;background-color:rgb(var(--slate-50)/var(--tw-bg-opacity,1))}.hover\:text-blue-800:hover{--tw-text-opacity:1;color:rgb(var(--blue-800)/var(--tw-text-opacity,1))}.hover\:text-slate-800:hover{--tw-text-opacity:1;color:rgb(var(--slate-800)/var(--tw-text-opacity,1))}.hover\:text-slate-900:hover{--tw-text-opacity:1;color:rgb(var(--slate-900)/var(--tw-text-opacity,1))}.hover\:underline:hover{text-decoration-line:underline}.hover\:brightness-90:hover{--tw-brightness:brightness(.9);filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.focus\:border-amber-400:focus{--tw-border-opacity:1;border-color:rgb(251 191 36/var(--tw-border-opacity,1))}.focus\:border-pp-blue:focus{--tw-border-opacity:1;border-color:rgb(var(--pp-blue)/var(--tw-border-opacity,1))}.focus\:bg-slate-100:focus{--tw-bg-opacity:1;background-color:rgb(var(--slate-100)/var(--tw-bg-opacity,1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.focus\:ring-2:focus{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}.focus\:ring-amber-400:focus{--tw-ring-opacity:1;--tw-ring-color:rgb(251 191 36/var(--tw-ring-opacity,1))}.focus\:ring-pp-blue:focus{--tw-ring-opacity:1;--tw-ring-color:rgb(var(--pp-blue)/var(--tw-ring-opacity,1))}.active\:scale-95:active{--tw-scale-x:.95;--tw-scale-y:.95}.active\:scale-95:active,.active\:scale-\[0\.98\]:active{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.active\:scale-\[0\.98\]:active{--tw-scale-x:0.98;--tw-scale-y:0.98}.disabled\:pointer-events-none:disabled{pointer-events:none}.disabled\:opacity-40:disabled{opacity:.4}.disabled\:opacity-50:disabled{opacity:.5}.dark\:divide-slate-800:is(.dark *)>:not([hidden])~:not([hidden]){--tw-divide-opacity:1;border-color:rgb(var(--slate-800)/var(--tw-divide-opacity,1))}.dark\:border-amber-700:is(.dark *){--tw-border-opacity:1;border-color:rgb(180 83 9/var(--tw-border-opacity,1))}.dark\:border-amber-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(146 64 14/var(--tw-border-opacity,1))}.dark\:border-amber-800\/70:is(.dark *){border-color:rgba(146,64,14,.7)}.dark\:border-blue-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--blue-800)/var(--tw-border-opacity,1))}.dark\:border-blue-900\/60:is(.dark *){border-color:rgb(var(--blue-900)/.6)}.dark\:border-emerald-600:is(.dark *){--tw-border-opacity:1;border-color:rgb(5 150 105/var(--tw-border-opacity,1))}.dark\:border-emerald-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(6 95 70/var(--tw-border-opacity,1))}.dark\:border-red-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(153 27 27/var(--tw-border-opacity,1))}.dark\:border-slate-300:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-300)/var(--tw-border-opacity,1))}.dark\:border-slate-600:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-600)/var(--tw-border-opacity,1))}.dark\:border-slate-700:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-700)/var(--tw-border-opacity,1))}.dark\:border-slate-700\/80:is(.dark *){border-color:rgb(var(--slate-700)/.8)}.dark\:border-slate-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-800)/var(--tw-border-opacity,1))}.dark\:bg-amber-950\/20:is(.dark *){background-color:rgba(69,26,3,.2)}.dark\:bg-amber-950\/40:is(.dark *){background-color:rgba(69,26,3,.4)}.dark\:bg-blue-950\/20:is(.dark *){background-color:rgb(var(--blue-950)/.2)}.dark\:bg-blue-950\/30:is(.dark *){background-color:rgb(var(--blue-950)/.3)}.dark\:bg-blue-950\/40:is(.dark *){background-color:rgb(var(--blue-950)/.4)}.dark\:bg-blue-950\/60:is(.dark *){background-color:rgb(var(--blue-950)/.6)}.dark\:bg-emerald-950\/40:is(.dark *){background-color:rgba(2,44,34,.4)}.dark\:bg-emerald-950\/60:is(.dark *){background-color:rgba(2,44,34,.6)}.dark\:bg-red-950\/40:is(.dark *){background-color:rgba(69,10,10,.4)}.dark\:bg-slate-700:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-700)/var(--tw-bg-opacity,1))}.dark\:bg-slate-800:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}.dark\:bg-slate-800\/40:is(.dark *){background-color:rgb(var(--slate-800)/.4)}.dark\:bg-slate-800\/60:is(.dark *){background-color:rgb(var(--slate-800)/.6)}.dark\:bg-slate-800\/70:is(.dark *){background-color:rgb(var(--slate-800)/.7)}.dark\:bg-slate-800\/80:is(.dark *){background-color:rgb(var(--slate-800)/.8)}.dark\:bg-slate-900:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-900)/var(--tw-bg-opacity,1))}.dark\:bg-slate-950:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-950)/var(--tw-bg-opacity,1))}.dark\:text-amber-200:is(.dark *){--tw-text-opacity:1;color:rgb(253 230 138/var(--tw-text-opacity,1))}.dark\:text-amber-300:is(.dark *){--tw-text-opacity:1;color:rgb(252 211 77/var(--tw-text-opacity,1))}.dark\:text-amber-400:is(.dark *){--tw-text-opacity:1;color:rgb(251 191 36/var(--tw-text-opacity,1))}.dark\:text-blue-300:is(.dark *){--tw-text-opacity:1;color:rgb(var(--blue-300)/var(--tw-text-opacity,1))}.dark\:text-blue-400:is(.dark *){--tw-text-opacity:1;color:rgb(var(--blue-400)/var(--tw-text-opacity,1))}.dark\:text-emerald-200:is(.dark *){--tw-text-opacity:1;color:rgb(167 243 208/var(--tw-text-opacity,1))}.dark\:text-emerald-300:is(.dark *){--tw-text-opacity:1;color:rgb(110 231 183/var(--tw-text-opacity,1))}.dark\:text-emerald-400:is(.dark *){--tw-text-opacity:1;color:rgb(52 211 153/var(--tw-text-opacity,1))}.dark\:text-red-200:is(.dark *){--tw-text-opacity:1;color:rgb(254 202 202/var(--tw-text-opacity,1))}.dark\:text-red-300:is(.dark *){--tw-text-opacity:1;color:rgb(252 165 165/var(--tw-text-opacity,1))}.dark\:text-slate-100:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-100)/var(--tw-text-opacity,1))}.dark\:text-slate-200:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-200)/var(--tw-text-opacity,1))}.dark\:text-slate-300:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-300)/var(--tw-text-opacity,1))}.dark\:text-slate-400:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-400)/var(--tw-text-opacity,1))}.dark\:text-white:is(.dark *){--tw-text-opacity:1;color:rgb(var(--white)/var(--tw-text-opacity,1))}.dark\:placeholder-slate-500:is(.dark *)::-moz-placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-500)/var(--tw-placeholder-opacity,1))}.dark\:placeholder-slate-500:is(.dark *)::placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-500)/var(--tw-placeholder-opacity,1))}.dark\:hover\:bg-amber-950\/30:hover:is(.dark *){background-color:rgba(69,26,3,.3)}.dark\:hover\:bg-slate-700:hover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-700)/var(--tw-bg-opacity,1))}.dark\:hover\:bg-slate-800:hover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}.dark\:hover\:bg-slate-800\/40:hover:is(.dark *){background-color:rgb(var(--slate-800)/.4)}.dark\:hover\:bg-slate-800\/60:hover:is(.dark *){background-color:rgb(var(--slate-800)/.6)}.dark\:hover\:text-blue-300:hover:is(.dark *){--tw-text-opacity:1;color:rgb(var(--blue-300)/var(--tw-text-opacity,1))}.dark\:hover\:text-slate-100:hover:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-100)/var(--tw-text-opacity,1))}.dark\:hover\:text-white:hover:is(.dark *){--tw-text-opacity:1;color:rgb(var(--white)/var(--tw-text-opacity,1))}.dark\:focus\:bg-slate-800:focus:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}@media (min-width:640px){.sm\:right-5{right:1.25rem}.sm\:top-5{top:1.25rem}.sm\:col-span-1{grid-column:span 1/span 1}.sm\:col-span-2{grid-column:span 2/span 2}.sm\:ml-auto{margin-left:auto}.sm\:inline{display:inline}.sm\:h-28{height:7rem}.sm\:w-28{width:7rem}.sm\:w-auto{width:auto}.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.sm\:grid-cols-\[minmax\(0\2c 1\.7fr\)_minmax\(0\2c 1fr\)_minmax\(0\2c 1fr\)\]{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr)}.sm\:flex-row{flex-direction:row}.sm\:items-center{align-items:center}.sm\:justify-between{justify-content:space-between}.sm\:gap-4{gap:1rem}.sm\:gap-6{gap:1.5rem}.sm\:self-auto{align-self:auto}.sm\:p-5{padding:1.25rem}.sm\:p-6{padding:1.5rem}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:py-8{padding-top:2rem;padding-bottom:2rem}.sm\:text-3xl{font-size:1.875rem;line-height:2.25rem}.sm\:text-5xl{font-size:3rem;line-height:1}.sm\:text-sm{font-size:.875rem;line-height:1.25rem}}@media (min-width:768px){.md\:absolute{position:absolute}.md\:bottom-16{bottom:4rem}.md\:right-6{right:1.5rem}.md\:top-2\.5{top:.625rem}.md\:col-span-1{grid-column:span 1/span 1}.md\:col-span-2{grid-column:span 2/span 2}.md\:col-span-3{grid-column:span 3/span 3}.md\:col-span-5{grid-column:span 5/span 5}.md\:col-span-7{grid-column:span 7/span 7}.md\:mt-0{margin-top:0}.md\:flex{display:flex}.md\:w-fit{width:-moz-fit-content;width:fit-content}.md\:flex-none{flex:none}.md\:grid-cols-12{grid-template-columns:repeat(12,minmax(0,1fr))}.md\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.md\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.md\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}.md\:grid-cols-\[auto_minmax\(0\2c 1fr\)\]{grid-template-columns:auto minmax(0,1fr)}.md\:grid-cols-\[minmax\(0\2c 2fr\)_minmax\(0\2c 3fr\)\]{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}.md\:items-center{align-items:center}.md\:gap-6{gap:1.5rem}.md\:whitespace-nowrap{white-space:nowrap}}@media (min-width:1024px){.lg\:inline{display:inline}.lg\:gap-12{gap:3rem}.lg\:px-3{padding-left:.75rem;padding-right:.75rem}.lg\:py-2{padding-top:.5rem;padding-bottom:.5rem}}@media (min-width:1280px){.xl\:absolute{position:absolute}.xl\:left-4{left:1rem}.xl\:top-1\/2{top:50%}.xl\:-mt-4{margin-top:-1rem}}.\[\&\>\:last-child\]\:col-span-2>:last-child{grid-column:span 2/span 2}.\[\&\>dd\]\:pl-4>dd{padding-left:1rem}</style>
+    <style id="tailwind">*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(147,197,253,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(147,197,253,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/*! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com*/*,:after,:before{box-sizing:border-box;border:0 solid #e5e7eb}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:Inter,system-ui,-apple-system,sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0}fieldset,legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}.visible{visibility:visible}.\!fixed{position:fixed!important}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0}.inset-y-0{top:0;bottom:0}.bottom-5{bottom:1.25rem}.left-0{left:0}.right-0{right:0}.right-4{right:1rem}.right-5{right:1.25rem}.top-0{top:0}.top-4{top:1rem}.z-10{z-index:10}.z-30{z-index:30}.z-40{z-index:40}.z-50{z-index:50}.col-span-2{grid-column:span 2/span 2}.mx-auto{margin-left:auto;margin-right:auto}.mb-1{margin-bottom:.25rem}.mb-1\.5{margin-bottom:.375rem}.mb-2{margin-bottom:.5rem}.mb-3{margin-bottom:.75rem}.mb-5{margin-bottom:1.25rem}.ml-auto{margin-left:auto}.mr-4{margin-right:1rem}.mt-0\.5{margin-top:.125rem}.mt-1{margin-top:.25rem}.mt-1\.5{margin-top:.375rem}.mt-10{margin-top:2.5rem}.mt-2{margin-top:.5rem}.mt-3{margin-top:.75rem}.mt-4{margin-top:1rem}.mt-5{margin-top:1.25rem}.block{display:block}.inline-block{display:inline-block}.inline{display:inline}.flex{display:flex}.inline-flex{display:inline-flex}.table{display:table}.grid{display:grid}.contents{display:contents}.hidden{display:none}.h-1\.5{height:.375rem}.h-1\/2{height:50%}.h-10{height:2.5rem}.h-24{height:6rem}.h-3\.5{height:.875rem}.h-4{height:1rem}.h-8{height:2rem}.max-h-72{max-height:18rem}.max-h-96{max-height:24rem}.max-h-\[70vh\]{max-height:70vh}.max-h-\[75vh\]{max-height:75vh}.max-h-full{max-height:100%}.min-h-0{min-height:0}.min-h-6{min-height:1.5rem}.min-h-8{min-height:2rem}.min-h-\[1rem\]{min-height:1rem}.min-h-screen{min-height:100vh}.w-1\.5{width:.375rem}.w-10{width:2.5rem}.w-16{width:4rem}.w-24{width:6rem}.w-3\.5{width:.875rem}.w-4{width:1rem}.w-48{width:12rem}.w-6{width:1.5rem}.w-7{width:1.75rem}.w-8{width:2rem}.w-96{width:24rem}.w-fit{width:-moz-fit-content;width:fit-content}.w-full{width:100%}.min-w-0{min-width:0}.max-w-2xl{max-width:42rem}.max-w-5xl{max-width:64rem}.max-w-\[90vw\]{max-width:90vw}.max-w-full{max-width:100%}.max-w-md{max-width:28rem}.max-w-xl{max-width:36rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.border-collapse{border-collapse:collapse}.rotate-180{--tw-rotate:180deg}.rotate-180,.transform{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.resize-y{resize:vertical}.list-inside{list-style-position:inside}.list-decimal{list-style-type:decimal}.list-disc{list-style-type:disc}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-cols-\[minmax\(0\2c 1fr\)_auto\]{grid-template-columns:minmax(0,1fr) auto}.flex-row{flex-direction:row}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-end{align-items:flex-end}.items-center{align-items:center}.items-baseline{align-items:baseline}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:.25rem}.gap-1\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-2\.5{gap:.625rem}.gap-3{gap:.75rem}.gap-4{gap:1rem}.gap-5{gap:1.25rem}.gap-6{gap:1.5rem}.gap-x-4{-moz-column-gap:1rem;column-gap:1rem}.gap-x-5{-moz-column-gap:1.25rem;column-gap:1.25rem}.gap-x-6{-moz-column-gap:1.5rem;column-gap:1.5rem}.gap-y-1{row-gap:.25rem}.gap-y-2{row-gap:.5rem}.gap-y-3{row-gap:.75rem}.space-y-0\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.125rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.125rem*var(--tw-space-y-reverse))}.space-y-1>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.25rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.25rem*var(--tw-space-y-reverse))}.space-y-1\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.375rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.375rem*var(--tw-space-y-reverse))}.space-y-2>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.5rem*var(--tw-space-y-reverse))}.space-y-3>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.75rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.75rem*var(--tw-space-y-reverse))}.space-y-4>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem*var(--tw-space-y-reverse))}.space-y-5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem*var(--tw-space-y-reverse))}.space-y-6>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.5rem*var(--tw-space-y-reverse))}.divide-y>:not([hidden])~:not([hidden]){--tw-divide-y-reverse:0;border-top-width:calc(1px*(1 - var(--tw-divide-y-reverse)));border-bottom-width:calc(1px*var(--tw-divide-y-reverse))}.divide-slate-200>:not([hidden])~:not([hidden]){--tw-divide-opacity:1;border-color:rgb(var(--slate-200)/var(--tw-divide-opacity,1))}.self-start{align-self:flex-start}.self-center{align-self:center}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.overscroll-contain{overscroll-behavior:contain}.truncate{overflow:hidden;text-overflow:ellipsis}.truncate,.whitespace-nowrap{white-space:nowrap}.whitespace-pre{white-space:pre}.whitespace-pre-wrap{white-space:pre-wrap}.text-balance{text-wrap:balance}.break-words{overflow-wrap:break-word}.break-all{word-break:break-all}.rounded{border-radius:.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:.5rem}.rounded-xl{border-radius:.75rem}.rounded-t-none{border-top-left-radius:0;border-top-right-radius:0}.border{border-width:1px}.border-2{border-width:2px}.border-b{border-bottom-width:1px}.border-b-2{border-bottom-width:2px}.border-b-4{border-bottom-width:4px}.border-l-2{border-left-width:2px}.border-r{border-right-width:1px}.border-t{border-top-width:1px}.border-amber-200{--tw-border-opacity:1;border-color:rgb(253 230 138/var(--tw-border-opacity,1))}.border-amber-300{--tw-border-opacity:1;border-color:rgb(252 211 77/var(--tw-border-opacity,1))}.border-amber-400{--tw-border-opacity:1;border-color:rgb(251 191 36/var(--tw-border-opacity,1))}.border-blue-100{--tw-border-opacity:1;border-color:rgb(var(--blue-100)/var(--tw-border-opacity,1))}.border-blue-200{--tw-border-opacity:1;border-color:rgb(var(--blue-200)/var(--tw-border-opacity,1))}.border-emerald-200{--tw-border-opacity:1;border-color:rgb(167 243 208/var(--tw-border-opacity,1))}.border-emerald-700{--tw-border-opacity:1;border-color:rgb(4 120 87/var(--tw-border-opacity,1))}.border-emerald-800{--tw-border-opacity:1;border-color:rgb(6 95 70/var(--tw-border-opacity,1))}.border-pp-blue{--tw-border-opacity:1;border-color:rgb(var(--pp-blue)/var(--tw-border-opacity,1))}.border-pp-blue\/30{border-color:rgb(var(--pp-blue)/.3)}.border-pp-border{--tw-border-opacity:1;border-color:rgb(var(--pp-border)/var(--tw-border-opacity,1))}.border-pp-red{--tw-border-opacity:1;border-color:rgb(var(--pp-red)/var(--tw-border-opacity,1))}.border-red-300{--tw-border-opacity:1;border-color:rgb(252 165 165/var(--tw-border-opacity,1))}.border-red-700{--tw-border-opacity:1;border-color:rgb(185 28 28/var(--tw-border-opacity,1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(var(--slate-200)/var(--tw-border-opacity,1))}.border-slate-300{--tw-border-opacity:1;border-color:rgb(var(--slate-300)/var(--tw-border-opacity,1))}.border-slate-700{--tw-border-opacity:1;border-color:rgb(var(--slate-700)/var(--tw-border-opacity,1))}.border-slate-800{--tw-border-opacity:1;border-color:rgb(var(--slate-800)/var(--tw-border-opacity,1))}.bg-\[\#F6C927\]{--tw-bg-opacity:1;background-color:rgb(246 201 39/var(--tw-bg-opacity,1))}.bg-amber-50{--tw-bg-opacity:1;background-color:rgb(255 251 235/var(--tw-bg-opacity,1))}.bg-amber-50\/50{background-color:rgba(255,251,235,.5)}.bg-amber-50\/70{background-color:rgba(255,251,235,.7)}.bg-black\/40{background-color:rgba(0,0,0,.4)}.bg-black\/50{background-color:rgba(0,0,0,.5)}.bg-blue-50\/50{background-color:rgb(var(--blue-50)/.5)}.bg-blue-50\/60{background-color:rgb(var(--blue-50)/.6)}.bg-emerald-50{--tw-bg-opacity:1;background-color:rgb(236 253 245/var(--tw-bg-opacity,1))}.bg-emerald-500{--tw-bg-opacity:1;background-color:rgb(16 185 129/var(--tw-bg-opacity,1))}.bg-emerald-700{--tw-bg-opacity:1;background-color:rgb(4 120 87/var(--tw-bg-opacity,1))}.bg-pp-blue{--tw-bg-opacity:1;background-color:rgb(var(--pp-blue)/var(--tw-bg-opacity,1))}.bg-pp-blueLight{--tw-bg-opacity:1;background-color:rgb(var(--pp-blue-light)/var(--tw-bg-opacity,1))}.bg-pp-blueLight\/70{background-color:rgb(var(--pp-blue-light)/.7)}.bg-pp-cream{--tw-bg-opacity:1;background-color:rgb(var(--pp-cream)/var(--tw-bg-opacity,1))}.bg-pp-red{--tw-bg-opacity:1;background-color:rgb(var(--pp-red)/var(--tw-bg-opacity,1))}.bg-red-50{--tw-bg-opacity:1;background-color:rgb(254 242 242/var(--tw-bg-opacity,1))}.bg-red-600{--tw-bg-opacity:1;background-color:rgb(220 38 38/var(--tw-bg-opacity,1))}.bg-slate-100{--tw-bg-opacity:1;background-color:rgb(var(--slate-100)/var(--tw-bg-opacity,1))}.bg-slate-200{--tw-bg-opacity:1;background-color:rgb(var(--slate-200)/var(--tw-bg-opacity,1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(var(--slate-50)/var(--tw-bg-opacity,1))}.bg-slate-50\/70{background-color:rgb(var(--slate-50)/.7)}.bg-slate-800{--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(var(--slate-900)/var(--tw-bg-opacity,1))}.bg-white{--tw-bg-opacity:1;background-color:rgb(var(--white)/var(--tw-bg-opacity,1))}.p-1{padding:.25rem}.p-2{padding:.5rem}.p-2\.5{padding:.625rem}.p-3{padding:.75rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.px-1{padding-left:.25rem;padding-right:.25rem}.px-1\.5{padding-left:.375rem;padding-right:.375rem}.px-2{padding-left:.5rem;padding-right:.5rem}.px-2\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-3\.5{padding-left:.875rem;padding-right:.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.py-0\.5{padding-top:.125rem;padding-bottom:.125rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-2\.5{padding-top:.625rem;padding-bottom:.625rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.pb-1{padding-bottom:.25rem}.pb-3{padding-bottom:.75rem}.pl-1{padding-left:.25rem}.pl-2{padding-left:.5rem}.pl-3{padding-left:.75rem}.pr-1{padding-right:.25rem}.pr-14{padding-right:3.5rem}.pt-1{padding-top:.25rem}.pt-2{padding-top:.5rem}.pt-2\.5{padding-top:.625rem}.pt-3{padding-top:.75rem}.pt-4{padding-top:1rem}.text-left{text-align:left}.text-center{text-align:center}.text-right{text-align:right}.font-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}.font-sans{font-family:Inter,system-ui,-apple-system,sans-serif}.font-title{font-family:Jersey\ 15,Inter,system-ui,sans-serif}.text-2xl{font-size:1.5rem;line-height:2rem}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-4xl{font-size:2.25rem;line-height:2.5rem}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:.875rem;line-height:1.25rem}.text-xs{font-size:.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-normal{font-weight:400}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.lowercase{text-transform:lowercase}.normal-case{text-transform:none}.italic{font-style:italic}.leading-none{line-height:1}.leading-relaxed{line-height:1.625}.leading-tight{line-height:1.25}.tracking-wider{letter-spacing:.05em}.text-\[\#1b1b1f\]{--tw-text-opacity:1;color:rgb(27 27 31/var(--tw-text-opacity,1))}.text-amber-700{--tw-text-opacity:1;color:rgb(180 83 9/var(--tw-text-opacity,1))}.text-amber-800{--tw-text-opacity:1;color:rgb(146 64 14/var(--tw-text-opacity,1))}.text-amber-900{--tw-text-opacity:1;color:rgb(120 53 15/var(--tw-text-opacity,1))}.text-emerald-700{--tw-text-opacity:1;color:rgb(4 120 87/var(--tw-text-opacity,1))}.text-emerald-800{--tw-text-opacity:1;color:rgb(6 95 70/var(--tw-text-opacity,1))}.text-emerald-900{--tw-text-opacity:1;color:rgb(6 78 59/var(--tw-text-opacity,1))}.text-pp-blue{--tw-text-opacity:1;color:rgb(var(--pp-blue)/var(--tw-text-opacity,1))}.text-red-700{--tw-text-opacity:1;color:rgb(185 28 28/var(--tw-text-opacity,1))}.text-red-900{--tw-text-opacity:1;color:rgb(127 29 29/var(--tw-text-opacity,1))}.text-slate-500{--tw-text-opacity:1;color:rgb(var(--slate-500)/var(--tw-text-opacity,1))}.text-slate-600{--tw-text-opacity:1;color:rgb(var(--slate-600)/var(--tw-text-opacity,1))}.text-slate-700{--tw-text-opacity:1;color:rgb(var(--slate-700)/var(--tw-text-opacity,1))}.text-slate-800{--tw-text-opacity:1;color:rgb(var(--slate-800)/var(--tw-text-opacity,1))}.text-slate-900{--tw-text-opacity:1;color:rgb(var(--slate-900)/var(--tw-text-opacity,1))}.text-white{--tw-text-opacity:1;color:rgb(var(--white)/var(--tw-text-opacity,1))}.underline{text-decoration-line:underline}.line-through{text-decoration-line:line-through}.underline-offset-2{text-underline-offset:2px}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.placeholder-slate-400::-moz-placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-400)/var(--tw-placeholder-opacity,1))}.placeholder-slate-400::placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-400)/var(--tw-placeholder-opacity,1))}.accent-pp-blue{accent-color:rgb(var(--pp-blue)/1)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color),0 4px 6px -4px var(--tw-shadow-color)}.shadow-lg,.shadow-sm{box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgba(0,0,0,.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgba(0,0,0,.1),0 8px 10px -6px rgba(0,0,0,.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color),0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.ring-2{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}.ring-amber-500{--tw-ring-opacity:1;--tw-ring-color:rgb(245 158 11/var(--tw-ring-opacity,1))}.ring-emerald-600{--tw-ring-opacity:1;--tw-ring-color:rgb(5 150 105/var(--tw-ring-opacity,1))}.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,-webkit-backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-colors{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-transform{transition-property:transform;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.duration-200{transition-duration:.2s}.duration-300{transition-duration:.3s}.selection\:bg-blue-200 ::-moz-selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:bg-blue-200 ::selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:text-blue-900 ::-moz-selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.selection\:text-blue-900 ::selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.selection\:bg-blue-200::-moz-selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:bg-blue-200::selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:text-blue-900::-moz-selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.selection\:text-blue-900::selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.empty\:hidden:empty{display:none}.hover\:bg-amber-50:hover{--tw-bg-opacity:1;background-color:rgb(255 251 235/var(--tw-bg-opacity,1))}.hover\:bg-blue-800:hover{--tw-bg-opacity:1;background-color:rgb(var(--blue-800)/var(--tw-bg-opacity,1))}.hover\:bg-emerald-800:hover{--tw-bg-opacity:1;background-color:rgb(6 95 70/var(--tw-bg-opacity,1))}.hover\:bg-pp-redDark:hover{--tw-bg-opacity:1;background-color:rgb(var(--pp-red-dark)/var(--tw-bg-opacity,1))}.hover\:bg-slate-100:hover{--tw-bg-opacity:1;background-color:rgb(var(--slate-100)/var(--tw-bg-opacity,1))}.hover\:bg-slate-200:hover{--tw-bg-opacity:1;background-color:rgb(var(--slate-200)/var(--tw-bg-opacity,1))}.hover\:bg-slate-50:hover{--tw-bg-opacity:1;background-color:rgb(var(--slate-50)/var(--tw-bg-opacity,1))}.hover\:text-blue-800:hover{--tw-text-opacity:1;color:rgb(var(--blue-800)/var(--tw-text-opacity,1))}.hover\:text-slate-800:hover{--tw-text-opacity:1;color:rgb(var(--slate-800)/var(--tw-text-opacity,1))}.hover\:text-slate-900:hover{--tw-text-opacity:1;color:rgb(var(--slate-900)/var(--tw-text-opacity,1))}.hover\:underline:hover{text-decoration-line:underline}.hover\:brightness-90:hover{--tw-brightness:brightness(.9);filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.focus\:border-amber-400:focus{--tw-border-opacity:1;border-color:rgb(251 191 36/var(--tw-border-opacity,1))}.focus\:border-pp-blue:focus{--tw-border-opacity:1;border-color:rgb(var(--pp-blue)/var(--tw-border-opacity,1))}.focus\:bg-slate-100:focus{--tw-bg-opacity:1;background-color:rgb(var(--slate-100)/var(--tw-bg-opacity,1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.focus\:ring-2:focus{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}.focus\:ring-amber-400:focus{--tw-ring-opacity:1;--tw-ring-color:rgb(251 191 36/var(--tw-ring-opacity,1))}.focus\:ring-pp-blue:focus{--tw-ring-opacity:1;--tw-ring-color:rgb(var(--pp-blue)/var(--tw-ring-opacity,1))}.active\:scale-95:active{--tw-scale-x:.95;--tw-scale-y:.95}.active\:scale-95:active,.active\:scale-\[0\.98\]:active{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.active\:scale-\[0\.98\]:active{--tw-scale-x:0.98;--tw-scale-y:0.98}.disabled\:pointer-events-none:disabled{pointer-events:none}.disabled\:opacity-40:disabled{opacity:.4}.disabled\:opacity-50:disabled{opacity:.5}.dark\:divide-slate-800:is(.dark *)>:not([hidden])~:not([hidden]){--tw-divide-opacity:1;border-color:rgb(var(--slate-800)/var(--tw-divide-opacity,1))}.dark\:border-amber-700:is(.dark *){--tw-border-opacity:1;border-color:rgb(180 83 9/var(--tw-border-opacity,1))}.dark\:border-amber-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(146 64 14/var(--tw-border-opacity,1))}.dark\:border-amber-800\/70:is(.dark *){border-color:rgba(146,64,14,.7)}.dark\:border-blue-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--blue-800)/var(--tw-border-opacity,1))}.dark\:border-blue-900\/60:is(.dark *){border-color:rgb(var(--blue-900)/.6)}.dark\:border-emerald-600:is(.dark *){--tw-border-opacity:1;border-color:rgb(5 150 105/var(--tw-border-opacity,1))}.dark\:border-emerald-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(6 95 70/var(--tw-border-opacity,1))}.dark\:border-red-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(153 27 27/var(--tw-border-opacity,1))}.dark\:border-slate-300:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-300)/var(--tw-border-opacity,1))}.dark\:border-slate-600:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-600)/var(--tw-border-opacity,1))}.dark\:border-slate-700:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-700)/var(--tw-border-opacity,1))}.dark\:border-slate-700\/80:is(.dark *){border-color:rgb(var(--slate-700)/.8)}.dark\:border-slate-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-800)/var(--tw-border-opacity,1))}.dark\:bg-amber-950\/20:is(.dark *){background-color:rgba(69,26,3,.2)}.dark\:bg-amber-950\/40:is(.dark *){background-color:rgba(69,26,3,.4)}.dark\:bg-blue-950\/20:is(.dark *){background-color:rgb(var(--blue-950)/.2)}.dark\:bg-blue-950\/30:is(.dark *){background-color:rgb(var(--blue-950)/.3)}.dark\:bg-blue-950\/40:is(.dark *){background-color:rgb(var(--blue-950)/.4)}.dark\:bg-blue-950\/60:is(.dark *){background-color:rgb(var(--blue-950)/.6)}.dark\:bg-emerald-950\/40:is(.dark *){background-color:rgba(2,44,34,.4)}.dark\:bg-emerald-950\/60:is(.dark *){background-color:rgba(2,44,34,.6)}.dark\:bg-red-950\/40:is(.dark *){background-color:rgba(69,10,10,.4)}.dark\:bg-slate-700:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-700)/var(--tw-bg-opacity,1))}.dark\:bg-slate-800:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}.dark\:bg-slate-800\/40:is(.dark *){background-color:rgb(var(--slate-800)/.4)}.dark\:bg-slate-800\/60:is(.dark *){background-color:rgb(var(--slate-800)/.6)}.dark\:bg-slate-800\/70:is(.dark *){background-color:rgb(var(--slate-800)/.7)}.dark\:bg-slate-800\/80:is(.dark *){background-color:rgb(var(--slate-800)/.8)}.dark\:bg-slate-900:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-900)/var(--tw-bg-opacity,1))}.dark\:bg-slate-950:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-950)/var(--tw-bg-opacity,1))}.dark\:text-amber-200:is(.dark *){--tw-text-opacity:1;color:rgb(253 230 138/var(--tw-text-opacity,1))}.dark\:text-amber-300:is(.dark *){--tw-text-opacity:1;color:rgb(252 211 77/var(--tw-text-opacity,1))}.dark\:text-amber-400:is(.dark *){--tw-text-opacity:1;color:rgb(251 191 36/var(--tw-text-opacity,1))}.dark\:text-blue-300:is(.dark *){--tw-text-opacity:1;color:rgb(var(--blue-300)/var(--tw-text-opacity,1))}.dark\:text-blue-400:is(.dark *){--tw-text-opacity:1;color:rgb(var(--blue-400)/var(--tw-text-opacity,1))}.dark\:text-emerald-200:is(.dark *){--tw-text-opacity:1;color:rgb(167 243 208/var(--tw-text-opacity,1))}.dark\:text-emerald-300:is(.dark *){--tw-text-opacity:1;color:rgb(110 231 183/var(--tw-text-opacity,1))}.dark\:text-emerald-400:is(.dark *){--tw-text-opacity:1;color:rgb(52 211 153/var(--tw-text-opacity,1))}.dark\:text-red-200:is(.dark *){--tw-text-opacity:1;color:rgb(254 202 202/var(--tw-text-opacity,1))}.dark\:text-red-300:is(.dark *){--tw-text-opacity:1;color:rgb(252 165 165/var(--tw-text-opacity,1))}.dark\:text-slate-100:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-100)/var(--tw-text-opacity,1))}.dark\:text-slate-200:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-200)/var(--tw-text-opacity,1))}.dark\:text-slate-300:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-300)/var(--tw-text-opacity,1))}.dark\:text-slate-400:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-400)/var(--tw-text-opacity,1))}.dark\:text-white:is(.dark *){--tw-text-opacity:1;color:rgb(var(--white)/var(--tw-text-opacity,1))}.dark\:placeholder-slate-500:is(.dark *)::-moz-placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-500)/var(--tw-placeholder-opacity,1))}.dark\:placeholder-slate-500:is(.dark *)::placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-500)/var(--tw-placeholder-opacity,1))}.dark\:hover\:bg-amber-950\/30:hover:is(.dark *){background-color:rgba(69,26,3,.3)}.dark\:hover\:bg-slate-700:hover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-700)/var(--tw-bg-opacity,1))}.dark\:hover\:bg-slate-800:hover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}.dark\:hover\:bg-slate-800\/40:hover:is(.dark *){background-color:rgb(var(--slate-800)/.4)}.dark\:hover\:bg-slate-800\/60:hover:is(.dark *){background-color:rgb(var(--slate-800)/.6)}.dark\:hover\:text-blue-300:hover:is(.dark *){--tw-text-opacity:1;color:rgb(var(--blue-300)/var(--tw-text-opacity,1))}.dark\:hover\:text-slate-100:hover:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-100)/var(--tw-text-opacity,1))}.dark\:hover\:text-white:hover:is(.dark *){--tw-text-opacity:1;color:rgb(var(--white)/var(--tw-text-opacity,1))}.dark\:focus\:bg-slate-800:focus:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}@media (min-width:640px){.sm\:right-5{right:1.25rem}.sm\:top-5{top:1.25rem}.sm\:col-span-1{grid-column:span 1/span 1}.sm\:col-span-2{grid-column:span 2/span 2}.sm\:ml-auto{margin-left:auto}.sm\:inline{display:inline}.sm\:h-28{height:7rem}.sm\:w-28{width:7rem}.sm\:w-auto{width:auto}.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.sm\:grid-cols-\[minmax\(0\2c 1\.7fr\)_minmax\(0\2c 1fr\)_minmax\(0\2c 1fr\)\]{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr)}.sm\:flex-row{flex-direction:row}.sm\:items-center{align-items:center}.sm\:justify-between{justify-content:space-between}.sm\:gap-4{gap:1rem}.sm\:gap-6{gap:1.5rem}.sm\:self-auto{align-self:auto}.sm\:p-5{padding:1.25rem}.sm\:p-6{padding:1.5rem}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:py-8{padding-top:2rem;padding-bottom:2rem}.sm\:text-3xl{font-size:1.875rem;line-height:2.25rem}.sm\:text-5xl{font-size:3rem;line-height:1}.sm\:text-sm{font-size:.875rem;line-height:1.25rem}}@media (min-width:768px){.md\:absolute{position:absolute}.md\:bottom-16{bottom:4rem}.md\:right-6{right:1.5rem}.md\:top-2\.5{top:.625rem}.md\:col-span-1{grid-column:span 1/span 1}.md\:col-span-2{grid-column:span 2/span 2}.md\:col-span-3{grid-column:span 3/span 3}.md\:col-span-5{grid-column:span 5/span 5}.md\:col-span-7{grid-column:span 7/span 7}.md\:mt-0{margin-top:0}.md\:flex{display:flex}.md\:w-fit{width:-moz-fit-content;width:fit-content}.md\:flex-none{flex:none}.md\:grid-cols-12{grid-template-columns:repeat(12,minmax(0,1fr))}.md\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.md\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.md\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}.md\:grid-cols-\[auto_minmax\(0\2c 1fr\)\]{grid-template-columns:auto minmax(0,1fr)}.md\:grid-cols-\[minmax\(0\2c 2fr\)_minmax\(0\2c 3fr\)\]{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}.md\:items-center{align-items:center}.md\:gap-6{gap:1.5rem}.md\:whitespace-nowrap{white-space:nowrap}}@media (min-width:1024px){.lg\:inline{display:inline}.lg\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.lg\:gap-12{gap:3rem}.lg\:px-3{padding-left:.75rem;padding-right:.75rem}.lg\:py-2{padding-top:.5rem;padding-bottom:.5rem}}@media (min-width:1280px){.xl\:absolute{position:absolute}.xl\:left-4{left:1rem}.xl\:top-1\/2{top:50%}.xl\:-mt-4{margin-top:-1rem}}.\[\&\>\:last-child\]\:col-span-2>:last-child{grid-column:span 2/span 2}.\[\&\>dd\]\:pl-4>dd{padding-left:1rem}</style>
 </head>
 <body class="bg-pp-cream dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans min-h-screen flex flex-col antialiased selection:bg-blue-200 selection:text-blue-900 transition-colors duration-200">
 
@@ -1023,12 +1025,19 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <p id="play-links" class="text-sm empty:hidden"></p>
                         </div>
                         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-                            <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">Best of <select id="play-best-of" class="px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option>1</option><option>3</option><option>5</option><option>7</option></select></label>
+                            <select aria-label="How a set is won" id="play-best-of" class="px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select>
                             <span id="play-picture" class="flex gap-4"><button type="button" class="picture-copy text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline">Copy picture</button><button type="button" class="picture-download text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline">Download PNG</button></span>
                         </div>
                     </div>
                     <p id="play-winner" class="hidden px-4 py-3 rounded-xl bg-[#F6C927] text-[#1b1b1f] font-title text-3xl leading-tight break-words"></p>
                     <p id="play-hint" class="text-xs text-slate-600 dark:text-slate-300"></p>
+                    <details id="deadlines" class="pp-details">
+                        <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100"><span id="deadline-text"></span></summary>
+                        <div class="pt-3 space-y-2">
+                            <p class="text-xs text-slate-600 dark:text-slate-300">In your local time. A match that finished later gets a 1 after the point, as in [0.1].</p>
+                            <div id="deadline-list" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+                        </div>
+                    </details>
                     <details id="ranking" class="pp-details">
                         <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100"><span id="ranking-text"></span></summary>
                         <div class="pt-3 max-w-xl space-y-2">
@@ -1053,6 +1062,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <label id="wd-rest-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Their matches<select id="wd-rest" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="lose">Opponents win those still to be played</option><option value="void">None of them count, played or not</option></select></label>
                             <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">When (your local time)<input id="wd-at" type="datetime-local" required class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
                         </div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200">Reason (optional)<input id="wd-reason" type="text" maxlength="300" autocomplete="off" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
                         <p id="wd-note" class="text-xs text-slate-600 dark:text-slate-300 empty:hidden"></p>
                         <p id="wd-problem" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden" role="alert"></p>
                         <div class="flex flex-wrap gap-2"><button id="wd-save" class="px-4 py-2 rounded-xl text-xs font-semibold bg-pp-blue hover:bg-blue-800 text-white">Save withdrawal</button><button type="button" id="wd-cancel" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button></div>
@@ -1090,6 +1100,10 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <button type="button" id="btn-copy-play" class="w-full sm:w-auto px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">Copy results post</button>
                         <button type="button" id="btn-clear-play" class="w-full sm:w-auto sm:ml-auto px-4 py-2 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 transition active:scale-95">Clear all results</button>
                     </div>
+                    <details class="pp-details mt-4">
+                        <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100">What the markup means</summary>
+                        <div class="pt-3 space-y-3"><div id="play-key" class="rich text-sm text-slate-800 dark:text-slate-100"></div><button type="button" id="btn-copy-key" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Copy the key</button></div>
+                    </details>
                     <div id="play-parts" class="hidden mt-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 space-y-2">
                     <p data-parts-text class="text-xs font-semibold text-slate-700 dark:text-slate-200"></p>
                     <div data-parts-buttons class="flex flex-wrap gap-2 empty:hidden"></div>
@@ -1162,10 +1176,24 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         <div class="relative w-full max-w-md max-h-full overflow-y-auto p-5 rounded-2xl bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-700 shadow-xl space-y-4">
             <h2 id="match-title" class="text-sm font-semibold text-slate-600 dark:text-slate-300"></h2>
             <div id="match-sides" class="grid grid-cols-2 gap-3"></div>
-            <form id="match-form" class="flex flex-wrap items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-                <span>Other score</span>
-                <input id="match-a" aria-label="First score" type="number" inputmode="numeric" min="0" max="99" required class="w-16 px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100 text-center"><span aria-hidden="true">–</span><input id="match-b" aria-label="Second score" type="number" inputmode="numeric" min="0" max="99" required class="w-16 px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100 text-center">
-                <button class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-pp-blue hover:bg-blue-800 text-white">Save score</button>
+            <form id="match-form" class="space-y-3">
+                <div class="grid sm:grid-cols-2 gap-3">
+                    <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Finished (your local time)<input id="match-at" type="datetime-local" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                    <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Note (optional)<input id="match-text" type="text" maxlength="300" autocomplete="off" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                </div>
+                <details id="match-more" class="pp-details">
+                    <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100">Other score or outcome</summary>
+                    <div class="pt-3 space-y-3">
+                        <div class="text-xs font-semibold text-slate-700 dark:text-slate-200">Battles won, tied and won. Leave a box empty if nobody knows.
+                            <div class="mt-1.5 flex items-center gap-2">
+                                <input id="match-a" aria-label="First score" type="number" inputmode="numeric" min="0" max="99" placeholder="U" class="w-16 text-center px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><span aria-hidden="true">–</span><input id="match-t" aria-label="Tied battles" type="number" inputmode="numeric" min="0" max="99" placeholder="0" class="w-16 text-center px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><span aria-hidden="true">–</span><input id="match-b" aria-label="Second score" type="number" inputmode="numeric" min="0" max="99" placeholder="U" class="w-16 text-center px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100">
+                            </div>
+                        </div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200">Decided by<select id="match-how" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="">The battles</option><option value="W">Walkover: the opponent withdrew (*W)</option><option value="A">The host: adjudged (*A)</option><option value="F">Coin flip (*F)</option><option value="F2">Weighted coin flip, 75% to 25% (*F²)</option><option value="D">Nothing: a dead match, a tie (*D)</option></select></label>
+                        <label id="match-favour-field" class="block text-xs font-semibold text-slate-700 dark:text-slate-200"><span id="match-favour-text"></span><select id="match-favour" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                        <button class="px-4 py-2 rounded-xl text-xs font-semibold bg-pp-blue hover:bg-blue-800 text-white">Save this outcome</button>
+                    </div>
+                </details>
             </form>
             <p id="match-problem" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden" role="alert"></p>
             <p id="match-note" class="text-xs text-slate-600 dark:text-slate-300 empty:hidden"></p>
@@ -2975,7 +3003,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         function groupRows(g, ranked) {
             const meets = groupGrid(g), at = new Map(g.players.map((n, i) => [n, i]));
             if (!ranked) return g.players.map((name, a) => ({ name, pos: a + 1, cells: g.players.map((_, b) => ({ text: a === b ? '' : String(meets[a][b]) })) }));
-            const results = new Map(ranked.matches.filter(m => m.result || m.off).flatMap(m => m.ids.map((id, side) => [`${at.get(id)}|${at.get(m.ids[1 - side])}`, m.off ? { text: '–' } : { text: scoreFor(m.result, side), state: m.result[0] === side ? 'won' : 'lost' }])));
+            const results = new Map(ranked.matches.filter(m => m.result || m.off).flatMap(m => m.ids.map((id, side) => [`${at.get(id)}|${at.get(m.ids[1 - side])}`, m.empty ? { text: scoreFor(DEAD, side) } : m.off ? { text: '–' } : { text: scoreFor(m.result, side), state: m.result.win === null ? 'tied' : m.result.win === side ? 'won' : 'lost' }])));
             return ranked.table.map(row => ({ ...row, cells: ranked.table.map(other => row === other ? { text: '' }
                 : results.get(`${at.get(row.id)}|${at.get(other.id)}`) || { text: `R${meets[at.get(row.id)][at.get(other.id)]}` }) }));
         }
@@ -3025,12 +3053,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             return { svg, add, top: 62 + caption.length * 15 };
         }
 
+        const hasTies = ranked => ranked.table.some(r => r.tied);
+        const recordText = (r, ties) => ties ? `${r.won}–${r.tied}–${r.lost}` : `${r.won}–${r.lost}`;   // ties in the middle, as in a score
+
         // Every group with its grid, laid out as close to a wide screen's shape as the number of groups allows
         // With results (one entry of standings() per group) the players are in order, and the boxes hold the scores.
         function groupsPicture(groups, event, caption, tables = null, ranking = DEFAULT_RANKING) {
             const columns = tables ? rankingColumns(ranking).map(id => ({ id, ...RANKINGS[id] })) : [], widthOf = c => Math.max(40, Math.ceil(textWidth(c.short, 12)) + 14);
-            const most = Math.max(...groups.map(g => g.players.length)), S = tables ? 32 : 26, M = 16, GAP = 14;
-            const room = Math.ceil(Math.min(190, Math.max(64, ...(tables ? tables.flatMap(t => t.table.map(r => r.name)) : groups.flatMap(g => g.players)).map(n => textWidth(n, 14, 600))))), nameW = room + 14, extra = tables ? 48 + columns.reduce((n, c) => n + widthOf(c), 0) : 0, W = Math.max(150, 30 + nameW + most * S + 10 + extra), H = 34 + S + most * S + 10;
+            const most = Math.max(...groups.map(g => g.players.length)), lines = groups.map((g, k) => groupRows(g, tables?.[k])), S = tables ? Math.max(32, Math.ceil(Math.max(...lines.flat().flatMap(r => r.cells.map(c => textWidth(c.text, 12, 600))))) + 8) : 26, R = tables ? 32 : 26, M = 16, GAP = 14;
+            const room = Math.ceil(Math.min(190, Math.max(64, ...(tables ? tables.flatMap(t => t.table.map(r => r.name)) : groups.flatMap(g => g.players)).map(n => textWidth(n, 14, 600))))), nameW = room + 14, recordW = tables && tables.some(hasTies) ? 58 : 40, extra = tables ? 8 + recordW + columns.reduce((n, c) => n + widthOf(c), 0) : 0, W = Math.max(150, 30 + nameW + most * S + 10 + extra), H = 34 + R + most * R + 10;
             // Rows that are not full look unfinished, so they count against a layout
             const shape = c => { const r = Math.ceil(groups.length / c); return Math.abs(Math.log((c * (W + GAP)) / (r * (H + GAP) + 90) / 1.5)) + (r * c - groups.length) / groups.length; };
             let cols = 1;
@@ -3041,32 +3072,28 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 : 'The number in a box is the round in which those two players meet.', width - M * 2, 11);
             const { svg, add } = startPicture(width, head + rows * H + (rows - 1) * GAP + M + 4 + foot.length * 14, `Groups and rounds of ${plural(groups.length, 'group')}`, eventTitle(event, 'Groups'), caption);
             groups.forEach((g, k) => {
-                const x = left + k % cols * (W + GAP), y = head + Math.floor(k / cols) * (H + GAP), [fill, ink] = groupColour(g.letter), rows = groupRows(g, tables?.[k]);
+                const x = left + k % cols * (W + GAP), y = head + Math.floor(k / cols) * (H + GAP), [fill, ink] = groupColour(g.letter), rows = lines[k];
                 add('rect', { x, y, width: W, height: H, rx: 8, fill: '#1e293b' });
                 add('path', { d: `M${x} ${y + 30}V${y + 8}a8 8 0 0 1 8 -8H${x + W - 8}a8 8 0 0 1 8 8V${y + 30}Z`, fill });
                 add('text', { x: x + 12, y: y + 23, 'font-size': 24, 'font-family': TITLE_FONT, fill: ink }, `Group ${g.letter}`);
-                const gx = x + 30 + nameW, gy = y + 34 + S, cell = (cx, cy, t, more) => add('text', { x: cx + S / 2, y: cy + S / 2 + 4, 'font-size': 12, 'text-anchor': 'middle', fill: '#cbd5e1', ...more }, t);
-                const colour = { won: '#86efac', lost: '#fca5a5' };
+                const gx = x + 30 + nameW, gy = y + 34 + R, dim = { fill: '#94a3b8' }, ties = recordW > 40;   // boxes are S wide and R high
+                const cell = (cx, cy, t, more, w = S) => add('text', { x: cx + w / 2, y: cy + R / 2 + 4, 'font-size': 12, 'text-anchor': 'middle', fill: '#cbd5e1', ...more }, t);
+                const colour = { won: '#86efac', lost: '#fca5a5', tied: '#fde68a' };
                 rows.forEach((row, a) => {
-                    if (a % 2 === 0) add('rect', { x: x + 6, y: gy + a * S, width: W - 12, height: S, fill: '#27364d' });
-                    cell(gx + a * S, gy - S, a + 1, { fill: '#94a3b8' });
-                    cell(x + 4, gy + a * S, row.gone ? '–' : row.pos, { fill: '#94a3b8' });
-                    add('text', { x: x + 32, y: gy + a * S + S / 2 + 5, 'font-size': 14, 'font-weight': 600, ...(row.gone ? { fill: '#94a3b8', 'text-decoration': 'line-through' } : { fill: '#f1f5f9' }) }, shorten(row.name, room, 14, 600));
+                    const top = gy + a * R;
+                    if (a % 2 === 0) add('rect', { x: x + 6, y: top, width: W - 12, height: R, fill: '#27364d' });
+                    cell(gx + a * S, gy - R, a + 1, dim);
+                    cell(x + 4, top, row.gone ? '–' : row.pos, dim, 32);
+                    add('text', { x: x + 32, y: top + R / 2 + 5, 'font-size': 14, 'font-weight': 600, ...(row.gone ? { ...dim, 'text-decoration': 'line-through' } : { fill: '#f1f5f9' }) }, shorten(row.name, room, 14, 600));
                     row.cells.forEach((box, b) => {
-                        if (a === b) add('rect', { x: gx + a * S + 2, y: gy + a * S + 2, width: S - 4, height: S - 4, rx: 3, fill });
-                        else cell(gx + b * S, gy + a * S, box.text, box.state ? { fill: colour[box.state], 'font-weight': 600 } : tables ? { fill: '#94a3b8', 'font-size': 11 } : {});
+                        if (a === b) add('rect', { x: gx + a * S + 2, y: top + 2, width: S - 4, height: R - 4, rx: 3, fill });
+                        else cell(gx + b * S, top, box.text, box.state ? { fill: colour[box.state], 'font-weight': 600 } : tables ? { ...dim, 'font-size': 11 } : {});
                     });
                     if (!tables) return;
-                    const end = gx + most * S;
-                    let at = end + 48;
-                    if (a === 0) cell(end + 8, gy - S, 'W–L', { fill: '#94a3b8' });
-                    cell(end + 8, gy + a * S, `${row.won}–${row.lost}`, { 'font-weight': 700, fill: '#f1f5f9' });
-                    for (const c of columns) {
-                        const middle = at + (widthOf(c) - S) / 2;
-                        if (a === 0) cell(middle, gy - S, c.short, { fill: '#94a3b8' });
-                        cell(middle, gy + a * S, c.show(c.value(row)));
-                        at += widthOf(c);
-                    }
+                    let at = gx + most * S + 8;
+                    const column = (width, title, value, more) => { if (a === 0) cell(at, gy - R, title, dim, width); cell(at, top, value, more, width); at += width; };
+                    column(recordW, ties ? 'W–T–L' : 'W–L', recordText(row, ties), { 'font-weight': 700, fill: '#f1f5f9' });
+                    for (const c of columns) column(widthOf(c), c.short, c.show(c.value(row)));
                 });
             });
             foot.forEach((line, i) => add('text', { x: M, y: Number(svg.getAttribute('height')) - 12 - (foot.length - 1 - i) * 14, 'font-size': 11, fill: '#94a3b8' }, line));
@@ -3140,18 +3167,44 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // ============================================================
         // RESULTS: who won each match, brackets that fill in, and group standings. Kept apart from the draw, so nothing here can change it.
         // ============================================================
-        // A result is [who won: 0 or 1, score of the first player, score of the second], or only [who won]. "First" is the name the draw lists first.
-        // Its key is the round and match in a bracket ("2.1"), with the group in front in a round robin ("A.2.1").
-        const BEST_OF = [1, 3, 5, 7], MAX_SCORE = 99;
+        // A result, kept under the round and match in a bracket ("2.1"), with the group in front in a round robin ("A.2.1"):
+        //   win   who won: 0 for the player the draw lists first, 1 for the other, null for a tie
+        //   go    in a bracket, who goes through after a tie
+        //   a, b  battles won by each, null if that is not known; t  tied battles
+        //   how   '' if the battles decided it, or why not: A adjudged, F coin flip, F2 weighted coin flip, W walkover, D dead (a tie that nothing had to decide)
+        //   at    when it finished (Unix time, 0 if not known); note  a short explanation
+        // A set is first to x wins. It is stored as the most battles that can take without ties: 2x - 1, the usual "best of".
+        const BEST_OF = [1, 3, 5, 7, 9], MAX_SCORE = 99;
+        const HOW = { A: { mark: '*A', name: 'Adjudged by the host' }, F: { mark: '*F', name: 'Coin flip' }, F2: { mark: '*F²', name: 'Weighted coin flip, 75% to 25%' }, W: { mark: '*W', name: 'Walkover: the opponent withdrew' }, D: { mark: '*D', name: 'Dead: a tie, nothing had to be decided' } };
+        const battlesToWin = bestOf => (bestOf + 1) / 2, firstTo = bestOf => `First-to-${battlesToWin(bestOf)}-win${bestOf > 1 ? 's' : ''} (~best of ${bestOf})`;
+        const isSide = v => v === 0 || v === 1, unixTime = v => Number.isSafeInteger(v) && v > 0 && v < 8e12 ? v : 0;
+        function cleanResult(r) {
+            const count = n => Number.isInteger(n) && n >= 0 && n <= MAX_SCORE;
+            // How the first version of this page kept them: [who won] or [who won, score, score]
+            if (Array.isArray(r)) {
+                if (!isSide(r[0])) return null;
+                const scored = count(r[1]) && count(r[2]) && r[1] !== r[2] && (r[1] > r[2] ? 0 : 1) === r[0];
+                return scored || r.length === 1 ? { win: r[0], go: null, a: scored ? r[1] : null, b: scored ? r[2] : null, t: 0, how: '', at: 0, note: '' } : null;
+            }
+            if (!r || typeof r !== 'object' || (r.how && !Object.hasOwn(HOW, r.how))) return null;
+            const battles = v => v === null || v === undefined ? null : count(v) ? v : NaN, [a, b, t] = [battles(r.a), battles(r.b), battles(r.t) ?? 0], how = r.how || '';
+            if ([a, b, t].some(Number.isNaN)) return null;
+            const win = how === 'D' ? null : how || a === null || b === null ? r.win : a > b ? 0 : a < b ? 1 : null;
+            if (how !== 'D' && !isSide(win) && !(win === null && !how && a !== null && b !== null)) return null;
+            return { win, go: win === null && isSide(r.go) ? r.go : null, a, b, t, how, at: unixTime(r.at), note: typeof r.note === 'string' ? cleanLabel(r.note).slice(0, 300) : '' };
+        }
         function cleanResults(raw) {
             const out = {};
-            if (raw && typeof raw === 'object' && !Array.isArray(raw)) for (const [key, r] of Object.entries(raw).slice(0, 1e5)) {
-                if (!/^(?:[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key) || !Array.isArray(r) || (r[0] !== 0 && r[0] !== 1)) continue;
-                const scored = [r[1], r[2]].every(n => Number.isInteger(n) && n >= 0 && n <= MAX_SCORE) && (r[1] > r[2] ? 0 : 1) === r[0] && r[1] !== r[2];
-                if (scored) out[key] = [r[0], r[1], r[2]]; else if (r.length === 1) out[key] = [r[0]];
+            if (raw && typeof raw === 'object' && !Array.isArray(raw)) for (const [key, value] of Object.entries(raw).slice(0, 1e5)) {
+                const r = /^(?:[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key) && cleanResult(value);
+                if (r) out[key] = r;
             }
             return out;
         }
+        // The deadline of each round, by its number
+        const cleanDeadlines = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).filter(([r, at]) => /^[1-9]\d?$/.test(r) && unixTime(at)));
+        const walkoverFor = (side, at) => ({ win: side, go: null, a: 0, b: 0, t: 0, how: 'W', at, note: '' });
+        const goesOn = r => r ? r.win ?? r.go : null;   // the side that goes through
         // The order that the host chose for players who are level on everything, per group
         function cleanOrder(raw) {
             const out = {};
@@ -3162,11 +3215,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         // ---- The withdrawal log ----
         // One entry: {at: Unix time, id: the place, out: who left, in: who came in for them or "", kept: the matches already played in that place, void: true if its matches no longer count,
-        // late: true if the place was empty until then}.
+        // late: true if the place was empty until then, note: why}.
         // A place is known by the player who was drawn there. The log says who is in it now, so an entry never touches the draw itself.
         const cleanLog = raw => (Array.isArray(raw) ? raw : []).slice(0, 1000).filter(e => e && typeof e === 'object' && typeof e.id === 'string' && typeof e.out === 'string' && cleanLabel(e.out) && Number.isSafeInteger(e.at) && e.at > 0 && e.at < 8e12)
             .map(e => ({ ...e, in: typeof e.in === 'string' ? cleanLabel(e.in).slice(0, 200) : '' })).map(e => ({ at: e.at, id: e.id, out: cleanLabel(e.out).slice(0, 200), in: e.in,
-                kept: (Array.isArray(e.kept) ? e.kept : []).slice(0, 1000).filter(k => typeof k === 'string' && k.length < 12), void: e.void === true && !e.in, late: e.late === true && !!e.in }));
+                kept: (Array.isArray(e.kept) ? e.kept : []).slice(0, 1000).filter(k => typeof k === 'string' && k.length < 12), void: e.void === true && !e.in, late: e.late === true && !!e.in, note: typeof e.note === 'string' ? cleanLabel(e.note).slice(0, 300) : '' }));
         // Who holds a place: the name now or, with a match key, the name in that match. "gone" is the entry of someone who left without a substitute.
         function holder(log, drawn, key) {
             let name = drawn, gone = null;
@@ -3180,19 +3233,20 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // Every round of a bracket. A side is a name, a bye, or null while it is not known yet. "ids" are the places: the names as they were drawn.
         function bracketRounds(pairs, results = {}, knockout = true, log = []) {
             const rounds = [];
-            let places = pairs.map(([a, b]) => [a, b]);
+            let places = pairs.map(([a, b]) => [{ id: a, at: 0 }, { id: b, at: 0 }]);   // and since when it is known who that is
             for (let r = 1; places.length; r++) {
-                const matches = places.map((ids, i) => {
+                const matches = places.map((pair, i) => {
+                    const ids = pair.map(x => x.id), since = Math.max(...pair.map(x => x.at));
                     const key = `${r}.${i + 1}`, bye = ids.some(n => n !== null && isBye(n)), known = !bye && ids.every(n => n !== null);
                     const now = ids.map(n => n === null || isBye(n) ? { name: n, gone: null } : holder(log, n, key));
-                    const given = known && results[key] ? results[key] : null, gone = known && !given ? now.map(x => !!x.gone) : [false, false];
+                    const stored = known ? cleanResult(results[key]) : null, given = stored && (!knockout || goesOn(stored) !== null) ? stored : null, gone = known && !given ? now.map(x => !!x.gone) : [false, false];
                     // Without a result, whoever is still there goes through. If both left, the first place goes on and loses its next match the same way.
-                    const walkover = gone[0] !== gone[1] ? [gone[0] ? 1 : 0] : null, empty = gone[0] && gone[1];
-                    const result = given || walkover, side = bye ? (isBye(ids[0] ?? '') ? 1 : 0) : result ? result[0] : empty ? 0 : -1;
-                    return { key, round: r, ids, sides: now.map(x => x.name), bye, known, result, walkover: !!walkover, empty, through: side < 0 ? null : ids[side], winner: side < 0 || empty ? null : now[side].name };
+                    const empty = gone[0] && gone[1], left = Math.max(since, ...now.map(x => x.gone?.at || 0)), walkover = gone[0] !== gone[1] ? walkoverFor(gone[0] ? 1 : 0, left) : null;
+                    const result = given || walkover, side = bye ? (isBye(ids[0] ?? '') ? 1 : 0) : result ? goesOn(result) ?? -1 : empty ? 0 : -1;
+                    return { key, round: r, ids, sides: now.map(x => x.name), bye, known, result, walkover: !!walkover, empty, at: result ? result.at : empty ? left : 0, since: result?.at || (empty ? left : since), side, through: side < 0 ? null : ids[side], winner: side < 0 || empty ? null : now[side].name };
                 });
                 rounds.push(matches);
-                places = knockout && matches.length > 1 ? matches.filter((_, i) => i % 2 === 0).map((m, i) => [m.through, matches[2 * i + 1].through]) : [];
+                places = knockout && matches.length > 1 ? matches.filter((_, i) => i % 2 === 0).map((m, i) => [m, matches[2 * i + 1]].map(x => ({ id: x.through, at: x.since }))) : [];
             }
             return rounds;
         }
@@ -3214,25 +3268,28 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         const bracketRoundName = (r, count) => count === 1 ? 'Final' : count === 2 ? 'Semifinals' : count === 4 ? 'Quarterfinals' : `Round of ${count * 2}`;
 
         const groupMatches = (g, results = {}, log = []) => g.rounds.flatMap((round, r) => round.matches.map((ids, i) => {
-            const key = `${g.letter}.${r + 1}.${i + 1}`, now = ids.map(n => holder(log, n, key)), off = now.some(x => x.gone?.void), given = off ? null : results[key] || null;
-            const gone = given || off ? [false, false] : now.map(x => !!x.gone), walkover = gone[0] !== gone[1] ? [gone[0] ? 1 : 0] : null, result = given || walkover;
+            const key = `${g.letter}.${r + 1}.${i + 1}`, now = ids.map(n => holder(log, n, key)), off = now.some(x => x.gone?.void), given = off ? null : cleanResult(results[key]);
+            const gone = given || off ? [false, false] : now.map(x => !!x.gone), left = Math.max(...now.map(x => x.gone?.at || 0)), walkover = gone[0] !== gone[1] ? walkoverFor(gone[0] ? 1 : 0, left) : null, result = given || walkover, empty = gone[0] && gone[1];
             // "off": it does not count, because of a withdrawal or because neither player is left
-            return { key, round: r + 1, ids, sides: now.map(x => x.name), off: off || gone[0] && gone[1], known: !off, result, walkover: !!walkover, winner: result ? now[result[0]].name : null };
+            return { key, round: r + 1, ids, sides: now.map(x => x.name), off: off || empty, empty, known: !off, result, walkover: !!walkover, at: result ? result.at : empty ? left : 0, side: goesOn(result) ?? -1, winner: isSide(result?.win) ? now[result.win].name : null };
         }));
 
         // ---- Ranking a group ----
         // The host puts these in order and ticks the ones that apply. Each one only separates players who are level on everything above it.
+        // A win is worth 2 points and a tie 1, for sets and for battles. A walkover gives the full points of a won set: the battles still needed count as won.
         const RANKINGS = {
-            setPoints: { name: 'Set points', note: 'One for every set won.', value: x => x.won },
-            headToHead: { name: 'Head-to-head', note: 'Sets won against the players you are still level with.' },
+            setPoints: { name: 'Set points', note: '2 for a set won, 1 for a tie.', value: x => 2 * x.won + x.tied, short: 'SP', show: String },
+            battlePoints: { name: 'Battle points', note: '2 for a battle won, 1 for a tie. After a walkover, the battles still needed count as won.', value: x => 2 * (x.battlesWon + x.battlesGiven) + x.battlesTied, short: 'BP', show: String, perSet: true },
+            headToHead: { name: 'Head-to-head', note: 'Set points from the matches between players who are still level.' },
+            setRatio: { name: 'Set win ratio', note: 'Sets won out of sets played. A tie counts as half.', value: x => x.played ? (x.won + x.tied / 2) / x.played : 0, short: 'Set %', show: n => percent(n) },
+            battleRatio: { name: 'Battle win ratio', note: 'Battles won out of battles played. A tie counts as half.', value: x => { const all = x.battlesWon + x.battlesTied + x.battlesLost; return all ? (x.battlesWon + x.battlesTied / 2) / all : 0; }, short: 'Battle %', show: n => percent(n) },
             battleDiff: { name: 'Battle difference', note: 'Battles won minus battles lost.', value: x => x.battlesWon - x.battlesLost, short: 'Diff', show: n => signed(n), perSet: true },
-            battlePoints: { name: 'Battle points', note: 'One for every battle won.', value: x => x.battlesWon, short: 'BP', show: String, perSet: true },
-            setRatio: { name: 'Set win ratio', note: 'Sets won out of sets played.', value: x => x.played ? x.won / x.played : 0, short: 'Set %', show: n => percent(n) },
-            battleRatio: { name: 'Battle win ratio', note: 'Battles won out of battles played.', value: x => x.battlesWon + x.battlesLost ? x.battlesWon / (x.battlesWon + x.battlesLost) : 0, short: 'Battle %', show: n => percent(n) },
             setDiff: { name: 'Set difference', note: 'Sets won minus sets lost.', value: x => x.won - x.lost, short: 'Set diff', show: n => signed(n), perSet: true }
         };
         const percent = n => `${Math.round(n * 1000) / 10}%`;
-        const DEFAULT_RANKING = Object.keys(RANKINGS).map((id, i) => ({ id, on: i < 3 }));
+        const DEFAULT_RANKING = Object.keys(RANKINGS).map(id => ({ id, on: id !== 'setDiff' }));
+        // Group stages that were under way before the rules could be chosen were ranked like this
+        const FIRST_RANKING = ['setPoints', 'headToHead', 'battleDiff', 'battlePoints', 'setRatio', 'battleRatio', 'setDiff'].map((id, i) => ({ id, on: i < 3 }));
         // Every rule exactly once, whatever was stored. null: nothing usable.
         function cleanRanking(raw) {
             if (!Array.isArray(raw)) return null;
@@ -3241,23 +3298,25 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         }
         const activeRules = ranking => ranking.filter(r => r.on).map(r => r.id);
         const rankingText = ranking => { const names = activeRules(ranking).map(id => RANKINGS[id].name.toLowerCase()); return names.length ? `Ranked by ${names.join(', then ')}.` : 'Ranked by the host.'; };
-        // The columns next to won and lost. Set points are the wins, and head-to-head can be read in the table.
+        // The columns next to won and lost. Head-to-head can be read in the table.
         const rankingColumns = ranking => activeRules(ranking).filter(id => RANKINGS[id].show);
 
         // Goes down the list of rules. Whenever one separates some players, those still level are compared again from the top among themselves.
-        function standings(g, results = {}, order = [], ranking = DEFAULT_RANKING, log = []) {
+        function standings(g, results = {}, order = [], ranking = DEFAULT_RANKING, log = [], bestOf = 3) {
             const matches = groupMatches(g, results, log), rules = activeRules(ranking);
-            const rows = new Map(g.players.map(id => [id, { id, ...holder(log, id), played: 0, won: 0, lost: 0, battlesWon: 0, battlesLost: 0, beat: new Set() }]));
-            for (const { ids, result } of matches) if (result) {
-                const [w, l] = [rows.get(ids[result[0]]), rows.get(ids[1 - result[0]])], [up, down] = result.length > 1 ? [result[1 + result[0]], result[2 - result[0]]] : [0, 0];
-                w.played++; l.played++; w.won++; l.lost++; w.beat.add(l.id);
-                w.battlesWon += up; w.battlesLost += down; l.battlesWon += down; l.battlesLost += up;
-            }
+            const rows = new Map(g.players.map(id => [id, { id, ...holder(log, id), played: 0, won: 0, tied: 0, lost: 0, battlesWon: 0, battlesTied: 0, battlesLost: 0, battlesGiven: 0, from: new Map() }]));
+            for (const { ids, result } of matches) if (result) ids.forEach((id, side) => {
+                const x = rows.get(id), [own, other] = side ? [result.b ?? 0, result.a ?? 0] : [result.a ?? 0, result.b ?? 0], won = result.win === side, tied = result.win === null;
+                x.played++; x[won ? 'won' : tied ? 'tied' : 'lost']++;
+                x.battlesWon += own; x.battlesTied += result.t; x.battlesLost += other;
+                if (won && result.how === 'W') x.battlesGiven += Math.max(0, battlesToWin(bestOf) - own);
+                x.from.set(ids[1 - side], won ? 2 : tied ? 1 : 0);
+            });
             const separate = list => {
                 if (list.length < 2) return list.length ? [list] : [];
                 for (const rule of rules) {
                     const sets = new Map();
-                    list.forEach(x => { const v = rule === 'headToHead' ? list.filter(y => x.beat.has(y.id)).length : RANKINGS[rule].value(x); sets.set(v, [...(sets.get(v) || []), x]); });
+                    list.forEach(x => { const v = rule === 'headToHead' ? list.reduce((n, y) => n + (x.from.get(y.id) || 0), 0) : RANKINGS[rule].value(x); sets.set(v, [...(sets.get(v) || []), x]); });
                     if (sets.size > 1) return [...sets].sort((a, b) => b[0] - a[0]).flatMap(s => separate(s[1]));
                 }
                 return [list];
@@ -3278,28 +3337,62 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         function playState() {
             const entry = lastDraw && lastSavedDraw();
             if (!lastDraw) return null;
-            const results = entry?.results || {}, order = entry?.order || {}, bestOf = entry?.bestOf || 3, log = entry?.log || [];
-            const ranking = entry?.ranking || (Object.keys(results).length ? DEFAULT_RANKING : usualRanking());
+            const results = entry?.results || {}, order = entry?.order || {}, bestOf = entry?.bestOf || 3, log = entry?.log || [], deadlines = entry?.deadlines || {};
+            const ranking = entry?.ranking || (Object.keys(results).length ? FIRST_RANKING : usualRanking());
             if (lastDraw.drawn) {
-                const groups = lastDraw.drawn.map(g => ({ g, ...standings(g, results, order[g.letter], ranking, log) })), total = groups.reduce((n, x) => n + x.total, 0), played = groups.reduce((n, x) => n + x.played, 0);
+                const groups = lastDraw.drawn.map(g => ({ g, ...standings(g, results, order[g.letter], ranking, log, bestOf) })), total = groups.reduce((n, x) => n + x.total, 0), played = groups.reduce((n, x) => n + x.played, 0);
                 const top = groups.length === 1 && groups[0].complete && !groups[0].table[0].level && !groups[0].table[0].gone ? groups[0].table[0].name : null;
-                return { entry, results, order, bestOf, log, ranking, groups, matches: groups.flatMap(x => x.matches), total, played, complete: played === total, winner: top,
+                return { entry, results, order, bestOf, log, ranking, deadlines, groups, matches: groups.flatMap(x => x.matches), prefixes: completionPrefixes(groups.flatMap(x => x.matches), deadlines), total, played, complete: played === total, winner: top,
                     holders: groups.flatMap(x => x.table), empty: groups.flatMap(x => x.table).filter(x => x.gone).map(x => x.name), leavers: groups.flatMap(x => x.table).filter(x => !x.gone).map(x => x.name) };
             }
             const knockout = lastDraw.pad !== false, rounds = bracketRounds(lastDraw.pairs, results, knockout, log), all = rounds.flat(), matches = all.filter(m => !m.bye && !m.empty), played = matches.filter(m => m.result).length;
             const winner = knockout ? rounds[rounds.length - 1][0].winner : null, holders = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(n => !isBye(n)).map(id => ({ id, ...holder(log, id) }));
-            const out = new Set(all.filter(m => m.result).map(m => m.ids[1 - m.result[0]]));   // whoever lost has no more matches to drop out of
+            const loser = m => m.ids[1 - m.side], out = new Set(all.filter(m => m.result && m.side >= 0).map(loser));   // whoever lost has no more matches to drop out of
             // An empty place can still be filled, unless the player who went on without playing has already played on
-            const wentOn = id => all.some(m => m.walkover && m.ids[1 - m.result[0]] === id && all.some(x => x.round > m.round && x.result && !x.walkover && x.ids.includes(m.through)));
+            const wentOn = id => all.some(m => m.walkover && loser(m) === id && all.some(x => x.round > m.round && x.result && !x.walkover && x.ids.includes(m.through)));
             const done = new Set(knockout ? [] : matches.filter(m => m.result).flatMap(m => m.ids));
-            return { entry, results, order, bestOf, log, ranking, rounds, knockout, matches, total: matches.length, played, complete: played === matches.length, winner,
+            return { entry, results, order, bestOf, log, ranking, deadlines, rounds, knockout, matches, all, prefixes: completionPrefixes(all, deadlines), total: matches.length, played, complete: played === matches.length, winner,
                 holders, empty: winner ? [] : holders.filter(x => x.gone && !wentOn(x.id)).map(x => x.name), leavers: winner ? [] : holders.filter(x => !x.gone && !out.has(x.id) && !done.has(x.id)).map(x => x.name) };
         }
 
-        // "2–1", from the side of the first or second player. Without a score: "W" or "L".
-        const scoreFor = (result, side) => result.length > 1 ? `${result[1 + side]}–${result[2 - side]}` : result[0] === side ? 'W' : 'L';
         const signed = n => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
-        const resultText = m => m.walkover ? `${m.winner} goes on without playing, because ${m.sides[1 - m.result[0]]} withdrew` : m.off ? `${m.sides[0]} vs ${m.sides[1]}, does not count` : m.result ? `${m.winner} beat ${m.sides[1 - m.result[0]]}${m.result.length > 1 ? ' ' + scoreFor(m.result, m.result[0]) : ''}` : `${m.sides[0]} vs ${m.sides[1]}, no result yet`;
+        const incomplete = m => m.empty || !!m.result?.how;   // not played to the end, whatever the reason
+
+        // One player's part of a score: the battles won with the symbol, such as "1*W". A symbol on its own means no battles, and U that nobody knows.
+        // There is one "*" in the score of every match that was not completed, so they can be counted. A dead match has its "*" with the player written first.
+        function scorePart(result, side, first = side === 0) {
+            const n = side ? result.b : result.a, mark = result.how === 'D' ? (first ? '*D' : 'D') : result.how && result.win === side ? HOW[result.how].mark : '';
+            return mark && n === 0 ? mark : `${n ?? 'U'}${mark}`;
+        }
+        // The score from the side of one player, with tied battles in the middle: "3–1–2"
+        const scoreFor = (result, side, line = '–') => [scorePart(result, side, true), ...(result.t ? [result.t] : []), scorePart(result, 1 - side, false)].join(line);
+        const DEAD = { win: null, go: null, a: 0, b: 0, t: 0, how: 'D', at: 0, note: '' };   // the score of a match that neither player was there for
+
+        // Bold: won. Italic: tied. Underlined: goes through although the score alone does not say so, or came in as a substitute. Struck through: out.
+        function sideMarkup(m, side, knockout) {
+            const r = m.result, tied = !!r && r.win === null;
+            return { b: !!r && r.win === side, i: tied || !!m.empty, u: tied && r.go === side || m.sides[side] !== m.ids[side],
+                s: !!m.empty || (knockout ? !!r && m.side >= 0 && m.side !== side : !!m.walkover && r.win !== side) };
+        }
+
+        // "[0.1] ": the first match (0) of its round to finish, after the deadline (1). A match whose time is not known has none.
+        function completionPrefixes(matches, deadlines = {}) {
+            const rounds = new Map(), out = new Map();
+            matches.filter(m => m.at).forEach(m => rounds.set(m.round, [...(rounds.get(m.round) || []), m]));
+            for (const [round, list] of rounds) list.sort((a, b) => a.at - b.at).forEach((m, i) => out.set(m.key, `[${i}.${deadlines[round] && m.at > deadlines[round] ? 1 : 0}]`));
+            return out;
+        }
+
+        function resultText(m) {
+            const r = m.result, [a, b] = m.sides;
+            if (m.empty) return `neither ${a} nor ${b} is left`;
+            if (m.off) return `${a} vs ${b}, does not count`;
+            if (!r) return `${a} vs ${b}, no result yet`;
+            const lost = m.sides[1 - r.win], how = r.how ? `, ${HOW[r.how].name.toLowerCase()}` : '';
+            if (m.walkover) return `${m.winner} goes on without playing, because ${lost} withdrew`;
+            if (r.win === null) return `${a} and ${b} tied ${scoreFor(r, 0)}${how}${r.go === null ? '' : `, ${m.sides[r.go]} goes through`}`;
+            return `${m.sides[r.win]} beat ${lost}${r.a === null && r.b === null ? ', battles not known' : ` ${scoreFor(r, r.win)}`}${how}`;
+        }
 
         // ---- From groups to a bracket ----
         // The best of each group, in tiers: all winners, then all runners-up, and so on. Inside a tier players from different groups are compared by the same rules,
@@ -3375,13 +3468,14 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // Without results only byes are known in advance: whoever has one is already in round two. Also returns where each match is, to click on.
         function bracketPicture(pairs, opts, event, caption, results = {}, log = []) {
             const played = bracketRounds(pairs, results, true, log), hits = [];
-            const scoreRoom = Object.keys(results).length || log.length ? 24 : 0;
+            const scoreOf = (m, side) => m.empty || m.result ? scorePart(m.result || DEAD, side) : '', scores = played.flat().flatMap(m => [scoreOf(m, 0), scoreOf(m, 1)]).filter(Boolean);
+            const scoreRoom = scores.length ? Math.ceil(Math.max(14, ...scores.map(t => textWidth(t, 14, 700)))) + 10 : 0;
             const size = pairs.length * 2, rounds = Math.round(Math.log2(size)), cols = rounds * 2 - 1;
             const slot = (name, rank) => ({ name: atSign(name, opts.at && 'post') + name,
                 rank: opts.tags !== false && !isBye(name) ? rank : null, bye: isBye(name) });
             const slots = new Map(pairs.flatMap(([a, b, ra, rb]) => [[a, slot(a, ra)], [b, slot(b, rb)]]));
             // The two sides of a match, with the score of each if it has a result
-            const entriesOf = m => m.ids.map((id, side) => id === null ? null : { ...slots.get(id), ...(m.sides[side] === id ? {} : slot(m.sides[side], slots.get(id).rank)), ...(m.empty ? { won: false } : m.result ? { won: m.result[0] === side, score: m.result.length > 1 ? String(m.result[1 + side]) : m.result[0] === side ? 'W' : 'L' } : {}) });
+            const entriesOf = m => m.ids.map((id, side) => id === null ? null : { ...slots.get(id), ...(m.sides[side] === id ? {} : slot(m.sides[side], slots.get(id).rank)), ...(m.empty || m.result ? { won: !m.empty && m.side === side, score: scoreOf(m, side) } : {}) });
             const tagRoom = opts.tags === false ? 0 : textWidth(`[${size}]`, 10) + 8;
             const W = Math.ceil(Math.min(240, Math.max(128, ...[...slots.values(), ...log.filter(e => e.in).map(e => slot(e.in, null))].map(x => textWidth(x.name, 13, 600) + tagRoom + scoreRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
             const half = Math.max(1, size / 4) * unit;
@@ -3491,10 +3585,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // Discord does not make a link of [address](address), and turns a bare address into one by itself
         const mdLink = (url, text) => text === url ? mdUrl(url) : `[${escMd(text)}](${mdUrl(url)})`;
 
-        // Inline parts: a string, {b}, {code} or {a: url, t: text}
+        // Inline parts: a string, {b}, {code}, {a: url, t: text} or {t: text, b, i, u, s}
         function inlineOut(parts, fmt) {
             return parts.map((x, i) => {
                 if (typeof x === 'string') return fmt === 'html' ? escapeHtml(x) : fmt === 'md' ? escMd(x, i === 0) : x.replace(/\[(?=[A-Za-z\/*])/g, '[\u200B');
+                if (x.t !== undefined && x.a === undefined) {
+                    // {t: text, b, i, u, s}: any mix of bold, italic, underlined and struck through. Markdown is Discord's, where __ underlines.
+                    return [['b', '**', 'strong'], ['i', '*', 'em'], ['u', '__', 'u'], ['s', '~~', 's']].filter(([key]) => x[key])
+                        .reduce((t, [key, md, tag]) => fmt === 'html' ? `<${tag}>${t}</${tag}>` : fmt === 'md' ? md + t + md : `[${key.toUpperCase()}]${t}[/${key.toUpperCase()}]`, inlineOut(fmt === 'md' ? ['', x.t] : [x.t], fmt));
+                }
                 if (x.b !== undefined) {
                     const t = inlineOut([x.b], fmt);
                     return fmt === 'html' ? `<strong>${t}</strong>` : fmt === 'md' ? `**${t}**` : `[B]${t}[/B]`;
@@ -3936,10 +4035,10 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // Translate a post written by this page between Markdown and BBCode, swapping listed names on the way.
         // Names are swapped in one pass (so swaps never chain) and only in visible text, never in links or code.
         // BBCode always closes its tags (a piece of a list has "[*]"). A lone "[S]" in a Discord post is somebody's clan tag.
-        const isBBCode = text => /(^|[^\\])\[(?:\/(?:b|s|quote|list|code|icode|url|heading)|\*)\]/i.test(text);
+        const isBBCode = text => /(^|[^\\])\[(?:\/(?:b|i|u|s|quote|list|code|icode|url|heading)|\*)\]/i.test(text);
         // Lines this page writes itself. They hold no player names, so a player called May or Bracket must not change them
         const OWN_LINE = new RegExp('^(?:(?:version|community|tournament|round|draw time|randomness|format|groups|kept apart in round one|maximum group size|group sizes|rounds|matches|bracket|maximum bye percentage|first-come-first-serve percentage|drand quicknet round #\\d+'
-            + '|check it|verify|list fingerprint|draw policy fingerprint|sha-256 fingerprint of this list|bracket slots|players entering|byes|seeded entrants|unseeded entrants'
+            + '|check it|verify|deadline for [^:]+|list fingerprint|draw policy fingerprint|sha-256 fingerprint of this list|bracket slots|players entering|byes|seeded entrants|unseeded entrants'
             + '|first-come-first-serve admissions|sha-256 admissions|substitutes|substitutes \\(priority order\\)(?:, continued)?|replacement procedure|name conversions):'
             + '|(?:final player list|results so far|final results|withdrawals|pairings|pairings announcement|draw audit summary|unseeded admission audit|(?:seeded players \\(in seed order\\)|unseeded players)(?: \\(continued\\))?|(?:player list|pairings|results), part \\d+ of \\d+)$'
             + '|check the result at |ranked by |the draw policy is committed with |the final player list \\(including |the published bye limit and |the published draw settings \\()', 'i');
@@ -3947,6 +4046,18 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // "12 May" and "May 12th" are dates, even with a player called May
         const MONTH_OR_DAY = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?)$/i;
         const isDate = (word, before, after) => MONTH_OR_DAY.test(word) && (/(?:^|\s)\d{1,2}(?:st|nd|rd|th)?(?: of)? $/i.test(before) || /^ \d{1,2}(?:st|nd|rd|th)?(?![\w\]])/i.test(after)) && !/^\)? vs\.? /i.test(after);
+        // Where "__" and "*" really underline or slant something: in pairs, around text, and not inside a word such as "snake__case" or "2*3*4"
+        function pairedMarks(line, tokens) {
+            const paired = new Set(), open = {}, word = /[\p{L}\p{N}]/u;
+            for (const m of line.matchAll(tokens)) {
+                const mark = m[2];
+                if (mark !== '__' && mark !== '*') continue;
+                const before = line[m.index - 1] || ' ', after = line[m.index + mark.length] || ' ';
+                if (open[mark] !== undefined && !/\s/.test(before) && !word.test(after)) { paired.add(open[mark]).add(m.index); open[mark] = undefined; }
+                else if (open[mark] === undefined && !/\s/.test(after) && !word.test(before)) open[mark] = m.index;
+            }
+            return paired;
+        }
         function convertPost(text, from, to) {
             const bb = isBBCode(text), out = bb ? 'md' : 'bb';
             const map = new Map();
@@ -3969,20 +4080,21 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const inline = (line, isItem = false) => {
                 const keep = !isItem && OWN_LINE.test(line.replace(bb ? /\[\/?(?:B|ICODE)\]/gi : /\*\*|\\/g, '').trim());
                 const tokens = bb
-                    ? /\[(\/?)(B|S)\]|\[ICODE\](.*?)\[\/ICODE\]|\[URL=([^\]]*)\](.*?)\[\/URL\]|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/gi
-                    : /\\([\\`*_\[\]<>~#+\-.)])|(\*\*|~~)|`([^`]*)`|\[((?:\\.|[^\]\\])*)\]\(([^)\s]*)\)|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/g;
+                    ? /\[(\/?)(B|S|U|I)\]|\[ICODE\](.*?)\[\/ICODE\]|\[URL=([^\]]*)\](.*?)\[\/URL\]|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/gi
+                    : /\\([\\`*_\[\]<>~#+\-.)])|(\*\*|~~|__|\*)|`([^`]*)`|\[((?:\\.|[^\]\\])*)\]\(([^)\s]*)\)|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/g;
                 let res = '', run = '', last = 0;
-                const open = {};
+                const open = {}, TAGS = { '**': 'B', '~~': 'S', __: 'U', '*': 'I' }, MARKS = { B: '**', S: '~~', U: '__', I: '*' }, paired = bb ? null : pairedMarks(line, tokens);
                 const flush = () => { if (run) res += literal(run.replace(/\u200B/g, ''), res === '', keep); run = ''; };
                 for (const m of line.matchAll(tokens)) {
                     run += line.slice(last, m.index); last = m.index + m[0].length;
                     if (!bb && m[1] !== undefined) { run += m[1]; continue; }
+                    if (!bb && (m[2] === '__' || m[2] === '*') && !paired.has(m.index)) { run += m[2]; continue; }
                     flush();
                     if (m[6]) { const url = bb ? m[6] : m[6].replace(/\\(.)/g, '$1'); res += bb ? url : `[URL=${url}]${url}[/URL]`; }   // a bare address
-                    else if (bb && m[2]) res += m[2].toUpperCase() === 'B' ? '**' : '~~';
+                    else if (bb && m[2]) res += MARKS[m[2].toUpperCase()];
                     else if (bb && m[3] !== undefined) res += '`' + m[3] + '`';
                     else if (bb) res += mdLink(m[4], m[5]);
-                    else if (m[2]) { const tag = m[2] === '**' ? 'B' : 'S'; res += open[tag] ? `[/${tag}]` : `[${tag}]`; open[tag] = !open[tag]; }
+                    else if (m[2]) { const tag = TAGS[m[2]]; res += open[tag] ? `[/${tag}]` : `[${tag}]`; open[tag] = !open[tag]; }
                     else if (m[3] !== undefined) res += `[ICODE]${m[3]}[/ICODE]`;
                     else res += `[URL=${m[5]}]${m[4].replace(/\\(.)/g, '$1')}[/URL]`;
                 }
@@ -4280,7 +4392,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 at: d.at === true, tags: d.tags !== false, seed: typeof d.seed === 'string' && /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
                 unchecked: d.unchecked === true,
                 announced: d.announced !== false, listed: d.listed !== false, verified: d.verified === true,
-                results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, order: cleanOrder(d.order), ranking: cleanRanking(d.ranking), log: cleanLog(d.log),
+                results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, order: cleanOrder(d.order), ranking: cleanRanking(d.ranking), log: cleanLog(d.log), deadlines: cleanDeadlines(d.deadlines),
                 from: typeof d.from === 'string' && /^[0-9a-f]{64}$/.test(d.from) ? d.from : '' };   // the group stage a bracket was made from   // the random number came from a file, and has not been compared with drand yet
         }
         const drawId = async d => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, apart: d.apart, event: d.event }, d.ts);
@@ -4401,7 +4513,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 if (!mine) { draws.set(d.id, d); added++; continue; }
                 known++;
                 // Results entered on another device, for a draw that has none here
-                if (!Object.keys(mine.results).length && !mine.log.length && (Object.keys(d.results).length || d.log.length)) draws.set(d.id, { ...draws.get(d.id), results: d.results, bestOf: d.bestOf, order: d.order, ranking: d.ranking, log: d.log });
+                if (!Object.keys(mine.results).length && !mine.log.length && (Object.keys(d.results).length || d.log.length)) draws.set(d.id, { ...draws.get(d.id), results: d.results, bestOf: d.bestOf, order: d.order, ranking: d.ranking, log: d.log, deadlines: d.deadlines });
                 if (!mine.seed && d.seed) draws.set(d.id, { ...draws.get(d.id), seed: d.seed, unchecked: true, updated: d.updated });
             }
             if (good.length) storeHistory([...draws.values()]);
@@ -4710,13 +4822,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             get('play-body').classList.toggle('hidden', !state);
             if (!state) return;
             get('play-title').textContent = eventTitle(lastDraw.event, state.groups ? 'Groups' : 'Bracket');
-            get('play-count').textContent = `${state.played} of ${plural(state.total, 'match', 'matches')} played`;
+            const broken = (state.all || state.matches).filter(incomplete).length;
+            get('play-count').textContent = `${state.played} of ${plural(state.total, 'match', 'matches')} played${broken ? `, ${broken} not completed` : ''}`;
             get('play-best-of').value = String(state.bestOf);
             get('play-picture').classList.toggle('hidden', !state.groups && !state.knockout);
             get('play-winner').classList.toggle('hidden', !state.winner);
             get('play-winner').textContent = state.winner ? `Winner: ${state.winner}` : '';
             get('play-hint').textContent = 'Click a match to enter its result.' + (state.groups ? ' In the table, R1, R2 and so on mean still to be played, in that round.' : '');
             renderRanking(state);
+            renderDeadlines(state);
             renderWithdrawals(state);
             renderPlayLinks(state);
             const view = get('play-view'), left = view.scrollLeft;
@@ -4724,7 +4838,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             view.replaceChildren(...(state.groups ? groupCards(state) : state.knockout ? [clickableBracket(state)] : [element('div', 'max-w-xl space-y-1', ...state.matches.map(m => matchRow(m, state)))]));
             view.classList.toggle('grid', !!state.groups);
             view.classList.toggle('gap-4', !!state.groups);
-            if (state.groups) view.style.gridTemplateColumns = `repeat(auto-fill, minmax(min(100%, ${Math.max(...state.groups.map(x => x.table.length)) <= 5 ? 26 : 60}rem), 1fr))`;
+            if (state.groups) view.style.gridTemplateColumns = `repeat(auto-fill, minmax(min(100%, ${Math.max(...state.groups.map(x => x.table.length)) <= 5 && rankingColumns(state.ranking).length <= 2 ? 26 : 60}rem), 1fr))`;
             view.scrollLeft = left;
             renderStage(state);
             setPreview('play-preview', state.played || state.log.length ? playDoc(state) : null);
@@ -4738,35 +4852,45 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             box.replaceChildren(...(parent ? [link('Back to the groups', parent)] : []), ...children.map(d => link(`Open the bracket: ${drawTitle(d)}`, d)));
         }
 
-        // A match as a button: both names, with the score or "vs" between them
+        const markClasses = { b: 'font-bold', i: 'italic', u: 'underline underline-offset-2', s: 'line-through' };
+        // A match as a button: both names in your markup, with the score or "vs" between them
         function matchRow(m, state) {
-            const name = side => element('span', 'min-w-0 break-words ' + (side ? 'text-left ' : 'text-right ') + (m.result ? m.result[0] === side ? 'font-bold' : 'text-slate-600 dark:text-slate-300' : 'font-semibold'), m.sides[side]);
-            const b = element('button', 'w-full grid grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-center gap-1 px-2 py-1 rounded-lg text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition',
-                name(0), element('span', 'text-center ' + (m.result ? 'font-bold rounded bg-slate-200 dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'), m.off ? '–' : m.walkover ? 'W.O.' : m.result ? m.result.length > 1 ? scoreFor(m.result, 0) : m.result[0] ? 'L–W' : 'W–L' : 'vs'), name(1));
+            const marks = side => sideMarkup(m, side, !state.groups), dim = side => m.empty || m.result && m.result.win !== side && m.result.win !== null;
+            const name = side => element('span', 'min-w-0 break-words ' + (side ? 'text-left ' : 'text-right ') + (m.result || m.off ? '' : 'font-semibold ') + (dim(side) ? 'text-slate-600 dark:text-slate-300 ' : '')
+                + Object.entries(marks(side)).filter(([, on]) => on).map(([k]) => markClasses[k]).join(' '), m.sides[side]);
+            const prefix = state.prefixes.get(m.key), prefixed = state.prefixes.size > 0, played = m.result || m.empty;
+            const b = element('button', 'w-full grid items-center gap-1 px-2 py-1 rounded-lg text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition',
+                ...(prefixed ? [element('span', 'text-xs text-left text-slate-600 dark:text-slate-300', prefix || '')] : []),
+                name(0), element('span', 'px-1 text-center whitespace-nowrap ' + (played ? 'font-bold rounded bg-slate-200 dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'), m.empty ? scoreFor(DEAD, 0) : m.off ? '–' : m.result ? scoreFor(m.result, 0) : 'vs'), name(1));
+            state.wide ??= state.matches.some(x => x.empty || x.result && scoreFor(x.result, 0).length > 4);   // room for "1*W–0" in every row, or in none
+            b.style.gridTemplateColumns = `${prefixed ? '2.5rem ' : ''}minmax(0,1fr) ${state.wide ? 4.75 : 3}rem minmax(0,1fr)`;
             // Spaces between the parts, for screen readers; the grid does not show them
             [...b.children].slice(1).forEach(part => part.before(' '));
             b.type = 'button';
             b.dataset.match = m.key;
             b.disabled = !!m.off;
-            b.setAttribute('aria-label', `${matchTitle(state, m)}: ${m.off ? `${b.textContent}, does not count` : m.walkover ? `${b.textContent}, ${resultText(m)}` : m.result ? `${b.textContent}, ${m.winner} won` : resultText(m)}`);
+            if (m.result?.note) b.title = m.result.note;
+            const text = b.textContent.trim(), r = m.result;
+            b.setAttribute('aria-label', `${matchTitle(state, m)}: ${m.off || m.walkover ? `${text}, ${resultText(m)}` : !r ? resultText(m)
+                : `${text}, ${r.win === null ? `a tie${r.go === null ? '' : `, ${m.sides[r.go]} goes through`}` : `${m.sides[r.win]} won`}${r.how ? `, ${HOW[r.how].name.toLowerCase()}` : ''}`}`);
             return b;
         }
 
         function groupCards(state) {
             return state.groups.map(ranked => {
-                const { g, table, matches } = ranked, [fill, ink] = groupColour(g.letter), rows = groupRows(g, ranked), columns = rankingColumns(state.ranking).map(id => RANKINGS[id]);
+                const { g, table, matches } = ranked, [fill, ink] = groupColour(g.letter), ties = state.groups.some(hasTies), rows = groupRows(g, ranked), columns = rankingColumns(state.ranking).map(id => RANKINGS[id]);
                 const card = element('section', 'min-w-0 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800');
                 card.style.setProperty('--group', fill);
                 const head = element('h3', 'px-4 py-1.5 font-title font-normal text-2xl leading-tight', `Group ${g.letter}`);
                 Object.assign(head.style, { background: fill, color: ink });
                 const col = (text, label) => { const th = element('th', 'font-normal', text); th.scope = 'col'; if (label) th.setAttribute('aria-label', label); return th; };
                 const grid = element('table', 'group-grid', element('caption', 'sr-only', `Group ${g.letter}: standings and scores`),
-                    element('thead', '', element('tr', 'text-slate-600 dark:text-slate-300', element('td', ''), ...rows.map((r, i) => col(String(i + 1), r.name)), col('W–L', 'Won and lost'), ...columns.map(c => { const th = col(c.short, c.name); th.classList.add('px-2', 'whitespace-nowrap'); return th; }))),
+                    element('thead', '', element('tr', 'text-slate-600 dark:text-slate-300', element('td', ''), ...rows.map((r, i) => col(String(i + 1), r.name)), col(ties ? 'W–T–L' : 'W–L', ties ? 'Won, tied and lost' : 'Won and lost'), ...columns.map(c => { const th = col(c.short, c.name); th.classList.add('px-2', 'whitespace-nowrap'); return th; }))),
                     element('tbody', '', ...rows.map(r => {
                         const th = element('th', '', element('span', 'inline-block w-7 font-normal text-slate-600 dark:text-slate-300', r.gone ? '–' : `${r.pos}${r.level && ranked.played ? '=' : ''}`), r.gone ? element('s', 'font-normal text-slate-600 dark:text-slate-300', r.name) : r.name, ...(r.gone ? [element('span', 'sr-only', ' (withdrew)')] : []));
                         th.scope = 'row';
                         return element('tr', '', th, ...r.cells.map((box, b) => rows[b] === r ? element('td', 'self', element('span', '')) : element('td', box.state || 'open', box.text)),
-                            element('td', 'px-2 font-bold whitespace-nowrap', `${r.won}–${r.lost}`), ...columns.map(c => element('td', 'px-2', c.show(c.value(r)))));
+                            element('td', 'px-2 font-bold whitespace-nowrap', recordText(r, ties)), ...columns.map(c => element('td', 'px-2', c.show(c.value(r)))));
                     })));
                 const rounds = element('div', 'grid gap-x-6 gap-y-3');
                 rounds.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 17rem), 1fr))';
@@ -4809,23 +4933,66 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         }
 
         // ---- the post ----
+        const utcText = at => new Date(at * 1000).toUTCString().replace(/:\d\d GMT$/, ' UTC');
         function playDoc(state) {
-            const event = lastDraw.event, side = (m, i) => m.result?.[0] === i ? { b: m.sides[i] } : m.sides[i];
-            const line = m => m.walkover ? [{ b: m.winner }, ` without playing: ${m.sides[1 - m.result[0]]} withdrew`] : m.result ? [side(m, 0), ` ${m.result.length > 1 ? scoreFor(m.result, 0) : m.result[0] ? 'lost to' : 'beat'} `, side(m, 1)] : [m.sides[0], ' vs ', m.sides[1], ' (to be played)'];
+            const event = lastDraw.event, ties = !!state.groups?.some(hasTies), side = (m, i) => ({ t: m.sides[i], ...sideMarkup(m, i, !state.groups) });
+            // "[0.0] Ann 2-1 Bob (a short explanation)"
+            const line = m => {
+                if (!m.result && !m.empty) return [side(m, 0), ' vs ', side(m, 1), ' (to be played)'];
+                const why = m.result?.note || (m.empty ? 'neither player was left' : m.walkover ? [`${m.sides[1 - m.result.win]} withdrew`, holderNote(state, m)].filter(Boolean).join(': ') : '');
+                return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), side(m, 0), ` ${scoreFor(m.result || DEAD, 0, '-')} `, side(m, 1), ...(why ? [` (${why})`] : [])];
+            };
             const blocks = [{ h: state.complete ? 'Final results' : 'Results so far' }];
             const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
             if (about.length) blocks.push({ lines: about });
+            const due = roundNames(state).flatMap(([round, name]) => state.deadlines[round] ? [[{ b: `Deadline for ${name.toLowerCase()}:` }, ` ${utcText(state.deadlines[round])}`]] : []);
+            if (due.length) blocks.push({ lines: due });
             const part = (title, matches) => { if (matches.length) blocks.push({ lines: [[{ b: title }]] }, { list: 'ul', items: matches.map(line) }); };
             if (state.groups) {
                 blocks.push({ lines: [[rankingText(state.ranking)]] });
                 const extra = r => { const parts = rankingColumns(state.ranking).map(id => `${RANKINGS[id].short} ${RANKINGS[id].show(RANKINGS[id].value(r))}`); return parts.length ? ` (${parts.join(', ')})` : ''; };
                 for (const { g, table, matches } of state.groups) {
-                    blocks.push({ lines: [[{ b: `Group ${g.letter}, standings` }]] }, { list: 'ol', items: table.map(r => [`${r.name}: ${r.won}–${r.lost}${extra(r)}${r.gone ? ', withdrew' : r.level ? ', level' : ''}`]) });
-                    g.rounds.forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && !m.off)));
+                    blocks.push({ lines: [[{ b: `Group ${g.letter}, standings` }]] }, { list: 'ol', items: table.map(r => [`${r.name}: ${recordText(r, ties)}${extra(r)}${r.gone ? ', withdrew' : r.level ? ', level' : ''}`]) });
+                    g.rounds.forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && (!m.off || m.empty))));
                 }
-            } else state.rounds.forEach((matches, i) => part(state.knockout ? bracketRoundName(i + 1, matches.length) : 'First round', matches.filter(m => m.known && !m.empty)));
-            if (state.log.length) blocks.push({ lines: [[{ b: 'Withdrawals' }]] }, { list: 'ul', items: state.log.map(e => [`${new Date(e.at * 1000).toUTCString().replace(/:\d\d GMT$/, ' UTC')}: ${withdrawalText(e)}`]) });
+            } else state.rounds.forEach((matches, i) => part(state.knockout ? bracketRoundName(i + 1, matches.length) : 'First round', matches.filter(m => m.known)));
+            if (state.log.length) blocks.push({ lines: [[{ b: 'Withdrawals' }]] }, { list: 'ul', items: state.log.map(e => [`${utcText(e.at)}: ${withdrawalText(e)}`]) });
             return blocks;
+        }
+        // Why the player who lost by a walkover had left
+        const holderNote = (state, m) => holder(state.log, m.ids[1 - m.result.win], m.key).gone?.note || '';
+
+        // What the symbols in the post mean, to put in a post of its own. Kept out of the results, where every "*" stands for one match.
+        const keyDoc = () => [
+            { h: 'Key to the results' },
+            { lines: [[{ b: 'Relative completion prefixes' }]] },
+            { list: 'ul', items: [['[0.0] before a match means it was the first match of its round to finish (0), within the deadline (0).'], ['[1.1] means it was the second to finish (1), after the deadline (1).']] },
+            { lines: [[{ b: 'Player markup' }]] },
+            { list: 'ul', items: [[{ t: 'Bold', b: 1 }, ' means the player won the match.'], [{ t: 'Underlined', u: 1 }, ' means the player goes through although bold alone would not show it, or was subbed in.'], [{ t: 'Struck through', s: 1 }, ' means the player was eliminated.'], [{ t: 'Italic', i: 1 }, ' means the player tied.']] },
+            { lines: [[{ b: 'Score symbols' }]] },
+            { list: 'ul', items: [[{ code: '*A' }, ' (adjudged): the host decided the match in favour of this player.'], [{ code: '*D' }, ' (dead): a tie, and no coin flip was needed for anyone to go through.'], [{ code: '*F' }, ' (flip): the host decided the match by a coin flip in favour of this player.'],
+                [{ code: '*F²' }, ' (weighted flip): the same, with a 75% to 25% chance.'], [{ code: '*W' }, ' (walkover): the opponent withdrew early, by choice or because of a ban.'], [{ code: 'U' }, ' (unknown): nobody can tell how many battles this player won.']] },
+            { lines: [['The number beside a symbol is the battles won before that. A symbol on its own means none.'], ['Tied battles are in the middle: 3-1-2 means 3 won, 1 tied and 2 lost.'], ['Every match that was not completed has one * in its score.']] }
+        ];
+
+        // ---- deadlines ----
+        // Every round with its number and name
+        const roundNames = state => state.groups ? Array.from({ length: Math.max(...state.groups.map(x => x.g.rounds.length)) }, (_, i) => [i + 1, `Round ${i + 1}`])
+            : state.rounds.map((matches, i) => [i + 1, state.knockout ? bracketRoundName(i + 1, matches.length) : 'First round']);
+        // Unix time to and from a date field, which has the time of this device
+        const toField = at => { const d = new Date(at * 1000); return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); };
+        const fromField = text => unixTime(Math.floor(new Date(text).getTime() / 1000));
+        function renderDeadlines(state) {
+            const list = document.getElementById('deadline-list'), names = roundNames(state), set = names.filter(([r]) => state.deadlines[r]).length;
+            document.getElementById('deadline-text').textContent = set ? `Deadlines: ${set} of ${plural(names.length, 'round')} set` : 'Deadlines: none set';
+            if (list.contains(document.activeElement) && list.dataset.draw === state.entry?.id) return;   // still typing
+            list.dataset.draw = state.entry?.id || '';
+            list.replaceChildren(...names.map(([round, name]) => {
+                const field = element('input', 'mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100');
+                field.type = 'datetime-local'; field.dataset.round = round;
+                if (state.deadlines[round]) field.value = toField(state.deadlines[round]);
+                return element('label', 'min-w-0 text-xs font-semibold text-slate-700 dark:text-slate-200', name, field);
+            }));
         }
 
         // ---- how a group is ranked ----
@@ -4847,9 +5014,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 row.append(grip, element('label', 'flex-1 min-w-0 flex items-center gap-2 cursor-pointer', box, element('span', on ? '' : 'text-slate-600 dark:text-slate-300', element('span', 'block text-sm font-semibold', rule.name), element('span', 'block text-xs text-slate-600 dark:text-slate-300', rule.note))), move(-1, '↑'), move(1, '↓'));
                 return row;
             }));
-            const on = activeRules(state.ranking), bare = state.matches.filter(m => m.result && m.result.length === 1).length;
+            const on = activeRules(state.ranking), bare = state.matches.filter(m => m.result && (m.result.a === null || m.result.b === null)).length;
             get('ranking-note').textContent = [!on.length && 'With nothing ticked everyone is level, and you choose the order when a group is finished.',
-                bare && on.some(id => id.startsWith('battle')) && `${plural(bare, 'match', 'matches')} ${bare === 1 ? 'has' : 'have'} no score, so ${bare === 1 ? 'it adds' : 'they add'} nothing to the battle figures.`].filter(Boolean).join(' ');
+                bare && on.some(id => id.startsWith('battle')) && `The battles of ${plural(bare, 'match', 'matches')} are not fully known (U), so the unknown ones add nothing to the battle figures.`].filter(Boolean).join(' ');
         }
         // The order chosen by hand for level players belonged to the old rules, so it goes
         function saveRanking(ranking) {
@@ -4898,7 +5065,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         }
 
         // ---- withdrawals ----
-        const withdrawalText = e => e.late ? `${e.in} came in for ${e.out}` : `${e.out} dropped out, ${e.in ? `${e.in} came in` : `nobody came in${e.void ? ', and none of their matches count' : ''}`}`;
+        const withdrawalText = e => e.late ? `${e.in} came in for ${e.out}${e.note ? ` (${e.note})` : ''}` : `${e.out} dropped out, ${e.in ? `${e.in} came in` : `nobody came in${e.void ? ', and none of their matches count' : ''}`}${e.note ? ` (${e.note})` : ''}`;
         function renderWithdrawals(state) {
             const get = id => document.getElementById(id), list = get('wd-log');
             list.replaceChildren(...state.log.map(e => {
@@ -4929,8 +5096,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 get('wd-out').replaceChildren(...state.leavers.map(n => new Option(n, n)), ...state.empty.map(n => new Option(`${n} (already out, place still empty)`, n)));
                 get('wd-in').replaceChildren(...subs.map((s, i) => new Option(`${s.name} (substitute ${s.number}${i ? '' : ', next in line'})`, `sub ${s.number}`)), new Option('Someone else', 'other'), new Option('Nobody', 'none'));
                 get('wd-name').value = '';
+                get('wd-reason').value = '';
                 get('wd-rest').value = 'lose';
-                get('wd-at').value = new Date(now - now.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+                get('wd-at').value = toField(now / 1000);
                 fields();
                 get('wd-form').classList.remove('hidden');
                 get('wd-buttons').classList.add('hidden');
@@ -4940,7 +5108,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             get('wd-cancel').addEventListener('click', () => { closeWithdrawal(); get('wd-open').focus(); });
             get('wd-form').addEventListener('submit', e => {
                 e.preventDefault();
-                const state = playState(), out = get('wd-out').value, choice = get('wd-in').value, at = Math.floor(new Date(get('wd-at').value).getTime() / 1000);
+                const state = playState(), out = get('wd-out').value, choice = get('wd-in').value, at = fromField(get('wd-at').value);
                 const name = choice === 'none' ? '' : choice === 'other' ? parsePlayers(get('wd-name').value)[0] || '' : lastDraw.substitutes[Number(choice.slice(4)) - 1];
                 const place = state.holders.find(h => h.name === out), taken = state.holders.map(h => h.name);
                 const problem = !place ? 'That player is no longer in the draw.' : !(at > 0) ? 'Enter the date and time.' : choice === 'none' ? (place.gone ? `${out} is already logged as out. Choose who comes in.` : '') : !name ? 'Enter the name of the new player.'
@@ -4949,7 +5117,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 get('wd-problem').textContent = problem;
                 if (problem) return;
                 const kept = name ? state.matches.filter(m => m.ids.includes(place.id) && m.result && !m.walkover).map(m => m.key) : [];
-                const entry = { at, id: place.id, out, in: name, kept, void: !name && !!state.groups && get('wd-rest').value === 'void', late: !!place.gone };
+                const entry = { at, id: place.id, out, in: name, kept, void: !name && !!state.groups && get('wd-rest').value === 'void', late: !!place.gone, note: cleanLabel(get('wd-reason').value) };
                 if (!saveResults(d => ({ log: [...d.log, entry] }))) return;
                 closeWithdrawal();
                 get('wd-open').focus();
@@ -5018,7 +5186,22 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         function setupPlay() {
             const get = id => document.getElementById(id), dialog = get('match-dialog');
-            let open = null;
+            let open = null, started = 0, bracket = false;
+            // The form for everything that is not a plain score
+            const battles = id => get(id).value.trim() === '' ? null : Number(get(id).value);
+            const favourLabel = () => {
+                const how = get('match-how').value, [a, b] = [battles('match-a'), battles('match-b')];
+                if (how && how !== 'D') return 'In favour of';
+                if (!how && (a === null || b === null)) return 'Who won';
+                return bracket && (how === 'D' || a === b) ? 'Who goes through' : '';
+            };
+            const fields = () => {
+                const label = favourLabel();
+                get('match-favour-field').classList.toggle('hidden', !label);
+                get('match-favour-text').textContent = label;
+            };
+            // An untouched time keeps its seconds, so matches entered one after the other stay in order
+            const details = () => ({ at: get('match-at').value === toField(started) ? started : fromField(get('match-at').value), note: cleanLabel(get('match-text').value) });
             const close = () => {
                 const key = open;
                 open = null;
@@ -5032,24 +5215,36 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 if (!m) return;
                 open = key;
                 get('match-title').textContent = matchTitle(state, m);
-                const need = (state.bestOf + 1) / 2, same = r => m.result && !m.walkover && r.length === m.result.length && r.every((n, i) => n === m.result[i]);
+                const need = battlesToWin(state.bestOf), r = m.walkover ? null : m.result, same = x => r && ['win', 'a', 'b', 't', 'how'].every(k => x[k] === r[k]);
+                started = r?.at || Math.floor(Date.now() / 1000);
+                get('match-at').value = toField(started);
+                get('match-text').value = r?.note || '';
+                const quiet = 'px-3 py-2 rounded-xl text-base font-bold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700';
+                const pick = (text, label, result, cls = quiet) => {
+                    const b = element('button', cls + (same(result) ? ' ring-2 ring-emerald-600' : ''), text);
+                    b.type = 'button'; b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', String(!!same(result)));
+                    b.addEventListener('click', () => save({ ...result, ...details() }));
+                    return b;
+                };
+                const plain = (win, a, b) => ({ win, go: null, a, b, t: 0, how: '' });
                 get('match-sides').replaceChildren(...m.sides.map((name, side) => {
-                    const pick = (text, label, result, cls) => {
-                        const b = element('button', cls + (same(result) ? ' ring-2 ring-emerald-600' : ''), text);
-                        b.type = 'button'; b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', String(!!same(result)));
-                        b.addEventListener('click', () => save(result));
-                        return b;
-                    };
-                    const quiet = 'px-3 py-2 rounded-xl text-base font-bold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700';
-                    const scores = state.bestOf === 1 ? [] : Array.from({ length: need }, (_, lost) => { const r = side ? [1, lost, need] : [0, need, lost]; return pick(`${r[1]}–${r[2]}`, `${r[1]}–${r[2]}, ${name} wins`, r, quiet); });
-                    return element('div', 'min-w-0 flex flex-col gap-2', element('p', 'text-lg font-bold leading-tight text-center break-words text-slate-900 dark:text-white', name),
-                        ...scores, pick('Wins', `${name} wins, no score`, [side], state.bestOf === 1 ? quiet : quiet.replace('text-base font-bold', 'text-xs font-semibold')));
+                    const scores = Array.from({ length: need }, (_, lost) => { const [a, b] = side ? [lost, need] : [need, lost]; return pick(`${a}–${b}`, `${a}–${b}, ${name} wins`, plain(side, a, b)); });
+                    return element('div', 'min-w-0 flex flex-col gap-2', element('p', 'text-lg font-bold leading-tight text-center break-words text-slate-900 dark:text-white', name), ...scores,
+                        ...(state.bestOf === 1 ? [] : [pick('Wins, battles unknown', `Wins, battles unknown: ${name}`, plain(side, null, null), quiet.replace('text-base font-bold', 'text-xs font-semibold'))]));
                 }));
-                [['match-a', 0], ['match-b', 1]].forEach(([id, side]) => { get(id).value = m.result?.length > 1 && !m.walkover ? m.result[1 + side] : ''; get(id).setAttribute('aria-label', `Score of ${m.sides[side]}`); });
+                [['match-a', 0], ['match-b', 1]].forEach(([id, side]) => get(id).setAttribute('aria-label', `Battles won by ${m.sides[side]}`));
+                get('match-a').value = (r || m.result)?.a ?? ''; get('match-b').value = (r || m.result)?.b ?? ''; get('match-t').value = r?.t || '';
+                get('match-how').value = (r || m.result)?.how || '';
+                get('match-favour').replaceChildren(new Option('Choose…', ''), ...m.sides.map((n, i) => new Option(n, String(i))));
+                get('match-favour').value = String(goesOn(r || m.result) ?? '');
+                bracket = !state.groups;
+                fields();
+                get('match-more').open = !!r && ![...dialog.querySelectorAll('[aria-pressed="true"]')].length || !!m.walkover;
                 get('match-problem').textContent = '';
                 const later = state.rounds ? changeBracket(lastDraw.pairs, state.results, key, null, state.knockout, state.log).cleared.length : 0;
-                get('match-note').textContent = m.walkover ? `${resultText(m)}. Enter a result if they did play, or to give this win a score.` : m.result && later ? `If someone else goes through, ${plural(later, 'later result')} on that path will be removed.` : '';
+                get('match-note').textContent = m.walkover ? `${resultText(m)}. Enter a result if they did play, or the battles that were completed.` : m.result && later ? `If someone else goes through, ${plural(later, 'later result')} on that path will be removed.` : '';
                 get('match-clear').classList.toggle('hidden', !m.result || m.walkover);
+                get('toast').classList.add('hidden');   // it would cover the buttons on a phone
                 dialog.classList.remove('hidden');
                 document.querySelectorAll('body > header, body > main, body > footer').forEach(x => { x.inert = true; });
                 (dialog.querySelector('[aria-pressed="true"]') || dialog.querySelector('#match-sides button')).focus();
@@ -5065,16 +5260,32 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             });
             get('match-form').addEventListener('submit', e => {
                 e.preventDefault();
-                const [a, b] = [Number(get('match-a').value), Number(get('match-b').value)];
-                if (![a, b].every(n => Number.isInteger(n) && n >= 0 && n <= MAX_SCORE)) get('match-problem').textContent = `Scores are whole numbers from 0 to ${MAX_SCORE}.`;
-                else if (a === b) get('match-problem').textContent = 'A match needs a winner, so the two scores cannot be the same.';
-                else save([a > b ? 0 : 1, a, b]);
+                const [a, b, t] = ['match-a', 'match-b', 'match-t'].map(battles), how = get('match-how').value, label = favourLabel(), side = get('match-favour').value;
+                const problem = [a, b, t].some(n => n !== null && !(Number.isInteger(n) && n >= 0 && n <= MAX_SCORE)) ? `Battles are whole numbers from 0 to ${MAX_SCORE}.`
+                    : label && side === '' ? `${label === 'Who won' ? 'Not all battles are filled in, so choose who won' : label === 'In favour of' ? 'Choose who it was decided for' : 'Choose who goes through'}.` : '';
+                get('match-problem').textContent = problem;
+                if (problem) return;
+                const chosen = label ? Number(side) : null, through = label === 'Who goes through';
+                save({ win: through || how === 'D' ? null : chosen ?? (a > b ? 0 : a < b ? 1 : null), go: through ? chosen : null, a, b, t: t ?? 0, how, ...details() });
             });
             get('match-clear').addEventListener('click', () => save(null));
             get('match-cancel').addEventListener('click', close);
             get('match-backdrop').addEventListener('click', close);
             dialog.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
 
+            get('match-how').addEventListener('change', e => {
+                // Nothing played is the usual case, and an empty box means unknown
+                if (e.target.value && battles('match-a') === null && battles('match-b') === null) { get('match-a').value = 0; get('match-b').value = 0; }
+                fields();
+            });
+            ['match-a', 'match-b'].forEach(id => get(id).addEventListener('input', fields));
+            get('deadline-list').addEventListener('change', e => {
+                const at = fromField(e.target.value), round = e.target.dataset.round;
+                saveResults(d => { const deadlines = { ...d.deadlines }; if (at) deadlines[round] = at; else delete deadlines[round]; return { deadlines }; });
+            });
+            get('play-key').innerHTML = renderDoc(keyDoc().slice(1), 'html');
+            get('btn-copy-key').addEventListener('click', () => { const post = renderDoc(keyDoc(), copyFormat); copyText(post, copiedMessage(post, 'Key copied.')); });
+            get('play-best-of').replaceChildren(...BEST_OF.map(n => new Option(firstTo(n), String(n))));
             setupRanking();
             setupWithdrawals();
             get('play-best-of').addEventListener('change', e => saveResults(() => ({ bestOf: Number(e.target.value) })));

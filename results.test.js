@@ -11,6 +11,8 @@ after(H.closeAll);
 afterEach(() => H.closeOld(5));
 
 const names = (n, p = 'P') => Array.from({ length: n }, (_, i) => `${p}${i + 1}`);
+const result = (win, a, b, more) => ({ win, go: null, a, b, t: 0, how: '', at: 0, note: '', ...more });
+const untimed = all => Object.fromEntries(Object.entries(all).map(([k, r]) => [k, { ...r, at: 0 }]));
 const stored = c => JSON.parse(c.window.localStorage.getItem('pp-history'));
 const matchOf = (c, key) => c.document.querySelector(`#play-view [data-match="${key}"]`);
 const click = (c, el) => el.dispatchEvent(new c.window.MouseEvent('click', { bubbles: true }));
@@ -20,6 +22,7 @@ const dialogOpen = c => !c.$('match-dialog').classList.contains('hidden');
 function enter(c, key, label) {
   click(c, matchOf(c, key));
   assert.ok(dialogOpen(c), `match ${key} opens`);
+  if (/, no score$/.test(label)) label = `Wins, battles unknown: ${label.slice(0, -15)}`;
   const [, who, x, y] = label.match(/^(.+) wins (\d+)–(\d+)$/) || [];
   const b = [...c.document.querySelectorAll('#match-sides button')].find(el => [label, `${x}–${y}, ${who} wins`, `${y}–${x}, ${who} wins`].includes(el.getAttribute('aria-label')));
   assert.ok(b, `no "${label}" for match ${key}`);
@@ -73,7 +76,7 @@ describe('standings', () => {
     lines.forEach((l, i) => { const s = l.split(' ')[2]; results[`A.${i + 1}.1`] = s ? [0, ...s.split('-').map(Number)] : [0]; });
     return [{ letter: 'A', players, rounds }, results];
   };
-  const table = (g, r, order) => plain(P.call('standings', g, r, order)).table.map(x => `${x.pos}${x.level ? '=' : ''} ${x.name} ${x.won}-${x.lost} ${x.battlesWon - x.battlesLost}`);
+  const table = (g, r, order) => plain(P.call('standings', g, r, order, P.get('FIRST_RANKING'))).table.map(x => `${x.pos}${x.level ? '=' : ''} ${x.name} ${x.won}-${x.lost} ${x.battlesWon - x.battlesLost}`);
 
   test('wins first, then the match between two level players, even against the battle difference', () => {
     // Ann and Bob both win two; Ann beat Bob, while Bob has the better battle difference
@@ -127,7 +130,8 @@ describe('the Results tab', () => {
     const sides = key => P.call('bracketRounds', c.window.eval('lastDraw.pairs'), stored(c)[0].results).flat().find(m => m.key === key).sides;
     const [a, b] = sides('1.1'), [x] = sides('1.2');
     enter(c, '1.1', `${b} wins 2–1`);
-    assert.deepEqual(stored(c)[0].results, { '1.1': [1, 1, 2] });
+    assert.deepEqual(untimed(stored(c)[0].results), { '1.1': result(1, 1, 2) });
+    assert.ok(Math.abs(stored(c)[0].results['1.1'].at - Date.now() / 1000) < 60, 'and when');
     assert.equal(matchOf(c, '1.1').getAttribute('aria-label'), `Semifinals: ${b} beat ${a} 2–1`);
     assert.equal(c.document.activeElement, matchOf(c, '1.1'), 'focus returns to the match');
     enter(c, '1.2', `${x} wins, no score`);
@@ -147,26 +151,29 @@ describe('the Results tab', () => {
     const type = (a, b) => { c.$('match-a').value = a; c.$('match-b').value = b; c.$('match-form').dispatchEvent(new c.window.Event('submit', { bubbles: true, cancelable: true })); };
     click(c, matchOf(c, '1.1'));
     type('2', '2');
-    assert.match(c.$('match-problem').textContent, /needs a winner/);
+    assert.match(c.$('match-problem').textContent, /Choose who goes through/, 'a tie does not settle a bracket match');
     type('1.5', '1'); assert.match(c.$('match-problem').textContent, /whole numbers/);
     type('6', '4');
-    assert.deepEqual(stored(c)[0].results, { '1.1': [0, 6, 4] });
+    assert.deepEqual(untimed(stored(c)[0].results), { '1.1': result(0, 6, 4) });
     click(c, matchOf(c, '1.1'));
     assert.equal(c.$('match-a').value, '6');
     c.$('match-dialog').dispatchEvent(new c.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     assert.equal(dialogOpen(c), false);
-    assert.deepEqual(stored(c)[0].results, { '1.1': [0, 6, 4] }, 'Escape changes nothing');
+    assert.deepEqual(untimed(stored(c)[0].results), { '1.1': result(0, 6, 4) }, 'Escape changes nothing');
     click(c, matchOf(c, '1.1')); c.$('match-clear').click();
     assert.deepEqual(stored(c)[0].results, {});
     matchOf(c, '1.2').dispatchEvent(new c.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     assert.ok(dialogOpen(c), 'works from the keyboard');
   });
 
-  test('"Best of" sets the scores on offer and is remembered with the draw', async () => {
+  test('"First to x wins" sets the scores on offer and is remembered with the draw', async () => {
     const { c } = await drawn({ players: names(4).join('\n') });
     const offered = () => { click(c, matchOf(c, '1.1')); const t = [...c.$('match-sides').querySelectorAll('button')].map(b => b.textContent); c.$('match-cancel').click(); return t.join(' '); };
-    assert.equal(offered(), '2–0 2–1 Wins 0–2 1–2 Wins');
-    for (const [n, text] of [['1', 'Wins Wins'], ['5', '3–0 3–1 3–2 Wins 0–3 1–3 2–3 Wins']]) {
+    const U = 'Wins, battles unknown';
+    assert.equal(c.$('play-best-of').selectedOptions[0].textContent, 'First-to-2-wins (~best of 3)');
+    assert.deepEqual([...c.$('play-best-of').options].map(o => o.textContent).filter((_, i) => i !== 1), ['First-to-1-win (~best of 1)', 'First-to-3-wins (~best of 5)', 'First-to-4-wins (~best of 7)', 'First-to-5-wins (~best of 9)']);
+    assert.equal(offered(), `2–0 2–1 ${U} 0–2 1–2 ${U}`);
+    for (const [n, text] of [['1', '1–0 0–1'], ['5', `3–0 3–1 3–2 ${U} 0–3 1–3 2–3 ${U}`]]) {
       c.$('play-best-of').value = n; c.$('play-best-of').dispatchEvent(new c.window.Event('change'));
       assert.equal(offered(), text);
     }
@@ -175,7 +182,7 @@ describe('the Results tab', () => {
 
   test('groups: the table ranks as results come in, and level players are put in order by the host', async () => {
     const { c } = await drawn({ format: 'rr', players: 'Ann\nBob\nCy' });
-    const rows = () => [...c.document.querySelectorAll('#play-view tbody tr')].map(tr => tr.querySelector('th').textContent + ' ' + [...tr.querySelectorAll('td')].slice(-2).map(t => t.textContent).join(' '));
+    const rows = () => [...c.document.querySelectorAll('#play-view tbody tr')].map(tr => tr.querySelector('th').textContent + ' ' + [...tr.querySelectorAll('td')].slice(3).filter((_, i) => i === 0 || i === 5).map(t => t.textContent).join(' '));
     const beat = { Ann: 'Bob', Bob: 'Cy', Cy: 'Ann' };   // a circle
     for (const m of [...c.document.querySelectorAll('#play-view button[data-match]')]) {
       const [a, b] = m.getAttribute('aria-label').match(/: (\w+) vs (\w+)/).slice(1);
@@ -207,13 +214,13 @@ describe('the Results tab', () => {
     await H.page(other).call('importHistory', JSON.stringify({ app: 'pokemon-perfect-pairings', draws: [saved] }));
     assert.deepEqual(stored(other)[0].results, saved.results);
     // but results that are already there stay
-    await H.page(other).call('importHistory', JSON.stringify({ app: 'pokemon-perfect-pairings', draws: [{ ...saved, results: { [key]: [1 - saved.results[key][0]] } }] }));
+    await H.page(other).call('importHistory', JSON.stringify({ app: 'pokemon-perfect-pairings', draws: [{ ...saved, results: { [key]: [1 - saved.results[key].win] } }] }));
     assert.deepEqual(stored(other)[0].results, saved.results);
   });
 
   test('damaged results in a file are dropped, never shown', () => {
     const clean = r => plain(P.call('cleanResults', r));
-    assert.deepEqual(clean({ '1.1': [0, 2, 1], 'A.2.1': [1], '1.2': [0, 1, 2], '1.3': [2], '1.4': [0, 2], '1.5': [0, 100, 1], '1.6': 'x', '0.1': [0], '<b>': [0], 'Q.1.1': [0], '1.7': [0, 2, 2], '1.8': [0, '2', '1'], constructor: [0] }), { '1.1': [0, 2, 1], 'A.2.1': [1] });
+    assert.deepEqual(clean({ '1.1': [0, 2, 1], 'A.2.1': [1], '1.2': [0, 1, 2], '1.3': [2], '1.4': [0, 2], '1.5': [0, 100, 1], '1.6': 'x', '0.1': [0], '<b>': [0], 'Q.1.1': [0], '1.7': [0, 2, 2], '1.8': [0, '2', '1'], constructor: [0] }), { '1.1': result(0, 2, 1), 'A.2.1': result(1, null, null) });
     for (const x of [null, [], 'x', 5]) assert.deepEqual(clean(x), {});
     assert.deepEqual(plain(P.call('cleanOrder', { A: ['x'], Z: ['x'], B: [1], C: 'x' })), { A: ['x'] });
   });
@@ -255,14 +262,14 @@ describe('results and the draw stay apart', () => {
     for (const key of [...c.document.querySelectorAll('#play-view [data-match]')].map(x => x.dataset.match).slice(0, 40)) { click(c, matchOf(c, key)); click(c, c.document.querySelector('#match-sides button')); }
     const md = await H.copyThrough(c, 'btn-copy-play');
     assert.match(md, /^## Results so far/);
-    assert.match(md, /\*\*Group A, standings\*\*\n\n1\. Player \d+: \d–\d \(Diff [+−]?\d+\)/);
-    assert.match(md, /- \*\*Player \d+\*\* 2–0 Player \d+/);
+    assert.match(md, /\*\*Group A, standings\*\*\n\n1\. Player \d+: \d–\d \(SP \d+, BP \d+, Set % [\d.]+%, Battle % [\d.]+%, Diff [+−]?\d+\)/);
+    assert.match(md, /- \\\[\d+\.0\\\] \*\*Player \d+\*\* 2-0 Player \d+/);
     assert.match(md, /- Player \d+ vs Player \d+ \(to be played\)/);
     const parts = [...c.$('play-parts').querySelectorAll('[data-part]')];
     assert.ok(parts.length > 1);
     for (const b of parts) { const n = c.copied.length; b.click(); await H.waitFor(() => c.copied.length > n); assert.ok(c.copied.at(-1).length <= 2000); }
     const sel = c.document.querySelector('.fmt-select'); sel.value = 'bb'; sel.dispatchEvent(new c.window.Event('change'));
-    assert.match(await H.copyThrough(c, 'btn-copy-play'), /\[HEADING=2\]Results so far\[\/HEADING\][\s\S]*\[\*\]\[B\]Player \d+\[\/B\] 2–0 Player \d+/);
+    assert.match(await H.copyThrough(c, 'btn-copy-play'), /\[HEADING=2\]Results so far\[\/HEADING\][\s\S]*\[\*\]\[\d+\.0\] \[B\]Player \d+\[\/B\] 2-0 Player \d+/);
   });
 });
 
@@ -302,37 +309,184 @@ describe('ranking rules chosen by the host', () => {
   const rows = c => [...c.document.querySelectorAll('#ranking-list li')].map(li => (li.querySelector('input').checked ? '+' : '-') + li.dataset.rule);
   test('the list on the page: ticking, the arrow buttons and dragging change the table, are saved with the draw, and start the next group stage', async () => {
     const { c } = await drawn({ format: 'rr', players: names(4).join('\n') });
-    assert.deepEqual(rows(c), ['+setPoints', '+headToHead', '+battleDiff', '-battlePoints', '-setRatio', '-battleRatio', '-setDiff']);
+    assert.deepEqual(rows(c), ['+setPoints', '+battlePoints', '+headToHead', '+setRatio', '+battleRatio', '+battleDiff', '-setDiff']);
     const heads = () => [...c.document.querySelectorAll('#play-view thead th')].map(t => t.textContent).slice(4);
-    assert.deepEqual(heads(), ['W–L', 'Diff']);
-    const box = c.document.querySelector('[data-rule="battleRatio"] input'); box.checked = true; box.dispatchEvent(new c.window.Event('change', { bubbles: true }));
-    assert.deepEqual(heads(), ['W–L', 'Diff', 'Battle %']);
+    assert.deepEqual(heads(), ['W–L', 'SP', 'BP', 'Set %', 'Battle %', 'Diff']);
+    const box = c.document.querySelector('[data-rule="setRatio"] input'); box.checked = false; box.dispatchEvent(new c.window.Event('change', { bubbles: true }));
+    assert.deepEqual(heads(), ['W–L', 'SP', 'BP', 'Battle %', 'Diff']);
     click(c, c.document.querySelector('[data-rule="battleRatio"] [data-move="-1"]'));
     assert.equal(c.document.activeElement.closest('li').dataset.rule, 'battleRatio', 'focus stays with the row');
-    assert.equal(rows(c).indexOf('+battleRatio'), 4);
+    assert.equal(rows(c).indexOf('+battleRatio'), 3);
     // Drag it to the top: jsdom has no layout, so each row is given a height
     const list = c.$('ranking-list');
     c.window.Element.prototype.getBoundingClientRect = function () { const i = [...list.children].indexOf(this); return { top: i * 50, height: 50, left: 0, width: 100, bottom: i * 50 + 50, right: 100 }; };
     const grip = c.document.querySelector('[data-rule="battleRatio"] .rank-grip'), at = (type, y) => grip.dispatchEvent(Object.assign(new c.window.MouseEvent(type, { bubbles: true, cancelable: true, clientY: y }), {}));
-    at('pointerdown', 225); at('pointermove', 60); at('pointermove', 5); at('pointerup', 5);
-    assert.deepEqual(rows(c), ['+battleRatio', '+setPoints', '+headToHead', '+battleDiff', '-battlePoints', '-setRatio', '-setDiff']);
-    assert.equal(c.$('ranking-text').textContent, 'Ranked by battle win ratio, then set points, then head-to-head, then battle difference.');
+    at('pointerdown', 175); at('pointermove', 60); at('pointermove', 5); at('pointerup', 5);
+    assert.deepEqual(rows(c), ['+battleRatio', '+setPoints', '+battlePoints', '+headToHead', '-setRatio', '+battleDiff', '-setDiff']);
+    assert.equal(c.$('ranking-text').textContent, 'Ranked by battle win ratio, then set points, then battle points, then head-to-head, then battle difference.');
     assert.equal(stored(c)[0].ranking[0].id, 'battleRatio');
     const storage = Object.fromEntries(Object.entries(c.window.localStorage));
     // Another group stage starts with the same rules. One that already has results keeps the rules it was played under.
     const later = await boot({ storage }); await H.hostDraw(later, { format: 'rr', players: names(5, 'Q').join('\n') }); later.$('btn-to-play').click();
     assert.equal(rows(later)[0], '+battleRatio');
-    const old = await boot({ storage: { 'pp-ranking': storage['pp-ranking'], 'pp-history': JSON.stringify(stored(c).map(d => ({ ...d, ranking: undefined, results: { 'A.1.1': [0, 2, 0] } }))) } });
+    const old = await boot({ storage: { 'pp-ranking': storage['pp-ranking'], 'pp-history': JSON.stringify(stored(c).map(d => ({ ...d, ranking: undefined, results: { 'A.1.1': [0, 2, 0] } }))) } });   // as the first version kept them
     old.$('btn-history').click(); old.document.querySelector('#history-list [data-action="open"]').click();
     await H.waitFor(() => rows(old).length, { message: 'the old group stage' });
-    assert.equal(rows(old)[0], '+setPoints');
+    assert.deepEqual(rows(old).filter(x => x[0] === '+'), ['+setPoints', '+headToHead', '+battleDiff']);
   });
 
   test('players of different groups are compared per set, so a larger group is no advantage', () => {
-    const row = (name, won, lost, up, down) => ({ name, id: name, won, lost, played: won + lost, battlesWon: up, battlesLost: down });
+    const row = (name, won, lost, up, down) => ({ name, id: name, won, lost, played: won + lost, tied: 0, battlesWon: up, battlesTied: 0, battlesGiven: 0, battlesLost: down });
     const groups = [{ g: { letter: 'A' }, table: [row('Big', 3, 1, 7, 3)] }, { g: { letter: 'B' }, table: [row('Small', 3, 0, 6, 1)] }, { g: { letter: 'C' }, table: [row('Third', 3, 0, 6, 0)] }];
     assert.deepEqual(plain(P.call('qualifiers', groups, 1))[0].map(x => x.name), ['Third', 'Small', 'Big']);
     assert.deepEqual(plain(P.call('qualifiers', groups, 1, rank('battlePoints')))[0].map(x => x.name), ['Small', 'Third', 'Big'], '2 per set each, then the letter');
+  });
+});
+
+describe('ties, decided matches and the results markup', () => {
+  const full = (win, a, b, more) => result(win, a, b, more);
+  const set = (c, id, v) => { c.$(id).value = v; c.$(id).dispatchEvent(new c.window.Event('change', { bubbles: true })); };
+  // Fills in the form for everything that is not a plain score
+  function other(c, key, { a, t = '', b, how = '', favour, at, note }) {
+    click(c, matchOf(c, key));
+    set(c, 'match-how', how);
+    if (a !== undefined) c.$('match-a').value = a; if (b !== undefined) c.$('match-b').value = b;
+    c.$('match-t').value = t; c.$('match-a').dispatchEvent(new c.window.Event('input', { bubbles: true }));
+    if (favour !== undefined) c.$('match-favour').value = String(favour);
+    if (at) c.$('match-at').value = at; if (note) c.$('match-text').value = note;
+    c.$('match-form').dispatchEvent(new c.window.Event('submit', { bubbles: true, cancelable: true }));
+    const problem = c.$('match-problem').textContent;
+    if (problem) c.$('match-cancel').click();
+    return problem;
+  }
+  const score = (r, side = 0) => P.call('scoreFor', r, side, '-');
+
+  test('scores: tied battles in the middle, a symbol with the player it favours, U for unknown', () => {
+    assert.equal(score(full(0, 3, 2, { t: 1 })), '3-1-2');
+    assert.equal(score(full(0, 3, 2, { t: 1 }), 1), '2-1-3');
+    assert.equal(score(full(1, 1, 1, { how: 'A' })), '1-1*A');
+    assert.equal(score(full(0, 0, 0, { how: 'W' })), '*W-0', 'a symbol on its own means no battles');
+    assert.equal(score(full(0, 0, 0, { how: 'W' }), 1), '0-*W');
+    assert.equal(score(full(0, 1, 0, { how: 'W', t: 1 })), '1*W-1-0');
+    assert.equal(score(full(0, 0, 1, { how: 'F2' })), '*F²-1');
+    assert.equal(score(full(1, 0, 0, { how: 'F' })), '0-*F');
+    assert.equal(score(full(null, 0, 0, { how: 'D' })), '*D-D');
+    assert.equal(score(full(null, 1, 1, { how: 'D' }), 1), '1*D-1D');
+    assert.equal(score(full(0, null, null)), 'U-U');
+    assert.equal(score(full(0, 2, null)), '2-U');
+  });
+
+  test('every match that was not completed has exactly one "*", from either side', () => {
+    for (const how of ['A', 'F', 'F2', 'W', 'D']) for (const win of how === 'D' ? [null] : [0, 1]) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [null, null]]) for (const side of [0, 1])
+      assert.equal(score(full(win, a, b, { how }), side).split('*').length, 2, `${how} ${win} ${a} ${b}`);
+  });
+
+  test('points: 2 for a win and 1 for a tie, in sets and battles, and a walkover gives the full points of a won set', () => {
+    const g = { letter: 'A', players: ['Ann', 'Bob', 'Cy'], rounds: [['Ann', 'Bob'], ['Ann', 'Cy'], ['Bob', 'Cy']].map(m => ({ matches: [m], rest: null })) }, R = P.get('RANKINGS');
+    const table = (results, bestOf = 3) => Object.fromEntries(plain(P.call('standings', g, results, [], P.get('DEFAULT_RANKING'), [], bestOf)).table.map(x => [x.name, x]));
+    const points = x => [R.setPoints.value(x), R.battlePoints.value(x)];
+    const t = table({ 'A.1.1': full(null, 1, 1, { t: 1 }), 'A.2.1': full(0, 2, 0, { t: 1 }), 'A.3.1': full(0, 1, 0, { how: 'W' }) });
+    assert.deepEqual([t.Ann, t.Bob, t.Cy].map(points), [[3, 8], [3, 7], [0, 1]]);
+    assert.deepEqual([t.Ann.won, t.Ann.tied, t.Ann.lost], [1, 1, 0]);
+    assert.equal(t.Bob.battlesWon, 2, 'the given battle counts for points only, not for the ratio and the difference');
+    assert.equal(R.setRatio.value(t.Ann), 0.75);
+    assert.deepEqual(points(table({ 'A.1.1': full(0, 0, 0, { how: 'W' }) }, 5).Ann), [2, 6]);
+    assert.deepEqual(points(table({ 'A.1.1': full(0, 1, 0, { how: 'A' }) }).Ann), [2, 2], 'only a walkover gives the battles that were not played');
+    assert.deepEqual(points(table({ 'A.1.1': full(null, 0, 0, { how: 'D' }) }).Ann), [1, 0]);
+  });
+
+  test('head-to-head counts a tie as one point each', () => {
+    const g = { letter: 'A', players: ['Ann', 'Bob'], rounds: [{ matches: [['Ann', 'Bob']], rest: null }] };
+    assert.ok(plain(P.call('standings', g, { 'A.1.1': full(null, 1, 1) })).table.every(x => x.level));
+  });
+
+  test('prefixes: the order in which the matches of a round finished, and whether that was after its deadline', () => {
+    const m = (key, round, at) => ({ key, round, at }), p = P.call('completionPrefixes', [m('1.1', 1, 300), m('1.2', 1, 100), m('1.3', 1, 0), m('1.4', 1, 200), m('2.1', 2, 900)], { 1: 200 });
+    assert.deepEqual(plain([...p.entries()]).sort(), [['1.1', '[2.1]'], ['1.2', '[0.0]'], ['1.4', '[1.0]'], ['2.1', '[0.0]']]);
+  });
+
+  test('a bracket in the markup: won, tied, through, out, subbed in, with prefixes, notes and deadlines', async () => {
+    const { c } = await drawn({ players: names(8).join('\n') }), at = key => plain(P.call('bracketRounds', c.window.eval('lastDraw.pairs'), stored(c)[0].results, true, stored(c)[0].log)).flat().find(m => m.key === key);
+    const sides = [1, 2, 3, 4].map(i => at(`1.${i}`).sides);
+    assert.match(other(c, '1.1', { a: 1, b: 1 }), /Choose who goes through/);
+    assert.match(other(c, '1.1', { a: '', b: '' }), /choose who won/);
+    assert.match(other(c, '1.1', { a: 1, b: 1, how: 'A' }), /Choose who it was decided for/);
+    assert.equal(other(c, '1.1', { a: 1, b: 1, favour: 1, at: '2027-01-02T12:00' }), '');
+    other(c, '1.2', { a: 1, b: 0, how: 'W', favour: 0, at: '2027-01-01T12:00', note: 'connection lost' });
+    other(c, '1.3', { how: 'F2', favour: 1, at: '2027-01-03T12:00' });
+    other(c, '1.4', { a: 3, t: 1, b: 2, at: '2027-01-04T12:00' });
+    const field = c.document.querySelector('#deadline-list [data-round="1"]'); field.value = '2027-01-03T00:00'; field.dispatchEvent(new c.window.Event('change', { bubbles: true }));
+    c.$('wd-open').click(); set(c, 'wd-out', sides[0][1]); set(c, 'wd-in', 'other'); c.$('wd-name').value = 'Newt'; c.$('wd-reason').value = 'banned';
+    c.$('wd-form').dispatchEvent(new c.window.Event('submit', { bubbles: true, cancelable: true }));
+    const md = await H.copyThrough(c, 'btn-copy-play'), has = x => assert.ok(md.includes(x), `${x}\n${md}`);
+    has(`- \\[1.0\\] ~~*${sides[0][0]}*~~ 1-1 __*${sides[0][1]}*__\n`);
+    has(`- \\[0.0\\] **${sides[1][0]}** 1\\*W-0 ~~${sides[1][1]}~~ (connection lost)`);
+    has(`- \\[2.1\\] ~~${sides[2][0]}~~ 0-\\*F² **${sides[2][1]}**`);
+    has(`- \\[3.1\\] **${sides[3][0]}** 3-1-2 ~~${sides[3][1]}~~`);
+    has(`- __Newt__ vs ${sides[1][0]} (to be played)`);
+    has('**Deadline for quarterfinals:** Sun, 03 Jan 2027');
+    has('Newt came in (banned)');
+    assert.equal((md.match(/\\\*/g) || []).length, 2, 'the stars count the matches that were not completed');
+    assert.match(c.$('play-count').textContent, /4 of 7 matches played, 2 not completed/);
+    set(c, 'play-best-of', '5');
+    const fmt = c.document.querySelector('.fmt-select'); fmt.value = 'bb'; fmt.dispatchEvent(new c.window.Event('change'));
+    const bb = await H.copyThrough(c, 'btn-copy-play');
+    assert.ok(bb.includes(`[*][1.0] [S][I]${sides[0][0]}[/I][/S] 1-1 [U][I]${sides[0][1]}[/I][/U]`), bb);
+    // The converter turns one into the other, both ways, and swaps names inside the markup
+    const conv = (t, from = [], to = []) => P.call('convertPost', t, from, to).text;
+    assert.equal(conv(md).trim(), bb.trim());
+    assert.equal(conv(bb).trim(), md.trim());
+    assert.ok(conv(md, [sides[0][1]], ['Zed']).includes('[U][I]Zed[/I][/U]'));
+    // The dialog shows what was saved
+    click(c, matchOf(c, '1.2'));
+    assert.deepEqual(['match-a', 'match-b', 'match-how', 'match-favour', 'match-at', 'match-text'].map(id => c.$(id).value), ['1', '0', 'W', '0', '2027-01-01T12:00', 'connection lost']);
+    assert.ok(c.$('match-more').open);
+    c.$('match-cancel').click();
+    // And it all survives a reload
+    const later = await boot({ storage: { 'pp-history': c.window.localStorage.getItem('pp-history') } });
+    later.$('btn-history').click(); later.document.querySelector('#history-list [data-action="open"]').click();
+    await H.waitFor(() => later.$('play-preview')._blocks);
+    assert.equal(P.call('renderDoc', later.window.eval('playDoc(playState())'), 'md'), md);
+  });
+
+  test('a group: a tie in italics, a walkover, a dead match, and won, tied and lost in the table', async () => {
+    const { c } = await drawn({ format: 'rr', players: names(4).join('\n') }), keys = [...c.document.querySelectorAll('#play-view [data-match]')].map(x => x.dataset.match);
+    const pair = key => matchOf(c, key).getAttribute('aria-label').match(/: (\w+) vs (\w+)/).slice(1), [a, b] = pair(keys[0]), [x, y] = pair(keys[1]);
+    assert.equal(other(c, keys[0], { a: 1, b: 1 }), '', 'a tie is a result here');
+    assert.equal(other(c, keys[1], { how: 'D' }), '');
+    assert.match(c.document.querySelector('#play-view thead').textContent, /W–T–L/);
+    assert.match(matchOf(c, keys[0]).getAttribute('aria-label'), /a tie$/);
+    const md = await H.copyThrough(c, 'btn-copy-play');
+    assert.ok(md.includes(`*${a}* 1-1 *${b}*`), md);
+    assert.ok(md.includes(`*${x}* \\*D-D *${y}*`), md);
+    assert.match(md, /1\\?\. \w+: 0–1–0 \(SP 1, BP 2,/);
+    const texts = [...c.window.eval('currentPicture()').querySelectorAll('text')].map(t => t.textContent);
+    for (const t of ['W–T–L', '1–1', '*D–D', 'D–*D']) assert.ok(texts.includes(t) || t === 'D–*D', t);
+  });
+
+  test('matches entered one after the other keep their order, and an edited match keeps its time', async () => {
+    const { c } = await drawn({ players: names(8).join('\n') });
+    for (const key of ['1.3', '1.1']) { click(c, matchOf(c, key)); click(c, c.document.querySelector('#match-sides button')); await new Promise(r => setTimeout(r, 1050)); }
+    const at = stored(c)[0].results['1.3'].at;
+    click(c, matchOf(c, '1.3')); click(c, c.document.querySelectorAll('#match-sides button')[1]);
+    assert.equal(stored(c)[0].results['1.3'].at, at);
+    const md = await H.copyThrough(c, 'btn-copy-play');
+    assert.ok(md.indexOf('[1.0') < md.indexOf('[0.0'), 'the match listed first finished second');
+  });
+
+  test('damaged outcomes, deadlines and notes are dropped', () => {
+    const clean = r => plain(P.call('cleanResult', r));
+    for (const bad of [{}, { win: 2 }, { win: 0, a: -1, b: 0 }, { win: 0, a: 1.5, b: 0 }, { win: 0, a: 'x', b: 0 }, { how: 'constructor', win: 0, a: 0, b: 0 }, { how: 'W', win: null, a: 0, b: 0 }, { win: null, a: null, b: 1 }, null, 'x', 5]) assert.equal(clean(bad), null, JSON.stringify(bad));
+    assert.deepEqual(clean({ win: 1, a: 2, b: 0, how: '', go: 1, at: 'x', note: {} }), full(0, 2, 0), 'the battles say who won');
+    assert.deepEqual(clean({ how: 'D', win: 0, go: 1, a: 1, b: 1 }), { ...full(null, 1, 1, { how: 'D' }), go: 1 });
+    assert.deepEqual(plain(P.call('cleanDeadlines', { 1: 5, 2: -1, x: 5, 3: '7', 100: 5 })), { 1: 5 });
+  });
+
+  test('the converter leaves "*" and "__" inside words and on their own alone', () => {
+    const conv = t => P.call('convertPost', t, [], []).text;
+    assert.equal(conv('snake__case__name and 2*3*4 * x'), 'snake__case__name and 2*3*4 * x');
+    assert.equal(conv('__Ann__ beat *Bob*, ~~__**Cy**__~~'), '[U]Ann[/U] beat [I]Bob[/I], [S][U][B]Cy[/B][/U][/S]');
+    assert.equal(conv('[U]Ann[/U] [I]Bob[/I] [B]x[/B]'), '__Ann__ *Bob* **x**');
   });
 });
 
@@ -388,11 +542,11 @@ describe('the withdrawal log', () => {
     leave(c, a, 'none');
     assert.equal(at('1.1').winner, b);
     assert.match(matchOf(c, '1.1').getAttribute('aria-label'), new RegExp(`${b} goes on without playing, because ${a} withdrew`));
-    assert.equal(c.$('play-count').textContent, '1 of 7 matches played');
+    assert.equal(c.$('play-count').textContent, '1 of 7 matches played, 1 not completed');
     leave(c, b, 'none');
     assert.deepEqual([at('1.1').winner, at('1.1').empty], [null, true]);
     assert.equal(matchOf(c, '1.1'), null, 'nothing to enter there');
-    assert.equal(c.$('play-count').textContent, '0 of 6 matches played');
+    assert.equal(c.$('play-count').textContent, '0 of 6 matches played, 1 not completed');
     enter(c, '1.2', `${x} wins 2–0`);
     assert.equal(at('2.1').winner, x, 'straight through to the final');
     undo(c);
@@ -476,7 +630,7 @@ describe('the withdrawal log', () => {
     assert.match((await H.runVerify(await H.verifierFrom([d.listPost, `${d.resultsPost}\n\n${post}`]))).banner, /VERIFIED/);
     const clean = v => plain(P.call('cleanLog', v));
     assert.deepEqual(clean([null, 1, {}, { id: 'a', out: 'a' }, { id: 'a', out: 'a', at: -1 }, { id: 'a', out: '', at: 5 }, { id: 3, out: 'a', at: 5 }]), []);
-    assert.deepEqual(clean([{ id: 'a', out: 'a', at: 5, in: {}, kept: [1, '1.1', 'x'.repeat(50)], void: 1, late: true }]), [{ at: 5, id: 'a', out: 'a', in: '', kept: ['1.1'], void: false, late: false }]);
+    assert.deepEqual(clean([{ id: 'a', out: 'a', at: 5, in: {}, kept: [1, '1.1', 'x'.repeat(50)], void: 1, late: true }]), [{ at: 5, id: 'a', out: 'a', in: '', kept: ['1.1'], void: false, late: false, note: '' }]);
   });
 
   test('random tournaments with withdrawals always end, and only someone who is still there wins (400 brackets)', () => {
@@ -515,7 +669,7 @@ describe('from groups to a bracket', () => {
 
   test('fixed places never let two players of a group meet in round one (2 to 16 groups, up to 4 going through)', () => {
     for (let G = 2; G <= 16; G++) for (let N = 1; N <= 4; N++) {
-      const groups = Array.from({ length: G }, (_, i) => ({ g: { letter: String.fromCharCode(65 + i) }, table: Array.from({ length: N }, (_, p) => ({ name: `${i}.${p}`, won: 3 - p, lost: p, played: 3, battlesWon: 6 + (i * 7 + p * 3) % 5, battlesLost: 6 })) }));
+      const groups = Array.from({ length: G }, (_, i) => ({ g: { letter: String.fromCharCode(65 + i) }, table: Array.from({ length: N }, (_, p) => ({ name: `${i}.${p}`, won: 3 - p, tied: 0, lost: p, played: 3, battlesTied: 0, battlesGiven: 0, battlesWon: 6 + (i * 7 + p * 3) % 5, battlesLost: 6 })) }));
       const tiers = P.call('qualifiers', groups, N), seeds = P.call('fixedSeeds', tiers), order = P.call('generateBracketOrder', 2 ** Math.max(1, Math.ceil(Math.log2(G * N))));
       assert.equal(new Set(seeds.map(s => s.name)).size, G * N);
       seeds.forEach((s, i) => assert.equal(s.place, Math.floor(i / G) + 1, 'winners stay above runners-up'));

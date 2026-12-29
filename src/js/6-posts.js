@@ -14,10 +14,15 @@
         // Discord does not make a link of [address](address), and turns a bare address into one by itself
         const mdLink = (url, text) => text === url ? mdUrl(url) : `[${escMd(text)}](${mdUrl(url)})`;
 
-        // Inline parts: a string, {b}, {code} or {a: url, t: text}
+        // Inline parts: a string, {b}, {code}, {a: url, t: text} or {t: text, b, i, u, s}
         function inlineOut(parts, fmt) {
             return parts.map((x, i) => {
                 if (typeof x === 'string') return fmt === 'html' ? escapeHtml(x) : fmt === 'md' ? escMd(x, i === 0) : x.replace(/\[(?=[A-Za-z\/*])/g, '[\u200B');
+                if (x.t !== undefined && x.a === undefined) {
+                    // {t: text, b, i, u, s}: any mix of bold, italic, underlined and struck through. Markdown is Discord's, where __ underlines.
+                    return [['b', '**', 'strong'], ['i', '*', 'em'], ['u', '__', 'u'], ['s', '~~', 's']].filter(([key]) => x[key])
+                        .reduce((t, [key, md, tag]) => fmt === 'html' ? `<${tag}>${t}</${tag}>` : fmt === 'md' ? md + t + md : `[${key.toUpperCase()}]${t}[/${key.toUpperCase()}]`, inlineOut(fmt === 'md' ? ['', x.t] : [x.t], fmt));
+                }
                 if (x.b !== undefined) {
                     const t = inlineOut([x.b], fmt);
                     return fmt === 'html' ? `<strong>${t}</strong>` : fmt === 'md' ? `**${t}**` : `[B]${t}[/B]`;

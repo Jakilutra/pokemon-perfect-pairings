@@ -67,7 +67,7 @@
         .group-grid tbody th { text-align: left; font-weight: 600; padding: 0 .75rem 0 .5rem; white-space: nowrap; }
         .group-grid .self { padding: 3px; }
         .group-grid .self span { display: block; height: 100%; border-radius: 3px; background: var(--group); }
-        #play-view .group-grid td, #play-view .group-grid thead th { min-width: 2.25rem; }
+        #play-view .group-grid td, #play-view .group-grid thead th { min-width: 2.25rem; padding: 0 .2rem; white-space: nowrap; }
         .rank-row { display: flex; align-items: center; gap: .5rem; padding: .375rem .5rem; border-radius: .75rem; border: 1px solid rgb(var(--slate-300)); background: rgb(var(--slate-50)); }
         .dark .rank-row { border-color: rgb(var(--slate-700)); background: rgb(var(--slate-800)); }
         .rank-row.dragging { outline: 2px solid rgb(var(--pp-red)); box-shadow: 0 6px 16px rgb(0 0 0 / .25); position: relative; z-index: 1; }
@@ -80,6 +80,8 @@
         .group-grid .won { font-weight: 700; color: #166534; }
         .group-grid .lost { color: #991b1b; }
         .group-grid .open { color: rgb(var(--slate-600)); font-size: .75rem; }
+        .group-grid .tied { font-style: italic; font-weight: 600; color: #854d0e; }
+        .dark .group-grid .tied { color: #fde68a; }
         .dark .group-grid .won { color: #86efac; }
         .dark .group-grid .lost { color: #fca5a5; }
         .dark .group-grid .open { color: rgb(var(--slate-300)); }

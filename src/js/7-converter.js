@@ -1,10 +1,10 @@
         // Translate a post written by this page between Markdown and BBCode, swapping listed names on the way.
         // Names are swapped in one pass (so swaps never chain) and only in visible text, never in links or code.
         // BBCode always closes its tags (a piece of a list has "[*]"). A lone "[S]" in a Discord post is somebody's clan tag.
-        const isBBCode = text => /(^|[^\\])\[(?:\/(?:b|s|quote|list|code|icode|url|heading)|\*)\]/i.test(text);
+        const isBBCode = text => /(^|[^\\])\[(?:\/(?:b|i|u|s|quote|list|code|icode|url|heading)|\*)\]/i.test(text);
         // Lines this page writes itself. They hold no player names, so a player called May or Bracket must not change them
         const OWN_LINE = new RegExp('^(?:(?:version|community|tournament|round|draw time|randomness|format|groups|kept apart in round one|maximum group size|group sizes|rounds|matches|bracket|maximum bye percentage|first-come-first-serve percentage|drand quicknet round #\\d+'
-            + '|check it|verify|list fingerprint|draw policy fingerprint|sha-256 fingerprint of this list|bracket slots|players entering|byes|seeded entrants|unseeded entrants'
+            + '|check it|verify|deadline for [^:]+|list fingerprint|draw policy fingerprint|sha-256 fingerprint of this list|bracket slots|players entering|byes|seeded entrants|unseeded entrants'
             + '|first-come-first-serve admissions|sha-256 admissions|substitutes|substitutes \\(priority order\\)(?:, continued)?|replacement procedure|name conversions):'
             + '|(?:final player list|results so far|final results|withdrawals|pairings|pairings announcement|draw audit summary|unseeded admission audit|(?:seeded players \\(in seed order\\)|unseeded players)(?: \\(continued\\))?|(?:player list|pairings|results), part \\d+ of \\d+)$'
             + '|check the result at |ranked by |the draw policy is committed with |the final player list \\(including |the published bye limit and |the published draw settings \\()', 'i');
@@ -12,6 +12,18 @@
         // "12 May" and "May 12th" are dates, even with a player called May
         const MONTH_OR_DAY = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?)$/i;
         const isDate = (word, before, after) => MONTH_OR_DAY.test(word) && (/(?:^|\s)\d{1,2}(?:st|nd|rd|th)?(?: of)? $/i.test(before) || /^ \d{1,2}(?:st|nd|rd|th)?(?![\w\]])/i.test(after)) && !/^\)? vs\.? /i.test(after);
+        // Where "__" and "*" really underline or slant something: in pairs, around text, and not inside a word such as "snake__case" or "2*3*4"
+        function pairedMarks(line, tokens) {
+            const paired = new Set(), open = {}, word = /[\p{L}\p{N}]/u;
+            for (const m of line.matchAll(tokens)) {
+                const mark = m[2];
+                if (mark !== '__' && mark !== '*') continue;
+                const before = line[m.index - 1] || ' ', after = line[m.index + mark.length] || ' ';
+                if (open[mark] !== undefined && !/\s/.test(before) && !word.test(after)) { paired.add(open[mark]).add(m.index); open[mark] = undefined; }
+                else if (open[mark] === undefined && !/\s/.test(after) && !word.test(before)) open[mark] = m.index;
+            }
+            return paired;
+        }
         function convertPost(text, from, to) {
             const bb = isBBCode(text), out = bb ? 'md' : 'bb';
             const map = new Map();
@@ -34,20 +46,21 @@
             const inline = (line, isItem = false) => {
                 const keep = !isItem && OWN_LINE.test(line.replace(bb ? /\[\/?(?:B|ICODE)\]/gi : /\*\*|\\/g, '').trim());
                 const tokens = bb
-                    ? /\[(\/?)(B|S)\]|\[ICODE\](.*?)\[\/ICODE\]|\[URL=([^\]]*)\](.*?)\[\/URL\]|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/gi
-                    : /\\([\\`*_\[\]<>~#+\-.)])|(\*\*|~~)|`([^`]*)`|\[((?:\\.|[^\]\\])*)\]\(([^)\s]*)\)|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/g;
+                    ? /\[(\/?)(B|S|U|I)\]|\[ICODE\](.*?)\[\/ICODE\]|\[URL=([^\]]*)\](.*?)\[\/URL\]|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/gi
+                    : /\\([\\`*_\[\]<>~#+\-.)])|(\*\*|~~|__|\*)|`([^`]*)`|\[((?:\\.|[^\]\\])*)\]\(([^)\s]*)\)|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/g;
                 let res = '', run = '', last = 0;
-                const open = {};
+                const open = {}, TAGS = { '**': 'B', '~~': 'S', __: 'U', '*': 'I' }, MARKS = { B: '**', S: '~~', U: '__', I: '*' }, paired = bb ? null : pairedMarks(line, tokens);
                 const flush = () => { if (run) res += literal(run.replace(/\u200B/g, ''), res === '', keep); run = ''; };
                 for (const m of line.matchAll(tokens)) {
                     run += line.slice(last, m.index); last = m.index + m[0].length;
                     if (!bb && m[1] !== undefined) { run += m[1]; continue; }
+                    if (!bb && (m[2] === '__' || m[2] === '*') && !paired.has(m.index)) { run += m[2]; continue; }
                     flush();
                     if (m[6]) { const url = bb ? m[6] : m[6].replace(/\\(.)/g, '$1'); res += bb ? url : `[URL=${url}]${url}[/URL]`; }   // a bare address
-                    else if (bb && m[2]) res += m[2].toUpperCase() === 'B' ? '**' : '~~';
+                    else if (bb && m[2]) res += MARKS[m[2].toUpperCase()];
                     else if (bb && m[3] !== undefined) res += '`' + m[3] + '`';
                     else if (bb) res += mdLink(m[4], m[5]);
-                    else if (m[2]) { const tag = m[2] === '**' ? 'B' : 'S'; res += open[tag] ? `[/${tag}]` : `[${tag}]`; open[tag] = !open[tag]; }
+                    else if (m[2]) { const tag = TAGS[m[2]]; res += open[tag] ? `[/${tag}]` : `[${tag}]`; open[tag] = !open[tag]; }
                     else if (m[3] !== undefined) res += `[ICODE]${m[3]}[/ICODE]`;
                     else res += `[URL=${m[5]}]${m[4].replace(/\\(.)/g, '$1')}[/URL]`;
                 }

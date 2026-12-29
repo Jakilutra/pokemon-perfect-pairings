@@ -18,7 +18,7 @@
         function groupRows(g, ranked) {
             const meets = groupGrid(g), at = new Map(g.players.map((n, i) => [n, i]));
             if (!ranked) return g.players.map((name, a) => ({ name, pos: a + 1, cells: g.players.map((_, b) => ({ text: a === b ? '' : String(meets[a][b]) })) }));
-            const results = new Map(ranked.matches.filter(m => m.result || m.off).flatMap(m => m.ids.map((id, side) => [`${at.get(id)}|${at.get(m.ids[1 - side])}`, m.off ? { text: '–' } : { text: scoreFor(m.result, side), state: m.result[0] === side ? 'won' : 'lost' }])));
+            const results = new Map(ranked.matches.filter(m => m.result || m.off).flatMap(m => m.ids.map((id, side) => [`${at.get(id)}|${at.get(m.ids[1 - side])}`, m.empty ? { text: scoreFor(DEAD, side) } : m.off ? { text: '–' } : { text: scoreFor(m.result, side), state: m.result.win === null ? 'tied' : m.result.win === side ? 'won' : 'lost' }])));
             return ranked.table.map(row => ({ ...row, cells: ranked.table.map(other => row === other ? { text: '' }
                 : results.get(`${at.get(row.id)}|${at.get(other.id)}`) || { text: `R${meets[at.get(row.id)][at.get(other.id)]}` }) }));
         }
@@ -68,12 +68,15 @@
             return { svg, add, top: 62 + caption.length * 15 };
         }
 
+        const hasTies = ranked => ranked.table.some(r => r.tied);
+        const recordText = (r, ties) => ties ? `${r.won}–${r.tied}–${r.lost}` : `${r.won}–${r.lost}`;   // ties in the middle, as in a score
+
         // Every group with its grid, laid out as close to a wide screen's shape as the number of groups allows
         // With results (one entry of standings() per group) the players are in order, and the boxes hold the scores.
         function groupsPicture(groups, event, caption, tables = null, ranking = DEFAULT_RANKING) {
             const columns = tables ? rankingColumns(ranking).map(id => ({ id, ...RANKINGS[id] })) : [], widthOf = c => Math.max(40, Math.ceil(textWidth(c.short, 12)) + 14);
-            const most = Math.max(...groups.map(g => g.players.length)), S = tables ? 32 : 26, M = 16, GAP = 14;
-            const room = Math.ceil(Math.min(190, Math.max(64, ...(tables ? tables.flatMap(t => t.table.map(r => r.name)) : groups.flatMap(g => g.players)).map(n => textWidth(n, 14, 600))))), nameW = room + 14, extra = tables ? 48 + columns.reduce((n, c) => n + widthOf(c), 0) : 0, W = Math.max(150, 30 + nameW + most * S + 10 + extra), H = 34 + S + most * S + 10;
+            const most = Math.max(...groups.map(g => g.players.length)), lines = groups.map((g, k) => groupRows(g, tables?.[k])), S = tables ? Math.max(32, Math.ceil(Math.max(...lines.flat().flatMap(r => r.cells.map(c => textWidth(c.text, 12, 600))))) + 8) : 26, R = tables ? 32 : 26, M = 16, GAP = 14;
+            const room = Math.ceil(Math.min(190, Math.max(64, ...(tables ? tables.flatMap(t => t.table.map(r => r.name)) : groups.flatMap(g => g.players)).map(n => textWidth(n, 14, 600))))), nameW = room + 14, recordW = tables && tables.some(hasTies) ? 58 : 40, extra = tables ? 8 + recordW + columns.reduce((n, c) => n + widthOf(c), 0) : 0, W = Math.max(150, 30 + nameW + most * S + 10 + extra), H = 34 + R + most * R + 10;
             // Rows that are not full look unfinished, so they count against a layout
             const shape = c => { const r = Math.ceil(groups.length / c); return Math.abs(Math.log((c * (W + GAP)) / (r * (H + GAP) + 90) / 1.5)) + (r * c - groups.length) / groups.length; };
             let cols = 1;
@@ -84,32 +87,28 @@
                 : 'The number in a box is the round in which those two players meet.', width - M * 2, 11);
             const { svg, add } = startPicture(width, head + rows * H + (rows - 1) * GAP + M + 4 + foot.length * 14, `Groups and rounds of ${plural(groups.length, 'group')}`, eventTitle(event, 'Groups'), caption);
             groups.forEach((g, k) => {
-                const x = left + k % cols * (W + GAP), y = head + Math.floor(k / cols) * (H + GAP), [fill, ink] = groupColour(g.letter), rows = groupRows(g, tables?.[k]);
+                const x = left + k % cols * (W + GAP), y = head + Math.floor(k / cols) * (H + GAP), [fill, ink] = groupColour(g.letter), rows = lines[k];
                 add('rect', { x, y, width: W, height: H, rx: 8, fill: '#1e293b' });
                 add('path', { d: `M${x} ${y + 30}V${y + 8}a8 8 0 0 1 8 -8H${x + W - 8}a8 8 0 0 1 8 8V${y + 30}Z`, fill });
                 add('text', { x: x + 12, y: y + 23, 'font-size': 24, 'font-family': TITLE_FONT, fill: ink }, `Group ${g.letter}`);
-                const gx = x + 30 + nameW, gy = y + 34 + S, cell = (cx, cy, t, more) => add('text', { x: cx + S / 2, y: cy + S / 2 + 4, 'font-size': 12, 'text-anchor': 'middle', fill: '#cbd5e1', ...more }, t);
-                const colour = { won: '#86efac', lost: '#fca5a5' };
+                const gx = x + 30 + nameW, gy = y + 34 + R, dim = { fill: '#94a3b8' }, ties = recordW > 40;   // boxes are S wide and R high
+                const cell = (cx, cy, t, more, w = S) => add('text', { x: cx + w / 2, y: cy + R / 2 + 4, 'font-size': 12, 'text-anchor': 'middle', fill: '#cbd5e1', ...more }, t);
+                const colour = { won: '#86efac', lost: '#fca5a5', tied: '#fde68a' };
                 rows.forEach((row, a) => {
-                    if (a % 2 === 0) add('rect', { x: x + 6, y: gy + a * S, width: W - 12, height: S, fill: '#27364d' });
-                    cell(gx + a * S, gy - S, a + 1, { fill: '#94a3b8' });
-                    cell(x + 4, gy + a * S, row.gone ? '–' : row.pos, { fill: '#94a3b8' });
-                    add('text', { x: x + 32, y: gy + a * S + S / 2 + 5, 'font-size': 14, 'font-weight': 600, ...(row.gone ? { fill: '#94a3b8', 'text-decoration': 'line-through' } : { fill: '#f1f5f9' }) }, shorten(row.name, room, 14, 600));
+                    const top = gy + a * R;
+                    if (a % 2 === 0) add('rect', { x: x + 6, y: top, width: W - 12, height: R, fill: '#27364d' });
+                    cell(gx + a * S, gy - R, a + 1, dim);
+                    cell(x + 4, top, row.gone ? '–' : row.pos, dim, 32);
+                    add('text', { x: x + 32, y: top + R / 2 + 5, 'font-size': 14, 'font-weight': 600, ...(row.gone ? { ...dim, 'text-decoration': 'line-through' } : { fill: '#f1f5f9' }) }, shorten(row.name, room, 14, 600));
                     row.cells.forEach((box, b) => {
-                        if (a === b) add('rect', { x: gx + a * S + 2, y: gy + a * S + 2, width: S - 4, height: S - 4, rx: 3, fill });
-                        else cell(gx + b * S, gy + a * S, box.text, box.state ? { fill: colour[box.state], 'font-weight': 600 } : tables ? { fill: '#94a3b8', 'font-size': 11 } : {});
+                        if (a === b) add('rect', { x: gx + a * S + 2, y: top + 2, width: S - 4, height: R - 4, rx: 3, fill });
+                        else cell(gx + b * S, top, box.text, box.state ? { fill: colour[box.state], 'font-weight': 600 } : tables ? { ...dim, 'font-size': 11 } : {});
                     });
                     if (!tables) return;
-                    const end = gx + most * S;
-                    let at = end + 48;
-                    if (a === 0) cell(end + 8, gy - S, 'W–L', { fill: '#94a3b8' });
-                    cell(end + 8, gy + a * S, `${row.won}–${row.lost}`, { 'font-weight': 700, fill: '#f1f5f9' });
-                    for (const c of columns) {
-                        const middle = at + (widthOf(c) - S) / 2;
-                        if (a === 0) cell(middle, gy - S, c.short, { fill: '#94a3b8' });
-                        cell(middle, gy + a * S, c.show(c.value(row)));
-                        at += widthOf(c);
-                    }
+                    let at = gx + most * S + 8;
+                    const column = (width, title, value, more) => { if (a === 0) cell(at, gy - R, title, dim, width); cell(at, top, value, more, width); at += width; };
+                    column(recordW, ties ? 'W–T–L' : 'W–L', recordText(row, ties), { 'font-weight': 700, fill: '#f1f5f9' });
+                    for (const c of columns) column(widthOf(c), c.short, c.show(c.value(row)));
                 });
             });
             foot.forEach((line, i) => add('text', { x: M, y: Number(svg.getAttribute('height')) - 12 - (foot.length - 1 - i) * 14, 'font-size': 11, fill: '#94a3b8' }, line));
