@@ -12,14 +12,16 @@
         // A draw that has only been announced has no lists to fingerprint yet, so its id is made from its time, with a number if several are announced for that time
         const isAnnounced = d => /^announced-\d+(-[1-9]\d{0,5})?$/.test(d.id) && d.id.split('-')[1] === d.ts;
         const newAnnouncedId = (draws, ts) => { for (let n = 1; ; n++) { const id = `announced-${ts}${n > 1 ? `-${n}` : ''}`; if (!draws.some(d => d.id === id)) return id; } };
-        const sameEvent = (a, b) => ['community', 'tournament', 'round'].every(k => cleanLabel(a[k]) === cleanLabel(b[k])), unnamed = e => !e.tournament && !e.round;
+        const sameNames = (a, b) => ['community', 'tournament'].every(k => cleanLabel(a[k]) === cleanLabel(b[k])), sameEvent = (a, b) => sameNames(a, b) && cleanLabel(a.round) === cleanLabel(b.round), unnamed = e => !e.tournament && !e.round;
+        // An announcement without a round is for any round of its tournament
+        const covers = (a, e) => sameEvent(a, e) || (!unnamed(a) && !cleanLabel(a.round) && sameNames(a, e));
         // The announcement that a draw with this time and event belongs to: the one that is open, the one with the same names, or one that a name is missing for
         function findAnnouncement(draws, ts, event) {
             const all = draws.filter(d => isAnnounced(d) && d.ts === String(ts));
-            return all.find(d => d.id === openDrawId) || all.find(d => sameEvent(d.event, event)) || all.find(d => unnamed(d.event)) || (all.length === 1 && unnamed(event) ? all[0] : undefined);
+            return all.find(d => d.id === openDrawId) || all.find(d => sameEvent(d.event, event)) || all.find(d => covers(d.event, event)) || all.find(d => unnamed(d.event)) || (all.length === 1 && unnamed(event) ? all[0] : undefined);
         }
         // Once a draw's list is committed, its entry takes the place of the announcement
-        const takenOver = (a, draws) => draws.some(d => !isAnnounced(d) && d.ts === a.ts && (sameEvent(a.event, d.event) || unnamed(a.event)));
+        const takenOver = (a, draws) => draws.some(d => !isAnnounced(d) && d.ts === a.ts && (covers(a.event, d.event) || unnamed(a.event)));
 
         // The results and the rules they are played by
         const cleanPlay = d => ({ results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, playAll: PLAY_ALL.includes(d.playAll) ? d.playAll : 0, order: cleanOrder(d.order), ranking: cleanRanking(d.ranking),
@@ -406,8 +408,10 @@
                 const ts = el('gen-timestamp').value.trim(), draws = loadHistory();
                 // The one that is open, or else one for this time without a name. Another tournament at the same time keeps its own.
                 const all = draws.filter(x => isAnnounced(x) && (!ts || x.ts === ts)), d = all.find(x => x.id === openDrawId) || (ts && all.find(x => unnamed(x.event)));
-                if (d) openDrawId = d.id;
-                if (d) storeHistory(draws.map(x => x === d ? { ...d, event: eventFrom('gen'), author: el('gen-author').value } : x));
+                // A posted format has the names in it, so other names are for another tournament
+                if (!d || (hasFormat(d) && !d.from && !unnamed(d.event) && !sameNames(d.event, eventFrom('gen')))) return;
+                openDrawId = d.id;
+                storeHistory(draws.map(x => x === d ? { ...d, event: eventFrom('gen'), author: el('gen-author').value } : x));
             }));
 
             // The author's name can still change after the draw is locked

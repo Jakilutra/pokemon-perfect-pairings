@@ -396,3 +396,86 @@ describe('a damaged or swapped format fingerprint', () => {
     assert.equal(banner.split('does not match its own fingerprint').length, 2);
   });
 });
+
+describe('several tournaments and rounds', () => {
+  const at = Number(H.TS), early = c => c.window.eval(`Date.now = () => ${at * 1000 - 3600e3}`);
+  const type = (c, id, v) => { c.$(id).value = String(v); c.$(id).dispatchEvent(new c.window.Event('input', { bubbles: true })); };
+  const note = c => visible(c, 'format-note') ? c.$('format-note').firstElementChild.textContent : '';
+  const attached = c => c.window.eval('announced.hash');
+  const ruleHash = (c, name) => stored(c).find(d => d.event.tournament === name)?.rulesHash;
+  async function two() {
+    const c = await boot(); early(c);
+    await announce(c, { tournament: 'Cup A', format: 'rr', other: 'A rules' }, String(at));
+    await announce(c, { tournament: 'Cup B', format: 'double', other: 'B rules' }, String(at + 600));
+    return c;
+  }
+
+  test('announcing the next tournament does not rename the one before', async () => {
+    const c = await two(), saved = stored(c);
+    assert.deepEqual(saved.map(d => d.event.tournament).sort(), ['Cup A', 'Cup B']);
+    for (const d of saved) assert.ok(d.rules.includes(`Tournament: ${d.event.tournament}`), 'the entry has the names that its rules have');
+    type(c, 'gen-tournament', 'Cup C'); await settle();
+    assert.deepEqual(stored(c).map(d => d.event.tournament).sort(), ['Cup A', 'Cup B']);
+    assert.equal(attached(c), '', 'a tournament without a format does not get the rules of another one');
+    // An announcement of only a draw time still takes its name from the Generate tab
+    fill(c, { on: false, tournament: '' }); c.$('tp-output').textContent = String(at + 900); await c.window.eval('renderAnnouncement()');
+    await H.copyThrough(c, 'btn-copy-announcement'); await settle();
+    type(c, 'gen-tournament', 'Cup D'); await settle();
+    assert.deepEqual(stored(c).map(d => d.event.tournament).sort(), ['Cup A', 'Cup B', 'Cup D']);
+  });
+
+  test('leaving a format out is only about that format', async () => {
+    const c = await two(), a = ruleHash(c, 'Cup A'), b = ruleHash(c, 'Cup B');
+    const go = async (name, ts) => { type(c, 'gen-tournament', name); type(c, 'gen-timestamp', ts); await settle(); };
+    await go('Cup A', at); assert.equal(attached(c), a);
+    c.$('btn-format-drop').click(); await settle();
+    assert.equal(attached(c), ''); assert.match(note(c), /left out/);
+    type(c, 'gen-players', 'x\ny'); await settle();
+    assert.equal(attached(c), '', 'it stays left out while the form is filled in');
+    await go('Cup C', at + 900);
+    assert.equal(note(c), '', 'nothing to use again for a tournament without a format');
+    await go('Cup A', at); assert.equal(attached(c), ''); assert.match(note(c), /left out/);
+    await go('Cup B', at + 600); assert.equal(attached(c), b); assert.equal(c.$('opt-format').value, 'double');
+    c.$('btn-format-drop').click(); await settle(); assert.equal(attached(c), '');
+    c.$('btn-format-drop').click(); await settle(); assert.equal(attached(c), b, 'using it again brings back its own format');
+  });
+
+  test('a format announced without a round is found when the round is typed, and its entry becomes the draw', async () => {
+    const first = await boot(); early(first);
+    await announce(first, { tournament: 'Cup A', format: 'bracket', other: 'A rules' }, String(at));
+    const saved = first.window.localStorage.getItem('pp-history'), hash = ruleHash(first, 'Cup A');
+    for (const ts of [at, at + 600]) for (const name of ['Cup A', 'Cup B']) {
+      const c = await boot(); early(c); c.window.localStorage.setItem('pp-history', saved);
+      type(c, 'gen-timestamp', ts); type(c, 'gen-community', 'PP'); type(c, 'gen-tournament', name); type(c, 'gen-round', '1'); await settle();
+      assert.equal(attached(c), name === 'Cup A' ? hash : '', `${name} at ${ts}`);
+      if (ts !== at) continue;
+      type(c, 'gen-players', names(4).join('\n')); await settle();
+      await H.copyThrough(c, 'btn-copy-listpost'); await settle();
+      assert.deepEqual(stored(c).map(d => d.event.tournament).sort(), name === 'Cup A' ? ['Cup A'] : ['Cup A', 'Cup B']);
+      assert.equal(stored(c).find(d => d.event.round === '1').rulesHash, name === 'Cup A' ? hash : '');
+    }
+  });
+
+  test('an edit in the instant after clicking copy is copied and saved whole', async () => {
+    const c = await boot(); early(c);
+    fill(c, { tournament: 'Cup D', other: 'D rules' }); c.$('tp-output').textContent = String(at); await c.window.eval('renderAnnouncement()');
+    c.window.eval('copyText = async t => { window.copiedPost = t; return true; }');
+    fill(c, { other: 'D rules 2' });
+    c.$('btn-copy-announcement').click();
+    fill(c, { tournament: 'Cup E', other: 'E rules' });
+    await H.sleep(150);
+    const [d] = stored(c), post = c.window.copiedPost;
+    assert.ok(post.includes('E rules') && post.includes('Cup E') && !post.includes('Cup D'));
+    assert.equal(d.event.tournament, 'Cup E'); assert.ok(d.rules.includes('Tournament: Cup E')); assert.equal(post.match(FP)[1], d.rulesHash);
+  });
+
+  test('results saved in another tab meanwhile are kept', async () => {
+    const { c } = await host({ format: 'bracket' }, { players: names(4).join('\n') });
+    // The other tab saves a result while this one is open
+    const other = { ...stored(c)[0], results: { '1.1': [0, 2, 0] } }, kept = plain(c.window.eval('cleanResults')(other.results));
+    assert.equal(Object.keys(kept).length, 1);
+    c.window.localStorage.setItem('pp-history', JSON.stringify([other]));
+    type(c, 'gen-author', 'Someone'); await settle();
+    assert.equal(stored(c)[0].author, 'Someone'); assert.deepEqual(stored(c)[0].results, kept);
+  });
+});

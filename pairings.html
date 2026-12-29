@@ -4347,14 +4347,18 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         function findFormat(draws, ts, event) {
             const found = findAnnouncement(draws, ts, event);
             if (found) return hasFormat(found) ? found : null;
-            return cleanLabel(event.tournament) ? draws.find(d => isAnnounced(d) && hasFormat(d) && sameEvent(d.event, event)) || null : null;
+            return cleanLabel(event.tournament) ? draws.find(d => isAnnounced(d) && hasFormat(d) && covers(d.event, event)) || null : null;
         }
         // Finds it again whenever something on the form changes, and fills in its settings when it is new
         function matchFormat() {
             if (!generateLocked()) {
                 syncNames();
-                const found = droppedFormat ? null : findFormat(loadHistory(), document.getElementById('gen-timestamp').value.trim(), eventFrom('gen'));
-                if (found && found.rulesHash !== announced.hash) { announced = { text: found.rules, hash: found.rulesHash, keep: false }; if (!stageFrom) fillFormatSettings(readFormat(found.rules)); }
+                const found = findFormat(loadHistory(), document.getElementById('gen-timestamp').value.trim(), eventFrom('gen'));
+                // Leaving a format out is only about that one. Another tournament still gets its own.
+                if (droppedFormat && found && found.rulesHash !== droppedFormat.hash) droppedFormat = null;
+                if (droppedFormat) droppedFormat.here = !!found || droppedFormat.keep;
+                if (droppedFormat) announced = NO_FORMAT;
+                else if (found && found.rulesHash !== announced.hash) { announced = { text: found.rules, hash: found.rulesHash, keep: false }; if (!stageFrom) fillFormatSettings(readFormat(found.rules)); }
                 else if (!found && !announced.keep) announced = NO_FORMAT;
             }
             renderFormatNote();
@@ -4373,7 +4377,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         }
         function renderFormatNote() {
             const f = announced.hash ? readFormat(announced.text) : null, opts = getOptions(), changes = drawChanges(f, opts), locked = generateLocked();
-            formatBox('format-note', !announced.hash || changes.length > 0, !announced.hash ? droppedFormat ? 'The format you announced is left out of this draw.' : ''
+            formatBox('format-note', !announced.hash || changes.length > 0, !announced.hash ? droppedFormat?.here ? 'The format you announced is left out of this draw.' : ''
                 : changes.length ? `Different from the format you announced. ${changes.join('. ')}. The player list post will say so.`
                     : `${f && isNextStage(f, opts) ? 'This bracket belongs to the format you announced for the groups.' : 'This is the format you announced.'} Its fingerprint is committed with this draw.`);
             const drop = document.getElementById('btn-format-drop');
@@ -4441,7 +4445,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const text = formatText(readForm(), formNames());
             if (text !== shownFormat.text || !shownFormat.hash) {
                 const hash = await sha256Hex(text);
-                if (!formOn() || text !== formatText(readForm(), formNames())) return;   // changed while hashing, so a newer call shows it
+                if (!formOn() || text !== formatText(readForm(), formNames())) return renderAnnouncement();   // changed while hashing. Copying waits for what is on the form now.
                 shownFormat = { text, hash };
             }
             const posted = !generateLocked() && announced.hash && !stageFrom ? announced.hash : '', long = document.getElementById('ann-other').value.split('\n').some(l => cleanLabel(l).length > RULE_LENGTH);
@@ -4484,7 +4488,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 else renderAnnouncement();
             });
             el('btn-format-drop').addEventListener('click', () => {
-                [announced, droppedFormat] = announced.hash ? [NO_FORMAT, announced] : [droppedFormat, null];
+                [announced, droppedFormat] = announced.hash ? [NO_FORMAT, { ...announced, here: true }] : [droppedFormat, null];
                 updateFingerprint();
             });
         }
@@ -5388,14 +5392,16 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         // A draw that has only been announced has no lists to fingerprint yet, so its id is made from its time, with a number if several are announced for that time
         const isAnnounced = d => /^announced-\d+(-[1-9]\d{0,5})?$/.test(d.id) && d.id.split('-')[1] === d.ts;
         const newAnnouncedId = (draws, ts) => { for (let n = 1; ; n++) { const id = `announced-${ts}${n > 1 ? `-${n}` : ''}`; if (!draws.some(d => d.id === id)) return id; } };
-        const sameEvent = (a, b) => ['community', 'tournament', 'round'].every(k => cleanLabel(a[k]) === cleanLabel(b[k])), unnamed = e => !e.tournament && !e.round;
+        const sameNames = (a, b) => ['community', 'tournament'].every(k => cleanLabel(a[k]) === cleanLabel(b[k])), sameEvent = (a, b) => sameNames(a, b) && cleanLabel(a.round) === cleanLabel(b.round), unnamed = e => !e.tournament && !e.round;
+        // An announcement without a round is for any round of its tournament
+        const covers = (a, e) => sameEvent(a, e) || (!unnamed(a) && !cleanLabel(a.round) && sameNames(a, e));
         // The announcement that a draw with this time and event belongs to: the one that is open, the one with the same names, or one that a name is missing for
         function findAnnouncement(draws, ts, event) {
             const all = draws.filter(d => isAnnounced(d) && d.ts === String(ts));
-            return all.find(d => d.id === openDrawId) || all.find(d => sameEvent(d.event, event)) || all.find(d => unnamed(d.event)) || (all.length === 1 && unnamed(event) ? all[0] : undefined);
+            return all.find(d => d.id === openDrawId) || all.find(d => sameEvent(d.event, event)) || all.find(d => covers(d.event, event)) || all.find(d => unnamed(d.event)) || (all.length === 1 && unnamed(event) ? all[0] : undefined);
         }
         // Once a draw's list is committed, its entry takes the place of the announcement
-        const takenOver = (a, draws) => draws.some(d => !isAnnounced(d) && d.ts === a.ts && (sameEvent(a.event, d.event) || unnamed(a.event)));
+        const takenOver = (a, draws) => draws.some(d => !isAnnounced(d) && d.ts === a.ts && (covers(a.event, d.event) || unnamed(a.event)));
 
         // The results and the rules they are played by
         const cleanPlay = d => ({ results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, playAll: PLAY_ALL.includes(d.playAll) ? d.playAll : 0, order: cleanOrder(d.order), ranking: cleanRanking(d.ranking),
@@ -5782,8 +5788,10 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 const ts = el('gen-timestamp').value.trim(), draws = loadHistory();
                 // The one that is open, or else one for this time without a name. Another tournament at the same time keeps its own.
                 const all = draws.filter(x => isAnnounced(x) && (!ts || x.ts === ts)), d = all.find(x => x.id === openDrawId) || (ts && all.find(x => unnamed(x.event)));
-                if (d) openDrawId = d.id;
-                if (d) storeHistory(draws.map(x => x === d ? { ...d, event: eventFrom('gen'), author: el('gen-author').value } : x));
+                // A posted format has the names in it, so other names are for another tournament
+                if (!d || (hasFormat(d) && !d.from && !unnamed(d.event) && !sameNames(d.event, eventFrom('gen')))) return;
+                openDrawId = d.id;
+                storeHistory(draws.map(x => x === d ? { ...d, event: eventFrom('gen'), author: el('gen-author').value } : x));
             }));
 
             // The author's name can still change after the draw is locked

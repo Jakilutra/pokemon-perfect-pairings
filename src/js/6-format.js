@@ -153,14 +153,18 @@
         function findFormat(draws, ts, event) {
             const found = findAnnouncement(draws, ts, event);
             if (found) return hasFormat(found) ? found : null;
-            return cleanLabel(event.tournament) ? draws.find(d => isAnnounced(d) && hasFormat(d) && sameEvent(d.event, event)) || null : null;
+            return cleanLabel(event.tournament) ? draws.find(d => isAnnounced(d) && hasFormat(d) && covers(d.event, event)) || null : null;
         }
         // Finds it again whenever something on the form changes, and fills in its settings when it is new
         function matchFormat() {
             if (!generateLocked()) {
                 syncNames();
-                const found = droppedFormat ? null : findFormat(loadHistory(), document.getElementById('gen-timestamp').value.trim(), eventFrom('gen'));
-                if (found && found.rulesHash !== announced.hash) { announced = { text: found.rules, hash: found.rulesHash, keep: false }; if (!stageFrom) fillFormatSettings(readFormat(found.rules)); }
+                const found = findFormat(loadHistory(), document.getElementById('gen-timestamp').value.trim(), eventFrom('gen'));
+                // Leaving a format out is only about that one. Another tournament still gets its own.
+                if (droppedFormat && found && found.rulesHash !== droppedFormat.hash) droppedFormat = null;
+                if (droppedFormat) droppedFormat.here = !!found || droppedFormat.keep;
+                if (droppedFormat) announced = NO_FORMAT;
+                else if (found && found.rulesHash !== announced.hash) { announced = { text: found.rules, hash: found.rulesHash, keep: false }; if (!stageFrom) fillFormatSettings(readFormat(found.rules)); }
                 else if (!found && !announced.keep) announced = NO_FORMAT;
             }
             renderFormatNote();
@@ -179,7 +183,7 @@
         }
         function renderFormatNote() {
             const f = announced.hash ? readFormat(announced.text) : null, opts = getOptions(), changes = drawChanges(f, opts), locked = generateLocked();
-            formatBox('format-note', !announced.hash || changes.length > 0, !announced.hash ? droppedFormat ? 'The format you announced is left out of this draw.' : ''
+            formatBox('format-note', !announced.hash || changes.length > 0, !announced.hash ? droppedFormat?.here ? 'The format you announced is left out of this draw.' : ''
                 : changes.length ? `Different from the format you announced. ${changes.join('. ')}. The player list post will say so.`
                     : `${f && isNextStage(f, opts) ? 'This bracket belongs to the format you announced for the groups.' : 'This is the format you announced.'} Its fingerprint is committed with this draw.`);
             const drop = document.getElementById('btn-format-drop');
@@ -247,7 +251,7 @@
             const text = formatText(readForm(), formNames());
             if (text !== shownFormat.text || !shownFormat.hash) {
                 const hash = await sha256Hex(text);
-                if (!formOn() || text !== formatText(readForm(), formNames())) return;   // changed while hashing, so a newer call shows it
+                if (!formOn() || text !== formatText(readForm(), formNames())) return renderAnnouncement();   // changed while hashing. Copying waits for what is on the form now.
                 shownFormat = { text, hash };
             }
             const posted = !generateLocked() && announced.hash && !stageFrom ? announced.hash : '', long = document.getElementById('ann-other').value.split('\n').some(l => cleanLabel(l).length > RULE_LENGTH);
@@ -290,7 +294,7 @@
                 else renderAnnouncement();
             });
             el('btn-format-drop').addEventListener('click', () => {
-                [announced, droppedFormat] = announced.hash ? [NO_FORMAT, announced] : [droppedFormat, null];
+                [announced, droppedFormat] = announced.hash ? [NO_FORMAT, { ...announced, here: true }] : [droppedFormat, null];
                 updateFingerprint();
             });
         }
