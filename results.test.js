@@ -1078,6 +1078,34 @@ describe('the next round of a bracket that is drawn one round at a time', () => 
     assert.deepEqual(stored(c).map(d => d.event.round).sort(), ['1', '2', '3', '4']);
   });
 
+  test('the name of the next round: numbers go up, and "Round of 16" goes down to the players who are left', async () => {
+    for (const [name, wanted] of [['Round of 16', 'Round of 6'], ['Top 12', 'Top 6'], ['Last 16', 'Last 6'], ['1', '2'], ['Round 9', 'Round 10'], ['Winners Round 2', 'Winners Round 3'], ['Semis', 'Round 2'], ['', 'Round 2'], ['Season 3 Finals', 'Round 2']]) {
+      const c = await start([], P(12), name);
+      for (const m of state(c).matches) c.window.eval('setResult')(m.key, res(0));
+      assert.equal(c.window.eval('nextOneRound(playState())').round, wanted, name);
+    }
+  });
+
+  test('drawing a round again keeps its link to the round before and the length of its sets', async () => {
+    for (const reopen of [false, true]) {
+      const c = await start([], P(8)); c.$('play-best-of').value = '7'; c.$('play-best-of').dispatchEvent(new c.window.Event('change'));
+      for (const m of state(c).matches) c.window.eval('setResult')(m.key, res(0));
+      const first = stored(c)[0].id; await go(c); await drawIt(c); const second = stored(c).find(d => d.event.round === '2');
+      if (reopen) { await c.window.eval('openSavedDraw')(second.id); await wait(); }
+      c.$('btn-new-commitment').click(); c.$('btn-new-commitment').click(); await wait();
+      c.$('gen-timestamp').value = String(Number(H.TS) - 300); c.$('gen-timestamp').dispatchEvent(new c.window.Event('input')); await wait(); await H.fetchDrand(c); await H.copyThrough(c, 'btn-copy-listpost'); await H.generate(c); c.$('btn-to-play').click(); await wait();
+      const again = stored(c).find(d => d.event.round === '2' && d.id !== second.id);
+      assert.deepEqual([again.from, again.bestOf, Object.keys(again.results).length], [first, 7, 0]); assert.match(c.$('play-links').textContent, /Back to the round before/);
+      // Another list after a new commitment is another draw
+      c.$('btn-new-commitment').click(); c.$('btn-new-commitment').click(); await wait();
+      c.$('gen-players').value = 'X\nY\nZ\nW'; c.$('gen-players').dispatchEvent(new c.window.Event('input')); await wait(); await H.copyThrough(c, 'btn-copy-listpost'); await wait();
+      const other = stored(c).find(d => d.players.startsWith('X')); assert.deepEqual([other.from, other.bestOf], ['', 3]);
+      // A new draw has nothing to do with it
+      c.$('btn-history-new').click(); await wait(); if (!/^$/.test(c.$('gen-players').value)) { c.$('btn-history-new').click(); await wait(); }
+      assert.equal(c.window.eval('stageFrom + redrawOf'), '');
+    }
+  });
+
   test('a tie needs somebody who goes through, a substitute goes on, and someone who left does not', async () => {
     const c = await start([], P(8)), [m1, m2, m3, m4] = [...state(c).matches], set = (m, r) => c.window.eval('setResult')(m.key, r);
     set(m1, res(null)); set(m2, res(0)); set(m3, res(1)); set(m4, res(0));

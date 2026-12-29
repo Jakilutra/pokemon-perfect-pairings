@@ -204,7 +204,7 @@
             document.getElementById('gen-results-container').classList.add('hidden');
             lastDraw = null;
             openDrawId = null;
-            stageFrom = '';
+            stageFrom = redrawOf = '';
             drawVersion = VERSION;
             announced = NO_FORMAT;
             droppedFormat = null;
@@ -239,8 +239,9 @@
                 btn.textContent = btn.dataset.origText;
                 btn.classList.remove('ring-2', 'ring-amber-500');
             }
-            const format = announced;
+            const format = announced, was = loadHistory().find(d => d.id === openDrawId && !isAnnounced(d));
             resetCommitment();
+            if (was) redrawOf = was.id;
             announced = { ...format, keep: !!format.hash };   // the same tournament, so the same rules
             updateTimestampPreview();
             showToast('New commitment started. Fetch fresh drand randomness before generating pairings.', 'info');

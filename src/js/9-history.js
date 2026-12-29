@@ -6,7 +6,8 @@
         let restoreOptions = () => {};      // set on load: puts the remembered draw settings back
         let historyMemory = [];             // used when the browser refuses to store anything
         let historyStored = true, historyWarned = false;
-        let stageFrom = '';                 // set while a bracket is being made from a group stage
+        let stageFrom = '';                 // set while a bracket is being made from a group stage, or the next round of a draw
+        let redrawOf = '';                  // the draw that a new commitment takes the place of
         let openDrawId = null;              // the history entry now on the Generate tab
 
         // A draw that has only been announced has no lists to fingerprint yet, so its id is made from its time, with a number if several are announced for that time
@@ -85,7 +86,12 @@
             const play = !old && details.rulesHash && !isAnnounced({ id, ts: details.ts }) ? playRules(readFormat(details.rules), details) : {};
             // The next round of a bracket is played like the round before
             const before = !old && details.format === 'bracket' && details.pad === false && draws.find(d => d.id === (stageFrom || announcement?.from) && d.format === 'bracket');
-            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from, ...play, ...(before ? { bestOf: before.bestOf } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, id });
+            // A draw that is made again still follows the same round or group stage, and is played like it was going to be unless other rules were announced since.
+            // A new commitment can also be for something else, so most of the players have to be the same.
+            const people = d => [...parsePlayers(d.seeded), ...parsePlayers(d.players)], list = new Set(people(details));
+            const first = !old && redrawOf && draws.find(d => d.id === redrawOf && d.format === details.format && sameNames(d.event, details.event) && people(d).filter(n => list.has(n)).length * 2 >= Math.max(list.size, people(d).length));
+            const sameRules = first && (first.rulesHash || '') === (details.rulesHash || '');
+            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from || first?.from, ...play, ...(before ? { bestOf: before.bestOf } : {}), ...(sameRules ? { bestOf: first.bestOf, playAll: first.playAll, ranking: first.ranking, diagonal: first.diagonal } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, id });
             if (!draw) return;
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;

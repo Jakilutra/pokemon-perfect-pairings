@@ -426,11 +426,11 @@
             const left = state.total - state.played, open = state.matches.filter(m => m.result && m.side < 0 && m.result.how !== 'D');
             const on = new Set(all.map(m => m.through).filter(id => !now(id).gone)), names = list => parsePlayers(list).filter(id => on.has(id)).map(id => now(id).name);
             const next = { seeded: names(seeded), players: names(players) }, count = next.seeded.length + next.players.length;
-            // "1" or "Round 1" goes up by one. Without a number, count the rounds that were played.
-            const number = event.round.match(/^(.*?)(\d+)$/), draws = loadHistory();
+            // "Round of 16" and "Top 16" say how many players are left. "1" or "Round 1" goes up by one. Without a number, count the rounds that were played.
+            const number = event.round.match(/^(.*?)(\d+)$/), size = event.round.match(/^(.*\b(?:round of|top|last|best) )\d+$/i), draws = loadHistory();
             let played = 1;
             for (let d = state.entry; (d = draws.find(x => x.id === d.from)) && d.format === 'bracket' && d.pad === false && played < 99;) played++;
-            return { ...next, count, round: number ? number[1] + (Number(number[2]) + 1) : `Round ${played + 1}`,
+            return { ...next, count, round: size ? size[1] + count : number ? number[1] + (Number(number[2]) + 1) : `Round ${played + 1}`,
                 problem: left ? `${plural(left, 'match', 'matches')} still to be played.` : open.length ? `${open[0].sides.join(' and ')} tied. Click that match and choose who goes through.` : count < 2 ? 'Fewer than 2 players are left.' : '' };
         }
         function renderStage(state) {

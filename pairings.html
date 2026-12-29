@@ -2531,7 +2531,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             document.getElementById('gen-results-container').classList.add('hidden');
             lastDraw = null;
             openDrawId = null;
-            stageFrom = '';
+            stageFrom = redrawOf = '';
             drawVersion = VERSION;
             announced = NO_FORMAT;
             droppedFormat = null;
@@ -2566,8 +2566,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 btn.textContent = btn.dataset.origText;
                 btn.classList.remove('ring-2', 'ring-amber-500');
             }
-            const format = announced;
+            const format = announced, was = loadHistory().find(d => d.id === openDrawId && !isAnnounced(d));
             resetCommitment();
+            if (was) redrawOf = was.id;
             announced = { ...format, keep: !!format.hash };   // the same tournament, so the same rules
             updateTimestampPreview();
             showToast('New commitment started. Fetch fresh drand randomness before generating pairings.', 'info');
@@ -5406,7 +5407,8 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         let restoreOptions = () => {};      // set on load: puts the remembered draw settings back
         let historyMemory = [];             // used when the browser refuses to store anything
         let historyStored = true, historyWarned = false;
-        let stageFrom = '';                 // set while a bracket is being made from a group stage
+        let stageFrom = '';                 // set while a bracket is being made from a group stage, or the next round of a draw
+        let redrawOf = '';                  // the draw that a new commitment takes the place of
         let openDrawId = null;              // the history entry now on the Generate tab
 
         // A draw that has only been announced has no lists to fingerprint yet, so its id is made from its time, with a number if several are announced for that time
@@ -5485,7 +5487,12 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const play = !old && details.rulesHash && !isAnnounced({ id, ts: details.ts }) ? playRules(readFormat(details.rules), details) : {};
             // The next round of a bracket is played like the round before
             const before = !old && details.format === 'bracket' && details.pad === false && draws.find(d => d.id === (stageFrom || announcement?.from) && d.format === 'bracket');
-            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from, ...play, ...(before ? { bestOf: before.bestOf } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, id });
+            // A draw that is made again still follows the same round or group stage, and is played like it was going to be unless other rules were announced since.
+            // A new commitment can also be for something else, so most of the players have to be the same.
+            const people = d => [...parsePlayers(d.seeded), ...parsePlayers(d.players)], list = new Set(people(details));
+            const first = !old && redrawOf && draws.find(d => d.id === redrawOf && d.format === details.format && sameNames(d.event, details.event) && people(d).filter(n => list.has(n)).length * 2 >= Math.max(list.size, people(d).length));
+            const sameRules = first && (first.rulesHash || '') === (details.rulesHash || '');
+            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from || first?.from, ...play, ...(before ? { bestOf: before.bestOf } : {}), ...(sameRules ? { bestOf: first.bestOf, playAll: first.playAll, ranking: first.ranking, diagonal: first.diagonal } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, id });
             if (!draw) return;
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;
@@ -6320,11 +6327,11 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const left = state.total - state.played, open = state.matches.filter(m => m.result && m.side < 0 && m.result.how !== 'D');
             const on = new Set(all.map(m => m.through).filter(id => !now(id).gone)), names = list => parsePlayers(list).filter(id => on.has(id)).map(id => now(id).name);
             const next = { seeded: names(seeded), players: names(players) }, count = next.seeded.length + next.players.length;
-            // "1" or "Round 1" goes up by one. Without a number, count the rounds that were played.
-            const number = event.round.match(/^(.*?)(\d+)$/), draws = loadHistory();
+            // "Round of 16" and "Top 16" say how many players are left. "1" or "Round 1" goes up by one. Without a number, count the rounds that were played.
+            const number = event.round.match(/^(.*?)(\d+)$/), size = event.round.match(/^(.*\b(?:round of|top|last|best) )\d+$/i), draws = loadHistory();
             let played = 1;
             for (let d = state.entry; (d = draws.find(x => x.id === d.from)) && d.format === 'bracket' && d.pad === false && played < 99;) played++;
-            return { ...next, count, round: number ? number[1] + (Number(number[2]) + 1) : `Round ${played + 1}`,
+            return { ...next, count, round: size ? size[1] + count : number ? number[1] + (Number(number[2]) + 1) : `Round ${played + 1}`,
                 problem: left ? `${plural(left, 'match', 'matches')} still to be played.` : open.length ? `${open[0].sides.join(' and ')} tied. Click that match and choose who goes through.` : count < 2 ? 'Fewer than 2 players are left.' : '' };
         }
         function renderStage(state) {

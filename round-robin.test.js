@@ -447,3 +447,19 @@ const GOLDEN = { subs: ["Sabrina"], lines: [
   'Ash vs Gary',
   'Sits out: Koga'
 ] };
+
+test('an odd group: exactly two matches for everybody in every round, and never as many lines as in older posts, for every size and number of groups', async () => {
+  const P = H.page(await H.boot()), shown = P.get('shownRound'); let odd = 0;
+  for (let groups = 1; groups <= 16; groups++) for (let n = 3 * groups; n <= Math.min(20 * groups, 60 + groups); n += groups > 4 ? 3 : 1) {
+    const players = Array.from({ length: n }, (_, i) => `P${i + 1}`), randomness = require('node:crypto').createHash('sha256').update(`${groups} ${n}`).digest('hex');
+    const d = await P.call('computeDeterministicPairings', randomness, [], players, { version: 2, format: 'rr', groups, groupMax: 20, fcfs: 1, event: {} });
+    if (d.singleLines) assert.ok(d.singleLines.length > d.lines.length);
+    for (const g of d.groups) {
+      if (g.players.length % 2 === 0) continue;
+      const times = new Map(), pairs = new Set(); odd++;
+      [...g.rounds].forEach((r, ri) => [...r.matches].forEach((m, i) => { pairs.add([...m].sort().join()); for (const x of m) { const k = `${shown(g, ri, i)} ${x}`; times.set(k, (times.get(k) || 0) + 1); } }));
+      const m = g.players.length; assert.equal(pairs.size, m * (m - 1) / 2); assert.equal(times.size, m * (m - 1) / 2, 'nobody sits out'); assert.ok([...times.values()].every(v => v === 2));
+    }
+  }
+  assert.ok(odd > 500, String(odd));
+});
