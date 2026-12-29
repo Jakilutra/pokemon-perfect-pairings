@@ -4160,7 +4160,8 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                     matches.forEach((m, i) => {
                         if (empty(m)) return;
                         const { y } = where(m), x = colX(col), final = part === 'F' || part === 'S', colour = final ? '#F6C927' : part === 'W' && matches.length >= 4 ? GROUP_COLOURS[Math.floor(i * 4 / matches.length)][0] : '#64748b';
-                        entriesOf(m).forEach((entry, side) => box(x, y + (side ? H / 2 : -H / 2), entry ? entry.bye && part === 'L' ? { name: 'bye', bye: true } : entry : m.sources && part !== 'S' && comes(m.sources[side]) ? { name: comes(m.sources[side]), bye: true } : null, colour));
+                        const unneeded = part === 'S' && m.skip && played.at(-2)[0].side === 0;   // the first set settled it
+                        entriesOf(m).forEach((entry, side) => box(x, y + (side ? H / 2 : -H / 2), entry ? entry.bye && part === 'L' ? { name: 'bye', bye: true } : entry : m.sources && part !== 'S' && comes(m.sources[side]) ? { name: comes(m.sources[side]), bye: true } : unneeded ? { name: 'Not needed', bye: true } : null, colour));
                         if (number.has(m.key)) add('text', { x: x + 1, y: y - H - 4, 'font-size': 10, fill: '#94a3b8' }, String(number.get(m.key)));
                         hits.push({ m, x, y: y - H, width: W, height: H * 2 });
                         // Lines from the matches whose winner comes here

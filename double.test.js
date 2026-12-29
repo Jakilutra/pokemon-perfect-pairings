@@ -194,6 +194,20 @@ describe('playing a double elimination on the page', () => {
     assert.ok(ys.every(([y, x]) => y <= Number(el.getAttribute('height')) && x <= Number(el.getAttribute('width')) + 1), 'everything is inside the picture');
   });
 
+  test('the picture at every stage, for every number of byes, and a second set that is not needed says so', async () => {
+    const c = await boot(), w = c.window, P = page(c);
+    for (let n = 3; n <= 17; n++) for (const reset of [true, false]) for (const upset of [false, true]) {
+      const pairs = pairsOf(n, 2 ** Math.ceil(Math.log2(n))), kind = reset ? 'reset' : 'double', texts = r => [...w.eval('bracketPicture')(pairs, { format: 'double', reset, pad: true }, { community: '', tournament: '', round: '' }, [], r, []).svg.querySelectorAll('text')].map(t => t.firstChild?.textContent ?? '');
+      let results = {};
+      for (let i = 0; i < 99; i++) {
+        const t = texts(results), m = [...P.call('bracketRounds', pairs, results, kind, [])].flatMap(r => [...r]).find(x => x.known && !x.result);
+        const settled = reset && !upset && !m; assert.equal(t.filter(x => x === 'Not needed').length, settled ? 2 : 0, `${n} players, step ${i}`);
+        if (!m) break;
+        results = plain(P.call('changeBracket', pairs, results, m.key, result(m.part === 'F' ? (upset ? 1 : 0) : R(2)), kind, [])).results;
+      }
+    }
+  });
+
   test('deadlines and withdrawals work in both brackets', async () => {
     const { c } = await play(), fields = [...c.document.querySelectorAll('#deadline-list label')].map(l => l.firstChild.textContent);
     assert.ok(fields.includes('Winners final') && fields.includes('Losers round 2') && fields.includes('Grand final'));
