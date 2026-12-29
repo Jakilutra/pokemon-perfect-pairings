@@ -65,6 +65,15 @@
             return { name, gone };
         }
 
+        // The walkover in a match without a result, if someone has left. If both have, the first to leave gave it away, and the other had won it by then.
+        // since: when it was known who plays
+        function walkoverIn(now, log, since = 0) {
+            const left = now.map(x => x.gone ? log.indexOf(x.gone) : Infinity);
+            if (left[0] === left[1]) return null;
+            const side = left[0] < left[1] ? 0 : 1;
+            return walkoverFor(1 - side, Math.max(since, now[side].gone.at));
+        }
+
         // Every round of a bracket. A side is a name, a bye, or null while it is not known yet. "ids" are the places: the names as they were drawn.
         function bracketRounds(pairs, results = {}, knockout = true, log = []) {
             const rounds = [];
@@ -74,11 +83,10 @@
                     const ids = pair.map(x => x.id), since = Math.max(...pair.map(x => x.at));
                     const key = `${r}.${i + 1}`, bye = ids.some(n => n !== null && isBye(n)), known = !bye && ids.every(n => n !== null);
                     const now = ids.map(n => n === null || isBye(n) ? { name: n, gone: null } : holder(log, n, key));
-                    const stored = known ? cleanResult(results[key]) : null, given = stored && (!knockout || goesOn(stored) !== null) ? stored : null, gone = known && !given ? now.map(x => !!x.gone) : [false, false];
-                    // Without a result, whoever is still there goes through. If both left, the first place goes on and loses its next match the same way.
-                    const empty = gone[0] && gone[1], left = Math.max(since, ...now.map(x => x.gone?.at || 0)), walkover = gone[0] !== gone[1] ? walkoverFor(gone[0] ? 1 : 0, left) : null;
-                    const result = given || walkover, side = bye ? (isBye(ids[0] ?? '') ? 1 : 0) : result ? goesOn(result) ?? -1 : empty ? 0 : -1;
-                    return { key, round: r, ids, sides: now.map(x => x.name), bye, known, result, walkover: !!walkover, empty, at: result ? result.at : empty ? left : 0, since: result?.at || (empty ? left : since), side, through: side < 0 ? null : ids[side], winner: side < 0 || empty ? null : now[side].name };
+                    const stored = known ? cleanResult(results[key]) : null, given = stored && (!knockout || goesOn(stored) !== null) ? stored : null;
+                    const walkover = known && !given ? walkoverIn(now, log, since) : null;
+                    const result = given || walkover, side = bye ? (isBye(ids[0] ?? '') ? 1 : 0) : goesOn(result) ?? -1;
+                    return { key, round: r, ids, sides: now.map(x => x.name), bye, known, result, walkover: !!walkover, at: result?.at || 0, since: result?.at || since, side, through: side < 0 ? null : ids[side], winner: side < 0 ? null : now[side].name };
                 });
                 rounds.push(matches);
                 places = knockout && matches.length > 1 ? matches.filter((_, i) => i % 2 === 0).map((m, i) => [m, matches[2 * i + 1]].map(x => ({ id: x.through, at: x.since }))) : [];
@@ -95,18 +103,22 @@
             }
             return { results: next, cleared };
         }
-        // Results of matches that are no longer reached, after an entry is taken out of the log
-        function reachedResults(pairs, results, knockout, log) {
-            const known = new Set(bracketRounds(pairs, results, knockout, log).flat().filter(m => m.known).map(m => m.key));
-            return Object.fromEntries(Object.entries(results).filter(([key]) => known.has(key)));
+        // Results that still belong to the same two places after the log changes from one version to another. The others fall away, and with them whatever came after.
+        function unaffectedResults(pairs, results, knockout, before, after) {
+            const matches = (all, log) => new Map(bracketRounds(pairs, all, knockout, log).flat().filter(m => m.known).map(m => [m.key, m.ids.join('\n')])), entered = matches(results, before);
+            for (let kept = results; ;) {
+                const now = matches(kept, after), next = Object.fromEntries(Object.entries(kept).filter(([key]) => now.has(key) && now.get(key) === entered.get(key)));
+                if (Object.keys(next).length === Object.keys(kept).length) return next;
+                kept = next;
+            }
         }
         const bracketRoundName = (r, count) => count === 1 ? 'Final' : count === 2 ? 'Semifinals' : count === 4 ? 'Quarterfinals' : `Round of ${count * 2}`;
 
         const groupMatches = (g, results = {}, log = []) => g.rounds.flatMap((round, r) => round.matches.map((ids, i) => {
             const key = `${g.letter}.${r + 1}.${i + 1}`, now = ids.map(n => holder(log, n, key)), off = now.some(x => x.gone?.void), given = off ? null : cleanResult(results[key]);
-            const gone = given || off ? [false, false] : now.map(x => !!x.gone), left = Math.max(...now.map(x => x.gone?.at || 0)), walkover = gone[0] !== gone[1] ? walkoverFor(gone[0] ? 1 : 0, left) : null, result = given || walkover, empty = gone[0] && gone[1];
-            // "off": it does not count, because of a withdrawal or because neither player is left
-            return { key, round: r + 1, ids, sides: now.map(x => x.name), off: off || empty, empty, known: !off, result, walkover: !!walkover, at: result ? result.at : empty ? left : 0, side: goesOn(result) ?? -1, winner: isSide(result?.win) ? now[result.win].name : null };
+const walkover = given || off ? null : walkoverIn(now, log), result = given || walkover;
+            // "off": it does not count, because none of the matches of someone who withdrew do
+            return { key, round: r + 1, ids, sides: now.map(x => x.name), off, known: !off, result, walkover: !!walkover, at: result?.at || 0, side: goesOn(result) ?? -1, winner: isSide(result?.win) ? now[result.win].name : null };
         }));
 
         // ---- Ranking a group ----
@@ -185,18 +197,18 @@
                 return { entry, results, order, bestOf, log, ranking, diagonal, deadlines, groups, matches: groups.flatMap(x => x.matches), prefixes: completionPrefixes(groups.flatMap(x => x.matches), deadlines), total, played, complete: played === total, winner: top,
                     holders: groups.flatMap(x => x.table), empty: groups.flatMap(x => x.table).filter(x => x.gone).map(x => x.name), leavers: groups.flatMap(x => x.table).filter(x => !x.gone).map(x => x.name) };
             }
-            const knockout = lastDraw.pad !== false, rounds = bracketRounds(lastDraw.pairs, results, knockout, log), all = rounds.flat(), matches = all.filter(m => !m.bye && !m.empty), played = matches.filter(m => m.result).length;
+            const knockout = lastDraw.pad !== false, rounds = bracketRounds(lastDraw.pairs, results, knockout, log), all = rounds.flat(), matches = all.filter(m => !m.bye), played = matches.filter(m => m.result).length;
             const winner = knockout ? rounds[rounds.length - 1][0].winner : null, holders = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(n => !isBye(n)).map(id => ({ id, ...holder(log, id) }));
             const loser = m => m.ids[1 - m.side], out = new Set(all.filter(m => m.result && m.side >= 0).map(loser));   // whoever lost has no more matches to drop out of
-            // An empty place can still be filled, unless the player who went on without playing has already played on
-            const wentOn = id => all.some(m => m.walkover && loser(m) === id && all.some(x => x.round > m.round && x.result && !x.walkover && x.ids.includes(m.through)));
+            // An empty place can still be filled, unless that would undo results that were entered since
+            const fillable = id => { const kept = matches.filter(m => m.ids.includes(id) && m.result && !m.walkover).map(m => m.key); return Object.keys(unaffectedResults(lastDraw.pairs, results, knockout, log, [...log, { id, in: '?', kept }])).length === Object.keys(results).length; };
             const done = new Set(knockout ? [] : matches.filter(m => m.result).flatMap(m => m.ids));
             return { entry, results, order, bestOf, log, ranking, deadlines, rounds, knockout, matches, all, prefixes: completionPrefixes(all, deadlines), total: matches.length, played, complete: played === matches.length, winner,
-                holders, empty: winner ? [] : holders.filter(x => x.gone && !wentOn(x.id)).map(x => x.name), leavers: winner ? [] : holders.filter(x => !x.gone && !out.has(x.id) && !done.has(x.id)).map(x => x.name) };
+                holders, empty: winner ? [] : holders.filter(x => x.gone && fillable(x.id)).map(x => x.name), leavers: winner ? [] : holders.filter(x => !x.gone && !out.has(x.id) && !done.has(x.id)).map(x => x.name) };
         }
 
         const signed = n => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
-        const incomplete = m => m.empty || !!m.result?.how;   // not played to the end, whatever the reason
+        const incomplete = m => !!m.result?.how;   // not played to the end, whatever the reason
 
         // One player's part of a score: the battles won with the symbol, such as "*W1". A symbol on its own means no battles, and U that nobody knows.
         // There is one "*" in the score of every match that was not completed, so they can be counted. A dead match has its "*" with the player written first.
@@ -206,13 +218,12 @@
         }
         // The score from the side of one player, with tied battles in the middle: "3–1–2"
         const scoreFor = (result, side, line = '–') => [scorePart(result, side, true), ...(result.t ? [result.t] : []), scorePart(result, 1 - side, false)].join(line);
-        const DEAD = { win: null, go: null, a: 0, b: 0, t: 0, how: 'D', at: 0, note: '' };   // the score of a match that neither player was there for
 
         // Bold: won. Italic: tied. Underlined: goes through although the score alone does not say so, or came in as a substitute. Struck through: out.
         function sideMarkup(m, side, knockout) {
             const r = m.result, tied = !!r && r.win === null;
-            return { b: !!r && r.win === side, i: tied || !!m.empty, u: tied && r.go === side || m.sides[side] !== m.ids[side],
-                s: !!m.empty || (knockout ? !!r && m.side >= 0 && m.side !== side : !!m.walkover && r.win !== side) };
+            return { b: !!r && r.win === side, i: tied, u: tied && r.go === side || m.sides[side] !== m.ids[side],
+                s: knockout ? !!r && m.side >= 0 && m.side !== side : !!m.walkover && r.win !== side };
         }
 
         // "[0.1] ": the first match (0) of its round to finish, after the deadline (1). A match whose time is not known has none.
@@ -225,7 +236,6 @@
 
         function resultText(m) {
             const r = m.result, [a, b] = m.sides;
-            if (m.empty) return `neither ${a} nor ${b} is left`;
             if (m.off) return `${a} vs ${b}, does not count`;
             if (!r) return `${a} vs ${b}, no result yet`;
             const lost = m.sides[1 - r.win], how = r.how ? `, ${HOW[r.how].name.toLowerCase()}` : '';
@@ -239,7 +249,8 @@
         // without head-to-head and per set played, because groups can differ in size. Then the group letter.
         function qualifiers(groups, count, ranking = DEFAULT_RANKING) {
             const rules = activeRules(ranking).filter(id => id !== 'headToHead');
-            const value = (x, id) => RANKINGS[id].value(x) / (RANKINGS[id].perSet ? x.played || 1 : 1);
+            // Rounded, so that 3 x 1.4 points in 3 sets is level with 1.4 in 1
+            const value = (x, id) => Math.round(RANKINGS[id].value(x) / (RANKINGS[id].perSet ? x.played || 1 : 1) * 1e9);
             return Array.from({ length: count }, (_, t) => groups.map(({ g, table }) => ({ ...table[t], letter: g.letter, place: t + 1 }))
                 .sort((a, b) => rules.reduce((d, id) => d || value(b, id) - value(a, id), 0) || (a.letter < b.letter ? -1 : 1)));
         }

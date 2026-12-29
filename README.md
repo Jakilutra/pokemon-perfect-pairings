@@ -210,7 +210,7 @@ Edit in `src/`, then `npm install` (once), `npm run build`, `npm test`. In the s
   The rules are saved with the group stage and suggested for the next one. They are not part of a commitment yet.
 - **The results post.** `[0.1]` before a match: the first of its round (0) to finish, after the deadline (1). Every match has a finish time, and every round can have a deadline; without one, no match is late.
   Bold: won. Italic: tied. Underlined: goes through after a tie, or was subbed in. Struck through: eliminated. The Results tab has a key that can be copied. The name converter keeps all of this between Discord and the forum.
-- **Withdrawals.** The log says who dropped out, who came in and when. A new player takes over the place with its results, and finished matches keep the old name. Without a substitute, opponents go on without playing;
+- **Withdrawals.** The log says who dropped out, who came in and when. A new player takes over the place with its results, and finished matches keep the old name. Without a substitute, opponents go on without playing, and keep that walkover if they leave later themselves;
   in a group the host can also choose that none of that player's matches count. Whoever withdrew is last in the group and cannot go through. The draw itself never changes.
 - **The next stage** takes the best 1 or more of each group. Inside a tier (all winners, all runners-up) players are compared by the same rules, per set played and without head-to-head.
   *Fully drawn*: nobody is seeded. *Part-drawn*: group winners are seeded, the rest are drawn. In both, the host can keep players from the same group apart in round one (on at first for part-drawn).

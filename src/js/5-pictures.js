@@ -18,7 +18,7 @@
         function groupRows(g, ranked) {
             const meets = groupGrid(g), at = new Map(g.players.map((n, i) => [n, i]));
             if (!ranked) return g.players.map((name, a) => ({ name, pos: a + 1, cells: g.players.map((_, b) => ({ text: a === b ? '' : String(meets[a][b]) })) }));
-            const results = new Map(ranked.matches.filter(m => m.result || m.off).flatMap(m => m.ids.map((id, side) => [`${at.get(id)}|${at.get(m.ids[1 - side])}`, m.empty ? { text: scoreFor(DEAD, side) } : m.off ? { text: '–' } : { text: scoreFor(m.result, side), state: m.result.win === null ? 'tied' : m.result.win === side ? 'won' : 'lost' }])));
+            const results = new Map(ranked.matches.filter(m => m.result || m.off).flatMap(m => m.ids.map((id, side) => [`${at.get(id)}|${at.get(m.ids[1 - side])}`, m.off ? { text: '–' } : { text: scoreFor(m.result, side), state: m.result.win === null ? 'tied' : m.result.win === side ? 'won' : 'lost' }])));
             return ranked.table.map(row => ({ ...row, cells: ranked.table.map(other => row === other ? { text: '' }
                 : results.get(`${at.get(row.id)}|${at.get(other.id)}`) || { text: `R${meets[at.get(row.id)][at.get(other.id)]}` }) }));
         }

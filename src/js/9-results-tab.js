@@ -46,14 +46,14 @@
         const markClasses = { b: 'font-bold', i: 'italic', u: 'underline underline-offset-2', s: 'line-through' };
         // A match as a button: both names in your markup, with the score or "vs" between them
         function matchRow(m, state) {
-            const marks = side => sideMarkup(m, side, !state.groups), dim = side => m.empty || m.result && m.result.win !== side && m.result.win !== null;
+            const marks = side => sideMarkup(m, side, !state.groups), dim = side => m.result && m.result.win !== side && m.result.win !== null;
             const name = side => element('span', 'min-w-0 break-words ' + (side ? 'text-left ' : 'text-right ') + (m.result || m.off ? '' : 'font-semibold ') + (dim(side) ? 'text-slate-600 dark:text-slate-300 ' : '')
                 + Object.entries(marks(side)).filter(([, on]) => on).map(([k]) => markClasses[k]).join(' '), m.sides[side]);
-            const prefix = state.prefixes.get(m.key), prefixed = state.prefixes.size > 0, played = m.result || m.empty;
+            const prefix = state.prefixes.get(m.key), prefixed = state.prefixes.size > 0;
             const b = element('button', 'w-full grid items-center gap-1 px-2 py-1 rounded-lg text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition',
                 ...(prefixed ? [element('span', 'text-xs text-left text-slate-600 dark:text-slate-300', prefix || '')] : []),
-                name(0), element('span', 'px-1 text-center whitespace-nowrap ' + (played ? 'font-bold rounded bg-slate-200 dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'), m.empty ? scoreFor(DEAD, 0) : m.off ? '–' : m.result ? scoreFor(m.result, 0) : 'vs'), name(1));
-            state.wide ??= state.matches.some(x => x.empty || x.result && scoreFor(x.result, 0).length > 4);   // room for "*W1–0" in every row, or in none
+                name(0), element('span', 'px-1 text-center whitespace-nowrap ' + (m.result ? 'font-bold rounded bg-slate-200 dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'), m.off ? '–' : m.result ? scoreFor(m.result, 0) : 'vs'), name(1));
+            state.wide ??= state.matches.some(x => x.result && scoreFor(x.result, 0).length > 4);   // room for "*W1–0" in every row, or in none
             b.style.gridTemplateColumns = `${prefixed ? '2.5rem ' : ''}minmax(0,1fr) ${state.wide ? 4.75 : 3}rem minmax(0,1fr)`;
             // Spaces between the parts, for screen readers; the grid does not show them
             [...b.children].slice(1).forEach(part => part.before(' '));
@@ -112,7 +112,7 @@
             svg.setAttribute('role', 'group');
             hits.sort((a, b) => a.m.round - b.m.round || Number(a.m.key.split('.')[1]) - Number(b.m.key.split('.')[1]));   // the order in which they are played
             for (const { m, x, y, width, height } of hits) {
-                if (!m.known || m.empty) continue;
+                if (!m.known) continue;
                 const hit = document.createElementNS(SVG_NS, 'rect');
                 Object.entries({ x: x - 2, y: y - 2, width: width + 4, height: height + 4, rx: 5, class: 'match-hit', role: 'button', tabindex: 0, 'data-match': m.key, 'aria-label': `${matchTitle(state, m)}: ${resultText(m)}` }).forEach(([k, v]) => hit.setAttribute(k, v));
                 svg.append(hit);
@@ -129,9 +129,9 @@
             const event = lastDraw.event, ties = !!state.groups?.some(hasTies), side = (m, i) => ({ t: m.sides[i], ...sideMarkup(m, i, !state.groups) });
             // "[0.0] Ann 2-1 Bob (a short explanation)"
             const line = m => {
-                if (!m.result && !m.empty) return [side(m, 0), ' vs ', side(m, 1), ' (to be played)'];
-                const why = m.result?.note || (m.empty ? 'neither player was left' : m.walkover ? [`${m.sides[1 - m.result.win]} withdrew`, holderNote(state, m)].filter(Boolean).join(': ') : '');
-                return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), side(m, 0), ` ${scoreFor(m.result || DEAD, 0, '-')} `, side(m, 1), ...(why ? [` (${why})`] : [])];
+                if (!m.result) return [side(m, 0), ' vs ', side(m, 1), ' (to be played)'];
+                const why = m.result?.note || (m.walkover ? [`${m.sides[1 - m.result.win]} withdrew`, holderNote(state, m)].filter(Boolean).join(': ') : '');
+                return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), side(m, 0), ` ${scoreFor(m.result, 0, '-')} `, side(m, 1), ...(why ? [` (${why})`] : [])];
             };
             const blocks = [{ h: state.complete ? 'Final results' : 'Results so far' }];
             const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
@@ -144,7 +144,7 @@
                 const extra = r => { const parts = rankingColumns(state.ranking).map(id => `${RANKINGS[id].short} ${RANKINGS[id].show(RANKINGS[id].value(r))}`); return parts.length ? ` (${parts.join(', ')})` : ''; };
                 for (const { g, table, matches } of state.groups) {
                     blocks.push({ lines: [[{ b: `Group ${g.letter}, standings` }]] }, { list: 'ol', items: table.map(r => [`${r.name}: ${recordText(r, ties)}${extra(r)}${r.gone ? ', withdrew' : r.level ? ', level' : ''}`]) });
-                    g.rounds.forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && (!m.off || m.empty))));
+                    g.rounds.forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && !m.off)));
                 }
             } else state.rounds.forEach((matches, i) => part(state.knockout ? bracketRoundName(i + 1, matches.length) : 'First round', matches.filter(m => m.known)));
             if (state.log.length) blocks.push({ lines: [[{ b: 'Withdrawals' }]] }, { list: 'ul', items: state.log.map(e => [`${utcText(e.at)}: ${withdrawalText(e)}`]) });
@@ -326,7 +326,15 @@
             get('wd-undo').addEventListener('click', () => {
                 if (!armed) { get('wd-undo').textContent = 'Click again to undo it'; armed = setTimeout(disarm, 5000); return; }
                 disarm();
-                saveResults(d => { const log = d.log.slice(0, -1); return { log, ...(lastDraw.drawn ? {} : { results: reachedResults(lastDraw.pairs, d.results, lastDraw.pad !== false, log) }) }; });
+                let gone = 0;
+                saveResults(d => {
+                    const log = d.log.slice(0, -1);
+                    if (lastDraw.drawn) return { log };
+                    const results = unaffectedResults(lastDraw.pairs, d.results, lastDraw.pad !== false, d.log, log);
+                    gone = Object.keys(d.results).length - Object.keys(results).length;
+                    return { log, results };
+                });
+                if (gone) showToast(`Undone. ${plural(gone, 'later result')} went with it, because other players are in ${gone === 1 ? 'that match' : 'those matches'} now.`, 'info');
             });
         }
 

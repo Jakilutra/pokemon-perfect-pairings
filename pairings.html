@@ -3004,7 +3004,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         function groupRows(g, ranked) {
             const meets = groupGrid(g), at = new Map(g.players.map((n, i) => [n, i]));
             if (!ranked) return g.players.map((name, a) => ({ name, pos: a + 1, cells: g.players.map((_, b) => ({ text: a === b ? '' : String(meets[a][b]) })) }));
-            const results = new Map(ranked.matches.filter(m => m.result || m.off).flatMap(m => m.ids.map((id, side) => [`${at.get(id)}|${at.get(m.ids[1 - side])}`, m.empty ? { text: scoreFor(DEAD, side) } : m.off ? { text: '–' } : { text: scoreFor(m.result, side), state: m.result.win === null ? 'tied' : m.result.win === side ? 'won' : 'lost' }])));
+            const results = new Map(ranked.matches.filter(m => m.result || m.off).flatMap(m => m.ids.map((id, side) => [`${at.get(id)}|${at.get(m.ids[1 - side])}`, m.off ? { text: '–' } : { text: scoreFor(m.result, side), state: m.result.win === null ? 'tied' : m.result.win === side ? 'won' : 'lost' }])));
             return ranked.table.map(row => ({ ...row, cells: ranked.table.map(other => row === other ? { text: '' }
                 : results.get(`${at.get(row.id)}|${at.get(other.id)}`) || { text: `R${meets[at.get(row.id)][at.get(other.id)]}` }) }));
         }
@@ -3231,6 +3231,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             return { name, gone };
         }
 
+        // The walkover in a match without a result, if someone has left. If both have, the first to leave gave it away, and the other had won it by then.
+        // since: when it was known who plays
+        function walkoverIn(now, log, since = 0) {
+            const left = now.map(x => x.gone ? log.indexOf(x.gone) : Infinity);
+            if (left[0] === left[1]) return null;
+            const side = left[0] < left[1] ? 0 : 1;
+            return walkoverFor(1 - side, Math.max(since, now[side].gone.at));
+        }
+
         // Every round of a bracket. A side is a name, a bye, or null while it is not known yet. "ids" are the places: the names as they were drawn.
         function bracketRounds(pairs, results = {}, knockout = true, log = []) {
             const rounds = [];
@@ -3240,11 +3249,10 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     const ids = pair.map(x => x.id), since = Math.max(...pair.map(x => x.at));
                     const key = `${r}.${i + 1}`, bye = ids.some(n => n !== null && isBye(n)), known = !bye && ids.every(n => n !== null);
                     const now = ids.map(n => n === null || isBye(n) ? { name: n, gone: null } : holder(log, n, key));
-                    const stored = known ? cleanResult(results[key]) : null, given = stored && (!knockout || goesOn(stored) !== null) ? stored : null, gone = known && !given ? now.map(x => !!x.gone) : [false, false];
-                    // Without a result, whoever is still there goes through. If both left, the first place goes on and loses its next match the same way.
-                    const empty = gone[0] && gone[1], left = Math.max(since, ...now.map(x => x.gone?.at || 0)), walkover = gone[0] !== gone[1] ? walkoverFor(gone[0] ? 1 : 0, left) : null;
-                    const result = given || walkover, side = bye ? (isBye(ids[0] ?? '') ? 1 : 0) : result ? goesOn(result) ?? -1 : empty ? 0 : -1;
-                    return { key, round: r, ids, sides: now.map(x => x.name), bye, known, result, walkover: !!walkover, empty, at: result ? result.at : empty ? left : 0, since: result?.at || (empty ? left : since), side, through: side < 0 ? null : ids[side], winner: side < 0 || empty ? null : now[side].name };
+                    const stored = known ? cleanResult(results[key]) : null, given = stored && (!knockout || goesOn(stored) !== null) ? stored : null;
+                    const walkover = known && !given ? walkoverIn(now, log, since) : null;
+                    const result = given || walkover, side = bye ? (isBye(ids[0] ?? '') ? 1 : 0) : goesOn(result) ?? -1;
+                    return { key, round: r, ids, sides: now.map(x => x.name), bye, known, result, walkover: !!walkover, at: result?.at || 0, since: result?.at || since, side, through: side < 0 ? null : ids[side], winner: side < 0 ? null : now[side].name };
                 });
                 rounds.push(matches);
                 places = knockout && matches.length > 1 ? matches.filter((_, i) => i % 2 === 0).map((m, i) => [m, matches[2 * i + 1]].map(x => ({ id: x.through, at: x.since }))) : [];
@@ -3261,18 +3269,22 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             }
             return { results: next, cleared };
         }
-        // Results of matches that are no longer reached, after an entry is taken out of the log
-        function reachedResults(pairs, results, knockout, log) {
-            const known = new Set(bracketRounds(pairs, results, knockout, log).flat().filter(m => m.known).map(m => m.key));
-            return Object.fromEntries(Object.entries(results).filter(([key]) => known.has(key)));
+        // Results that still belong to the same two places after the log changes from one version to another. The others fall away, and with them whatever came after.
+        function unaffectedResults(pairs, results, knockout, before, after) {
+            const matches = (all, log) => new Map(bracketRounds(pairs, all, knockout, log).flat().filter(m => m.known).map(m => [m.key, m.ids.join('\n')])), entered = matches(results, before);
+            for (let kept = results; ;) {
+                const now = matches(kept, after), next = Object.fromEntries(Object.entries(kept).filter(([key]) => now.has(key) && now.get(key) === entered.get(key)));
+                if (Object.keys(next).length === Object.keys(kept).length) return next;
+                kept = next;
+            }
         }
         const bracketRoundName = (r, count) => count === 1 ? 'Final' : count === 2 ? 'Semifinals' : count === 4 ? 'Quarterfinals' : `Round of ${count * 2}`;
 
         const groupMatches = (g, results = {}, log = []) => g.rounds.flatMap((round, r) => round.matches.map((ids, i) => {
             const key = `${g.letter}.${r + 1}.${i + 1}`, now = ids.map(n => holder(log, n, key)), off = now.some(x => x.gone?.void), given = off ? null : cleanResult(results[key]);
-            const gone = given || off ? [false, false] : now.map(x => !!x.gone), left = Math.max(...now.map(x => x.gone?.at || 0)), walkover = gone[0] !== gone[1] ? walkoverFor(gone[0] ? 1 : 0, left) : null, result = given || walkover, empty = gone[0] && gone[1];
-            // "off": it does not count, because of a withdrawal or because neither player is left
-            return { key, round: r + 1, ids, sides: now.map(x => x.name), off: off || empty, empty, known: !off, result, walkover: !!walkover, at: result ? result.at : empty ? left : 0, side: goesOn(result) ?? -1, winner: isSide(result?.win) ? now[result.win].name : null };
+const walkover = given || off ? null : walkoverIn(now, log), result = given || walkover;
+            // "off": it does not count, because none of the matches of someone who withdrew do
+            return { key, round: r + 1, ids, sides: now.map(x => x.name), off, known: !off, result, walkover: !!walkover, at: result?.at || 0, side: goesOn(result) ?? -1, winner: isSide(result?.win) ? now[result.win].name : null };
         }));
 
         // ---- Ranking a group ----
@@ -3351,18 +3363,18 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 return { entry, results, order, bestOf, log, ranking, diagonal, deadlines, groups, matches: groups.flatMap(x => x.matches), prefixes: completionPrefixes(groups.flatMap(x => x.matches), deadlines), total, played, complete: played === total, winner: top,
                     holders: groups.flatMap(x => x.table), empty: groups.flatMap(x => x.table).filter(x => x.gone).map(x => x.name), leavers: groups.flatMap(x => x.table).filter(x => !x.gone).map(x => x.name) };
             }
-            const knockout = lastDraw.pad !== false, rounds = bracketRounds(lastDraw.pairs, results, knockout, log), all = rounds.flat(), matches = all.filter(m => !m.bye && !m.empty), played = matches.filter(m => m.result).length;
+            const knockout = lastDraw.pad !== false, rounds = bracketRounds(lastDraw.pairs, results, knockout, log), all = rounds.flat(), matches = all.filter(m => !m.bye), played = matches.filter(m => m.result).length;
             const winner = knockout ? rounds[rounds.length - 1][0].winner : null, holders = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(n => !isBye(n)).map(id => ({ id, ...holder(log, id) }));
             const loser = m => m.ids[1 - m.side], out = new Set(all.filter(m => m.result && m.side >= 0).map(loser));   // whoever lost has no more matches to drop out of
-            // An empty place can still be filled, unless the player who went on without playing has already played on
-            const wentOn = id => all.some(m => m.walkover && loser(m) === id && all.some(x => x.round > m.round && x.result && !x.walkover && x.ids.includes(m.through)));
+            // An empty place can still be filled, unless that would undo results that were entered since
+            const fillable = id => { const kept = matches.filter(m => m.ids.includes(id) && m.result && !m.walkover).map(m => m.key); return Object.keys(unaffectedResults(lastDraw.pairs, results, knockout, log, [...log, { id, in: '?', kept }])).length === Object.keys(results).length; };
             const done = new Set(knockout ? [] : matches.filter(m => m.result).flatMap(m => m.ids));
             return { entry, results, order, bestOf, log, ranking, deadlines, rounds, knockout, matches, all, prefixes: completionPrefixes(all, deadlines), total: matches.length, played, complete: played === matches.length, winner,
-                holders, empty: winner ? [] : holders.filter(x => x.gone && !wentOn(x.id)).map(x => x.name), leavers: winner ? [] : holders.filter(x => !x.gone && !out.has(x.id) && !done.has(x.id)).map(x => x.name) };
+                holders, empty: winner ? [] : holders.filter(x => x.gone && fillable(x.id)).map(x => x.name), leavers: winner ? [] : holders.filter(x => !x.gone && !out.has(x.id) && !done.has(x.id)).map(x => x.name) };
         }
 
         const signed = n => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
-        const incomplete = m => m.empty || !!m.result?.how;   // not played to the end, whatever the reason
+        const incomplete = m => !!m.result?.how;   // not played to the end, whatever the reason
 
         // One player's part of a score: the battles won with the symbol, such as "*W1". A symbol on its own means no battles, and U that nobody knows.
         // There is one "*" in the score of every match that was not completed, so they can be counted. A dead match has its "*" with the player written first.
@@ -3372,13 +3384,12 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         }
         // The score from the side of one player, with tied battles in the middle: "3–1–2"
         const scoreFor = (result, side, line = '–') => [scorePart(result, side, true), ...(result.t ? [result.t] : []), scorePart(result, 1 - side, false)].join(line);
-        const DEAD = { win: null, go: null, a: 0, b: 0, t: 0, how: 'D', at: 0, note: '' };   // the score of a match that neither player was there for
 
         // Bold: won. Italic: tied. Underlined: goes through although the score alone does not say so, or came in as a substitute. Struck through: out.
         function sideMarkup(m, side, knockout) {
             const r = m.result, tied = !!r && r.win === null;
-            return { b: !!r && r.win === side, i: tied || !!m.empty, u: tied && r.go === side || m.sides[side] !== m.ids[side],
-                s: !!m.empty || (knockout ? !!r && m.side >= 0 && m.side !== side : !!m.walkover && r.win !== side) };
+            return { b: !!r && r.win === side, i: tied, u: tied && r.go === side || m.sides[side] !== m.ids[side],
+                s: knockout ? !!r && m.side >= 0 && m.side !== side : !!m.walkover && r.win !== side };
         }
 
         // "[0.1] ": the first match (0) of its round to finish, after the deadline (1). A match whose time is not known has none.
@@ -3391,7 +3402,6 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         function resultText(m) {
             const r = m.result, [a, b] = m.sides;
-            if (m.empty) return `neither ${a} nor ${b} is left`;
             if (m.off) return `${a} vs ${b}, does not count`;
             if (!r) return `${a} vs ${b}, no result yet`;
             const lost = m.sides[1 - r.win], how = r.how ? `, ${HOW[r.how].name.toLowerCase()}` : '';
@@ -3405,7 +3415,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // without head-to-head and per set played, because groups can differ in size. Then the group letter.
         function qualifiers(groups, count, ranking = DEFAULT_RANKING) {
             const rules = activeRules(ranking).filter(id => id !== 'headToHead');
-            const value = (x, id) => RANKINGS[id].value(x) / (RANKINGS[id].perSet ? x.played || 1 : 1);
+            // Rounded, so that 3 x 1.4 points in 3 sets is level with 1.4 in 1
+            const value = (x, id) => Math.round(RANKINGS[id].value(x) / (RANKINGS[id].perSet ? x.played || 1 : 1) * 1e9);
             return Array.from({ length: count }, (_, t) => groups.map(({ g, table }) => ({ ...table[t], letter: g.letter, place: t + 1 }))
                 .sort((a, b) => rules.reduce((d, id) => d || value(b, id) - value(a, id), 0) || (a.letter < b.letter ? -1 : 1)));
         }
@@ -3474,14 +3485,14 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // Without results only byes are known in advance: whoever has one is already in round two. Also returns where each match is, to click on.
         function bracketPicture(pairs, opts, event, caption, results = {}, log = []) {
             const played = bracketRounds(pairs, results, true, log), hits = [];
-            const scoreOf = (m, side) => m.empty || m.result ? scorePart(m.result || DEAD, side) : '', scores = played.flat().flatMap(m => [scoreOf(m, 0), scoreOf(m, 1)]).filter(Boolean);
+            const scoreOf = (m, side) => m.result ? scorePart(m.result, side) : '', scores = played.flat().flatMap(m => [scoreOf(m, 0), scoreOf(m, 1)]).filter(Boolean);
             const scoreRoom = scores.length ? Math.ceil(Math.max(14, ...scores.map(t => textWidth(t, 14, 700)))) + 10 : 0;
             const size = pairs.length * 2, rounds = Math.round(Math.log2(size)), cols = rounds * 2 - 1;
             const slot = (name, rank) => ({ name: atSign(name, opts.at && 'post') + name,
                 rank: opts.tags !== false && !isBye(name) ? rank : null, bye: isBye(name) });
             const slots = new Map(pairs.flatMap(([a, b, ra, rb]) => [[a, slot(a, ra)], [b, slot(b, rb)]]));
             // The two sides of a match, with the score of each if it has a result
-            const entriesOf = m => m.ids.map((id, side) => id === null ? null : { ...slots.get(id), ...(m.sides[side] === id ? {} : slot(m.sides[side], slots.get(id).rank)), ...(m.empty || m.result ? { won: !m.empty && m.side === side, score: scoreOf(m, side) } : {}) });
+            const entriesOf = m => m.ids.map((id, side) => id === null ? null : { ...slots.get(id), ...(m.sides[side] === id ? {} : slot(m.sides[side], slots.get(id).rank)), ...(m.result ? { won: m.side === side, score: scoreOf(m, side) } : {}) });
             const tagRoom = opts.tags === false ? 0 : textWidth(`[${size}]`, 10) + 8;
             const W = Math.ceil(Math.min(240, Math.max(128, ...[...slots.values(), ...log.filter(e => e.in).map(e => slot(e.in, null))].map(x => textWidth(x.name, 13, 600) + tagRoom + scoreRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
             const half = Math.max(1, size / 4) * unit;
@@ -4861,14 +4872,14 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         const markClasses = { b: 'font-bold', i: 'italic', u: 'underline underline-offset-2', s: 'line-through' };
         // A match as a button: both names in your markup, with the score or "vs" between them
         function matchRow(m, state) {
-            const marks = side => sideMarkup(m, side, !state.groups), dim = side => m.empty || m.result && m.result.win !== side && m.result.win !== null;
+            const marks = side => sideMarkup(m, side, !state.groups), dim = side => m.result && m.result.win !== side && m.result.win !== null;
             const name = side => element('span', 'min-w-0 break-words ' + (side ? 'text-left ' : 'text-right ') + (m.result || m.off ? '' : 'font-semibold ') + (dim(side) ? 'text-slate-600 dark:text-slate-300 ' : '')
                 + Object.entries(marks(side)).filter(([, on]) => on).map(([k]) => markClasses[k]).join(' '), m.sides[side]);
-            const prefix = state.prefixes.get(m.key), prefixed = state.prefixes.size > 0, played = m.result || m.empty;
+            const prefix = state.prefixes.get(m.key), prefixed = state.prefixes.size > 0;
             const b = element('button', 'w-full grid items-center gap-1 px-2 py-1 rounded-lg text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition',
                 ...(prefixed ? [element('span', 'text-xs text-left text-slate-600 dark:text-slate-300', prefix || '')] : []),
-                name(0), element('span', 'px-1 text-center whitespace-nowrap ' + (played ? 'font-bold rounded bg-slate-200 dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'), m.empty ? scoreFor(DEAD, 0) : m.off ? '–' : m.result ? scoreFor(m.result, 0) : 'vs'), name(1));
-            state.wide ??= state.matches.some(x => x.empty || x.result && scoreFor(x.result, 0).length > 4);   // room for "*W1–0" in every row, or in none
+                name(0), element('span', 'px-1 text-center whitespace-nowrap ' + (m.result ? 'font-bold rounded bg-slate-200 dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'), m.off ? '–' : m.result ? scoreFor(m.result, 0) : 'vs'), name(1));
+            state.wide ??= state.matches.some(x => x.result && scoreFor(x.result, 0).length > 4);   // room for "*W1–0" in every row, or in none
             b.style.gridTemplateColumns = `${prefixed ? '2.5rem ' : ''}minmax(0,1fr) ${state.wide ? 4.75 : 3}rem minmax(0,1fr)`;
             // Spaces between the parts, for screen readers; the grid does not show them
             [...b.children].slice(1).forEach(part => part.before(' '));
@@ -4927,7 +4938,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             svg.setAttribute('role', 'group');
             hits.sort((a, b) => a.m.round - b.m.round || Number(a.m.key.split('.')[1]) - Number(b.m.key.split('.')[1]));   // the order in which they are played
             for (const { m, x, y, width, height } of hits) {
-                if (!m.known || m.empty) continue;
+                if (!m.known) continue;
                 const hit = document.createElementNS(SVG_NS, 'rect');
                 Object.entries({ x: x - 2, y: y - 2, width: width + 4, height: height + 4, rx: 5, class: 'match-hit', role: 'button', tabindex: 0, 'data-match': m.key, 'aria-label': `${matchTitle(state, m)}: ${resultText(m)}` }).forEach(([k, v]) => hit.setAttribute(k, v));
                 svg.append(hit);
@@ -4944,9 +4955,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const event = lastDraw.event, ties = !!state.groups?.some(hasTies), side = (m, i) => ({ t: m.sides[i], ...sideMarkup(m, i, !state.groups) });
             // "[0.0] Ann 2-1 Bob (a short explanation)"
             const line = m => {
-                if (!m.result && !m.empty) return [side(m, 0), ' vs ', side(m, 1), ' (to be played)'];
-                const why = m.result?.note || (m.empty ? 'neither player was left' : m.walkover ? [`${m.sides[1 - m.result.win]} withdrew`, holderNote(state, m)].filter(Boolean).join(': ') : '');
-                return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), side(m, 0), ` ${scoreFor(m.result || DEAD, 0, '-')} `, side(m, 1), ...(why ? [` (${why})`] : [])];
+                if (!m.result) return [side(m, 0), ' vs ', side(m, 1), ' (to be played)'];
+                const why = m.result?.note || (m.walkover ? [`${m.sides[1 - m.result.win]} withdrew`, holderNote(state, m)].filter(Boolean).join(': ') : '');
+                return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), side(m, 0), ` ${scoreFor(m.result, 0, '-')} `, side(m, 1), ...(why ? [` (${why})`] : [])];
             };
             const blocks = [{ h: state.complete ? 'Final results' : 'Results so far' }];
             const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
@@ -4959,7 +4970,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 const extra = r => { const parts = rankingColumns(state.ranking).map(id => `${RANKINGS[id].short} ${RANKINGS[id].show(RANKINGS[id].value(r))}`); return parts.length ? ` (${parts.join(', ')})` : ''; };
                 for (const { g, table, matches } of state.groups) {
                     blocks.push({ lines: [[{ b: `Group ${g.letter}, standings` }]] }, { list: 'ol', items: table.map(r => [`${r.name}: ${recordText(r, ties)}${extra(r)}${r.gone ? ', withdrew' : r.level ? ', level' : ''}`]) });
-                    g.rounds.forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && (!m.off || m.empty))));
+                    g.rounds.forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && !m.off)));
                 }
             } else state.rounds.forEach((matches, i) => part(state.knockout ? bracketRoundName(i + 1, matches.length) : 'First round', matches.filter(m => m.known)));
             if (state.log.length) blocks.push({ lines: [[{ b: 'Withdrawals' }]] }, { list: 'ul', items: state.log.map(e => [`${utcText(e.at)}: ${withdrawalText(e)}`]) });
@@ -5141,7 +5152,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             get('wd-undo').addEventListener('click', () => {
                 if (!armed) { get('wd-undo').textContent = 'Click again to undo it'; armed = setTimeout(disarm, 5000); return; }
                 disarm();
-                saveResults(d => { const log = d.log.slice(0, -1); return { log, ...(lastDraw.drawn ? {} : { results: reachedResults(lastDraw.pairs, d.results, lastDraw.pad !== false, log) }) }; });
+                let gone = 0;
+                saveResults(d => {
+                    const log = d.log.slice(0, -1);
+                    if (lastDraw.drawn) return { log };
+                    const results = unaffectedResults(lastDraw.pairs, d.results, lastDraw.pad !== false, d.log, log);
+                    gone = Object.keys(d.results).length - Object.keys(results).length;
+                    return { log, results };
+                });
+                if (gone) showToast(`Undone. ${plural(gone, 'later result')} went with it, because other players are in ${gone === 1 ? 'that match' : 'those matches'} now.`, 'info');
             });
         }
 

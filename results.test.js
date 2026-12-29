@@ -335,6 +335,15 @@ describe('ranking rules chosen by the host', () => {
     assert.deepEqual(rows(old).filter(x => x[0] === '+'), ['+setPoints', '+headToHead', '+battleDiff']);
   });
 
+  test('equal averages in groups of different size are level, also with diagonal points', () => {
+    const row = (name, n, up) => ({ name, id: name, won: n, tied: 0, lost: 0, played: n, setCut: 6 * n, battleCut: 0, battlesWon: up, battlesTied: 0, battlesGiven: 0, battlesLost: 0 });
+    // 4.2 points in 3 sets and 1.4 in 1 are the same average, so the next rule decides, whichever comes first
+    for (const [a, b] of [[3, 1], [1, 3], [19, 7], [6, 11]]) {
+      const groups = [{ g: { letter: 'A' }, table: [row('Low', a, a)] }, { g: { letter: 'B' }, table: [row('High', b, 2 * b)] }];
+      assert.deepEqual(plain(P.call('qualifiers', groups, 1))[0].map(x => x.name), ['High', 'Low'], `${a} and ${b}`);
+    }
+  });
+
   test('players of different groups are compared per set, so a larger group is no advantage', () => {
     const row = (name, won, lost, up, down) => ({ name, id: name, won, lost, played: won + lost, tied: 0, battlesWon: up, battlesTied: 0, battlesGiven: 0, battlesLost: down });
     const groups = [{ g: { letter: 'A' }, table: [row('Big', 3, 1, 7, 3)] }, { g: { letter: 'B' }, table: [row('Small', 3, 0, 6, 1)] }, { g: { letter: 'C' }, table: [row('Third', 3, 0, 6, 0)] }];
@@ -424,6 +433,36 @@ describe('ties, decided matches and the results markup', () => {
     old.$('btn-history').click(); old.document.querySelector('#history-list [data-action="open"]').click();
     await H.waitFor(() => old.document.querySelector('#ranking-list li'));
     assert.equal(old.$('ranking-diagonal').checked, false);
+  });
+
+  test('a separate scorer ranks 1,500 random groups the same, whatever the rules, outcomes and order of the list', () => {
+    const rnd = mulberry32(6006), int = n => Math.floor(rnd() * n), ids = Object.keys(P.get('RANKINGS')), above = (a, b) => b[0] * a[1] - a[0] * b[1];   // fractions, so nothing is rounded
+    for (let i = 0; i < 1500; i++) {
+      const players = names(3 + int(5)), pairs = players.flatMap((x, k) => players.slice(k + 1).map(y => [x, y])), bestOf = [1, 3, 5][int(3)], need = (bestOf + 1) / 2, diagonal = rnd() < 0.5, results = {}, T = {}, met = {};
+      for (const p of players) T[p] = { set: 0, battle: 0, played: 0, won: 0, tied: 0, up: 0, level: 0, down: 0 };
+      pairs.forEach((pair, k) => {
+        if (rnd() < 0.12) return;
+        const how = ['', '', '', 'W', 'A', 'F', 'D'][int(7)], win = how === 'D' || !how && rnd() < 0.15 ? null : int(2), a = how ? int(need) : win === null ? 1 : win ? int(need) : need, b = how ? int(need) : win === null ? 1 : win ? need : int(need), t = int(2);
+        results[`A.${k + 1}.1`] = result(win, a, b, { how, t });
+        pair.forEach((p, side) => {
+          const x = T[p], own = side ? b : a, won = win === side, awarded = won && 'WA'.includes(how || '-'), unit = awarded && diagonal ? 14 : 20, points = won ? unit : win === null ? 10 : 0;   // in tenths
+          x.set += points; x.battle += 20 * own + 10 * t + (awarded ? (need - own) * unit : 0); x.played++; x.won += won; x.tied += win === null; x.up += own; x.level += t; x.down += side ? a : b; met[p + pair[1 - side]] = points;
+        });
+      });
+      const value = { setPoints: x => [x.set, 1], battlePoints: x => [x.battle, 1], setRatio: x => x.played ? [2 * x.won + x.tied, 2 * x.played] : [0, 1], battleRatio: x => x.up + x.level + x.down ? [2 * x.up + x.level, 2 * (x.up + x.level + x.down)] : [0, 1], battleDiff: x => [x.up - x.down, 1], setDiff: x => [2 * x.won + x.tied - x.played, 1] };
+      const ranking = [...ids].sort(() => rnd() - 0.5).map(id => ({ id, on: rnd() < 0.7 }));
+      const split = list => {
+        for (const { id } of list.length > 1 ? ranking.filter(r => r.on) : []) {
+          const v = p => id === 'headToHead' ? [list.reduce((n, q) => n + (met[p + q] || 0), 0), 1] : value[id](T[p]), sets = [];
+          for (const p of [...list].sort((p, q) => above(v(p), v(q)))) if (sets.length && above(v(sets.at(-1)[0]), v(p)) === 0) sets.at(-1).push(p); else sets.push([p]);
+          if (sets.length > 1) return sets.flatMap(split);
+        }
+        return [[...list].sort()];
+      };
+      const g = { letter: 'A', players: [...players].sort(() => rnd() - 0.5), rounds: pairs.map(m => ({ matches: [m], rest: null })) }, got = new Map();
+      for (const r of plain(P.call('standings', g, results, [], ranking, [], bestOf, diagonal)).table) got.set(r.set, [...(got.get(r.set) || []), r.name].sort());
+      assert.deepEqual([...got.values()], split(players), JSON.stringify([ranking.filter(r => r.on).map(r => r.id), results]));
+    }
   });
 
   test('head-to-head counts a tie as one point each', () => {
@@ -566,7 +605,7 @@ describe('the withdrawal log', () => {
     assert.match((await H.runVerify(c)).banner, /VERIFIED/);
   });
 
-  test('a bracket: without a substitute the opponent goes on, two missing players leave the match empty, and it all can be undone', async () => {
+  test('a bracket: without a substitute the opponent goes on, also if they leave later, and it all can be undone', async () => {
     const { c } = await drawn({ players: names(8).join('\n') });
     const at = key => plain(P.call('bracketRounds', c.window.eval('lastDraw.pairs'), stored(c)[0].results, true, stored(c)[0].log)).flat().find(m => m.key === key);
     const [a, b] = at('1.1').sides, [x, y] = at('1.2').sides;
@@ -575,9 +614,8 @@ describe('the withdrawal log', () => {
     assert.match(matchOf(c, '1.1').getAttribute('aria-label'), new RegExp(`${b} goes on without playing, because ${a} withdrew`));
     assert.equal(c.$('play-count').textContent, '1 of 7 matches played, 1 not completed');
     leave(c, b, 'none');
-    assert.deepEqual([at('1.1').winner, at('1.1').empty], [null, true]);
-    assert.equal(matchOf(c, '1.1'), null, 'nothing to enter there');
-    assert.equal(c.$('play-count').textContent, '0 of 6 matches played, 1 not completed');
+    assert.equal(at('1.1').winner, b, 'the walkover was won before that');
+    assert.equal(c.$('play-count').textContent, '1 of 7 matches played, 1 not completed');
     enter(c, '1.2', `${x} wins 2–0`);
     assert.equal(at('2.1').winner, x, 'straight through to the final');
     undo(c);
@@ -664,13 +702,65 @@ describe('the withdrawal log', () => {
     assert.deepEqual(clean([{ id: 'a', out: 'a', at: 5, in: {}, kept: [1, '1.1', 'x'.repeat(50)], void: 1, late: true }]), [{ at: 5, id: 'a', out: 'a', in: '', kept: ['1.1'], void: false, late: false, note: '' }]);
   });
 
+  test('a result never ends up with other players: random results, corrections, withdrawals, late substitutes and undoing (600 brackets)', () => {
+    const rnd = mulberry32(4242), int = n => Math.floor(rnd() * n), seen = { undone: 0, dropped: 0, late: 0, refused: 0 };
+    for (let i = 0; i < 600; i++) {
+      const size = 2 ** (2 + int(3)), pairs = Array.from({ length: size / 2 }, (_, k) => [`p${2 * k}`, k && rnd() < 0.2 ? `~BYE ${k}` : `p${2 * k + 1}`, 1, 2]), entered = {};
+      let results = {}, log = [];
+      const all = l => plain(P.call('bracketRounds', pairs, results, true, l || log)).flat(), unaffected = after => plain(P.call('unaffectedResults', pairs, results, true, log, after)), count = x => Object.keys(x).length;
+      const kept = id => all().filter(m => m.ids.includes(id) && m.result && !m.walkover).map(m => m.key);
+      const check = what => { const now = new Map(all().map(m => [m.key, m])); for (const k in results) { assert.ok(now.get(k).known, `${what}: ${k} is not reached`); assert.deepEqual(now.get(k).ids, entered[k], `${what}: ${k} has other players`); } };
+      for (let n = 0; n < 25; n++) {
+        const open = all().filter(m => m.known), m = open[int(open.length)], x = rnd();
+        if (!m) break;
+        const side = int(2), id = m.ids[side], gone = plain(P.call('holder', log, id)).gone, lost = all().some(y => y.result && y.ids[1 - y.side] === id);
+        if (x < 0.6) {
+          const r = rnd() < 0.15 ? null : rnd() < 0.15 ? result(null, 1, 1, { go: side }) : result(side, side ? 0 : 2, side ? 2 : 0);
+          results = plain(P.call('changeBracket', pairs, results, m.key, r, true, log)).results; if (r) entered[m.key] = m.ids; check('a result');
+        } else if (x < 0.85) {
+          const entry = { at: n + 1, id, out: m.sides[side], in: gone || rnd() < 0.5 ? `new${n}` : '', kept: kept(id), void: false, late: !!gone };
+          if (gone) { if (count(unaffected([...log, entry])) < count(results)) { seen.refused++; continue; } seen.late++; } else if (lost) continue;
+          log = [...log, entry]; check(gone ? 'a late substitute' : 'a withdrawal');
+        } else if (log.length) {
+          const before = count(results); results = unaffected(log.slice(0, -1)); log = log.slice(0, -1); seen.undone++; seen.dropped += before - count(results); check('undoing');
+        }
+      }
+    }
+    assert.ok(Object.values(seen).every(x => x > 5), JSON.stringify(seen));
+  });
+
+  test('undoing a withdrawal takes the later results along that needed it, and says so', async () => {
+    const { c } = await drawn({ players: names(8).join('\n') }), at = key => plain(P.call('bracketRounds', c.window.eval('lastDraw.pairs'), stored(c)[0].results, true, stored(c)[0].log)).flat().find(m => m.key === key);
+    const [a, b] = at('1.1').sides, x = at('1.2').sides[0];
+    enter(c, '1.2', `${x} wins 2–0`);
+    leave(c, a, 'none');
+    enter(c, '2.1', `${b} wins 2–0`);
+    undo(c);
+    assert.deepEqual([at('1.1').result, at('2.1').sides], [null, [null, x]]);
+    assert.match(H.toastText(c), /1 later result went with it/);
+    assert.deepEqual(Object.keys(stored(c)[0].results), ['1.2']);
+  });
+
+  test('someone who went through because the opponent left keeps their results when they leave later themselves', async () => {
+    const { c } = await drawn({ players: names(8).join('\n') }), at = key => plain(P.call('bracketRounds', c.window.eval('lastDraw.pairs'), stored(c)[0].results, true, stored(c)[0].log)).flat().find(m => m.key === key);
+    const [a, b] = at('1.1').sides, x = at('1.2').sides[0], [y, z] = [at('1.3').sides[0], at('1.4').sides[0]];
+    leave(c, a, 'none');
+    enter(c, '1.2', `${x} wins 2–0`); enter(c, '2.1', `${b} wins 2–1`);
+    leave(c, b, 'none');
+    assert.deepEqual([at('1.1').winner, at('2.1').winner, at('2.1').sides], [b, b, [b, x]]);
+    enter(c, '1.3', `${y} wins 2–0`); enter(c, '1.4', `${z} wins 2–0`); enter(c, '2.2', `${z} wins 2–0`);
+    assert.equal(at('3.1').winner, z);
+    const md = await H.copyThrough(c, 'btn-copy-play');
+    assert.ok(md.includes(`~~${a}~~ 0-\\*W **${b}** (${a} withdrew)`) && md.includes(`**${b}** 2-1 ~~${x}~~`) && md.includes(`~~${b}~~ 0-\\*W **${z}** (${b} withdrew)`), md);
+  });
+
   test('random tournaments with withdrawals always end, and only someone who is still there wins (400 brackets)', () => {
     const rnd = mulberry32(77);
     for (let i = 0; i < 400; i++) {
       const size = 2 ** (1 + Math.floor(rnd() * 4)), pairs = Array.from({ length: size / 2 }, (_, k) => [`p${2 * k}`, k && rnd() < 0.2 ? `~BYE ${k}` : `p${2 * k + 1}`, 1, 2]);
       let results = {}, log = [];
       for (let step = 0; ; step++) {
-        const all = plain(P.call('bracketRounds', pairs, results, true, log)).flat(), open = all.filter(m => m.known && !m.empty && !m.result);
+        const all = plain(P.call('bracketRounds', pairs, results, true, log)).flat(), open = all.filter(m => m.known && !m.result);
         for (const m of all) if (m.result && !m.walkover) assert.ok(results[m.key]);
         if (!open.length) {
           const last = all.at(-1), gone = log.filter(e => !e.in).map(e => e.id);
