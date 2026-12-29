@@ -1,0 +1,342 @@
+'use strict';
+// The format announcement: rules published while signups are open, committed with the draw, and checked afterwards.
+const { describe, test, after, afterEach } = require('node:test');
+const assert = require('node:assert/strict');
+const H = require('./helpers');
+const { boot, page, plain, mulberry32 } = H;
+after(H.closeAll);
+afterEach(() => H.closeOld(4));
+
+const sha = t => require('node:crypto').createHash('sha256').update(t).digest('hex');
+const names = (n, p = 'P') => Array.from({ length: n }, (_, i) => `${p}${i + 1}`);
+const stored = c => JSON.parse(c.window.localStorage.getItem('pp-history') || '[]');
+const visible = (c, id) => !c.$(id).classList.contains('hidden');
+const settle = () => H.sleep(40);
+const FP = /Format fingerprint: (?:`|\[ICODE\])([0-9a-f]{64})/;
+
+function fill(c, values) {
+  const set = (id, v) => { const el = c.$(`ann-${id}`); if (el.type === 'checkbox') el.checked = v; else el.value = String(v); el.dispatchEvent(new c.window.Event(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', { bubbles: true })); };
+  for (const [id, v] of Object.entries({ on: true, community: 'PP', tournament: 'Winter Cup', ...values })) set(id, v);
+}
+// Copies the announcement for a draw in the future, or for the time that the helpers use
+async function announce(c, values = {}, ts) {
+  fill(c, values);
+  if (ts) { c.$('tp-output').textContent = ts; await c.window.eval('renderAnnouncement()'); }
+  await settle();
+  return H.copyThrough(c, 'btn-copy-announcement').then(async post => { await settle(); return post; });
+}
+const format = c => c.document.querySelectorAll('.fmt-select');
+const useFormat = (c, fmt) => { const s = format(c)[0]; s.value = fmt; s.dispatchEvent(new c.window.Event('change')); };
+// A tournament that is announced with its format, posted and drawn. The clock of the page stands before the draw time.
+async function host(values, draw, { fmt = 'md', change } = {}) {
+  const c = await boot();
+  c.window.eval(`Date.now = () => ${Number(H.TS) * 1000 - 3600e3}`);
+  useFormat(c, fmt);
+  const post = await announce(c, values, H.TS);
+  c.$('btn-tp-use').click();
+  c.$('gen-seeded').value = draw.seeded || ''; c.$('gen-players').value = draw.players;
+  c.$('gen-players').dispatchEvent(new c.window.Event('input'));
+  if (change) change(c);
+  await settle();
+  c.window.eval(`Date.now = () => ${Number(H.TS) * 1000 + 60e3}`);
+  await H.fetchDrand(c);
+  const listPost = await H.copyThrough(c, 'btn-copy-listpost');
+  await H.generate(c);
+  return { c, post, listPost, resultsPost: await H.copyThrough(c, 'btn-copy-results') };
+}
+const check = async (posts, change) => { const v = await H.verifierFrom(posts, change), r = await H.runVerify(v); return { v, ...r }; };
+
+const rnd = mulberry32(2912), pick = a => a[Math.floor(rnd() * a.length)];
+const WORDS = ['Gen 9 OU', '**bold**', 'https://a.b/c_d(e)_f', 'see https://pp.org/x?y=1&z=[2].', '- dash', '1. first', '> quote', '# head', '`code`', '[B]x[/B]', '[*]', '\\', '__u__', '~~', 'Pairings', 'Version: 2', 'Final player list', 'Other rules', 'Format: bracket', 'Groups: 9', 'é 日本 🎮', '\u200B', 'a  b', '@Ann', '<b>', '&amp;', '-# small', '+', 'Draw time: now', 'Unix timestamp 1700000000', 'Substitutes (priority order):', '* x', '•'];
+const randomRules = () => Array.from({ length: Math.floor(rnd() * 5) }, () => Array.from({ length: 1 + Math.floor(rnd() * 3) }, () => pick(WORDS)).join(pick([' ', ', ', ' '])));
+const randomForm = P => { const ids = plain(P.get('DEFAULT_RANKING')).map(r => r.id); for (let i = ids.length - 1; i; i--) { const j = Math.floor(rnd() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  return { format: pick(['bracket', 'rr', 'rr+']), pad: rnd() < 0.7, byeCap: pick(['half-minus-one', '0.25', '0.10', '0']), groups: Math.floor(rnd() * 17), groupMax: 3 + Math.floor(rnd() * 18), fcfs: pick([1, 0.625, 0]), bestOf: pick([1, 3, 5, 7, 9]), playAll: pick([0, 0, 2, 3, 10]),
+    ranking: ids.map(id => ({ id, on: rnd() < 0.5 })), diagonal: rnd() < 0.5, through: 1 + Math.floor(rnd() * 5), mode: pick(['full', 'part', 'fixed']), apart: rnd() < 0.5, nextBestOf: pick([1, 3, 5]) }; };
+
+describe('the text of a format', () => {
+  test('GOLDEN: the text and its fingerprint never change (if this fails, published formats can no longer be checked)', async () => {
+    const c = await boot(), post = await announce(c, { format: 'rr+', groups: 4, 'group-max': 5, sets: 3, diagonal: true, through: 2, mode: 'part', apart: true, 'next-sets': 5, other: 'Gen 9 OU\n- One week per round' });
+    const text = ['Community: PP', 'Tournament: Winter Cup', 'Format: round robin, then a bracket', 'Groups: 4', 'Maximum group size: 5', 'First-Come-First-Serve percentage: 100%', 'Sets: First-to-2-wins (~best of 3)',
+      'Ranking: set points, then battle points, then head-to-head, then set win ratio, then battle win ratio, then battle difference', 'Walkovers and adjudged wins: 0.7 of the points for whatever was not played', 'Going through from each group: 2',
+      'Places in the bracket: part-drawn, only the group winners are seeded, players from the same group are kept apart in round one', 'Sets in the bracket: First-to-3-wins (~best of 5)', 'Other rules', 'Gen 9 OU', 'One week per round'].join('\n');
+    assert.equal(stored(c)[0].rules, text);
+    assert.equal(post.match(FP)[1], sha(text));
+    assert.equal(sha(text), '0e55ef19ff4039e1cfa316390c81aaab79565f85bc1c71812c0582326dffb757');
+  });
+
+  test('every combination of settings can be read back from its text', async () => {
+    const P = page(await boot());
+    for (let i = 0; i < 600; i++) {
+      const f = { ...randomForm(P), other: plain(P.call('ownRules', randomRules().join('\n'))) }, text = P.call('formatText', f, { community: pick(['', 'PP', 'A: B']), tournament: pick(['', 'Cup']) }), g = P.call('readFormat', text);
+      assert.ok(g, text);
+      assert.deepEqual(plain(P.call('formatRules', g)), plain(P.call('formatRules', f)));
+      assert.deepEqual(plain(g.other), f.other);
+    }
+    for (const bad of ['', 'x', 'Format: bracket', 'Format: chess\nSets: 1']) assert.equal(P.call('readFormat', bad), null, bad);
+  });
+
+  test('the post gives the same text when it is pasted: both formats, from the screen, in parts, and between other posts', async () => {
+    const c = await boot(), P = page(c); let parts = 0;
+    for (let i = 0; i < 400; i++) {
+      const rules = randomRules(), many = i % 8 === 0 ? names(60, 'A rule with quite a few words in it, number ') : [];
+      const f = { ...randomForm(P), other: plain(P.call('ownRules', [...rules, ...many].join('\n'))) }, text = P.call('formatText', f, { community: pick(['', 'P_P *x*']), tournament: 'Cup' });
+      const doc = P.call('formatDoc', Number(H.TS), text, sha(text), pick(['', 'Lutra']));
+      const read = post => { const r = plain(P.call('parsePost', post)); return r.announcement; }, list = '## Final player list\n\n**Version:** 2\n\n**Draw time:** x (Unix timestamp `1765985580`)';
+      for (const fmt of ['md', 'bb']) assert.deepEqual(read(P.call('renderDoc', doc, fmt)), { text, stated: sha(text) }, fmt);
+      const md = P.call('renderDoc', doc, 'md');
+      assert.deepEqual([md + '\n\n' + list, list + '\n\n' + md].map(p => { const r = plain(P.call('parsePost', p)); return [r.announcement?.text, r.listPost, r.ts, r.groups]; }), Array(2).fill([text, true, '1765985580', undefined]));
+      const split = P.call('splitPost', doc, 2000, 'Format announcement');
+      if (split.length > 1) {
+        parts++;
+        assert.ok([...split].every(m => m.length <= 2000));
+        assert.deepEqual(read([...split].join('\n\nLutra — Today at 16:00\n\n')), { text, stated: sha(text) }, 'in parts');
+        assert.match(plain(P.call('parsePost', split[0])).missingParts.join(), /part 2|parts 2/);
+      }
+      // As shown on the page: no markup left
+      const div = c.document.createElement('div'); div.innerHTML = P.call('renderDoc', doc, 'html');
+      const screen = [...div.querySelectorAll('h2, p, li, blockquote')].map(e => e.innerHTML.split('<br>').map(h => { const x = c.document.createElement('i'); x.innerHTML = h; return x.textContent; }).join('\n')).join('\n');
+      if (!f.other.some(l => l.startsWith('> ') || l === 'Version: 2')) assert.equal(read(screen).text, text, screen);   // the screen does not tell such a line from a quote box or the start of another post; it is then reported as changed
+    }
+    assert.ok(parts > 20);
+  });
+
+  test('a changed word, number or order gives another fingerprint', async () => {
+    const c = await boot(), post = await announce(c, { format: 'rr', other: 'Gen 9 OU\nOne week per round' }), P = page(c);
+    for (const [from, to] of [['Gen 9', 'Gen 8'], ['100%', '0%'], ['set points, then battle points', 'battle points, then set points'], ['- One week per round', ''], ['Winter Cup', 'Summer Cup'], ['**Sets:**', '**Prize:** none  \n**Sets:**']]) {
+      assert.ok(post.includes(from), from);
+      const r = plain(P.call('parsePost', post.replace(from, to))).announcement;
+      assert.notEqual(sha(r.text), r.stated, from);
+    }
+  });
+});
+
+describe('announcing a format', () => {
+  test('it is optional: without it the announcement, the posts and the draw policy are as before', async () => {
+    const c = await boot(), post = await H.copyThrough(c, 'btn-copy-announcement');
+    assert.match(post, /^## Pairings announcement/);
+    assert.doesNotMatch(post, /Format/);
+    assert.equal(visible(c, 'ann-fields'), false);
+    const d = await H.hostDraw(c, { players: names(6).join('\n') });
+    assert.doesNotMatch(d.listPost + d.resultsPost, /Format fingerprint|format announcement/);
+    assert.equal(visible(c, 'format-note'), false);
+    const P = page(c), list = ['v'];
+    assert.equal(await P.call('drawPolicyHash', list, [], { version: 2, rulesHash: '' }, H.TS), await P.call('drawPolicyHash', list, [], { version: 2 }, H.TS));
+  });
+
+  test('only the fields that matter are shown, and the names are those of the Generate tab', async () => {
+    const c = await boot();
+    fill(c, { format: 'bracket' }); await settle();
+    assert.deepEqual(['groups-field', 'ranking-field', 'next', 'bye-cap-field', 'fcfs-field'].map(x => visible(c, 'ann-' + x)), [false, false, false, true, true]);
+    fill(c, { pad: false }); assert.deepEqual(['bye-cap-field', 'fcfs-field'].map(x => visible(c, 'ann-' + x)), [false, false]);
+    fill(c, { format: 'rr+', mode: 'fixed' }); assert.deepEqual(['groups-field', 'ranking-field', 'next', 'apart-field'].map(x => visible(c, 'ann-' + x)), [true, true, true, false]);
+    assert.equal(c.$('gen-tournament').value, 'Winter Cup');
+    c.$('gen-tournament').value = 'Spring Cup'; c.$('gen-tournament').dispatchEvent(new c.window.Event('input')); await settle();
+    assert.equal(c.$('ann-tournament').value, 'Spring Cup');
+    assert.match(c.$('tp-preview').textContent, /Tournament: Spring Cup/);
+  });
+
+  test('the form is remembered, and opening the draw again shows the format as it was posted', async () => {
+    const c = await boot();
+    await announce(c, { format: 'rr', groups: 3, 'group-max': 6, sets: 'all 3', other: 'Gen 9 OU' });
+    const [saved] = stored(c), storage = Object.fromEntries(Object.entries(c.window.localStorage));
+    const later = await boot({ storage }); await settle();
+    assert.deepEqual(['on', 'format', 'groups', 'sets', 'other'].map(id => id === 'on' ? later.$('ann-on').checked : later.$('ann-' + id).value), [true, 'rr', '3', 'all 3', 'Gen 9 OU']);
+    const clean = await boot({ storage: { 'pp-history': storage['pp-history'] } });
+    await clean.window.eval('openSavedDraw')(saved.id); await settle();
+    assert.equal(clean.$('ann-sets').value, 'all 3');
+    assert.ok(clean.$('tp-preview').textContent.includes(saved.rulesHash));
+    assert.deepEqual([clean.$('opt-format').value, clean.$('opt-groups').value, clean.$('opt-group-max').value], ['rr', '3', '6'], 'the draw settings are filled in');
+    assert.match(clean.$('format-note').textContent, /This is the format you announced/);
+    // Another format for the same tournament is a correction
+    fill(clean, { sets: 5 }); await settle();
+    assert.match(clean.$('ann-note').textContent, /post it as a correction/);
+  });
+
+  test('continuing without copying the format says that it is not part of the draw', async () => {
+    const c = await boot(); fill(c, { other: 'x' }); await settle(); c.$('btn-tp-use').click();
+    assert.match(H.toastText(c), /not part of the draw yet/); assert.equal(c.window.eval('getOptions().rulesHash'), '');
+    c.$('tab-timestamp').click(); await announce(c, { other: 'x' }); H.toastText(c); c.$('toast').textContent = ''; c.$('btn-tp-use').click(); assert.equal(H.toastText(c), '');
+  });
+
+  test('damaged saved settings and texts are refused or repaired', async () => {
+    for (const bad of ['null', '[]', '{"settings":{"format":"x","ranking":"y","other":5,"sets":{}},"on":1}', '{"settings":null,"on":true}', '{{']) { const c = await boot({ storage: { 'pp-format': bad } }); fill(c, {}); await settle(); assert.match(c.$('tp-preview').textContent, FP.source.includes('x') ? FP : /Format fingerprint: [0-9a-f]{64}/, bad); }
+    const c = await boot(); await announce(c, { other: 'Gen 9 OU' });
+    const [d] = stored(c), empty = await boot(), file = x => JSON.stringify({ app: 'pokemon-perfect-pairings', draws: [{ ...d, ...x }] });
+    assert.deepEqual(plain(await empty.window.eval('importHistory')(file({ rules: d.rules.replace('9', '8') }))), { added: 0, known: 0, bad: 1 });
+    assert.deepEqual(plain(await empty.window.eval('importHistory')(file({}))), { added: 1, known: 0, bad: 0 });
+  });
+
+  test('a long format is copied in parts, and saved', async () => {
+    const c = await boot(); fill(c, { other: names(80, 'A rule that takes up some room in the post, number ').join('\n') }); await settle();
+    assert.equal(visible(c, 'ann-parts'), true);
+    const buttons = [...c.document.querySelectorAll('#ann-parts [data-part]')]; assert.ok(buttons.length > 1);
+    buttons[1].click(); await H.waitFor(() => c.copied.length); await settle();
+    assert.match(c.copied[0], /Format announcement, part 2 of/);
+    assert.equal(stored(c).length, 1);
+  });
+
+  test('while another draw is locked on the Generate tab, a format can be announced for a different tournament', async () => {
+    const c = await boot(); await H.hostDraw(c, { players: names(4).join('\n') });
+    const before = c.$('gen-tournament').value;
+    await announce(c, { tournament: 'Next Cup', other: 'x' });
+    assert.equal(c.$('gen-tournament').value, before);
+    const entry = stored(c).find(d => /^announced/.test(d.id));
+    assert.equal(entry.event.tournament, 'Next Cup'); assert.match(entry.rules, /Tournament: Next Cup/);
+    assert.equal(c.window.eval('lastDraw.rulesHash'), '', 'the locked draw is not touched');
+  });
+});
+
+describe('a draw under an announced format', () => {
+  for (const fmt of ['md', 'bb']) test(`commits it, and all posts together verify (${fmt})`, async () => {
+    const { c, post, listPost, resultsPost } = await host({ format: 'rr', groups: 2, 'group-max': 4, other: 'Gen 9 OU\nhttps://pp.org/a_b' }, { players: names(8).join('\n') }, { fmt }), hash = post.match(FP)[1];
+    assert.ok(listPost.includes(hash) && resultsPost.includes(hash));
+    assert.doesNotMatch(listPost, /Changed from the announced/);
+    const [d] = stored(c); assert.equal(stored(c).length, 1); assert.equal(d.rulesHash, hash);
+    for (const posts of [[post, listPost, resultsPost], [resultsPost, listPost, post]]) {
+      const r = await check(posts); assert.match(r.banner, /VERIFIED/, r.banner + r.toast); assert.match(r.banner, /The format announcement is the one committed with this draw/); assert.doesNotMatch(r.banner, /⚠️/);
+    }
+    const without = await check([listPost, resultsPost]); assert.match(without.banner, /VERIFIED/); assert.match(without.banner, /Paste that post too/);
+    // One post after the other
+    const v = await H.verifierFrom([post]); for (const p of [listPost, resultsPost]) { v.$('ver-paste').value = p; v.$('btn-fill-post').click(); }
+    assert.match((await H.runVerify(v)).banner, /VERIFIED.*the one committed/);
+    const link = await boot({ hash: resultsPost.match(/#v=[A-Za-z0-9_-]+/)[0] }); await H.waitFor(() => H.resultVisible(link));
+    assert.match(link.$('verify-status-banner').textContent, /PAIRINGS MATCH/); assert.equal(link.$('ver-rules').value, hash);
+    c.$('btn-send-to-verify').click(); assert.match((await H.runVerify(c)).banner, /VERIFIED.*the one committed/);
+  });
+
+  test('changed rules never get a green pass', async () => {
+    const A = await host({ format: 'bracket', other: 'Gen 9 OU' }, { players: names(8).join('\n') }), B = await host({ format: 'bracket', other: 'Gen 8 OU' }, { players: names(8).join('\n') });
+    const edited = await check([A.post.replace('Gen 9', 'Gen 8'), A.listPost, A.resultsPost]); assert.doesNotMatch(edited.banner, /VERIFIED/); assert.match(edited.banner, /does not match its own fingerprint/);
+    const other = await check([B.post, A.listPost, A.resultsPost]); assert.doesNotMatch(other.banner, /VERIFIED/); assert.match(other.banner, /not the format announcement that the host committed to/);
+    const cut = await check([A.post.split('> Format fingerprint')[0], A.listPost, A.resultsPost]); assert.doesNotMatch(cut.banner, /VERIFIED/);
+    const [a, b] = [A.post, B.post].map(p => p.match(FP)[1]);
+    for (const posts of [[A.listPost.replace(a, b), A.resultsPost], [A.listPost, A.resultsPost.replaceAll(a, b)], [A.listPost.replace(/> Format fingerprint.*/, ''), A.resultsPost]]) assert.doesNotMatch((await check(posts)).banner, /VERIFIED/);
+    assert.doesNotMatch((await check([A.listPost.replaceAll(a, b), A.resultsPost.replaceAll(a, b)])).banner, /VERIFIED/, 'the draw policy covers it');
+    assert.doesNotMatch((await check([A.listPost, A.resultsPost], v => { v.$('ver-rules').value = ''; })).banner, /VERIFIED/);
+  });
+
+  test('other settings than announced are said on the page, in the list post and to whoever checks', async () => {
+    const { c, post, listPost, resultsPost } = await host({ format: 'rr', groups: 2, 'group-max': 4 }, { players: names(9).join('\n') }, { change: x => { x.$('opt-groups').value = '3'; x.$('opt-groups').dispatchEvent(new x.window.Event('change')); } });
+    assert.match(c.$('format-note').textContent, /Different from the format you announced. Groups: 3 \(announced: 2\)/);
+    assert.match(listPost, /\*\*Changed from the announced format:\*\* Groups: 3 \(announced: 2\)/);
+    const r = await check([post, listPost, resultsPost]); assert.match(r.banner, /VERIFIED/); assert.match(r.banner, /⚠️ The draw is different from the format announcement. Groups: 3 \(announced: 2\)/);
+  });
+
+  test('a number of groups that signups decide is never a change', async () => {
+    const { listPost } = await host({ format: 'rr', groups: 0, 'group-max': 4 }, { players: names(9).join('\n') }, { change: x => { x.$('opt-groups').value = '3'; x.$('opt-groups').dispatchEvent(new x.window.Event('change')); } });
+    assert.doesNotMatch(listPost, /Changed from/);
+  });
+
+  test('it can be left out, and a list post that does not mention it is pointed out', async () => {
+    const { post, listPost, resultsPost } = await host({ format: 'bracket' }, { players: names(8).join('\n') }, { change: x => x.$('btn-format-drop').click() });
+    assert.doesNotMatch(listPost + resultsPost, /Format fingerprint/);
+    const r = await check([post, listPost, resultsPost]); assert.match(r.banner, /VERIFIED/); assert.match(r.banner, /does not mention this format announcement/);
+  });
+
+  test('a new commitment keeps the format, another tournament does not, and a moved draw time finds it again', async () => {
+    const { c } = await host({ format: 'bracket' }, { players: names(8).join('\n') }), hash = stored(c)[0].rulesHash;
+    c.$('btn-new-commitment').click(); c.$('btn-new-commitment').click(); await settle();
+    assert.equal(c.window.eval('getOptions().rulesHash'), hash);
+    c.$('btn-history').click(); c.$('btn-history-new').click(); if (/again/.test(c.$('btn-history-new').textContent)) c.$('btn-history-new').click();
+    await H.waitFor(() => /New draw started/.test(H.toastText(c))); await settle();
+    assert.equal(c.window.eval('getOptions().rulesHash'), '');
+    const m = await boot(); await announce(m, { format: 'bracket' });
+    m.$('gen-timestamp').value = H.TS; m.$('gen-timestamp').dispatchEvent(new m.window.Event('input')); await settle();
+    assert.equal(m.window.eval('getOptions().rulesHash'), stored(m)[0].rulesHash);
+    m.$('gen-tournament').value = 'Other'; m.$('gen-tournament').dispatchEvent(new m.window.Event('input')); await settle();
+    assert.equal(m.window.eval('getOptions().rulesHash'), '');
+  });
+
+  test('it opens again from History with the same posts, also in another browser', async () => {
+    const { c, resultsPost } = await host({ format: 'rr', groups: 2, 'group-max': 4 }, { players: names(8).join('\n') }), other = await boot();
+    assert.deepEqual(plain(await other.window.eval('importHistory')(JSON.stringify({ app: 'pokemon-perfect-pairings', draws: stored(c) }))), { added: 1, known: 0, bad: 0 });
+    await other.window.eval('openSavedDraw')(stored(c)[0].id); await H.waitFor(() => other.$('plain-text-output').value); await settle();
+    assert.equal(other.window.eval('buildResultsPost()'), resultsPost.replace(/\n\n\*\*Verify:.*$/s, m => m));
+    assert.equal(other.$('policy-fingerprint').textContent, stored(c)[0].id);
+  });
+
+  test('60 random formats and draws: every honest set of posts verifies', async () => {
+    let n = 0;
+    for (let i = 0; i < 60; i++) {
+      H.closeOld(3);
+      const kind = pick(['bracket', 'rr', 'rr+']), size = 6 + Math.floor(rnd() * 8), other = randomRules().join('\n');
+      const h = await host({ format: kind, groups: pick([0, 1, 2]), 'group-max': 7, pad: rnd() < 0.7, fcfs: pick([1, 0.625, 0]), sets: pick([1, 3, 5]), other }, { seeded: 'Seed', players: names(size).join('\n') }, { fmt: pick(['md', 'bb']) });
+      const r = await check([h.post, h.listPost, h.resultsPost]);
+      assert.match(r.banner, /VERIFIED/, r.banner + r.toast + JSON.stringify(other)); assert.match(r.banner, /the one committed/); assert.doesNotMatch(r.banner, /⚠️/); n++;
+    }
+    assert.equal(n, 60);
+  });
+});
+
+describe('results under an announced format', () => {
+  const rr = { format: 'rr+', groups: 2, 'group-max': 4, sets: 'all 2', diagonal: true, through: 2, mode: 'full', apart: true, 'next-sets': 7 };
+  test('sets and ranking start as announced, changes are pointed out, and one click undoes them', async () => {
+    const { c } = await host(rr, { players: names(8).join('\n') }); c.$('btn-to-play').click();
+    assert.equal(c.$('play-best-of').value, 'all 2'); assert.equal(c.$('ranking-diagonal').checked, true);
+    assert.match(c.$('play-format').textContent, /Played and ranked by the format you announced/); assert.equal(visible(c, 'btn-play-format'), false);
+    c.$('play-best-of').value = '5'; c.$('play-best-of').dispatchEvent(new c.window.Event('change'));
+    c.$('ranking-diagonal').checked = false; c.$('ranking-diagonal').dispatchEvent(new c.window.Event('change', { bubbles: true }));
+    assert.match(c.$('play-format').textContent, /Sets: First-to-3-wins \(~best of 5\) \(announced: All 2 battles played\)\. Walkovers and adjudged wins: full points/);
+    c.window.eval(`setResult('A.1.1', { win: 0, go: null, a: 3, b: 0, t: 0, how: '', at: 0, note: '' })`);
+    assert.match(c.$('play-preview').textContent, /Format fingerprint: [0-9a-f]{64}Changed from the announced format: Sets:/);
+    c.$('btn-play-format').click();
+    assert.equal(c.$('play-best-of').value, 'all 2'); assert.equal(visible(c, 'btn-play-format'), false); assert.equal(stored(c)[0].results['A.1.1'].a, 3);
+  });
+
+  test('the bracket after the groups starts as announced, commits the same format, and verifies with it', async () => {
+    const { c, post } = await host(rr, { players: names(8).join('\n') }), parent = stored(c)[0]; c.$('btn-to-play').click();
+    assert.deepEqual([c.$('stage-count').value, c.$('stage-mode').value, c.$('stage-apart').checked], ['2', 'full', true]);
+    assert.match(c.$('stage-format').textContent, /This is the bracket that you announced/);
+    c.$('stage-mode').value = 'fixed'; c.$('stage-mode').dispatchEvent(new c.window.Event('change')); assert.match(c.$('stage-format').textContent, /Places in the bracket: fixed by the groups/);
+    c.$('stage-mode').value = 'full'; c.$('stage-mode').dispatchEvent(new c.window.Event('change')); c.$('stage-apart').checked = true; c.$('stage-apart').dispatchEvent(new c.window.Event('change'));
+    // The lower number in a group wins everything
+    c.window.eval(`for (const m of playState().matches) { const n = x => Number(m.sides[x].slice(1)); setResult(m.key, { win: n(0) < n(1) ? 0 : 1, go: null, a: n(0) < n(1) ? 2 : 0, b: n(0) < n(1) ? 0 : 2, t: 0, how: '', at: 0, note: '' }); }`);
+    c.$('btn-stage').click(); await H.waitFor(() => c.$('gen-players').value.split('\n').length === 4); await settle();
+    assert.equal(c.$('ann-on').checked, false);
+    assert.ok(c.$('tp-preview').textContent.includes(parent.rulesHash), 'the announcement of the bracket refers to it');
+    assert.match(c.$('format-note').textContent, /belongs to the format you announced for the groups/);
+    c.$('btn-copy-announcement').click(); await settle();
+    const waiting = stored(c).find(d => /^announced/.test(d.id)); assert.equal(waiting.rulesHash, parent.rulesHash);
+    const later = await boot({ storage: Object.fromEntries(Object.entries(c.window.localStorage)) }); await later.window.eval('openSavedDraw')(waiting.id); await settle();
+    assert.equal(later.window.eval('getOptions().rulesHash'), parent.rulesHash); assert.equal(later.$('ann-on').checked, false); assert.equal(later.$('opt-format').value, 'bracket');
+    later.$('gen-timestamp').value = H.TS; later.$('gen-timestamp').dispatchEvent(new later.window.Event('input')); await settle();
+    assert.equal(later.window.eval('getOptions().rulesHash'), parent.rulesHash, 'a moved draw time keeps it');
+    c.$('gen-timestamp').value = H.TS; c.$('gen-timestamp').dispatchEvent(new c.window.Event('input')); await settle();
+    await H.fetchDrand(c); const list = await H.copyThrough(c, 'btn-copy-listpost'); await H.generate(c); const results = await H.copyThrough(c, 'btn-copy-results');
+    assert.ok(list.includes(parent.rulesHash)); assert.doesNotMatch(list, /Changed from/);
+    const r = await check([post, list, results]); assert.match(r.banner, /VERIFIED/, r.banner + r.toast); assert.match(r.banner, /the one committed/); assert.doesNotMatch(r.banner, /⚠️/);
+    c.$('btn-to-play').click(); assert.equal(c.$('play-best-of').value, '7');
+  });
+});
+
+describe('the format in the rest of the page', () => {
+  test('the guide explains the fingerprint, and its example is right', async () => {
+    const c = await boot(), guide = c.$('hash-guide-text').textContent, P = page(c);
+    const lines = guide.match(/a format announcement with these ten lines:\n((?:  .*\n)+)/)[1].trimEnd().split('\n').map(l => l.slice(2)), hash = sha(lines.join('\n'));
+    assert.equal(lines.length, 10);
+    assert.ok(P.call('readFormat', lines.join('\n')), 'the page writes it like that');
+    assert.ok(guide.includes(`Its format fingerprint is:\n  ${hash}`));
+    const policy = await P.call('drawPolicyHash', ['Ash'], ['Alice', 'Bob', 'Cara'], { version: 2, pad: true, byeCap: 'half-minus-one', fcfs: 1, rulesHash: hash, event: { community: 'Perfect', tournament: 'Winter Cup', round: '1' } }, '1765985580');
+    assert.ok(guide.includes(`give this policy fingerprint:\n  ${policy}`));
+    const own = sha(`version 2\ncommunity \ntournament \nround \nts 5\nseeded 0\nunseeded 2\nA\nB\nformat=round-robin\ngroups=1\ngroupMax=20\nfcfs=1\nrules=${hash}`);
+    assert.equal(await P.call('drawPolicyHash', [], ['A', 'B'], { version: 2, format: 'rr', groups: 1, groupMax: 20, fcfs: 1, rulesHash: hash }, 5), own, 'round robins too');
+  });
+
+  test('nothing typed into the rules can become part of the page', async () => {
+    const c = await boot(); fill(c, { tournament: '<img src=x onerror=alert(1)>', other: '<script>alert(1)</script>\nhttps://a.b/"onclick="x\n[x](javascript:alert(1))\nhttps://a.b/<b>' }); await settle();
+    const tags = new Set([...c.$('tp-preview').querySelectorAll('*')].map(e => e.tagName));
+    for (const t of tags) assert.ok(['H2', 'P', 'BR', 'STRONG', 'CODE', 'A', 'UL', 'LI', 'BLOCKQUOTE'].includes(t), t);
+    for (const a of c.$('tp-preview').querySelectorAll('a')) { assert.match(a.getAttribute('href'), /^https:\/\//); assert.deepEqual([...a.attributes].map(x => x.name).sort(), ['href', 'rel', 'target']); }
+  });
+
+  test('the Name Converter turns the post into the other format without changing its fingerprint', async () => {
+    const c = await boot(), post = await announce(c, { format: 'rr+', other: 'Gen 9 OU, best of luck\nhttps://pp.org/a_b' }), P = page(c), out = P.call('convertPost', post, ['Sets', 'Ranking', 'Format', 'Bracket', 'May'], ['a', 'b', 'c', 'd', 'e']).text;
+    assert.match(out, /\[HEADING=2\]Format announcement/);
+    const r = plain(P.call('parsePost', out)).announcement; assert.equal(sha(r.text), r.stated);
+  });
+
+  test('without browser storage it still works', async () => {
+    const c = await boot({ storageBlocked: true }); await announce(c, { other: 'x' });
+    assert.match(c.copied[0], FP); assert.match(c.$('btn-copy-announcement').textContent, /Copy format announcement/);
+  });
+});

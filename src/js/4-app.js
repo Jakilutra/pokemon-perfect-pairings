@@ -173,7 +173,7 @@
 
             // Output options: remembered, and applied straight away to a draw that is already on screen
             const optIds = { pad: 'opt-pad', at: 'opt-at', tags: 'opt-tags' };
-            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify({ ...getOptions(), apart: undefined })); } catch (e) {} };
+            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify({ ...getOptions(), apart: undefined, rules: undefined, rulesHash: undefined })); } catch (e) {} };
             restoreOptions = () => { try {
                 const saved = JSON.parse(localStorage.getItem('pp-options') || '{}');
                 Object.entries(optIds).forEach(([k, id]) => { if (typeof saved[k] === 'boolean') document.getElementById(id).checked = saved[k]; });
@@ -355,7 +355,7 @@
             // What History keeps about the draw on this tab
             const drawInputs = opts => ({ ts: genTsInput.value.trim(), event: opts.event, author: document.getElementById('gen-author').value,
                 seeded: document.getElementById('gen-seeded').value, players: document.getElementById('gen-players').value,
-                pad: opts.pad, byeCap: opts.byeCap, fcfs: opts.fcfs, at: opts.at, tags: opts.tags, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, version: versionOf(opts), apart: opts.apart });
+                pad: opts.pad, byeCap: opts.byeCap, fcfs: opts.fcfs, at: opts.at, tags: opts.tags, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash });
             const runGenerate = async quiet => {
                 const validationError = inputError('gen', false);
                 if (validationError) {
@@ -396,7 +396,7 @@
                     document.getElementById('results-match-count').textContent = plural(plan ? plan.matches : matches.length, 'match', 'matches');
                     document.getElementById('results-ts-display').textContent = seed;
                     lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, byeCap: opts.byeCap, fcfs: opts.fcfs,
-                        version: versionOf(opts), apart: opts.apart, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, plan, drawn: groups, pairs, tags: opts.tags, at: opts.at,
+                        version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, plan, drawn: groups, pairs, tags: opts.tags, at: opts.at,
                         seeded: document.getElementById('gen-seeded').value,
                         players: document.getElementById('gen-players').value, substitutes, proof, admittedUnseeded, bracketSize,
                         seededCount: seeded.length, admissionRecords: proof.filter(x => x.status) };
@@ -509,11 +509,21 @@
                     showToast('Pick a valid date and time first.', 'error');
                     return;
                 }
-                const ts = Number(tpOutput.textContent);
-                const copied = await copyText(renderDoc(announcementDoc(ts), copyFormat));
-                if (copied && saveAnnouncement(ts)) showToast('Announcement copied, and saved in History.', 'success');
-                if (copied && ts * 1000 <= Date.now()) showToast('Copied, but that time has already passed. Announce a future time.', 'error');
+                await copyAnnouncement();
             });
+            // part: which Discord message to copy, or nothing for the whole post
+            const copyAnnouncement = async part => {
+                await renderAnnouncement();   // the fingerprint of what is on the form now
+                const ts = Number(tpOutput.textContent), blocks = document.getElementById('tp-preview')._blocks, format = formOn() ? { ...shownFormat, event: formNames() } : null;
+                if (!blocks) return;
+                const post = part === undefined ? renderDoc(blocks, copyFormat) : postParts('tp-preview')[part], name = part === undefined ? format ? 'Format announcement' : 'Announcement' : `Part ${part + 1}`;
+                if (!await copyText(post)) return;
+                const saved = saveAnnouncement(ts, format);
+                if (part !== undefined) partCopied('tp-preview', part);
+                if (saved) showToast(copiedMessage(post, `${name} copied, and saved in History.`), 'success');
+                if (ts * 1000 <= Date.now()) showToast('Copied, but that time has already passed. Announce a future time.', 'error');
+            };
+            document.getElementById('ann-parts').addEventListener('click', e => { const b = e.target.closest('[data-part]'); if (b) copyAnnouncement(Number(b.dataset.part)); });
 
             // Send to Verify Tab
             document.getElementById('btn-send-to-verify').addEventListener('click', () => {
@@ -535,6 +545,8 @@
                 document.getElementById('ver-format').value = lastDraw.format;
                 document.getElementById('ver-version').value = String(lastDraw.version);
                 document.getElementById('ver-apart').value = lastDraw.apart ? apartText(lastDraw.apart, lastDraw.seededCount) : '';
+                document.getElementById('ver-rules').value = lastDraw.rulesHash;
+                if (lastDraw.rulesHash) verifyContext.format = { text: lastDraw.rules, stated: lastDraw.rulesHash };
                 document.getElementById('ver-groups').value = String(lastDraw.groups);
                 document.getElementById('ver-group-max').value = String(lastDraw.groupMax);
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));
@@ -591,7 +603,7 @@
 
                 const verifyOpts = { version: Number(document.getElementById('ver-version').value), apart: cleanApart(document.getElementById('ver-apart').value), format: document.getElementById('ver-format').value, groups: Number(document.getElementById('ver-groups').value), groupMax: Number(document.getElementById('ver-group-max').value),
                     pad: document.getElementById('ver-pad').checked, byeCap: document.getElementById('ver-bye-cap').value, fcfs: Number(document.getElementById('ver-fcfs').value),
-                    event: eventFrom('ver') };
+                    rulesHash: document.getElementById('ver-rules').value.trim().toLowerCase(), event: eventFrom('ver') };
                 const rr = isRR(verifyOpts);
                 if (!rr && verifyOpts.version > 1 && !verifyOpts.apart && document.getElementById('ver-apart').value.trim()) { showToast('The kept-apart groups can only hold the letters A to P and hyphens. Copy them from the host\'s post.', 'error'); return; }
                 let matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, plan;
@@ -633,6 +645,7 @@
                 const roundNote = `<p class="text-xs mt-2 break-all">drand quicknet round #${round} (${new Date(roundTime * 1000).toUTCString()}) · ${relayNote(relays)} · <a href="${drandUrl(round)}" target="_blank" rel="noopener noreferrer" class="underline font-semibold">check it on drand</a><br>${seed}</p><p class="text-xs mt-2 font-semibold">The community, tournament and round entered here are part of both fingerprints. This tool cannot tell when the host posted. Check that the player list and fingerprints were posted before the draw time above and have not been edited since.</p>`;
                 const fp = await listHash(seeded, unseeded, ts, verifyOpts.event, versionOf(verifyOpts));
                 const policyFp = await drawPolicyHash(seeded, unseeded, verifyOpts, ts);
+                const format = await checkFormat(verifyOpts.rulesHash, verifyOpts);
                 if (epoch !== verifyEpoch) { showToast('The form changed while checking, so that result was dropped.', 'info'); return; }
                 const published = document.getElementById('ver-listhash').value.trim().toLowerCase();
                 const publishedPolicy = document.getElementById('ver-policyhash').value.trim().toLowerCase();
@@ -652,18 +665,18 @@
                     ? `<p class="text-xs mt-2 break-all">No published draw policy fingerprint was supplied. Computed policy fingerprint: ${policyFp}</p>`
                     : policyMatches
                         ? `<p class="text-xs mt-2 break-all">✅ Draw policy fingerprint matches.<br>${policyFp}</p>`
-                        : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The ${rr ? 'group' : apartOf(verifyOpts) ? 'bracket, bye-limit, kept-apart' : 'bracket, bye-limit'} and First-Come-First-Serve settings differ from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}`;
+                        : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The ${rr ? 'group' : apartOf(verifyOpts) ? 'bracket, bye-limit, kept-apart' : 'bracket, bye-limit'} and First-Come-First-Serve settings differ from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}${format.note}`;
                 const banner = document.getElementById('verify-status-banner');
                 // Fingerprints only cover one set of event names, so posts that disagree never earn a green pass
                 const conflicts = [...new Set([...(parsePost(document.getElementById('ver-paste').value).conflicts || []), ...verifyContext.conflicts])];
-                const conflictText = conflicts.length ? `The host's posts give a different ${listed(conflicts.map(k => COMMITTED[k]))}.` : '';
+                const conflictText = [conflicts.length && `The host's posts give a different ${listed(conflicts.map(k => COMMITTED[k]))}.`, format.problem].filter(Boolean).join(' ');
                 const conflictNote = conflictText ? `<p class="text-xs mt-2 font-semibold">⚠️ ${conflictText}</p>` : '';
-                if (isMatch && conflicts.length && !fingerprintMismatch && !policyMismatch) {
+                if (isMatch && conflictText && !fingerprintMismatch && !policyMismatch) {
                     banner.className = 'p-5 rounded-2xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-4';
                     banner.innerHTML = `
                         <div class="text-2xl leading-none">⚠️</div>
                         <div>
-                            <h3 class="font-bold text-base">PAIRINGS MATCH — Posts Disagree</h3>
+                            <h3 class="font-bold text-base">PAIRINGS MATCH — ${conflicts.length ? 'Posts Disagree' : 'Check The Format Announcement'}</h3>
                             <p class="text-xs sm:text-sm mt-1">${conflictText} Ask the host which is right before relying on this draw.</p>
                             ${roundNote}${fpNote}
                         </div>
@@ -773,7 +786,7 @@
             });
 
             document.getElementById('btn-clear-verify').addEventListener('click', () => {
-                ['ver-paste', 'ver-timestamp', 'ver-seeded', 'ver-players', 'ver-claimed', 'ver-subs', 'ver-listhash', 'ver-policyhash', 'ver-community', 'ver-tournament', 'ver-round', 'ver-apart'].forEach(id => document.getElementById(id).value = '');
+                ['ver-paste', 'ver-timestamp', 'ver-seeded', 'ver-players', 'ver-claimed', 'ver-subs', 'ver-listhash', 'ver-policyhash', 'ver-community', 'ver-tournament', 'ver-round', 'ver-apart', 'ver-rules'].forEach(id => document.getElementById(id).value = '');
                 document.getElementById('ver-pad').checked = true;
                 document.getElementById('ver-format').value = 'bracket';
                 document.getElementById('ver-version').value = String(VERSION);
@@ -795,6 +808,8 @@
             document.getElementById('panel-verify').addEventListener('change', e => {
                 if (e.target.matches('select, input[type="checkbox"]')) invalidateVerifyResult();
             });
+
+            setupFormat();
 
             // Timestamp picker (UTC)
             const tpDate = document.getElementById('tp-date');
@@ -818,7 +833,7 @@
                 const ms = rawMs / 1000 >= DRAND_GENESIS ? rawMs : NaN; // earlier than drand quicknet is not a usable draw time
                 tpOutput.textContent = isNaN(ms) ? '—' : String(ms / 1000);
                 document.getElementById('tp-utc-preview').textContent = isNaN(ms) ? '' : new Date(ms).toUTCString();
-                setPreview('tp-preview', isNaN(ms) ? null : announcementDoc(ms / 1000));
+                renderAnnouncement();
                 updateCountdowns();
             }
             tpDate.addEventListener('input', updatePicker);
@@ -832,6 +847,7 @@
                 }
                 setGenTimestamp(tpOutput.textContent);
                 switchTab('generate');
+                if (formOn() && !generateLocked() && shownFormat.hash !== announced.hash) showToast('This format is not part of the draw yet. Go back and copy the format announcement first.', 'error');
             });
 
             switchTab('timestamp');

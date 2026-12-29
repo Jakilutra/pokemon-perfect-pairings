@@ -54,7 +54,7 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       // The ranking list can be dragged into another order
       await page.click('#btn-to-play');
       await page.click('#ranking summary');
-      const grip = page.locator('[data-rule="headToHead"] .rank-grip');
+      const grip = page.locator('#ranking-list [data-rule="headToHead"] .rank-grip');
       await page.locator('#ranking-list li').nth(1).evaluate(row => row.scrollIntoView({ block: 'center' }));
       const from = await grip.boundingBox(), top = await page.locator('#ranking-list li').first().boundingBox();
       assert.ok(top.y > 0 && from.y + 20 < page.viewportSize().height, `${name}: the first rows are on the screen`);

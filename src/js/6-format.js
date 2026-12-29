@@ -1,0 +1,263 @@
+        // ============================================================
+        // THE FORMAT ANNOUNCEMENT: the rules of a tournament, published with the draw time while signups are open
+        // ============================================================
+        // The rules are plain lines of text, exactly as they are in the post. Their SHA-256 is the format fingerprint. A draw that belongs to an announced format
+        // gives that fingerprint in its posts, and has one more line in its draw policy. Nothing about how players are drawn depends on it.
+        // The settings are read back from the text, so the text that was posted is all that has to be kept.
+        const NO_FORMAT = { text: '', hash: '', keep: false };
+        let announced = NO_FORMAT;     // the format that the draw on the Generate tab belongs to. keep: it does not depend on finding its announcement again
+        let droppedFormat = null;      // the one that the host chose to leave out
+        const FORMATS = { bracket: 'bracket', rr: 'round robin', 'rr+': 'round robin, then a bracket' };
+        const PLACES = { full: 'fully drawn, nobody is seeded', part: 'part-drawn, only the group winners are seeded', fixed: 'fixed by the groups, nothing is drawn' };
+        const APART = { true: ', players from the same group are kept apart in round one', false: ', players from the same group can meet in round one' };
+        const UNDECIDED = 'decided when signups close', BY_HOST = 'decided by the host', OTHER_RULES = 'Other rules';
+        const BYE_CAPS = ['half-minus-one', '0.25', '0.10', '0'], byeText = cap => cap === 'half-minus-one' ? '50% [-1]' : `${Number(cap) * 100}%`;
+        const POINTS = { true: `${DIAGONAL} of the points for whatever was not played`, false: 'full points' };
+
+        // Every rule as [label, value]. groups: 0 means that signups decide it
+        function formatRules(f) {
+            const rr = f.format !== 'bracket', names = activeRules(f.ranking).map(id => RANKINGS[id].name.toLowerCase());
+            return [['Format', FORMATS[f.format]],
+                ...(rr ? [['Groups', f.groups ? String(f.groups) : UNDECIDED], ['Maximum group size', String(f.groupMax)]]
+                    : [['Bracket', f.pad ? 'padded to a power of 2' : 'not padded to a power of 2 (first plays last)'], ...(f.pad ? [['Maximum bye percentage', byeText(f.byeCap)]] : [])]),
+                ...(rr || f.pad ? [['First-Come-First-Serve percentage', `${f.fcfs * 100}%`]] : []),
+                ['Sets', rr ? setLength(f) : firstTo(f.bestOf)],
+                ...(rr ? [['Ranking', names.length ? names.join(', then ') : BY_HOST], ['Walkovers and adjudged wins', POINTS[!!f.diagonal]]] : []),
+                ...(f.format === 'rr+' ? [['Going through from each group', String(f.through)], ['Places in the bracket', PLACES[f.mode] + (f.mode !== 'fixed' && f.through > 1 ? APART[!!f.apart] : '')],
+                    ['Sets in the bracket', firstTo(f.nextBestOf)]] : [])];
+        }
+        // Rules in the host's own words, one per line. Bullets are left out, because the post adds its own, and web addresses are written the way they can be posted.
+        const WEB = /https?:\/\/[^\s<>]*[^\s<>.,;:!?'")\]]/g;
+        const ownRules = text => String(text ?? '').split('\n').map(l => {
+            let t = cleanLabel(l.replace(/\u200B/g, ''));
+            for (let m; (m = t.match(LIST_ITEM));) t = m[1];
+            return t.replace(WEB, mdUrl).slice(0, 500).trim();
+        }).filter(t => t && !/^[-*+•◦‣]$/.test(t));
+        // The text that is hashed
+        const formatText = (f, event) => [...[['Community', event.community], ['Tournament', event.tournament]].filter(([, v]) => v), ...formatRules(f)].map(([k, v]) => `${k}: ${v}`)
+            .concat(f.other.length ? [OTHER_RULES, ...f.other] : []).join('\n');
+        const splitFormat = text => { const lines = text.split('\n'), at = lines.indexOf(OTHER_RULES); return at < 0 ? [lines, []] : [lines.slice(0, at), lines.slice(at + 1)]; };
+
+        // The settings that a text stands for, or null if this page would not have written it like that
+        function readFormat(text) {
+            const [head, other] = splitFormat(String(text ?? '')), said = new Map(head.map(l => l.match(/^([^:]+): (.*)$/)).filter(Boolean).map(m => [m[1], m[2]]));
+            const which = (options, value, write) => options.find(o => write(o) === value), key = (list, value) => Object.keys(list).find(k => list[k] === value);
+            const names = said.get('Ranking') ?? BY_HOST, places = said.get('Places in the bracket') ?? PLACES.part;
+            const f = { format: key(FORMATS, said.get('Format')), pad: !/^not /.test(said.get('Bracket') ?? ''), byeCap: which(BYE_CAPS, said.get('Maximum bye percentage'), byeText) ?? BYE_CAPS[0],
+                groups: said.get('Groups') === UNDECIDED ? 0 : Number(said.get('Groups') ?? 1), groupMax: Number(said.get('Maximum group size') ?? MAX_GROUP_SIZE), fcfs: parseFloat(said.get('First-Come-First-Serve percentage') ?? '100') / 100,
+                bestOf: which(BEST_OF, said.get('Sets'), firstTo) ?? 3, playAll: which(PLAY_ALL, said.get('Sets'), n => setLength({ playAll: n })) ?? 0,
+                ranking: cleanRanking(names.split(', then ').map(n => ({ id: Object.keys(RANKINGS).find(id => RANKINGS[id].name.toLowerCase() === n), on: true }))) ?? DEFAULT_RANKING.map(r => ({ ...r, on: false })),
+                diagonal: said.get('Walkovers and adjudged wins') === POINTS.true, through: Number(said.get('Going through from each group') ?? 2), mode: Object.keys(PLACES).find(k => places.startsWith(PLACES[k])) ?? 'part',
+                apart: !places.endsWith(APART.false), nextBestOf: which(BEST_OF, said.get('Sets in the bracket'), firstTo) ?? 3, other };
+            if (!f.format || !Number.isInteger(f.groups) || f.groups < 0 || f.groups > MAX_GROUPS || !Number.isInteger(f.groupMax) || f.groupMax < 3 || f.groupMax > MAX_GROUP_SIZE || !Number.isInteger(f.through) || f.through < 1 || f.through > MAX_GROUP_SIZE) return null;
+            return formatText(f, { community: said.get('Community'), tournament: said.get('Tournament') }) === text ? f : null;
+        }
+
+        // ---- what a draw does differently ----
+        // The bracket after the groups is a draw of its own, under the format announced for the groups
+        const isNextStage = (f, draw) => f.format === 'rr+' && !isRR(draw);
+        function changedRules(f, now, labels) {
+            const [was, is] = [f, now].map(x => new Map(formatRules(x)));
+            const kind = ['Format', 'Bracket'].find(k => was.get(k) !== is.get(k));
+            if (kind) labels = labels.filter(k => k === kind);   // the rest follows from it
+            return labels.filter(k => was.get(k) !== is.get(k) && !(k === 'Groups' && !f.groups)).map(k => `${k}: ${is.get(k) ?? 'none'} (announced: ${was.get(k) ?? 'none'})`);
+        }
+        function drawChanges(f, draw) {
+            if (!f || isNextStage(f, draw)) return [];
+            return changedRules(f, { ...f, format: isRR(draw) ? f.format === 'rr+' ? 'rr+' : 'rr' : 'bracket', pad: draw.pad !== false, byeCap: draw.byeCap, groups: Number(draw.groups), groupMax: Number(draw.groupMax), fcfs: Number(draw.fcfs) },
+                ['Format', 'Groups', 'Maximum group size', 'Bracket', 'Maximum bye percentage', 'First-Come-First-Serve percentage']);
+        }
+        // How the matches of a draw are to be played and ranked under a format. Nothing if it is another kind of draw than announced.
+        function playRules(f, draw) {
+            if (!f) return {};
+            if (isNextStage(f, draw)) return { bestOf: f.nextBestOf, playAll: 0 };
+            if (isRR(draw) !== (f.format !== 'bracket')) return {};
+            return isRR(draw) ? { bestOf: f.bestOf, playAll: f.playAll, ranking: f.ranking, diagonal: f.diagonal } : { bestOf: f.bestOf, playAll: 0 };
+        }
+        function playChanges(f, draw, state) {
+            if (!f || !Object.keys(playRules(f, draw)).length) return [];
+            if (isNextStage(f, draw)) return changedRules(f, { ...f, nextBestOf: state.bestOf }, ['Sets in the bracket']);
+            return changedRules(f, { ...f, bestOf: state.bestOf, playAll: state.playAll, ...(isRR(draw) ? { ranking: state.ranking, diagonal: state.diagonal } : {}) }, ['Sets', 'Ranking', 'Walkovers and adjudged wins']);
+        }
+        const stageChanges = (f, now) => f?.format === 'rr+' ? changedRules(f, { ...f, ...now }, ['Going through from each group', 'Places in the bracket']) : [];
+
+        // ---- the post ----
+        const withLinks = text => { const out = []; let at = 0; for (const m of text.matchAll(WEB)) { out.push(text.slice(at, m.index), { a: m[0], t: m[0] }); at = m.index + m[0].length; } return [...out, text.slice(at)].filter(Boolean); };
+        const changedLine = changes => changes.length ? [[{ b: 'Changed from the announced format:' }, ` ${changes.join('; ')}`]] : [];
+        function formatDoc(ts, text, hash, author) {
+            const [head, other] = splitFormat(text), [about, , ...rest] = announcementDoc(ts).slice(1);
+            return [
+                { h: 'Format announcement' },
+                { lines: [...(author ? [[{ b: 'Author:' }, ` ${author}`]] : []), ...about.lines] },
+                { lines: head.map(l => { const at = l.indexOf(':'); return [{ b: l.slice(0, at + 1) }, l.slice(at + 1)]; }) },
+                ...(other.length ? [{ lines: [[{ b: OTHER_RULES }]] }, { list: 'ul', items: other.map(withLinks) }] : []),
+                { quote: true, lines: [['Format fingerprint: ', { code: hash }], ['These rules are committed with this fingerprint. The final player list post will give it again before the draw, together with the player list (including unseeded signup order) and its own fingerprints. If a rule changes, the fingerprint changes too.']] },
+                ...rest
+            ];
+        }
+
+        // Takes a format announcement out of pasted lines. Its own fingerprint is only what the post says; whoever checks it has to hash the text.
+        const FORMAT_LINE = /^format fingerprint:[\s`]*([0-9a-f]{64})\b/i, FORMAT_PART = /^format announcement, part \d+ of \d+$/i;
+        const FORMAT_LABELS = /^(?:community|tournament|format|groups|maximum group size|bracket|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through from each group|places in the bracket|sets in the bracket): /i;
+        function takeFormat(lines) {
+            const start = lines.findIndex(l => !l.quote && /^format announcement$/i.test(l.text));
+            if (start < 0) return { lines };
+            const after = from => lines.findIndex((l, i) => i > from && !l.quote && /^(?:final player list|pairings|pairings announcement|results so far|final results|format announcement|version: ?\d+)$/i.test(l.text));
+            // Its own fingerprint comes before the next post. The version line under a heading is where that starts; a rule can be called "Pairings" too.
+            const texts = lines.map(l => l.text), title = i => /^(?:final player list|pairings)$/i.test(texts.slice(0, i).filter(Boolean).pop() ?? '');
+            const printed = texts.findIndex((t, i) => i > start && (FORMAT_LINE.test(t) || (/^version: ?\d+$/i.test(t) && title(i)))), own = printed > 0 && FORMAT_LINE.test(texts[printed]);
+            const stop = after(own ? printed : start), end = stop < 0 ? lines.length : stop;
+            const body = lines.slice(start + 1, own ? printed : end).filter(l => !l.quote && l.text).map(l => l.text.replace(/^\*\*(community|tournament):\*\*\s*/i, '$1: '));
+            // Discord puts names and times between the parts of a split post. Then only lines that this page writes are read.
+            const split = body.some(l => FORMAT_PART.test(l)), at = body.findIndex(l => new RegExp(`^${OTHER_RULES}$`, 'i').test(l)), head = at < 0 ? body : body.slice(0, at), tail = at < 0 ? [] : body.slice(at + 1);
+            const first = head.findIndex(l => /^(?:community|tournament|format): /i.test(l)), bullets = tail.some(l => LIST_ITEM.test(l));
+            const rules = head.slice(Math.max(first, 0)).filter(l => split ? FORMAT_LABELS.test(l) : !/^(?:author|draw time|randomness): /i.test(l));
+            const more = tail.filter(l => !split || !(FORMAT_PART.test(l) || /^other rules \(continued\)$/i.test(l)) && (!bullets || LIST_ITEM.test(l))).map(l => l.match(LIST_ITEM)?.[1].trim() ?? l);
+            return { lines: [...lines.slice(0, start), ...lines.slice(end)], announcement: { text: [...rules, ...(more.length ? [OTHER_RULES, ...more] : [])].join('\n'), stated: own ? lines[printed].text.match(FORMAT_LINE)[1].toLowerCase() : '' } };
+        }
+
+        // The boxes that say whether what is on a tab follows the announced format
+        function formatBox(id, changed, text) {
+            const box = document.getElementById(id);
+            box.className = 'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2 rounded-lg border text-sm ' + (changed ? 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200'
+                : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200') + (text ? '' : ' hidden');
+            box.firstElementChild.textContent = text;
+        }
+
+        // ---- the format of the draw on the Generate tab ----
+        const generateLocked = () => document.getElementById('gen-timestamp').disabled;
+        const hasFormat = d => !!d?.rulesHash;
+        // The announced format for this draw time, or else for the same tournament (a draw time can be moved)
+        function findFormat(draws, ts, event) {
+            const found = findAnnouncement(draws, ts, event);
+            if (found) return hasFormat(found) ? found : null;
+            return cleanLabel(event.tournament) ? draws.find(d => isAnnounced(d) && hasFormat(d) && sameEvent(d.event, event)) || null : null;
+        }
+        // Finds it again whenever something on the form changes, and fills in its settings when it is new
+        function matchFormat() {
+            if (!generateLocked()) {
+                syncNames();
+                const found = droppedFormat ? null : findFormat(loadHistory(), document.getElementById('gen-timestamp').value.trim(), eventFrom('gen'));
+                if (found && found.rulesHash !== announced.hash) { announced = { text: found.rules, hash: found.rulesHash, keep: false }; if (!stageFrom) fillFormatSettings(readFormat(found.rules)); }
+                else if (!found && !announced.keep) announced = NO_FORMAT;
+            }
+            renderFormatNote();
+            renderAnnouncement();
+        }
+        function fillFormatSettings(f) {
+            if (!f) return;
+            const el = id => document.getElementById(id);
+            el('opt-format').value = f.format === 'bracket' ? 'bracket' : 'rr';
+            if (f.format === 'bracket') { el('opt-pad').checked = f.pad; el('opt-bye-cap').value = f.byeCap; }
+            else { if (f.groups) el('opt-groups').value = String(f.groups); el('opt-group-max').value = String(f.groupMax); }
+            el('opt-fcfs').value = String(f.fcfs);
+            showFormat('opt');
+        }
+        function renderFormatNote() {
+            const f = announced.hash ? readFormat(announced.text) : null, opts = getOptions(), changes = drawChanges(f, opts), locked = generateLocked();
+            formatBox('format-note', !announced.hash || changes.length > 0, !announced.hash ? droppedFormat ? 'The format you announced is left out of this draw.' : ''
+                : changes.length ? `Different from the format you announced. ${changes.join('. ')}. The player list post will say so.`
+                    : `${f && isNextStage(f, opts) ? 'This bracket belongs to the format you announced for the groups.' : 'This is the format you announced.'} Its fingerprint is committed with this draw.`);
+            const drop = document.getElementById('btn-format-drop');
+            drop.textContent = announced.hash ? 'Leave it out' : 'Use it again';
+            drop.classList.toggle('hidden', locked);
+        }
+
+        // ---- the form on the Announcement tab ----
+        let formRanking = DEFAULT_RANKING, shownFormat = { text: '', hash: '' };
+        const formOn = () => document.getElementById('ann-on').checked;
+        const formNames = () => ({ community: cleanLabel(document.getElementById('ann-community').value), tournament: cleanLabel(document.getElementById('ann-tournament').value) });
+        function readForm() {
+            const v = id => document.getElementById(`ann-${id}`).value, on = id => document.getElementById(`ann-${id}`).checked, sets = v('sets');
+            return { format: v('format'), pad: on('pad'), byeCap: v('bye-cap'), groups: Number(v('groups')), groupMax: Number(v('group-max')), fcfs: Number(v('fcfs')),
+                bestOf: sets.startsWith('all ') ? 3 : Number(sets), playAll: v('format') !== 'bracket' && sets.startsWith('all ') ? Number(sets.slice(4)) : 0, ranking: formRanking, diagonal: on('diagonal'),
+                through: Number(v('through')), mode: v('mode'), apart: on('apart'), nextBestOf: Number(v('next-sets')), other: ownRules(v('other')) };
+        }
+        function fillFormatForm(f, on) {
+            const el = id => document.getElementById(`ann-${id}`);
+            const choose = (id, value) => { if ([...el(id).options].some(o => o.value === String(value))) el(id).value = String(value); };
+            if (f) {
+                choose('format', f.format); showFormFields();
+                for (const [id, value] of [['bye-cap', f.byeCap], ['groups', f.groups], ['group-max', f.groupMax], ['fcfs', f.fcfs], ['sets', f.playAll ? `all ${f.playAll}` : f.bestOf], ['through', f.through], ['mode', f.mode], ['next-sets', f.nextBestOf]]) choose(id, value);
+                for (const id of ['pad', 'diagonal', 'apart']) if (typeof f[id] === 'boolean') el(id).checked = f[id];
+                formRanking = cleanRanking(f.ranking) || usualRanking();
+                if (Array.isArray(f.other)) el('other').value = f.other.filter(l => typeof l === 'string').join('\n');
+            }
+            el('on').checked = on;
+            el('ranking').replaceChildren(...rankingRows(formRanking));
+            showFormFields();
+        }
+        function showFormFields() {
+            const el = id => document.getElementById(`ann-${id}`), show = (id, on) => el(id).classList.toggle('hidden', !on), format = el('format').value, rr = format !== 'bracket', sets = el('sets');
+            show('fields', formOn());
+            show('groups-field', rr); show('group-max-field', rr); show('ranking-field', rr);
+            show('pad-field', !rr); show('bye-cap-field', !rr && el('pad').checked); show('fcfs-field', rr || el('pad').checked);
+            show('next', format === 'rr+'); show('apart-field', el('mode').value !== 'fixed' && Number(el('through').value) > 1);
+            if (sets.dataset.kind !== String(rr)) {
+                const was = sets.value;
+                sets.replaceChildren(...setOptions(rr));
+                sets.dataset.kind = String(rr);
+                sets.value = [...sets.options].some(o => o.value === was) ? was : '3';
+            }
+            el('ranking-text').textContent = rankingText(formRanking, el('diagonal').checked);
+        }
+        // The names are the ones of the draw on the Generate tab, unless that draw is already committed and another one is being announced
+        function syncNames() {
+            for (const k of ['community', 'tournament']) { const from = document.getElementById(`gen-${k}`), to = document.getElementById(`ann-${k}`); if (to.value !== from.value && document.activeElement !== to) to.value = from.value; }
+        }
+        // The post on the Announcement tab: only the draw time, or the format with it
+        async function renderAnnouncement() {
+            const out = document.getElementById('tp-output').textContent, ts = /^\d+$/.test(out) ? Number(out) : null, note = document.getElementById('ann-note');
+            document.getElementById('btn-copy-announcement').textContent = formOn() ? 'Copy format announcement' : 'Copy announcement';
+            if (ts === null) { setPreview('tp-preview', null); return; }
+            if (!formOn()) {
+                const blocks = announcementDoc(ts);
+                if (announced.hash && stageFrom && !generateLocked()) blocks.splice(2, 0, { lines: [[{ b: 'Format fingerprint:' }, ' ', { code: announced.hash }]] });   // the rules announced for the groups go on
+                note.textContent = ''; setPreview('tp-preview', blocks); return;
+            }
+            const text = formatText(readForm(), formNames());
+            if (text !== shownFormat.text || !shownFormat.hash) {
+                const hash = await sha256Hex(text);
+                if (!formOn() || text !== formatText(readForm(), formNames())) return;   // changed while hashing, so a newer call shows it
+                shownFormat = { text, hash };
+            }
+            const posted = !generateLocked() && announced.hash && !stageFrom ? announced.hash : '';
+            note.textContent = posted && posted !== shownFormat.hash ? 'You already copied a format for this tournament, and this one is different. If you copy it again, post it as a correction before signups close.' : '';
+            const now = document.getElementById('tp-output').textContent;
+            setPreview('tp-preview', /^\d+$/.test(now) ? formatDoc(Number(now), shownFormat.text, shownFormat.hash, cleanLabel(document.getElementById('gen-author').value)) : null);
+        }
+        function setupFormat() {
+            const el = id => document.getElementById(id), add = (id, options) => el(id).replaceChildren(...options);
+            add('ann-groups', [new Option('Decided when signups close', '0'), ...Array.from({ length: MAX_GROUPS }, (_, i) => new Option(String(i + 1), String(i + 1)))]);
+            add('ann-group-max', Array.from({ length: MAX_GROUP_SIZE - 2 }, (_, i) => new Option(String(i + 3), String(i + 3))));
+            add('ann-through', Array.from({ length: MAX_GROUP_SIZE }, (_, i) => new Option(String(i + 1), String(i + 1))));
+            add('ann-next-sets', BEST_OF.map(n => new Option(firstTo(n), String(n))));
+            for (const [to, from] of [['ann-bye-cap', 'opt-bye-cap'], ['ann-fcfs', 'opt-fcfs'], ['ann-mode', 'stage-mode']]) add(to, [...el(from).options].map(o => new Option(o.textContent, o.value, o.defaultSelected)));
+            let saved = {};
+            try { saved = JSON.parse(localStorage.getItem('pp-format') || '{}') || {}; } catch (e) { /* storage blocked */ }
+            const opts = getOptions();
+            el('ann-through').value = '2'; el('ann-next-sets').value = '3'; el('ann-mode').value = 'part';
+            fillFormatForm({ ...opts, groups: 0, bestOf: 3, ranking: usualRanking(), diagonal: usualDiagonal(), ...(saved.settings && typeof saved.settings === 'object' ? saved.settings : {}) }, saved.on === true);
+            const changed = () => {
+                showFormFields();
+                try { localStorage.setItem('pp-format', JSON.stringify({ on: formOn(), settings: { ...readForm(), other: el('ann-other').value.split('\n') } })); } catch (e) { /* storage blocked */ }
+                renderAnnouncement();
+            };
+            bindRankingList(el('ann-ranking'), rows => { formRanking = cleanRanking(rows); el('ann-ranking').replaceChildren(...rankingRows(formRanking)); changed(); });
+            el('ann-form').addEventListener('change', e => {
+                if (e.target.closest('#ann-ranking')) return;
+                if (e.target.id === 'ann-mode') el('ann-apart').checked = e.target.value !== 'full';
+                changed();
+            });
+            el('ann-other').addEventListener('input', changed);
+            // Typing a name here is typing it on the Generate tab, unless that holds a committed draw
+            for (const k of ['community', 'tournament']) el(`ann-${k}`).addEventListener('input', e => {
+                const to = el(`gen-${k}`);
+                if (!to.disabled) { to.value = e.target.value; to.dispatchEvent(new Event('input', { bubbles: true })); }
+                else renderAnnouncement();
+            });
+            el('btn-format-drop').addEventListener('click', () => {
+                [announced, droppedFormat] = announced.hash ? [NO_FORMAT, announced] : [droppedFormat, null];
+                updateFingerprint();
+            });
+        }

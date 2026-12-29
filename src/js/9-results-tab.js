@@ -6,6 +6,12 @@
         const element = (tag, cls, ...content) => { const el = document.createElement(tag); if (cls) el.className = cls; el.append(...content); return el; };
         const matchTitle = (state, m) => state.groups ? `Group ${m.key[0]}, round ${m.round}` : state.knockout ? bracketRoundName(m.round, state.rounds[m.round - 1].length) : 'First round';
 
+        // The menu with the lengths of a set. In groups a set can also be a fixed number of battles.
+        function setOptions(groups) {
+            const menu = (label, options) => { const g = element('optgroup', '', ...options); g.label = label; return g; };
+            return [menu('First to x wins', BEST_OF.map(n => new Option(firstTo(n), String(n)))), ...(groups ? [menu('Every battle is played', PLAY_ALL.map(n => new Option(setLength({ playAll: n }), `all ${n}`)))] : [])];
+        }
+
         function renderPlay() {
             if (activeTab !== 'play') return;
             const get = id => document.getElementById(id), state = playState();
@@ -17,8 +23,7 @@
             get('play-count').textContent = `${state.played} of ${plural(state.total, 'match', 'matches')} played${broken ? `, ${broken} not completed` : ''}`;
             const length = get('play-best-of'), kind = state.groups ? 'groups' : 'bracket';
             if (length.dataset.kind !== kind) {
-                const menu = (label, options) => { const g = element('optgroup', '', ...options); g.label = label; return g; };
-                length.replaceChildren(menu('First to x wins', BEST_OF.map(n => new Option(firstTo(n), String(n)))), ...(state.groups ? [menu('Every battle is played', PLAY_ALL.map(n => new Option(setLength({ playAll: n }), `all ${n}`)))] : []));
+                length.replaceChildren(...setOptions(!!state.groups));
                 length.dataset.kind = kind;
             }
             length.value = state.playAll ? `all ${state.playAll}` : String(state.bestOf);
@@ -26,6 +31,9 @@
             get('play-winner').classList.toggle('hidden', !state.winner);
             get('play-winner').textContent = state.winner ? `Winner: ${state.winner}` : '';
             get('play-hint').textContent = 'Click a match to enter its result.' + (state.groups ? ' In the table, R1, R2 and so on mean still to be played, in that round.' : '');
+            const format = readFormat(lastDraw.rules), changes = playChanges(format, lastDraw, state);
+            formatBox('play-format', changes.length > 0, !lastDraw.rulesHash || !Object.keys(playRules(format, lastDraw)).length ? '' : changes.length ? `Different from the format you announced. ${changes.join('. ')}. The results post will say so.` : `${state.groups ? 'Played and ranked' : 'Played'} by the format you announced.`);
+            get('btn-play-format').classList.toggle('hidden', !changes.length);
             renderRanking(state);
             renderDeadlines(state);
             renderWithdrawals(state);
@@ -142,6 +150,7 @@
             };
             const blocks = [{ h: state.complete ? 'Final results' : 'Results so far' }];
             const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner], ['Sets:', setLength(state)]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
+            if (lastDraw.rulesHash) about.push([{ b: 'Format fingerprint:' }, ' ', { code: lastDraw.rulesHash }], ...changedLine(playChanges(readFormat(lastDraw.rules), lastDraw, state)));
             if (about.length) blocks.push({ lines: about });
             const due = roundNames(state).flatMap(([round, name]) => state.deadlines[round] ? [[{ b: `Deadline for ${name.toLowerCase()}:` }, ` ${utcText(state.deadlines[round])}`]] : []);
             if (due.length) blocks.push({ lines: due });
@@ -198,13 +207,10 @@
         // New group stages start with the rules used last
         function usualRanking() { try { return cleanRanking(JSON.parse(localStorage.getItem('pp-ranking'))) || DEFAULT_RANKING; } catch (e) { return DEFAULT_RANKING; } }
         const usualDiagonal = () => { try { return localStorage.getItem('pp-diagonal') === '1'; } catch (e) { return false; } };
-        function renderRanking(state) {
-            const get = id => document.getElementById(id);
-            get('ranking').classList.toggle('hidden', !state.groups);
-            if (!state.groups) return;
-            get('ranking-text').textContent = rankingText(state.ranking, state.diagonal);
+        // The rules as rows with a tick box, a grip to drag and arrows. Used here and on the Announcement tab.
+        function rankingRows(ranking) {
             const small = 'shrink-0 w-8 h-8 rounded-lg text-sm font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40';
-            get('ranking-list').replaceChildren(...state.ranking.map(({ id, on }, i, all) => {
+            return ranking.map(({ id, on }, i, all) => {
                 const rule = RANKINGS[id], row = element('li', 'rank-row'), box = element('input', 'w-4 h-4 accent-pp-blue shrink-0');
                 row.dataset.rule = id;
                 box.type = 'checkbox'; box.checked = on;
@@ -213,7 +219,14 @@
                 const move = (by, text) => { const b = element('button', small, text); b.type = 'button'; b.dataset.move = by; b.disabled = !all[i + by]; b.setAttribute('aria-label', `Move ${rule.name.toLowerCase()} ${by < 0 ? 'up' : 'down'}`); return b; };
                 row.append(grip, element('label', 'flex-1 min-w-0 flex items-center gap-2 cursor-pointer', box, element('span', on ? '' : 'text-slate-600 dark:text-slate-300', element('span', 'block text-sm font-semibold', rule.name), element('span', 'block text-xs text-slate-600 dark:text-slate-300', rule.note))), move(-1, '↑'), move(1, '↓'));
                 return row;
-            }));
+            });
+        }
+        function renderRanking(state) {
+            const get = id => document.getElementById(id);
+            get('ranking').classList.toggle('hidden', !state.groups);
+            if (!state.groups) return;
+            get('ranking-text').textContent = rankingText(state.ranking, state.diagonal);
+            get('ranking-list').replaceChildren(...rankingRows(state.ranking));
             get('ranking-diagonal').checked = state.diagonal;
             const on = activeRules(state.ranking), bare = state.matches.filter(m => m.result && (m.result.a === null || m.result.b === null)).length;
             get('ranking-note').textContent = [!on.length && 'With nothing ticked everyone is level, and you choose the order when a group is finished.',
@@ -230,10 +243,14 @@
                 if (!saveResults(() => ({ diagonal, order: {} }))) return;
                 try { localStorage.setItem('pp-diagonal', diagonal ? '1' : '0'); } catch (err) { /* storage blocked */ }
             });
-            const list = document.getElementById('ranking-list'), rowsNow = () => [...list.children].map(li => ({ id: li.dataset.rule, on: li.querySelector('input').checked }));
+            bindRankingList(document.getElementById('ranking-list'), saveRanking);
+        }
+        // save gets the rows in their new order, and shows them again
+        function bindRankingList(list, save) {
+            const rowsNow = () => [...list.children].map(li => ({ id: li.dataset.rule, on: li.querySelector('input').checked }));
             list.addEventListener('change', e => {
                 const id = e.target.closest('li').dataset.rule;
-                saveRanking(rowsNow());
+                save(rowsNow());
                 list.querySelector(`[data-rule="${id}"] input`)?.focus();
             });
             list.addEventListener('click', e => {
@@ -241,7 +258,7 @@
                 if (!b) return;
                 const rows = rowsNow(), id = b.closest('li').dataset.rule, i = rows.findIndex(r => r.id === id), by = Number(b.dataset.move);
                 [rows[i], rows[i + by]] = [rows[i + by], rows[i]];
-                saveRanking(rows);
+                save(rows);
                 const again = [...list.querySelectorAll(`[data-rule="${id}"] [data-move]`)];
                 (again.find(x => x.dataset.move === b.dataset.move && !x.disabled) || again.find(x => !x.disabled))?.focus();
                 document.getElementById('sr-live').textContent = `${RANKINGS[id].name} is now number ${i + by + 1}.`;
@@ -262,7 +279,7 @@
                     ['pointermove', 'pointerup', 'pointercancel'].forEach(t => grip.removeEventListener(t, t === 'pointermove' ? drag : drop));
                     row.classList.remove('dragging');
                     const now = rowsNow();
-                    if (JSON.stringify(now) !== before) saveRanking(now);
+                    if (JSON.stringify(now) !== before) save(now);
                 };
                 grip.addEventListener('pointermove', drag);
                 grip.addEventListener('pointerup', drop);
@@ -374,11 +391,17 @@
             const get = id => document.getElementById(id);
             get('stage').classList.toggle('hidden', !state?.groups);
             if (!state?.groups) return;
-            const smallest = Math.min(...state.groups.map(x => x.table.filter(r => !r.gone).length)), least = state.groups.length === 1 ? 2 : 1, select = get('stage-count'), was = Number(select.value);
+            // It starts with what was announced for this bracket
+            const format = readFormat(state.entry?.rules), isNew = get('stage').dataset.draw !== lastDraw.policyHash;
+            get('stage').dataset.draw = lastDraw.policyHash;
+            if (isNew && format?.format === 'rr+') { get('stage-mode').value = format.mode; get('stage-apart').checked = format.apart; }
+            const smallest = Math.min(...state.groups.map(x => x.table.filter(r => !r.gone).length)), least = state.groups.length === 1 ? 2 : 1, select = get('stage-count'), was = isNew && format?.format === 'rr+' ? format.through : Number(select.value);
             select.replaceChildren(...Array.from({ length: Math.max(1, smallest - least + 1) }, (_, i) => new Option(String(i + least), String(i + least))));
             select.value = String(was >= least && was <= smallest ? was : Math.min(smallest, state.groups.length === 1 ? 4 : 2));
             const { mode, fixed, tiers, seeds, drawn, problem, canPart, apart } = stagePlan(state), players = tiers.flat().length, size = 2 ** Math.ceil(Math.log2(players)), byes = size - players;
             get('stage-apart-field').classList.toggle('hidden', !canPart);
+            const changes = stageChanges(format, { through: Number(select.value), mode, apart: get('stage-apart').checked });
+            formatBox('stage-format', changes.length > 0, changes.length ? `Different from the format you announced. ${changes.join('. ')}.` : format?.format === 'rr+' ? 'This is the bracket that you announced.' : '');
             get('stage-note').textContent = `${players} players${byes ? `, so ${mode === 'full' ? `${byes} drawn at random` : mode === 'part' && byes > seeds.length ? `the ${seeds.length} seeds and ${byes - seeds.length} drawn at random` : `the top ${byes}`} ${byes === 1 ? 'has' : 'have'} a bye in the first round` : ''}. ` + (fixed
                 ? 'Everyone\'s place follows from the groups, so there is nothing to draw. Players from the same group only meet again as late as possible.'
                 : 'You announce a draw time and post the list as for any draw.' + (apart ? ' Every bracket in which nobody meets a player from their own group in the first round is equally likely.' : canPart ? ' Players from the same group can meet in the first round.' : ''));
@@ -545,6 +568,7 @@
             setupRanking();
             setupWithdrawals();
             get('play-best-of').addEventListener('change', e => { const n = Number(e.target.value.replace('all ', '')); saveResults(() => e.target.value.startsWith('all ') ? { playAll: n, order: {} } : { bestOf: n, playAll: 0, order: {} }); });
+            get('btn-play-format').addEventListener('click', () => { if (lastDraw) saveResults(() => ({ ...playRules(readFormat(lastDraw.rules), lastDraw), order: {} })); });
             get('btn-play-history').addEventListener('click', () => get('btn-history').click());
             // Rivals are kept apart unless the draw is to be entirely open
             get('stage-mode').addEventListener('change', e => { get('stage-apart').checked = e.target.value !== 'full'; });
@@ -552,7 +576,7 @@
             get('btn-stage').addEventListener('click', () => {
                 const state = playState(), plan = state?.groups && state.entry && stagePlan(state);
                 if (!plan || plan.problem) return;
-                startStage({ from: state.entry.id, fixed: plan.fixed, seeded: plan.seeds.map(p => p.name), players: plan.drawn.map(p => p.name), author: state.entry.author,
+                startStage({ from: state.entry.id, rules: state.entry.rules, rulesHash: state.entry.rulesHash, fixed: plan.fixed, seeded: plan.seeds.map(p => p.name), players: plan.drawn.map(p => p.name), author: state.entry.author,
                     groups: plan.apart ? new Map([...plan.seeds, ...plan.drawn].map(p => [p.name, p.letter])) : null,
                     event: { ...lastDraw.event, round: cleanLabel(get('stage-name').value) } });
             });

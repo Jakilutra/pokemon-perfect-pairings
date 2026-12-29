@@ -1,6 +1,6 @@
         // The list post is the commitment. A pairings post or a verify link is written after the draw, so its fingerprints
         // prove nothing on their own: the form remembers where its values came from
-        const verifyContext = { list: null, other: null, conflicts: [], unconfirmed: new Set() };
+        const verifyContext = { list: null, other: null, conflicts: [], format: null, unconfirmed: new Set() };   // format: a pasted format announcement
         let verifyEpoch = 0; // goes up whenever the form changes, so a check that is still running knows its result is out of date
 
         function invalidateVerifyResult() {
@@ -9,7 +9,7 @@
         }
 
         function resetVerifyContext() {
-            Object.assign(verifyContext, { list: null, other: null, conflicts: [] });
+            Object.assign(verifyContext, { list: null, other: null, conflicts: [], format: null });
             verifyContext.unconfirmed.clear();
         }
 
@@ -28,6 +28,7 @@
             if (versionProblem(found.rules)) { showToast(versionProblem(found.rules), 'error'); return; }
             if (found.version && !(Number(found.version) >= 1)) { showToast(`That post says it is version ${found.version}, which does not exist. Ask the host for the original post.`, 'error'); return; }
             invalidateVerifyResult();
+            if (found.announcement) { verifyContext.format = found.announcement; filled.push('format announcement'); }
             const stated = commitmentOf(found);
             const list = found.listPost ? null : verifyContext.list; // a list post filled earlier
             // A whole list post (it has the draw time) settles every value; a fragment of one settles only what it states
@@ -35,6 +36,7 @@
             if (found.listPost) {
                 if (found.ts) EVENT_KEYS.forEach(k => { stated[k] ??= ''; }); // no round given is part of the commitment too
                 if (found.ts && found.format === 'bracket' && !found.keepsApart) stated.apart ??= '';   // and so is keeping nobody apart
+                if (found.ts && !found.formatUnread) stated.formatHash ??= '';
                 verifyContext.list = stated;
                 // Compare with a pairings post or link filled before this, unless this paste brings its own pairings
                 verifyContext.conflicts = found.pairings ? [] : differing(stated, verifyContext.other);
@@ -58,6 +60,8 @@
                 else continue;
                 verifyContext.unconfirmed[found.listPost ? 'delete' : 'add'](id);
             }
+            if (found.formatHash && !settled('formatHash')) document.getElementById('ver-rules').value = found.formatHash;
+            else if (found.listPost && found.ts) document.getElementById('ver-rules').value = '';
             // A part of a split post may not say what the format is, so then the one on the form stays
             if ((found.format || found.ts) && !settled('format')) document.getElementById('ver-format').value = found.format === 'rr' ? 'rr' : 'bracket';
             if (found.version && !settled('version')) document.getElementById('ver-version').value = found.version;
@@ -84,6 +88,7 @@
             }
             if (!rr && found.ts && !found.version && !settled('version')) unread.push('version');
             if (!rr && found.keepsApart && !found.apart && !settled('apart')) unread.push('list of kept-apart groups');
+            if (found.formatUnread && !settled('formatHash')) unread.push('format fingerprint');
             const unreadNote = unread.length
                 ? ` Could not read the ${unread.join(' or ')} from the post, so check ${unread.length > 1 ? 'them' : 'it'} by hand (the policy fingerprint will flag a wrong setting).`
                 : '';
@@ -98,6 +103,21 @@
             else if (!filled.length && list && Object.keys(stated).length) showToast('Nothing to change: the list post already gave those values.', 'info');
             else if (!filled.length) showToast((namesNote + partsNote).trim() || 'Could not find a timestamp, player list or pairings in that text.', 'error');
             else showToast(`Filled in: ${filled.join(', ')}.${unreadNote}${namesNote}${partsNote}`, namesNote || partsNote ? 'error' : unreadNote ? 'info' : 'success');
+        }
+
+        // What can be said about the rules: whether the pasted format announcement is the one committed with this draw, and whether the draw follows it.
+        // problem: something that has to be settled before the draw can be relied on
+        async function checkFormat(committed, opts) {
+            const format = verifyContext.format, note = (text, bad) => `<p class="text-xs mt-2${bad ? ' font-semibold' : ''}">${bad ? '⚠️' : '✅'} ${escapeHtml(text)}</p>`;
+            if (!format) return { problem: '', note: committed ? '<p class="text-xs mt-2 break-all">The host also committed the rules of a format announcement. Paste that post too to check it.</p>' : '' };
+            const hash = await sha256Hex(format.text), settings = readFormat(format.text);
+            const problem = !format.stated ? 'The format announcement was not copied up to its fingerprint, so it could not be checked.'
+                : hash !== format.stated ? 'The text of the format announcement does not match its own fingerprint, so it was changed after it was made, or not copied whole.'
+                    : committed && committed !== hash ? 'This is not the format announcement that the host committed to before the draw.' : '';
+            if (problem) return { problem, note: note(problem, true) };
+            const changes = drawChanges(settings, opts);
+            return { problem: '', note: (committed ? note('The format announcement is the one committed with this draw.') : note('The player list post does not mention this format announcement, so its rules are not committed with this draw.', true))
+                + (changes.length ? note(`The draw is different from the format announcement. ${changes.join('. ')}.`, true) : settings ? '' : note('Its rules were not written by this version of the page, so whether the draw follows them has to be checked by hand.', true)) };
         }
 
         function loadVerifyFromHash() {
@@ -125,6 +145,7 @@
                 const version = d.k === 'rr' ? '2' : d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
                 document.getElementById('ver-version').value = version;
                 document.getElementById('ver-apart').value = d.k !== 'rr' && version === '2' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
+                document.getElementById('ver-rules').value = str(d.x);
                 document.getElementById('ver-groups').value = String(d.n ?? 1);
                 document.getElementById('ver-group-max').value = String(d.m ?? MAX_GROUP_SIZE);
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));
@@ -133,7 +154,7 @@
                 ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
                 verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version,
                     ...(d.k === 'rr' ? { format: 'rr', groups: String(d.n), groupMax: String(d.m) } : { format: 'bracket', pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
-                    fcfs: d.f === undefined ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
+                    formatHash: str(d.x), fcfs: d.f === undefined ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
                 invalidateVerifyResult();
                 switchTab('verify');
                 document.getElementById('btn-verify').click();

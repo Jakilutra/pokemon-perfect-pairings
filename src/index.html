@@ -103,7 +103,7 @@
                         <summary class="text-xs sm:text-sm font-semibold text-pp-blue dark:text-blue-300">How to use it, step by step</summary>
                         <div class="mt-3">
                             <ol class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 list-decimal list-inside">
-                                <li><strong class="text-slate-800 dark:text-slate-100">Announcement tab: pick the draw time.</strong> Choose a date and time at least 24 hours ahead (UTC), click <strong class="text-slate-800 dark:text-slate-100">Copy announcement</strong> and post it before signups close. This fixes the moment the random number will come from.</li>
+                                <li><strong class="text-slate-800 dark:text-slate-100">Announcement tab: pick the draw time.</strong> Choose a date and time at least 24 hours ahead (UTC), click <strong class="text-slate-800 dark:text-slate-100">Copy announcement</strong> and post it before signups close. This fixes the moment the random number will come from. Tick "Announce the format too" to post the rules with it: the groups, the length of a set, how players are ranked, and rules of your own.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">Generate Pairings tab: publish the final list.</strong> When signups close, enter the seeded players (in seed order) and the unseeded players (in signup order, first signup at the top), then choose the format: a bracket with its bye limit, or a round robin with its groups. Set the First-Come-First-Serve percentage. Click <strong class="text-slate-800 dark:text-slate-100">Copy player list post</strong> and publish it before the draw time. That is your commitment, and the form locks so the list and the rules can't quietly change.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">At the draw time: Fetch drand, then Generate.</strong> Once the time has passed, click <strong class="text-slate-800 dark:text-slate-100">Fetch drand</strong> to get the random number (it asks three public drand servers and only accepts matching answers), then <strong class="text-slate-800 dark:text-slate-100">Generate Pairings</strong>. Click <strong class="text-slate-800 dark:text-slate-100">Copy pairings post</strong> and publish it.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">Verify Pairings tab: anyone can check.</strong> Paste the player list post published before the draw time, along with the pairings post, click <strong class="text-slate-800 dark:text-slate-100">Fill fields from post</strong>, then <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed. A pairings post or verify link on its own never earns it, because the host writes those after the draw.</li>
@@ -208,6 +208,27 @@ A bracket after a group stage can keep players from the same group apart in roun
   apart=<one letter per player, without spaces>
 The letters stand for the players in list order: the seeds, then the unseeded signups. Each is the group the player comes from, A to P, or a hyphen for none. The posts show them with spaces to make them easier to count.
 
+If the posts have a line "Format fingerprint", the host announced the format while signups were open. Then there is one last line, both here and in step 10:
+  rules=<the format fingerprint>
+
+The format fingerprint is the SHA-256 of the rules in the post "Format announcement", as plain text: the lines from the community (or whichever comes first, up to "Format") down to the last of the other rules. Leave out the empty lines, the bullets in front of the other rules, and the lines with the author, the draw time and the randomness. The line "Other rules" itself is included.
+
+Example, a format announcement with these ten lines:
+  Community: Perfect
+  Tournament: Winter Cup
+  Format: bracket
+  Bracket: padded to a power of 2
+  Maximum bye percentage: 50% [-1]
+  First-Come-First-Serve percentage: 100%
+  Sets: First-to-2-wins (~best of 3)
+  Other rules
+  Gen 9 OU
+  One week per round
+Its format fingerprint is:
+  9a4bd5469070fccd14f047c5c53b23f5d4a07890fb08afdf33362be9e1091e54
+The three example lines above followed by a line with rules= and that fingerprint give this policy fingerprint:
+  9135eb71e5873f4523c5bb9006a6c2e3bf63b60192d0908ed9762818753c10f7
+
 Round robins have their own lines, in step 10.
 
 7. Who plays (padded bracket)
@@ -264,7 +285,7 @@ The player in slot k plays the player in slot B + 1 - k, so "~BYE 1" is the oppo
 If the bracket is not padded: every unseeded signup plays, placed after the seeds in the order of step 8. An odd number of players gets one extra "~BYE 1". With n slots (the player count rounded up to an even number) the matches are 1 v n, 2 v n-1, 3 v n-2 and so on.
 
 10. Round robin: fingerprints and who plays
-The list fingerprint is the one in step 5. The draw-policy fingerprint is the SHA-256 of that same text followed by four more lines:
+The list fingerprint is the one in step 5. The draw-policy fingerprint is the SHA-256 of that same text followed by these lines, and the line rules= of step 6 if there is a format fingerprint:
   format=round-robin
   groups=<number of groups, 1 to 16>
   groupMax=<maximum group size, 3 to 20>
@@ -326,6 +347,8 @@ Example, with the randomness of step 4 and one group of Ash, Alice, Bob, Cara (s
   Bob vs Alice
 
 14. Where to see this in the tool
+Announcement tab: the format fingerprint is at the end of the format announcement.
+
 Generate Pairings tab: both fingerprints sit under the player lists, and "Show Proof / Hash Table" lists every player's hash input and hash. Below them are the placement hashes of a bracket (the hash for k = 0 if groups are kept apart), or the first hash (k = 0) of each purpose of a round robin.
 
 Verify Pairings tab: recomputes everything from the posts and compares it with what was published.</script>
@@ -425,6 +448,43 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     </button>
                 </div>
 
+                <div id="ann-form" class="p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-700 space-y-4">
+                    <label class="flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="ann-on" class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span><span class="block font-semibold">Announce the format too</span><span class="block text-xs font-normal text-slate-600 dark:text-slate-300">For tournaments with open signups: post the rules together with the draw time. They get a fingerprint of their own, which the player list post gives again before the draw, so everyone can see that no rule changed.</span></span></label>
+                    <div id="ann-fields" class="hidden space-y-4">
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Community<input id="ann-community" type="text" maxlength="80" autocorrect="off" spellcheck="false" placeholder="e.g. Pokémon Perfect" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                            <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Tournament<input id="ann-tournament" type="text" maxlength="80" autocorrect="off" spellcheck="false" placeholder="e.g. Winter Cup" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                        </div>
+                        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            <label id="ann-format-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Format<select id="ann-format" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="bracket">Bracket</option><option value="rr">Round robin</option><option value="rr+">Round robin, then a bracket</option></select></label>
+                            <label id="ann-groups-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Groups<select id="ann-groups" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                            <label id="ann-group-max-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Largest group<select id="ann-group-max" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                            <label id="ann-bye-cap-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Maximum bye percentage<select id="ann-bye-cap" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                            <label id="ann-fcfs-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">First-Come-First-Serve percentage<select id="ann-fcfs" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                            <label id="ann-sets-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Length of a set<select id="ann-sets" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                        </div>
+                        <label id="ann-pad-field" class="flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="ann-pad" checked class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span><span class="block font-semibold">Pad to 2<sup>n</sup> with byes</span></span></label>
+                        <details id="ann-ranking-field" class="pp-details">
+                            <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100"><span id="ann-ranking-text"></span></summary>
+                            <div class="pt-3 max-w-xl space-y-2">
+                                <p class="text-xs text-slate-600 dark:text-slate-300">Tick what applies and drag the most important to the top. Each rule only separates players who are level on every rule above it.</p>
+                                <ol id="ann-ranking" class="space-y-1.5"></ol>
+                                <label class="flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="ann-diagonal" class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span><span class="block font-semibold">Diagonal points for walkovers and adjudged wins</span><span class="block text-xs font-normal text-slate-600 dark:text-slate-300">Whatever was not played is worth 0.7 of its points.</span></span></label>
+                            </div>
+                        </details>
+                        <div id="ann-next" class="hidden space-y-3">
+                            <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">The bracket after the groups</p>
+                            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                <label id="ann-through-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Going through from each group<select id="ann-through" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                                <label id="ann-mode-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Places in the bracket<select id="ann-mode" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                                <label id="ann-next-sets-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Length of a set in the bracket<select id="ann-next-sets" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                            </div>
+                            <label id="ann-apart-field" class="flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="ann-apart" checked class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span><span class="block font-semibold">Keep players from the same group apart in round one</span></span></label>
+                        </div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Other rules, one per line (optional)<textarea id="ann-other" rows="4" maxlength="8000" placeholder="Gen 9 OU, standard Smogon clauses&#10;Signups close when the player list is posted&#10;Each round lasts one week" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100 leading-relaxed"></textarea></label>
+                    </div>
+                </div>
+
                 <div>
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Announcement preview</div>
@@ -439,6 +499,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         </div>
                     </div>
                     <div id="tp-preview" data-empty="Pick a valid date and time to see the announcement."></div>
+                    <p id="ann-note" class="mt-2 text-sm font-semibold text-amber-700 dark:text-amber-400 empty:hidden"></p>
                     <div class="flex flex-col sm:flex-row sm:items-center gap-2 mt-4">
                         <button type="button" id="btn-copy-announcement"
                             class="w-full sm:w-auto px-5 py-2.5 bg-pp-red hover:bg-pp-redDark text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">
@@ -448,6 +509,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             class="w-full sm:w-auto sm:ml-auto px-5 py-2.5 bg-pp-blue hover:bg-blue-800 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">
                             Continue to Generate &rarr;
                         </button>
+                    </div>
+                    <div id="ann-parts" class="hidden mt-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 space-y-2">
+                        <p data-parts-text class="text-xs font-semibold text-slate-700 dark:text-slate-200"></p>
+                        <div data-parts-buttons class="flex flex-wrap gap-2 empty:hidden"></div>
+                        <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-600 dark:text-slate-300"><input type="checkbox" class="nitro-check w-4 h-4 accent-pp-blue shrink-0"> I have Discord Nitro (4,000 characters per message)</label>
                     </div>
                 </div>
             </div>
@@ -557,6 +623,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     </div>
                 </div>
                 <div id="pad-policy-controls" class="mt-4 p-4 rounded-xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/60 space-y-3">
+                    <div id="format-note" class="hidden"><span class="flex-1 min-w-[14rem]" aria-live="polite"></span><button type="button" id="btn-format-drop" class="text-xs font-semibold underline underline-offset-2">Leave it out</button></div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label for="opt-format" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Format</label>
@@ -782,7 +849,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <label for="ver-paste" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">
                             Paste the host's post(s) <span class="text-slate-500 dark:text-slate-400 font-normal">(optional, fills in the fields below)</span>
                         </label>
-                        <textarea id="ver-paste" rows="4" placeholder="Paste the player list post published before the draw, and the pairings post (Markdown, BBCode or plain text)"
+                        <textarea id="ver-paste" rows="4" placeholder="Paste the player list post published before the draw, and the pairings post (Markdown, BBCode or plain text). If the format was announced, paste that post too."
                             class="w-full px-3.5 py-2.5 bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-pp-blue transition resize-y"></textarea>
                         <button type="button" id="btn-fill-post"
                             class="mt-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 transition active:scale-95">
@@ -827,6 +894,13 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                                 2d. Published draw policy fingerprint <span class="text-slate-500 dark:text-slate-400 font-normal">(optional)</span>
                             </label>
                             <input type="text" id="ver-policyhash" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="64-character policy fingerprint from the list post"
+                                class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-pp-blue transition">
+                        </div>
+                        <div>
+                            <label for="ver-rules" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                                2e. Published format fingerprint <span class="text-slate-500 dark:text-slate-400 font-normal">(if the list post has one)</span>
+                            </label>
+                            <input type="text" id="ver-rules" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="64-character format fingerprint"
                                 class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-pp-blue transition">
                         </div>
                         <p class="text-xs text-slate-500 dark:text-slate-400">Not sure how these fingerprints are made? <button type="button" data-open-guide class="font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2">How every hash is calculated</button></p>
@@ -932,6 +1006,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         </div>
                     </div>
                     <p id="play-winner" class="hidden px-4 py-3 rounded-xl bg-[#F6C927] text-[#1b1b1f] font-title text-3xl leading-tight break-words"></p>
+                    <div id="play-format" class="hidden"><span class="flex-1 min-w-[14rem]"></span><button type="button" id="btn-play-format" class="text-xs font-semibold underline underline-offset-2">Use the announced rules</button></div>
                     <p id="play-hint" class="text-xs text-slate-600 dark:text-slate-300"></p>
                     <details id="deadlines" class="pp-details">
                         <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100"><span id="deadline-text"></span></summary>
@@ -983,6 +1058,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Name of the stage<input id="stage-name" type="text" maxlength="80" value="Knockout" autocomplete="off" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
                     </div>
                     <label id="stage-apart-field" class="flex items-center gap-2 cursor-pointer text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="stage-apart" checked class="w-4 h-4 accent-pp-blue shrink-0"> Keep players from the same group apart in round one</label>
+                    <div id="stage-format" class="hidden"><span class="flex-1 min-w-[14rem]"></span></div>
                     <p id="stage-note" class="text-xs text-slate-600 dark:text-slate-300"></p>
                     <div id="stage-players" class="text-sm text-slate-700 dark:text-slate-200 space-y-1"></div>
                     <p id="stage-problem" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden"></p>

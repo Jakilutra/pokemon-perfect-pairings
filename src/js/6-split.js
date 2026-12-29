@@ -52,7 +52,7 @@
         }
 
         // "Player list, part 2 of 3": which parts of a split post are missing from a paste
-        const PART_LINE = /^(Player list|Pairings), part (\d+) of (\d+)$/i;
+        const PART_LINE = /^(Player list|Pairings|Format announcement), part (\d+) of (\d+)$/i;
         function missingParts(lines) {
             const posts = new Map();
             for (const l of lines) {
@@ -62,12 +62,12 @@
                 const missing = posts.get(name) || posts.set(name, new Set(Array.from({ length: total }, (_, i) => i + 1))).get(name);
                 missing.delete(Number(m[2]));
             }
-            return [...posts].filter(([, missing]) => missing.size).map(([name, missing]) => `${missing.size === 1 ? 'part' : 'parts'} ${listed([...missing])} of the ${name} post`);
+            return [...posts].filter(([, missing]) => missing.size).map(([name, missing]) => `${missing.size === 1 ? 'part' : 'parts'} ${listed([...missing])} of the ${name}${name === 'format announcement' ? '' : ' post'}`);
         }
 
-        // The part buttons under the two long posts
+        // The part buttons under the long posts
         const PART_BOXES = { 'list-preview': { box: 'list-parts', name: 'Player list' }, 'res-preview': { box: 'res-parts', name: 'Pairings' },
-            'play-preview': { box: 'play-parts', name: 'Results' } };
+            'play-preview': { box: 'play-parts', name: 'Results' }, 'tp-preview': { box: 'ann-parts', name: 'Format announcement' } };
         const postParts = id => splitPost(document.getElementById(id)._blocks, discordLimit(), PART_BOXES[id].name);
         function showParts(id) {
             const { box: boxId } = PART_BOXES[id], box = document.getElementById(boxId), blocks = document.getElementById(id)._blocks;

@@ -31,8 +31,9 @@
         }
         const listHash = (seeded, unseeded, ts = '', event = {}, version = 1) => sha256Hex(canonicalList(seeded, unseeded, ts, event, version));
         function canonicalPolicy(seeded, unseeded, opts, ts = '') {
-            if (isRR(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=round-robin', `groups=${opts.groups}`, `groupMax=${opts.groupMax}`, `fcfs=${Number(opts.fcfs ?? 0)}`].join('\n');
-            return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : [])].join('\n');
+            const rules = opts.rulesHash ? [`rules=${opts.rulesHash}`] : [];   // the fingerprint of the announced format, if there is one
+            if (isRR(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=round-robin', `groups=${opts.groups}`, `groupMax=${opts.groupMax}`, `fcfs=${Number(opts.fcfs ?? 0)}`, ...rules].join('\n');
+            return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : []), ...rules].join('\n');
         }
         const drawPolicyHash = (seeded, unseeded, opts, ts = '') => sha256Hex(canonicalPolicy(seeded, unseeded, opts, ts));
 
@@ -70,6 +71,7 @@
         async function updateFingerprint() {
             const el = document.getElementById('list-fingerprint');
             const policyEl = document.getElementById('policy-fingerprint');
+            matchFormat();
             const seeded = parsePlayers(document.getElementById('gen-seeded').value);
             const unseeded = parsePlayers(document.getElementById('gen-players').value);
             showPlan(seeded.length, unseeded.length);
@@ -193,6 +195,8 @@
             openDrawId = null;
             stageFrom = '';
             drawVersion = VERSION;
+            announced = NO_FORMAT;
+            droppedFormat = null;
             renderProgress();
         }
 
@@ -224,7 +228,9 @@
                 btn.textContent = btn.dataset.origText;
                 btn.classList.remove('ring-2', 'ring-amber-500');
             }
+            const format = announced;
             resetCommitment();
+            announced = { ...format, keep: !!format.hash };   // the same tournament, so the same rules
             updateTimestampPreview();
             showToast('New commitment started. Fetch fresh drand randomness before generating pairings.', 'info');
             updateFingerprint();

@@ -2,7 +2,7 @@
             const format = document.getElementById('opt-format').value, apart = format === 'rr' ? '' : apartLetters();
             return {
                 version: apart ? VERSION : drawVersion,
-                apart, format,
+                apart, format, rules: announced.text, rulesHash: announced.hash,
                 groups: Number(document.getElementById('opt-groups').value),
                 groupMax: Number(document.getElementById('opt-group-max').value),
                 pad: document.getElementById('opt-pad').checked,

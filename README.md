@@ -33,7 +33,7 @@ To test a different copy of the page: `PAIRINGS_HTML=/path/to/other.html npm tes
 
 ## Two kinds of tests
 
-**Contract tests** (`unit.test.js`, `spec.test.js`, `app.test.js`, `round-robin.test.js`, `version-2.test.js`, `kept-apart.test.js`, `discord-parts.test.js`, `verify-attack.test.js`, `results.test.js`) guard what players rely on: the draw, the commitment format, verification,
+**Contract tests** (`unit.test.js`, `spec.test.js`, `app.test.js`, `round-robin.test.js`, `version-2.test.js`, `kept-apart.test.js`, `format.test.js`, `discord-parts.test.js`, `verify-attack.test.js`, `results.test.js`) guard what players rely on: the draw, the commitment format, verification,
 safety and the privacy claims. A failure here is serious. Do not "fix" it by editing the test unless you meant to change the rules.
 
 **Appearance tests** (`appearance.test.js`) pin exact button labels, headings, section order and a few CSS classes that were chosen on purpose.
@@ -114,6 +114,11 @@ never "the draw is no longer fair".
 - Nobody meets a group rival in round one, every such bracket is equally likely, and their number is counted exactly (checked by trying every one).
 - Posts, links, History and exports carry the groups. Other letters, another version or a missing line never give a green pass.
 
+**format.test.js** (the format announcement)
+- **Golden text and fingerprint.** Every combination of settings can be read back from its text, and the post gives the same text when pasted as Markdown, BBCode or from the screen, in parts, and between other posts.
+- Host to player: the list post commits it, all posts together verify, and an edited, swapped or uncommitted format is reported. Without a format, posts and draw policies are exactly as before.
+- A draw or results that differ from what was announced say so on the page, in the posts and to whoever checks. The bracket after the groups starts as announced and commits the same format.
+
 **discord-parts.test.js** (long posts copied as several Discord messages)
 - Every part is within 2,000 characters (4,000 with the Nitro box ticked), and the parts pasted together verify, also with Discord's author and time lines in between.
 - A group is only divided when it does not fit in one message by itself, and then between two rounds. Lists that run over repeat their title and carry on their numbers.
@@ -177,6 +182,8 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
 - **Version 2** added round robins, and gave brackets a second hash for the slots: `SHA-256("bracket|" + randomness + "|" + name)`.
   A bracket after a group stage can also keep players from the same group apart in round one. The group of every player is then in the list post and in the draw policy fingerprint.
   Its slots are filled at random, starting again whenever two rivals would meet, so every bracket that keeps them apart is equally likely.
+  A host can also announce the format while signups are open: the settings, the length of a set, the ranking and rules of their own, with a SHA-256 fingerprint of that text.
+  Draws that belong to it have one more line in the draw policy, `rules=<format fingerprint>`. Other draws do not have the line, so nothing changed for them.
 - **Version 1** was brackets only, and used one hash both to choose who gets in and to place them. At 62.5% First-Come-First-Serve with substitutes, players who got in
   by a low hash were then placed ahead of early signups. With 8 seeds and 32 signups for 24 places, early signups met a seed in round one 48% of the time and the others 9%, instead of 33% each.
   Draws at 0% or 100%, or without substitutes, were not affected. Version 1 posts still verify, and version 1 lists saved in History are still drawn as they were committed.

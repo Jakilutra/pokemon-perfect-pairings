@@ -312,15 +312,15 @@ describe('ranking rules chosen by the host', () => {
     assert.deepEqual(rows(c), ['+setPoints', '+battlePoints', '+headToHead', '+setRatio', '+battleRatio', '+battleDiff', '-setDiff']);
     const heads = () => [...c.document.querySelectorAll('#play-view thead th')].map(t => t.textContent).slice(4);
     assert.deepEqual(heads(), ['W–L', 'SP', 'BP', 'Set %', 'Battle %', 'Diff']);
-    const box = c.document.querySelector('[data-rule="setRatio"] input'); box.checked = false; box.dispatchEvent(new c.window.Event('change', { bubbles: true }));
+    const box = c.document.querySelector('#ranking-list [data-rule="setRatio"] input'); box.checked = false; box.dispatchEvent(new c.window.Event('change', { bubbles: true }));
     assert.deepEqual(heads(), ['W–L', 'SP', 'BP', 'Battle %', 'Diff']);
-    click(c, c.document.querySelector('[data-rule="battleRatio"] [data-move="-1"]'));
+    click(c, c.document.querySelector('#ranking-list [data-rule="battleRatio"] [data-move="-1"]'));
     assert.equal(c.document.activeElement.closest('li').dataset.rule, 'battleRatio', 'focus stays with the row');
     assert.equal(rows(c).indexOf('+battleRatio'), 3);
     // Drag it to the top: jsdom has no layout, so each row is given a height
     const list = c.$('ranking-list');
     c.window.Element.prototype.getBoundingClientRect = function () { const i = [...list.children].indexOf(this); return { top: i * 50, height: 50, left: 0, width: 100, bottom: i * 50 + 50, right: 100 }; };
-    const grip = c.document.querySelector('[data-rule="battleRatio"] .rank-grip'), at = (type, y) => grip.dispatchEvent(Object.assign(new c.window.MouseEvent(type, { bubbles: true, cancelable: true, clientY: y }), {}));
+    const grip = c.document.querySelector('#ranking-list [data-rule="battleRatio"] .rank-grip'), at = (type, y) => grip.dispatchEvent(Object.assign(new c.window.MouseEvent(type, { bubbles: true, cancelable: true, clientY: y }), {}));
     at('pointerdown', 175); at('pointermove', 60); at('pointermove', 5); at('pointerup', 5);
     assert.deepEqual(rows(c), ['+battleRatio', '+setPoints', '+battlePoints', '+headToHead', '-setRatio', '+battleDiff', '-setDiff']);
     assert.equal(c.$('ranking-text').textContent, 'Ranked by battle win ratio, then set points, then battle points, then head-to-head, then battle difference.');

@@ -33,17 +33,18 @@
             if (![groups, groupMax].every(Number.isInteger) || groups < 1 || groups > MAX_GROUPS || groupMax < 3 || groupMax > MAX_GROUP_SIZE) return null;
             if (isAnnounced(d) && (d.seeded || d.players || d.seed)) return null;
             const event = d.event || {}, version = format === 'rr' || d.version === 2 ? 2 : 1, apart = version === 2 && format === 'bracket' ? cleanApart(text(d.apart, 1e4)) : '';
+            const rulesHash = typeof d.rulesHash === 'string' && /^[0-9a-f]{64}$/.test(d.rulesHash) && typeof d.rules === 'string' && d.rules && d.rules.length <= 1e5 ? d.rulesHash : '';   // the announced format and its fingerprint
             const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)) } : null;
             return { ...(waiting ? { waiting } : {}), id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
-                author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version, apart,
+                author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version, apart, rules: rulesHash && d.rules, rulesHash,
                 at: d.at === true, tags: d.tags !== false, seed: typeof d.seed === 'string' && /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
                 unchecked: d.unchecked === true,   // the random number came from a file, and has not been compared with drand yet
                 announced: d.announced !== false, listed: d.listed !== false, verified: d.verified === true,
                 results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, playAll: PLAY_ALL.includes(d.playAll) ? d.playAll : 0, order: cleanOrder(d.order), ranking: cleanRanking(d.ranking), diagonal: typeof d.diagonal === 'boolean' ? d.diagonal : null, log: cleanLog(d.log), deadlines: cleanDeadlines(d.deadlines),
                 from: typeof d.from === 'string' && /^[0-9a-f]{64}$/.test(d.from) ? d.from : '' };   // the group stage a bracket was made from
         }
-        const drawId = async d => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, apart: d.apart, event: d.event }, d.ts);
+        const drawId = async d => d.rulesHash && await sha256Hex(d.rules) !== d.rulesHash ? '' : isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, apart: d.apart, rulesHash: d.rulesHash, event: d.event }, d.ts);
 
         // Always read afresh: another tab may have saved something since
         function loadHistory() {
@@ -72,7 +73,9 @@
         function saveDraw(id, details) {
             const draws = loadHistory(), old = draws.find(d => d.id === id), now = Date.now();
             const announcement = old || isAnnounced({ id, ts: details.ts }) ? undefined : findAnnouncement(draws, details.ts, details.event);
-            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from, ...old, ...details, id });
+            // A new draw starts with the set length and the ranking that were announced for it
+            const play = !old && details.rulesHash && !isAnnounced({ id, ts: details.ts }) ? playRules(readFormat(details.rules), details) : {};
+            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from, ...play, ...old, ...details, id });
             if (!draw) return;
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;
@@ -80,17 +83,20 @@
         }
 
         // Copying an announcement starts an entry, unless that draw is already further along or its time has passed
-        function saveAnnouncement(ts) {
+        // format: {text, hash, event} if the format is announced with it
+        function saveAnnouncement(ts, format = null) {
             // A locked Generate tab holds another draw, so its tournament and round do not belong to this one
-            const draws = loadHistory(), other = document.getElementById('gen-timestamp').disabled, event = eventFrom('gen'), open = openDrawId;
+            const draws = loadHistory(), other = document.getElementById('gen-timestamp').disabled, event = other && format ? { ...format.event, round: '' } : eventFrom('gen'), open = openDrawId;
             if (ts * 1000 <= Date.now() || draws.some(d => d.ts === String(ts) && !isAnnounced(d) && (other || d.id === open || sameEvent(d.event, event)))) return false;
-            const old = other ? draws.find(d => isAnnounced(d) && d.ts === String(ts) && d.event.community === event.community) : findAnnouncement(draws, ts, event), id = old?.id || newAnnouncedId(draws, ts);
+            const old = other ? draws.find(d => isAnnounced(d) && d.ts === String(ts) && d.event.community === event.community && (!format || sameEvent(d.event, event) || unnamed(d.event))) : findAnnouncement(draws, ts, event), id = old?.id || newAnnouncedId(draws, ts);
             saveDraw(id, { ts: String(ts), seeded: '', players: '', pad: true, byeCap: 'half-minus-one', fcfs: 1, author: document.getElementById('gen-author').value,
-                event: other ? (old?.event || { community: event.community }) : event,
+                event: other && !format ? (old?.event || { community: event.community }) : event,
+                rules: format?.text || (!other && stageFrom ? announced.text : ''), rulesHash: format?.hash || (!other && stageFrom ? announced.hash : ''),
                 from: !other && stageFrom || old?.from || '',
                 // The players of a next stage are known already, so they are kept for when the announcement is opened again
                 waiting: !other && stageFrom ? { seeded: document.getElementById('gen-seeded').value, players: document.getElementById('gen-players').value, apart: apartLetters() } : old?.waiting });
             if (other) { openDrawId = open; renderHistory(); }
+            else { droppedFormat = null; updateFingerprint(); }
             return true;
         }
 
@@ -214,6 +220,7 @@
                 el('gen-tournament').value = d.event.tournament;
                 el('gen-round').value = d.event.round;
                 el('testing-note').classList.add('hidden');
+                syncNames();
             };
             const showSettings = () => { showFormat('opt'); updateTimestampPreview(); updatePlayerCounts(); };
 
@@ -235,16 +242,20 @@
                 setPicker(Number(d.ts));
                 el('gen-community').value = d.event.community;
                 el('gen-author').value = d.author;
+                syncNames();
                 if (isAnnounced(d)) {
                     restoreOptions();
+                    openDrawId = id;
                     if (d.waiting) {
                         el('gen-seeded').value = d.waiting.seeded; el('gen-players').value = d.waiting.players;
                         groupOf = groupsFrom([...parsePlayers(d.waiting.seeded), ...parsePlayers(d.waiting.players)], d.waiting.apart);
                         stageFrom = d.from;
                         stageSettings();
                     }
+                    // The form shows what was posted: its format, or only a draw time
+                    const own = hasFormat(d) && !(d.from && loadHistory().find(x => x.id === d.from)?.rulesHash === d.rulesHash);
+                    fillFormatForm(own ? readFormat(d.rules) : null, own);
                     showSettings();
-                    openDrawId = id;
                     switchTab('timestamp');
                     showToast(`Opened "${drawTitle(d)}". Its player list has not been posted yet: ${d.waiting ? 'the players are' : 'add the players'} on the Generate tab.`, 'success');
                     return;
@@ -254,9 +265,10 @@
                 drawVersion = d.version === 1 ? 1 : VERSION;   // a list posted under version 1 is still drawn that way
                 groupOf = groupsFrom([...parsePlayers(d.seeded), ...parsePlayers(d.players)], d.apart);
                 el('opt-format').value = d.format; el('opt-groups').value = String(d.groups); el('opt-group-max').value = String(d.groupMax);
-                showSettings();
+                announced = { text: d.rules, hash: d.rulesHash, keep: true };
                 openDrawId = id;
                 setPolicyLock(true);   // it was committed, so it opens the way it was left
+                showSettings();
                 switchTab('generate');
                 let imported = '';
                 if (d.seed && d.unchecked) {
@@ -283,10 +295,11 @@
             });
             openSavedDraw = openDraw;
             // Puts the players of the next stage on the Generate tab. With fixed places nothing is left to chance, so it is drawn at once.
-            startStage = inOrder(async ({ from, seeded, players, event, author, fixed, groups }) => {
+            startStage = inOrder(async ({ from, seeded, players, event, author, fixed, groups, rules, rulesHash }) => {
                 fillForm({ ts: '', seeded: seeded.join('\n'), players: players.join('\n'), event });
                 stageFrom = from;
                 groupOf = groups;
+                if (rulesHash) { announced = { text: rules, hash: rulesHash, keep: true }; fillFormatForm(null, false); }   // the format of the groups covers their bracket
                 el('gen-community').value = event.community;
                 el('gen-author').value = author;
                 stageSettings();
