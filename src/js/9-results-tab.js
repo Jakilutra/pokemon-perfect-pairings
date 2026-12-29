@@ -4,7 +4,7 @@
         // ============================================================
         const lastSavedDraw = () => loadHistory().find(d => d.id === lastDraw?.policyHash);
         const element = (tag, cls, ...content) => { const el = document.createElement(tag); if (cls) el.className = cls; el.append(...content); return el; };
-        const matchTitle = (state, m) => state.groups ? `Group ${m.key[0]}, round ${m.round}` : state.knockout ? bracketRoundName(m.round, state.rounds[m.round - 1].length) : 'First round';
+        const matchTitle = (state, m) => state.groups ? `Group ${m.key[0]}, round ${m.round}` : m.title;
 
         // The menu with the lengths of a set. In groups a set can also be a fixed number of battles.
         function setOptions(groups) {
@@ -162,7 +162,7 @@
                     blocks.push({ lines: [[{ b: `Group ${g.letter}, standings` }]] }, { list: 'ol', items: table.map(r => [`${r.name}: ${recordText(r, ties)}${extra(r)}${r.gone ? ', withdrew' : r.level ? ', level' : ''}`]) });
                     g.rounds.forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && !m.off)));
                 }
-            } else state.rounds.forEach((matches, i) => part(state.knockout ? bracketRoundName(i + 1, matches.length) : 'First round', matches.filter(m => m.known)));
+            } else state.rounds.forEach(matches => part(matches[0].title, matches.filter(m => m.known)));
             if (state.log.length) blocks.push({ lines: [[{ b: 'Withdrawals' }]] }, { list: 'ul', items: state.log.map(e => [`${utcText(e.at)}: ${withdrawalText(e)}`]) });
             return blocks;
         }
@@ -185,7 +185,7 @@
         // ---- deadlines ----
         // Every round with its number and name
         const roundNames = state => state.groups ? Array.from({ length: Math.max(...state.groups.map(x => x.g.rounds.length)) }, (_, i) => [i + 1, `Round ${i + 1}`])
-            : state.rounds.map((matches, i) => [i + 1, state.knockout ? bracketRoundName(i + 1, matches.length) : 'First round']);
+            : state.rounds.filter(matches => !matches.every(m => m.bye)).map(matches => [matches[0].round, matches[0].title]);
         // Unix time to and from a date field, which has the time of this device
         const toField = at => { const d = new Date(at * 1000); return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); };
         const halfTyped = field => !!field.validity?.badInput;   // its value is empty then, as if nothing had been typed
@@ -368,7 +368,7 @@
                 saveResults(d => {
                     const log = d.log.slice(0, -1);
                     if (lastDraw.drawn) return { log };
-                    const results = unaffectedResults(lastDraw.pairs, d.results, lastDraw.pad !== false, d.log, log);
+                    const results = unaffectedResults(lastDraw.pairs, d.results, bracketKind(lastDraw), d.log, log);
                     gone = Object.keys(d.results).length - Object.keys(results).length;
                     return { log, results };
                 });
@@ -394,14 +394,14 @@
             // It starts with what was announced for this bracket
             const format = readFormat(state.entry?.rules), isNew = get('stage').dataset.draw !== lastDraw.policyHash;
             get('stage').dataset.draw = lastDraw.policyHash;
-            if (isNew && format?.format === 'rr+') { get('stage-mode').value = format.mode; get('stage-apart').checked = format.apart; }
-            const smallest = Math.min(...state.groups.map(x => x.table.filter(r => !r.gone).length)), least = state.groups.length === 1 ? 2 : 1, select = get('stage-count'), was = isNew && format?.format === 'rr+' ? format.through : Number(select.value);
+            if (isNew && format?.next) { get('stage-kind').value = format.next; get('stage-mode').value = format.mode; get('stage-apart').checked = format.apart; }
+            const smallest = Math.min(...state.groups.map(x => x.table.filter(r => !r.gone).length)), least = state.groups.length === 1 ? 2 : 1, select = get('stage-count'), was = isNew && format?.next ? format.through : Number(select.value);
             select.replaceChildren(...Array.from({ length: Math.max(1, smallest - least + 1) }, (_, i) => new Option(String(i + least), String(i + least))));
             select.value = String(was >= least && was <= smallest ? was : Math.min(smallest, state.groups.length === 1 ? 4 : 2));
             const { mode, fixed, tiers, seeds, drawn, problem, canPart, apart } = stagePlan(state), players = tiers.flat().length, size = 2 ** Math.ceil(Math.log2(players)), byes = size - players;
             get('stage-apart-field').classList.toggle('hidden', !canPart);
-            const changes = stageChanges(format, { through: Number(select.value), mode, apart: get('stage-apart').checked });
-            formatBox('stage-format', changes.length > 0, changes.length ? `Different from the format you announced. ${changes.join('. ')}.` : format?.format === 'rr+' ? 'This is the bracket that you announced.' : '');
+            const changes = stageChanges(format, { next: get('stage-kind').value, through: Number(select.value), mode, apart: get('stage-apart').checked });
+            formatBox('stage-format', changes.length > 0, changes.length ? `Different from the format you announced. ${changes.join('. ')}.` : format?.next ? 'This is the bracket that you announced.' : '');
             get('stage-note').textContent = `${players} players${byes ? `, so ${mode === 'full' ? `${byes} drawn at random` : mode === 'part' && byes > seeds.length ? `the ${seeds.length} seeds and ${byes - seeds.length} drawn at random` : `the top ${byes}`} ${byes === 1 ? 'has' : 'have'} a bye in the first round` : ''}. ` + (fixed
                 ? 'Everyone\'s place follows from the groups, so there is nothing to draw. Players from the same group only meet again as late as possible.'
                 : 'You announce a draw time and post the list as for any draw.' + (apart ? ' Every bracket in which nobody meets a player from their own group in the first round is equally likely.' : canPart ? ' Players from the same group can meet in the first round.' : ''));
@@ -426,7 +426,7 @@
             let cleared = [];
             const saved = saveResults(d => {
                 if (lastDraw.drawn) { const results = { ...d.results }; if (result) results[key] = result; else delete results[key]; return { results }; }
-                const next = changeBracket(lastDraw.pairs, d.results, key, result, lastDraw.pad !== false, d.log);
+                const next = changeBracket(lastDraw.pairs, d.results, key, result, bracketKind(lastDraw), d.log);
                 cleared = next.cleared;
                 return { results: next.results };
             });
@@ -486,7 +486,8 @@
                 const plain = (win, a, b) => ({ win, go: null, a, b, t: 0, how: '' });
                 get('match-sides').replaceChildren(...m.sides.map((name, side) => {
                     const scores = Array.from({ length: all ? Math.ceil(all / 2) : need }, (_, lost) => { const own = all ? all - lost : need, [a, b] = side ? [lost, own] : [own, lost]; return pick(`${a}–${b}`, `${a}–${b}, ${name} wins`, plain(side, a, b)); });
-                    return element('div', 'min-w-0 flex flex-col gap-2', element('p', 'text-lg font-bold leading-tight text-center break-words text-slate-900 dark:text-white', name), ...scores,
+                    return element('div', 'min-w-0 flex flex-col gap-2', element('p', 'text-lg font-bold leading-tight text-center break-words text-slate-900 dark:text-white', name), ...(scores.length > 5 ? [element('div', 'grid grid-cols-2 gap-1.5 [&>button]:px-1', ...scores)] : scores),   // long sets: two columns, so it fits on a phone
+                       
                         ...(!all && state.bestOf === 1 ? [] : [pick('Wins, battles unknown', `Wins, battles unknown: ${name}`, plain(side, null, null), quiet.replace('text-base font-bold', 'text-xs font-semibold'))]));
                 }));
                 get('match-tie').replaceChildren(...(all && all % 2 === 0 ? [pick(`${all / 2}–${all / 2}, a tie`, `${all / 2}–${all / 2}, a tie`, plain(null, all / 2, all / 2), quiet + ' w-full')] : []));
@@ -572,11 +573,11 @@
             get('btn-play-history').addEventListener('click', () => get('btn-history').click());
             // Rivals are kept apart unless the draw is to be entirely open
             get('stage-mode').addEventListener('change', e => { get('stage-apart').checked = e.target.value !== 'full'; });
-            ['stage-count', 'stage-mode', 'stage-apart'].forEach(id => get(id).addEventListener('change', () => renderStage(playState())));
+            ['stage-count', 'stage-kind', 'stage-mode', 'stage-apart'].forEach(id => get(id).addEventListener('change', () => renderStage(playState())));
             get('btn-stage').addEventListener('click', () => {
                 const state = playState(), plan = state?.groups && state.entry && stagePlan(state);
                 if (!plan || plan.problem) return;
-                startStage({ from: state.entry.id, rules: state.entry.rules, rulesHash: state.entry.rulesHash, fixed: plan.fixed, seeded: plan.seeds.map(p => p.name), players: plan.drawn.map(p => p.name), author: state.entry.author,
+                startStage({ from: state.entry.id, kind: get('stage-kind').value, rules: state.entry.rules, rulesHash: state.entry.rulesHash, fixed: plan.fixed, seeded: plan.seeds.map(p => p.name), players: plan.drawn.map(p => p.name), author: state.entry.author,
                     groups: plan.apart ? new Map([...plan.seeds, ...plan.drawn].map(p => [p.name, p.letter])) : null,
                     event: { ...lastDraw.event, round: cleanLabel(get('stage-name').value) } });
             });

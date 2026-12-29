@@ -9,7 +9,7 @@
         //   how   '' if the battles decided it, or why not: A adjudged, F coin flip, F2 weighted coin flip, W walkover, D dead (a tie that nothing had to decide)
         //   at    when it finished (Unix time, 0 if not known); note  a short explanation
         // A set is first to x wins. It is stored as the most battles that can take without ties: 2x - 1, the usual "best of".
-        const BEST_OF = [1, 3, 5, 7, 9], MAX_SCORE = 99;
+        const BEST_OF = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21], MAX_SCORE = 99;
         const HOW = { A: { mark: '*A', name: 'Adjudged by the host' }, F: { mark: '*F', name: 'Coin flip' }, F2: { mark: '*F²', name: 'Weighted coin flip, 75% to 25%' }, W: { mark: '*W', name: 'Walkover: the opponent withdrew' }, D: { mark: '*D', name: 'Dead: a tie, nothing had to be decided' } };
         const battlesToWin = bestOf => (bestOf + 1) / 2, firstTo = bestOf => `First-to-${battlesToWin(bestOf)}-win${bestOf > 1 ? 's' : ''} (~best of ${bestOf})`;
         // In a group a set can also be a fixed number of battles that are all played, so with an even number it can be a tie. 0: first to x wins.
@@ -78,45 +78,104 @@
             return walkoverFor(1 - side, Math.max(since, now[side].gone.at));
         }
 
-        // Every round of a bracket. A side is a name, a bye, or null while it is not known yet. "ids" are the places: the names as they were drawn.
-        function bracketRounds(pairs, results = {}, knockout = true, log = []) {
+        // ---- The matches of a bracket ----
+        // What kind of bracket a draw is: false (one round only), true (single elimination), or double elimination:
+        // 'reset' if the player from the losers bracket has to win two sets in the grand final, 'double' if there is only one
+        const bracketKind = draw => isDouble(draw) ? draw.reset === false ? 'double' : 'reset' : draw.pad !== false;
+        const isTwoLives = kind => kind === 'double' || kind === 'reset';
+        const bracketRoundName = (r, count) => count === 1 ? 'Final' : count === 2 ? 'Semifinals' : count === 4 ? 'Quarterfinals' : `Round of ${count * 2}`;
+
+        // Double elimination: whoever loses match i of round r of the winners bracket (i from 0) comes into the losers bracket at place i XOR n, where n is dropPlaces(size)[r].
+        // n is chosen round by round, so that players who already met seldom meet again, and late. For each n it adds up, over the opponents that such a player
+        // has beaten, the chance of a rematch if all matches were coin flips, and takes the n with the lowest sum (the smallest if several are level).
+        const dropCache = new Map();
+        function dropPlaces(size) {
+            if (dropCache.has(size)) return dropCache.get(size);
+            const k = Math.log2(size), drops = [0, 0], bits = n => n ? 32 - Math.clz32(n) : 0;
+            for (let r = 2; r <= k; r++) {
+                let best = Infinity;
+                for (let n = 0; n < 2 ** (k - r); n++) {
+                    let sum = 0;
+                    for (let t = 1; t < r; t++) {   // the opponent beaten in round t is that many halvings of the losers bracket away
+                        const away = bits(n ^ (drops[t] >> (r - t))), meet = away ? 2 * (r + away) - 3 : 2 * r - 2;
+                        sum += 2 ** -((meet - Math.max(1, 2 * t - 2)) + (meet - (2 * r - 2)));
+                    }
+                    if (sum < best - 1e-12) { best = sum; drops[r] = n; }
+                }
+            }
+            dropCache.set(size, drops);
+            return drops;
+        }
+
+        // The rounds of a bracket in the order in which they can be played: {title, part, from}. from has the two sources of every match: [round, match] for whoever won it,
+        // [round, match, true] for whoever lost it, and nothing in the first round. Rounds count from 0 here.
+        // part: W winners bracket, L losers bracket, F grand final, S its second set
+        function bracketShape(size, kind) {
+            const k = Math.log2(size), all = n => Array.from({ length: n }, (_, i) => i), rounds = [];
+            const add = (title, part, from) => rounds.push({ title, part, from }) - 1;
+            if (!isTwoLives(kind)) {
+                for (let r = 1; r <= (kind ? k : 1); r++) add(kind ? bracketRoundName(r, size >> r) : 'First round', 'W', all(kind ? size >> r : size / 2).map(i => r === 1 ? null : [[r - 2, 2 * i], [r - 2, 2 * i + 1]]));
+                return rounds;
+            }
+            const drops = dropPlaces(size), name = count => { const n = bracketRoundName(1, count); return `Winners ${n[0].toLowerCase()}${n.slice(1)}`; };
+            let winners = add(name(size / 2), 'W', all(size / 2).map(() => null)), losers = -1;
+            for (let r = 2; r <= k; r++) {
+                const count = size >> r, before = r === 2 ? winners : losers;
+                winners = add(name(count), 'W', all(count).map(i => [[winners, 2 * i], [winners, 2 * i + 1]]));
+                const left = add(`Losers round ${2 * r - 3}`, 'L', all(count).map(i => [[before, 2 * i, r === 2], [before, 2 * i + 1, r === 2]]));
+                losers = add(r === k ? 'Losers final' : `Losers round ${2 * r - 2}`, 'L', all(count).map(i => [[left, i], [winners, i ^ drops[r], true]]));
+            }
+            const final = add('Grand final', 'F', [[[winners, 0], [losers, 0]]]);
+            if (kind === 'reset') add('Grand final, second set', 'S', [[[final, 0], [final, 0, true]]]);
+            return rounds;
+        }
+
+        // Every round of a bracket with its matches. A side is a name, a bye, or null while it is not known yet. "ids" are the places: the names as they were drawn.
+        // out: whoever loses this match is out. skip: a second set of the grand final that is not needed, or not yet
+        function bracketRounds(pairs, results = {}, kind = true, log = []) {
             const rounds = [];
-            let places = pairs.map(([a, b]) => [{ id: a, at: 0 }, { id: b, at: 0 }]);   // and since when it is known who that is
-            for (let r = 1; places.length; r++) {
-                const matches = places.map((pair, i) => {
+            for (const [r, { title, part, from }] of bracketShape(pairs.length * 2, kind).entries()) {
+                rounds.push(from.map((sources, i) => {
+                    // Who comes from where, and since when that is known
+                    const pair = !sources ? pairs[i].slice(0, 2).map(id => ({ id, at: 0 })) : sources.map(([round, match, lost]) => { const m = rounds[round][match]; return { id: lost ? m.dropped : m.through, at: m.since }; });
+                    if (part === 'S') { const first = rounds[r - 1][0]; if (first.side === 1) pair.reverse(); else pair.forEach(x => { x.id = null; }); }   // only if the player from the losers bracket won, and each keeps their side
                     const ids = pair.map(x => x.id), since = Math.max(...pair.map(x => x.at));
-                    const key = `${r}.${i + 1}`, bye = ids.some(n => n !== null && isBye(n)), known = !bye && ids.every(n => n !== null);
+                    const key = `${r + 1}.${i + 1}`, bye = ids.some(n => n !== null && isBye(n)), known = !bye && ids.every(n => n !== null);
                     const now = ids.map(n => n === null || isBye(n) ? { name: n, gone: null } : holder(log, n, key));
-                    const stored = known ? cleanResult(results[key]) : null, given = stored && (!knockout || goesOn(stored) !== null) ? stored : null;
+                    const stored = known ? cleanResult(results[key]) : null, given = stored && (!kind || goesOn(stored) !== null) ? stored : null;
                     const walkover = known && !given ? walkoverIn(now, log, since) : null;
                     const result = given || walkover, side = bye ? (isBye(ids[0] ?? '') ? 1 : 0) : goesOn(result) ?? -1;
-                    return { key, round: r, ids, sides: now.map(x => x.name), bye, known, result, walkover: !!walkover, at: result?.at || 0, since: result?.at || since, side, through: side < 0 ? null : ids[side], winner: side < 0 ? null : now[side].name };
-                });
-                rounds.push(matches);
-                places = knockout && matches.length > 1 ? matches.filter((_, i) => i % 2 === 0).map((m, i) => [m, matches[2 * i + 1]].map(x => ({ id: x.through, at: x.since }))) : [];
+                    return { key, round: r + 1, title, part, sources, ids, sides: now.map(x => x.name), bye, known, result, walkover: !!walkover, at: result?.at || 0, since: result?.at || since, side,
+                        through: side < 0 ? null : ids[side], dropped: side < 0 ? null : ids[1 - side], winner: side < 0 ? null : now[side].name,
+                        out: !!kind && !(isTwoLives(kind) && (part === 'W' || (part === 'F' && kind === 'reset' && side === 1))), skip: part === 'S' && !known };
+                }));
             }
             return rounds;
         }
-        // Changes one result of a bracket (null takes it away). If someone else goes through, the later matches on that path no longer happened.
-        function changeBracket(pairs, results, key, result, knockout = true, log = []) {
-            const through = all => bracketRounds(pairs, all, knockout, log).flat().find(m => m.key === key)?.through, next = { ...results }, cleared = [];
-            if (result) next[key] = result; else delete next[key];
-            if (through(results) !== through(next)) {
-                let [r, i] = key.split('.').map(Number);
-                for (r++, i = Math.ceil(i / 2); r <= Math.log2(pairs.length) + 1; r++, i = Math.ceil(i / 2)) if (next[`${r}.${i}`]) { cleared.push(`${r}.${i}`); delete next[`${r}.${i}`]; }
-            }
-            return { results: next, cleared };
+        // The one who won the bracket, or null
+        function bracketWinner(rounds) {
+            const last = rounds.at(-1)[0];
+            return last.part === 'S' && rounds.at(-2)[0].side === 0 ? rounds.at(-2)[0].winner : last.winner;
         }
-        // Results that still belong to the same two places after the log changes from one version to another. The others fall away, and with them whatever came after.
-        function unaffectedResults(pairs, results, knockout, before, after) {
-            const matches = (all, log) => new Map(bracketRounds(pairs, all, knockout, log).flat().filter(m => m.known).map(m => [m.key, m.ids.join('\n')])), entered = matches(results, before);
+        // Who meets whom in every match that is known so far
+        const meetings = (pairs, results, kind, log) => new Map(bracketRounds(pairs, results, kind, log).flat().filter(m => m.known).map(m => [m.key, m.ids.join('\n')]));
+        // Results that still belong to the same two places as before. The others fall away, and with them whatever came after.
+        function sameMeetings(pairs, results, kind, log, before) {
             for (let kept = results; ;) {
-                const now = matches(kept, after), next = Object.fromEntries(Object.entries(kept).filter(([key]) => now.has(key) && now.get(key) === entered.get(key)));
+                const now = meetings(pairs, kept, kind, log), next = Object.fromEntries(Object.entries(kept).filter(([key]) => now.has(key) && now.get(key) === before.get(key)));
                 if (Object.keys(next).length === Object.keys(kept).length) return next;
                 kept = next;
             }
         }
-        const bracketRoundName = (r, count) => count === 1 ? 'Final' : count === 2 ? 'Semifinals' : count === 4 ? 'Quarterfinals' : `Round of ${count * 2}`;
+        // Changes one result of a bracket (null takes it away). If someone else goes through, or drops into the losers bracket, the later matches on that path no longer happened.
+        function changeBracket(pairs, results, key, result, kind = true, log = []) {
+            const next = { ...results };
+            if (result) next[key] = result; else delete next[key];
+            const kept = sameMeetings(pairs, next, kind, log, meetings(pairs, results, kind, log));
+            return { results: kept, cleared: Object.keys(next).filter(k => !(k in kept)) };
+        }
+        // The same after the log changes from one version to another
+        const unaffectedResults = (pairs, results, kind, before, after) => sameMeetings(pairs, results, kind, after, meetings(pairs, results, kind, before));
 
         const groupMatches = (g, results = {}, log = []) => g.rounds.flatMap((round, r) => round.matches.map((ids, i) => {
             const key = `${g.letter}.${r + 1}.${i + 1}`, now = ids.map(n => holder(log, n, key)), off = now.some(x => x.gone?.void), given = off ? null : cleanResult(results[key]);
@@ -201,9 +260,9 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 return { entry, results, order, bestOf, playAll, log, ranking, diagonal, deadlines, groups, matches: groups.flatMap(x => x.matches), prefixes: completionPrefixes(groups.flatMap(x => x.matches), deadlines), total, played, complete: played === total, winner: top,
                     holders: groups.flatMap(x => x.table), empty: groups.flatMap(x => x.table).filter(x => x.gone).map(x => x.name), leavers: groups.flatMap(x => x.table).filter(x => !x.gone).map(x => x.name) };
             }
-            const knockout = lastDraw.pad !== false, rounds = bracketRounds(lastDraw.pairs, results, knockout, log), all = rounds.flat(), matches = all.filter(m => !m.bye), played = matches.filter(m => m.result).length;
-            const winner = knockout ? rounds[rounds.length - 1][0].winner : null, holders = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(n => !isBye(n)).map(id => ({ id, ...holder(log, id) }));
-            const loser = m => m.ids[1 - m.side], out = new Set(all.filter(m => m.result && m.side >= 0).map(loser));   // whoever lost has no more matches to drop out of
+            const knockout = bracketKind(lastDraw), rounds = bracketRounds(lastDraw.pairs, results, knockout, log), all = rounds.flat(), matches = all.filter(m => !m.bye && !m.skip), played = matches.filter(m => m.result).length;
+            const winner = knockout ? bracketWinner(rounds) : null, holders = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(n => !isBye(n)).map(id => ({ id, ...holder(log, id) }));
+            const loser = m => m.ids[1 - m.side], out = new Set(all.filter(m => m.result && m.side >= 0 && (m.out || !knockout)).map(loser));   // whoever is out has no more matches to drop out of
             // An empty place can still be filled, unless that would undo results that were entered since
             const fillable = id => { const kept = matches.filter(m => m.ids.includes(id) && m.result && !m.walkover).map(m => m.key); return Object.keys(unaffectedResults(lastDraw.pairs, results, knockout, log, [...log, { id, in: '?', kept }])).length === Object.keys(results).length; };
             const done = new Set(knockout ? [] : matches.filter(m => m.result).flatMap(m => m.ids));
@@ -227,7 +286,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         function sideMarkup(m, side, knockout) {
             const r = m.result, tied = !!r && r.win === null;
             return { b: !!r && r.win === side, i: tied, u: tied && r.go === side || m.sides[side] !== m.ids[side],
-                s: knockout ? !!r && m.side >= 0 && m.side !== side : !!m.walkover && r.win !== side };
+                s: knockout ? !!r && m.out && m.side >= 0 && m.side !== side : !!m.walkover && r.win !== side };
         }
 
         // "[0.1] ": the first match (0) of its round to finish, after the deadline (1). A match whose time is not known has none.

@@ -171,9 +171,9 @@ describe('the Results tab', () => {
     const offered = () => { click(c, matchOf(c, '1.1')); const t = [...c.$('match-sides').querySelectorAll('button')].map(b => b.textContent); c.$('match-cancel').click(); return t.join(' '); };
     const U = 'Wins, battles unknown';
     assert.equal(c.$('play-best-of').selectedOptions[0].textContent, 'First-to-2-wins (~best of 3)');
-    assert.deepEqual([...c.$('play-best-of').options].map(o => o.textContent).filter((_, i) => i !== 1), ['First-to-1-win (~best of 1)', 'First-to-3-wins (~best of 5)', 'First-to-4-wins (~best of 7)', 'First-to-5-wins (~best of 9)']);
+    assert.deepEqual([...c.$('play-best-of').options].map(o => o.textContent).filter((_, i) => i !== 1), ['First-to-1-win (~best of 1)', 'First-to-3-wins (~best of 5)', 'First-to-4-wins (~best of 7)', 'First-to-5-wins (~best of 9)', 'First-to-6-wins (~best of 11)', 'First-to-7-wins (~best of 13)', 'First-to-8-wins (~best of 15)', 'First-to-9-wins (~best of 17)', 'First-to-10-wins (~best of 19)', 'First-to-11-wins (~best of 21)']);
     assert.equal(offered(), `2–0 2–1 ${U} 0–2 1–2 ${U}`);
-    for (const [n, text] of [['1', '1–0 0–1'], ['5', `3–0 3–1 3–2 ${U} 0–3 1–3 2–3 ${U}`]]) {
+    for (const [n, text] of [['1', '1–0 0–1'], ['21', `${Array.from({ length: 11 }, (_, i) => `11–${i}`).join(' ')} ${U} ${Array.from({ length: 11 }, (_, i) => `${i}–11`).join(' ')} ${U}`], ['5', `3–0 3–1 3–2 ${U} 0–3 1–3 2–3 ${U}`]]) {
       c.$('play-best-of').value = n; c.$('play-best-of').dispatchEvent(new c.window.Event('change'));
       assert.equal(offered(), text);
     }

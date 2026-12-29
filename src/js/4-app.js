@@ -172,8 +172,8 @@
             }));
 
             // Output options: remembered, and applied straight away to a draw that is already on screen
-            const optIds = { pad: 'opt-pad', at: 'opt-at', tags: 'opt-tags' };
-            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify({ ...getOptions(), apart: undefined, rules: undefined, rulesHash: undefined })); } catch (e) {} };
+            const optIds = { pad: 'opt-pad', reset: 'opt-reset', at: 'opt-at', tags: 'opt-tags' };
+            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify({ ...getOptions(), pad: document.getElementById('opt-pad').checked, apart: undefined, rules: undefined, rulesHash: undefined })); } catch (e) {} };
             restoreOptions = () => { try {
                 const saved = JSON.parse(localStorage.getItem('pp-options') || '{}');
                 Object.entries(optIds).forEach(([k, id]) => { if (typeof saved[k] === 'boolean') document.getElementById(id).checked = saved[k]; });
@@ -355,7 +355,7 @@
             // What History keeps about the draw on this tab
             const drawInputs = opts => ({ ts: genTsInput.value.trim(), event: opts.event, author: document.getElementById('gen-author').value,
                 seeded: document.getElementById('gen-seeded').value, players: document.getElementById('gen-players').value,
-                pad: opts.pad, byeCap: opts.byeCap, fcfs: opts.fcfs, at: opts.at, tags: opts.tags, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash });
+                pad: opts.pad, reset: opts.reset, byeCap: opts.byeCap, fcfs: opts.fcfs, at: opts.at, tags: opts.tags, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash });
             const runGenerate = async quiet => {
                 const validationError = inputError('gen', false);
                 if (validationError) {
@@ -395,7 +395,7 @@
                     subWrap.classList.toggle('hidden', substitutes.length === 0);
                     document.getElementById('results-match-count').textContent = plural(plan ? plan.matches : matches.length, 'match', 'matches');
                     document.getElementById('results-ts-display').textContent = seed;
-                    lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, byeCap: opts.byeCap, fcfs: opts.fcfs,
+                    lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, reset: opts.reset, byeCap: opts.byeCap, fcfs: opts.fcfs,
                         version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, plan, drawn: groups, pairs, tags: opts.tags, at: opts.at,
                         seeded: document.getElementById('gen-seeded').value,
                         players: document.getElementById('gen-players').value, substitutes, proof, admittedUnseeded, bracketSize,
@@ -538,6 +538,7 @@
                 document.getElementById('ver-policyhash').value = lastDraw.policyHash || '';
                 document.getElementById('ver-claimed').value = document.getElementById('plain-text-output').value;
                 document.getElementById('ver-pad').checked = lastDraw.pad !== false;
+                document.getElementById('ver-reset').checked = lastDraw.reset !== false;
                 document.getElementById('ver-subs').value = lastDraw.substitutes.join('\n');
                 ['community', 'tournament', 'round'].forEach(k => { document.getElementById(`ver-${k}`).value = lastDraw.event[k]; });
                 document.getElementById('ver-bye-cap').value = lastDraw.byeCap || 'half-minus-one';
@@ -602,10 +603,10 @@
                 }
 
                 const verifyOpts = { version: Number(document.getElementById('ver-version').value), apart: cleanApart(document.getElementById('ver-apart').value), format: document.getElementById('ver-format').value, groups: Number(document.getElementById('ver-groups').value), groupMax: Number(document.getElementById('ver-group-max').value),
-                    pad: document.getElementById('ver-pad').checked, byeCap: document.getElementById('ver-bye-cap').value, fcfs: Number(document.getElementById('ver-fcfs').value),
+                    pad: document.getElementById('ver-format').value === 'double' || document.getElementById('ver-pad').checked, reset: document.getElementById('ver-reset').checked, byeCap: document.getElementById('ver-bye-cap').value, fcfs: Number(document.getElementById('ver-fcfs').value),
                     rulesHash: document.getElementById('ver-rules').value.trim().toLowerCase(), event: eventFrom('ver') };
                 const rr = isRR(verifyOpts);
-                if (!rr && verifyOpts.version > 1 && !verifyOpts.apart && document.getElementById('ver-apart').value.trim()) { showToast('The kept-apart groups can only hold the letters A to P and hyphens. Copy them from the host\'s post.', 'error'); return; }
+                if (!rr && versionOf(verifyOpts) > 1 && !verifyOpts.apart && document.getElementById('ver-apart').value.trim()) { showToast('The kept-apart groups can only hold the letters A to P and hyphens. Copy them from the host\'s post.', 'error'); return; }
                 let matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, plan;
                 try { ({ matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, plan } = await computeDeterministicPairings(seed, seeded, unseeded, verifyOpts)); }
                 catch (err) { showToast(err.message, 'error'); return; }
@@ -788,6 +789,7 @@
             document.getElementById('btn-clear-verify').addEventListener('click', () => {
                 ['ver-paste', 'ver-timestamp', 'ver-seeded', 'ver-players', 'ver-claimed', 'ver-subs', 'ver-listhash', 'ver-policyhash', 'ver-community', 'ver-tournament', 'ver-round', 'ver-apart', 'ver-rules'].forEach(id => document.getElementById(id).value = '');
                 document.getElementById('ver-pad').checked = true;
+                document.getElementById('ver-reset').checked = true;
                 document.getElementById('ver-format').value = 'bracket';
                 document.getElementById('ver-version').value = String(VERSION);
                 document.getElementById('ver-groups').value = '1';

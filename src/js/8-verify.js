@@ -35,7 +35,7 @@
             const settled = k => !!list && (list.ts !== undefined || list[k] !== undefined);
             if (found.listPost) {
                 if (found.ts) EVENT_KEYS.forEach(k => { stated[k] ??= ''; }); // no round given is part of the commitment too
-                if (found.ts && found.format === 'bracket' && !found.keepsApart) stated.apart ??= '';   // and so is keeping nobody apart
+                if (found.ts && ['bracket', 'double'].includes(found.format) && !found.keepsApart) stated.apart ??= '';   // and so is keeping nobody apart
                 if (found.ts && !found.formatUnread) stated.formatHash ??= '';
                 verifyContext.list = stated;
                 // Compare with a pairings post or link filled before this, unless this paste brings its own pairings
@@ -63,7 +63,8 @@
             if (found.formatHash && !settled('formatHash')) document.getElementById('ver-rules').value = found.formatHash;
             else if (found.listPost && found.ts) document.getElementById('ver-rules').value = '';
             // A part of a split post may not say what the format is, so then the one on the form stays
-            if ((found.format || found.ts) && !settled('format')) document.getElementById('ver-format').value = found.format === 'rr' ? 'rr' : 'bracket';
+            if ((found.format || found.ts) && !settled('format')) document.getElementById('ver-format').value = ['rr', 'double'].includes(found.format) ? found.format : 'bracket';
+            if (found.decider && !settled('decider')) document.getElementById('ver-reset').checked = found.decider !== 'one set';
             if (found.version && !settled('version')) document.getElementById('ver-version').value = found.version;
             if ((found.apart || found.version) && !settled('apart')) document.getElementById('ver-apart').value = !found.apart ? '' : found.seeded ? apartText(found.apart, found.seeded.length) : found.apart;   // no spaces while the number of seeds is not known
             const rr = document.getElementById('ver-format').value === 'rr';
@@ -86,7 +87,9 @@
                 if (!found.byeCap && !settled('byeCap')) unread.push('bye limit');
                 if (found.fcfs === undefined && !settled('fcfs')) unread.push('First-Come-First-Serve percentage');
             }
-            if (!rr && found.ts && !found.version && !settled('version')) unread.push('version');
+            const two = document.getElementById('ver-format').value === 'double';
+            if (two && (found.ts || found.hash || found.pairings) && !found.decider && !settled('decider')) unread.push('length of the grand final');
+            if (!rr && !two && found.ts && !found.version && !settled('version')) unread.push('version');
             if (!rr && found.keepsApart && !found.apart && !settled('apart')) unread.push('list of kept-apart groups');
             if (found.formatUnread && !settled('formatHash')) unread.push('format fingerprint');
             const unreadNote = unread.length
@@ -141,8 +144,9 @@
                 document.getElementById('ver-pad').checked = d.p !== 0;
                 document.getElementById('ver-bye-cap').value = d.q || 'half-minus-one';
                 document.getElementById('ver-fcfs').value = String(d.f ?? 0);
-                document.getElementById('ver-format').value = d.k === 'rr' ? 'rr' : 'bracket';
-                const version = d.k === 'rr' ? '2' : d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
+                document.getElementById('ver-format').value = ['rr', 'double'].includes(d.k) ? d.k : 'bracket';
+                document.getElementById('ver-reset').checked = d.e !== 1;
+                const version = ['rr', 'double'].includes(d.k) ? '2' : d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
                 document.getElementById('ver-version').value = version;
                 document.getElementById('ver-apart').value = d.k !== 'rr' && version === '2' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
                 document.getElementById('ver-rules').value = str(d.x);
@@ -153,7 +157,7 @@
                 resetVerifyContext();
                 ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
                 verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version,
-                    ...(d.k === 'rr' ? { format: 'rr', groups: String(d.n), groupMax: String(d.m) } : { format: 'bracket', pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
+                    ...(d.k === 'rr' ? { format: 'rr', groups: String(d.n), groupMax: String(d.m) } : { format: d.k === 'double' ? 'double' : 'bracket', ...(d.k === 'double' ? { decider: d.e === 1 ? 'one set' : 'a second set' } : {}), pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
                     formatHash: str(d.x), fcfs: d.f === undefined ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
                 invalidateVerifyResult();
                 switchTab('verify');
@@ -196,6 +200,7 @@
                 try { groupPlan(count('seeded'), count('players'), { groups: document.getElementById(`${tab}-groups`).value, groupMax: document.getElementById(`${tab}-group-max`).value }); }
                 catch (e) { return e.message; }
             }
+            if (document.getElementById(`${tab}-format`).value === 'double' && names.length < 3) return 'Double elimination needs at least 3 players.';
             if (prefix !== 'ver') return apartProblem(getOptions(), parsePlayers(val('seeded')).length, parsePlayers(val('players')).length);
             let maxBracket = 2;
             while (maxBracket < names.length) maxBracket *= 2;

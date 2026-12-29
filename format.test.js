@@ -16,7 +16,8 @@ const FP = /Format fingerprint: (?:`|\[ICODE\])([0-9a-f]{64})/;
 
 function fill(c, values) {
   const set = (id, v) => { const el = c.$(`ann-${id}`); if (el.type === 'checkbox') el.checked = v; else el.value = String(v); el.dispatchEvent(new c.window.Event(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', { bubbles: true })); };
-  for (const [id, v] of Object.entries({ on: true, community: 'PP', tournament: 'Winter Cup', ...values })) set(id, v);
+  if (values.format === 'rr+') values = { ...values, format: 'rr', 'next-kind': values.kind || 'bracket' };
+  for (const [id, v] of Object.entries({ on: true, community: 'PP', tournament: 'Winter Cup', ...values })) if (id !== 'kind') set(id, v);
 }
 // Copies the announcement for a draw in the future, or for the time that the helpers use
 async function announce(c, values = {}, ts) {
@@ -50,7 +51,7 @@ const rnd = mulberry32(2912), pick = a => a[Math.floor(rnd() * a.length)];
 const WORDS = ['Gen 9 OU', '**bold**', 'https://a.b/c_d(e)_f', 'see https://pp.org/x?y=1&z=[2].', '- dash', '1. first', '> quote', '# head', '`code`', '[B]x[/B]', '[*]', '\\', '__u__', '~~', 'Pairings', 'Version: 2', 'Final player list', 'Other rules', 'Format: bracket', 'Groups: 9', 'é 日本 🎮', '\u200B', 'a  b', '@Ann', '<b>', '&amp;', '-# small', '+', 'Draw time: now', 'Unix timestamp 1700000000', 'Substitutes (priority order):', '* x', '•'];
 const randomRules = () => Array.from({ length: Math.floor(rnd() * 5) }, () => Array.from({ length: 1 + Math.floor(rnd() * 3) }, () => pick(WORDS)).join(pick([' ', ', ', ' '])));
 const randomForm = P => { const ids = plain(P.get('DEFAULT_RANKING')).map(r => r.id); for (let i = ids.length - 1; i; i--) { const j = Math.floor(rnd() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-  return { format: pick(['bracket', 'rr', 'rr+']), pad: rnd() < 0.7, byeCap: pick(['half-minus-one', '0.25', '0.10', '0']), groups: Math.floor(rnd() * 17), groupMax: 3 + Math.floor(rnd() * 18), fcfs: pick([1, 0.625, 0]), bestOf: pick([1, 3, 5, 7, 9]), playAll: pick([0, 0, 2, 3, 10]),
+  return { format: pick(['bracket', 'double', 'rr', 'rr']), next: pick(['', 'bracket', 'double', 'double1']), reset: rnd() < 0.5, pad: rnd() < 0.7, byeCap: pick(['half-minus-one', '0.25', '0.10', '0']), groups: Math.floor(rnd() * 17), groupMax: 3 + Math.floor(rnd() * 18), fcfs: pick([1, 0.625, 0]), bestOf: pick([1, 3, 5, 7, 9, 21]), playAll: pick([0, 0, 2, 3, 10]),
     ranking: ids.map(id => ({ id, on: rnd() < 0.5 })), diagonal: rnd() < 0.5, through: 1 + Math.floor(rnd() * 5), mode: pick(['full', 'part', 'fixed']), apart: rnd() < 0.5, nextBestOf: pick([1, 3, 5]) }; };
 
 describe('the text of a format', () => {
@@ -259,7 +260,7 @@ describe('a draw under an announced format', () => {
     let n = 0;
     for (let i = 0; i < 60; i++) {
       H.closeOld(3);
-      const kind = pick(['bracket', 'rr', 'rr+']), size = 6 + Math.floor(rnd() * 8), other = randomRules().join('\n');
+      const kind = pick(['bracket', 'double', 'rr', 'rr+']), size = 6 + Math.floor(rnd() * 8), other = randomRules().join('\n');
       const h = await host({ format: kind, groups: pick([0, 1, 2]), 'group-max': 7, pad: rnd() < 0.7, fcfs: pick([1, 0.625, 0]), sets: pick([1, 3, 5]), other }, { seeded: 'Seed', players: names(size).join('\n') }, { fmt: pick(['md', 'bb']) });
       const r = await check([h.post, h.listPost, h.resultsPost]);
       assert.match(r.banner, /VERIFIED/, r.banner + r.toast + JSON.stringify(other)); assert.match(r.banner, /the one committed/); assert.doesNotMatch(r.banner, /⚠️/); n++;

@@ -33,7 +33,7 @@ To test a different copy of the page: `PAIRINGS_HTML=/path/to/other.html npm tes
 
 ## Two kinds of tests
 
-**Contract tests** (`unit.test.js`, `spec.test.js`, `app.test.js`, `round-robin.test.js`, `version-2.test.js`, `kept-apart.test.js`, `format.test.js`, `discord-parts.test.js`, `verify-attack.test.js`, `results.test.js`) guard what players rely on: the draw, the commitment format, verification,
+**Contract tests** (`unit.test.js`, `spec.test.js`, `app.test.js`, `round-robin.test.js`, `version-2.test.js`, `kept-apart.test.js`, `double.test.js`, `format.test.js`, `discord-parts.test.js`, `verify-attack.test.js`, `results.test.js`) guard what players rely on: the draw, the commitment format, verification,
 safety and the privacy claims. A failure here is serious. Do not "fix" it by editing the test unless you meant to change the rules.
 
 **Appearance tests** (`appearance.test.js`) pin exact button labels, headings, section order and a few CSS classes that were chosen on purpose.
@@ -114,6 +114,11 @@ never "the draw is no longer fair".
 - Nobody meets a group rival in round one, every such bracket is equally likely, and their number is counted exactly (checked by trying every one).
 - Posts, links, History and exports carry the groups. Other letters, another version or a missing line never give a green pass.
 
+**double.test.js** (double elimination)
+- A second implementation written only from step 9 of the guide, compared on 2,000 tournaments played to the end, with byes and with one or two sets in the grand final.
+- **Golden table** of where losers drop in, and proof that rematches before the grand final are much rarer than with simple patterns.
+- Changing results and withdrawals never leave a result with other players. Posts, links, History, the picture, and tampering with the format or the grand final.
+
 **format.test.js** (the format announcement)
 - **Golden text and fingerprint.** Every combination of settings can be read back from its text, and the post gives the same text when pasted as Markdown, BBCode or from the screen, in parts, and between other posts.
 - Host to player: the list post commits it, all posts together verify, and an edited, swapped or uncommitted format is reported. Without a format, posts and draw policies are exactly as before.
@@ -182,6 +187,7 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
 - **Version 2** added round robins, and gave brackets a second hash for the slots: `SHA-256("bracket|" + randomness + "|" + name)`.
   A bracket after a group stage can also keep players from the same group apart in round one. The group of every player is then in the list post and in the draw policy fingerprint.
   Its slots are filled at random, starting again whenever two rivals would meet, so every bracket that keeps them apart is equally likely.
+  Double elimination is drawn like any padded bracket. Its draw policy has two more lines, `elimination=double` and `secondSet=1` (or 0), so other draws did not change.
   A host can also announce the format while signups are open: the settings, the length of a set, the ranking and rules of their own, with a SHA-256 fingerprint of that text.
   Draws that belong to it have one more line in the draw policy, `rules=<format fingerprint>`. Other draws do not have the line, so nothing changed for them.
 - **Version 1** was brackets only, and used one hash both to choose who gets in and to place them. At 62.5% First-Come-First-Serve with substitutes, players who got in

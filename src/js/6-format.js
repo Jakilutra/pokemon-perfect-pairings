@@ -7,7 +7,10 @@
         const NO_FORMAT = { text: '', hash: '', keep: false };
         let announced = NO_FORMAT;     // the format that the draw on the Generate tab belongs to. keep: it does not depend on finding its announcement again
         let droppedFormat = null;      // the one that the host chose to leave out
-        const FORMATS = { bracket: 'bracket', rr: 'round robin', 'rr+': 'round robin, then a bracket' };
+        const FIRST = { bracket: 'bracket', double: 'double elimination', rr: 'round robin' };
+        // What comes after the groups. double1: double elimination with one set in the grand final
+        const NEXT = { '': '', bracket: ', then a bracket', double: ', then double elimination', double1: ', then double elimination' };
+        const nextKind = draw => !isDouble(draw) ? 'bracket' : draw.reset === false ? 'double1' : 'double';
         const PLACES = { full: 'fully drawn, nobody is seeded', part: 'part-drawn, only the group winners are seeded', fixed: 'fixed by the groups, nothing is drawn' };
         const APART = { true: ', players from the same group are kept apart in round one', false: ', players from the same group can meet in round one' };
         const UNDECIDED = 'decided when signups close', BY_HOST = 'decided by the host', OTHER_RULES = 'Other rules';
@@ -16,15 +19,15 @@
 
         // Every rule as [label, value]. groups: 0 means that signups decide it
         function formatRules(f) {
-            const rr = f.format !== 'bracket', names = activeRules(f.ranking).map(id => RANKINGS[id].name.toLowerCase());
-            return [['Format', FORMATS[f.format]],
+            const rr = f.format === 'rr', two = f.format === 'double', next = rr ? f.next : '', names = activeRules(f.ranking).map(id => RANKINGS[id].name.toLowerCase());
+            return [['Format', FIRST[f.format] + NEXT[next]], ...(two ? [['Grand final', deciderText(f.reset)]] : []),
                 ...(rr ? [['Groups', f.groups ? String(f.groups) : UNDECIDED], ['Maximum group size', String(f.groupMax)]]
-                    : [['Bracket', f.pad ? 'padded to a power of 2' : 'not padded to a power of 2 (first plays last)'], ...(f.pad ? [['Maximum bye percentage', byeText(f.byeCap)]] : [])]),
-                ...(rr || f.pad ? [['First-Come-First-Serve percentage', `${f.fcfs * 100}%`]] : []),
+                    : two ? [['Maximum bye percentage', byeText(f.byeCap)]] : [['Bracket', f.pad ? 'padded to a power of 2' : 'not padded to a power of 2 (first plays last)'], ...(f.pad ? [['Maximum bye percentage', byeText(f.byeCap)]] : [])]),
+                ...(rr || two || f.pad ? [['First-Come-First-Serve percentage', `${f.fcfs * 100}%`]] : []),
                 ['Sets', rr ? setLength(f) : firstTo(f.bestOf)],
                 ...(rr ? [['Ranking', names.length ? names.join(', then ') : BY_HOST], ['Walkovers and adjudged wins', POINTS[!!f.diagonal]]] : []),
-                ...(f.format === 'rr+' ? [['Going through from each group', String(f.through)], ['Places in the bracket', PLACES[f.mode] + (f.mode !== 'fixed' && f.through > 1 ? APART[!!f.apart] : '')],
-                    ['Sets in the bracket', firstTo(f.nextBestOf)]] : [])];
+                ...(next ? [['Going through from each group', String(f.through)], ['Places in the bracket', PLACES[f.mode] + (f.mode !== 'fixed' && f.through > 1 ? APART[!!f.apart] : '')],
+                    ...(next === 'bracket' ? [] : [['Grand final', deciderText(next === 'double')]]), ['Sets in the bracket', firstTo(f.nextBestOf)]] : [])];
         }
         // Rules in the host's own words, one per line. Bullets are left out, because the post adds its own, and web addresses are written the way they can be posted.
         const WEB = /https?:\/\/[^\s<>]*[^\s<>.,;:!?'")\]]/g;
@@ -41,9 +44,11 @@
         // The settings that a text stands for, or null if this page would not have written it like that
         function readFormat(text) {
             const [head, other] = splitFormat(String(text ?? '')), said = new Map(head.map(l => l.match(/^([^:]+): (.*)$/)).filter(Boolean).map(m => [m[1], m[2]]));
-            const which = (options, value, write) => options.find(o => write(o) === value), key = (list, value) => Object.keys(list).find(k => list[k] === value);
+            const which = (options, value, write) => options.find(o => write(o) === value);
+            const kind = said.get('Format') ?? '', first = Object.keys(FIRST).find(k => kind === FIRST[k] || kind.startsWith(`${FIRST[k]},`)), reset = said.get('Grand final') !== deciderText(false);
+            const next = which(['', 'bracket', reset ? 'double' : 'double1'], kind.slice(FIRST[first]?.length), n => NEXT[n]) ?? '';
             const names = said.get('Ranking') ?? BY_HOST, places = said.get('Places in the bracket') ?? PLACES.part;
-            const f = { format: key(FORMATS, said.get('Format')), pad: !/^not /.test(said.get('Bracket') ?? ''), byeCap: which(BYE_CAPS, said.get('Maximum bye percentage'), byeText) ?? BYE_CAPS[0],
+            const f = { format: first, next, reset, pad: !/^not /.test(said.get('Bracket') ?? ''), byeCap: which(BYE_CAPS, said.get('Maximum bye percentage'), byeText) ?? BYE_CAPS[0],
                 groups: said.get('Groups') === UNDECIDED ? 0 : Number(said.get('Groups') ?? 1), groupMax: Number(said.get('Maximum group size') ?? MAX_GROUP_SIZE), fcfs: parseFloat(said.get('First-Come-First-Serve percentage') ?? '100') / 100,
                 bestOf: which(BEST_OF, said.get('Sets'), firstTo) ?? 3, playAll: which(PLAY_ALL, said.get('Sets'), n => setLength({ playAll: n })) ?? 0,
                 ranking: cleanRanking(names.split(', then ').map(n => ({ id: Object.keys(RANKINGS).find(id => RANKINGS[id].name.toLowerCase() === n), on: true }))) ?? DEFAULT_RANKING.map(r => ({ ...r, on: false })),
@@ -55,7 +60,7 @@
 
         // ---- what a draw does differently ----
         // The bracket after the groups is a draw of its own, under the format announced for the groups
-        const isNextStage = (f, draw) => f.format === 'rr+' && !isRR(draw);
+        const isNextStage = (f, draw) => f.format === 'rr' && !!f.next && !isRR(draw);
         function changedRules(f, now, labels) {
             const [was, is] = [f, now].map(x => new Map(formatRules(x)));
             const kind = ['Format', 'Bracket'].find(k => was.get(k) !== is.get(k));
@@ -63,15 +68,16 @@
             return labels.filter(k => was.get(k) !== is.get(k) && !(k === 'Groups' && !f.groups)).map(k => `${k}: ${is.get(k) ?? 'none'} (announced: ${was.get(k) ?? 'none'})`);
         }
         function drawChanges(f, draw) {
-            if (!f || isNextStage(f, draw)) return [];
-            return changedRules(f, { ...f, format: isRR(draw) ? f.format === 'rr+' ? 'rr+' : 'rr' : 'bracket', pad: draw.pad !== false, byeCap: draw.byeCap, groups: Number(draw.groups), groupMax: Number(draw.groupMax), fcfs: Number(draw.fcfs) },
-                ['Format', 'Groups', 'Maximum group size', 'Bracket', 'Maximum bye percentage', 'First-Come-First-Serve percentage']);
+            if (!f) return [];
+            if (isNextStage(f, draw)) return changedRules(f, { ...f, next: nextKind(draw) }, ['Format', 'Grand final']);
+            return changedRules(f, { ...f, format: isRR(draw) ? 'rr' : isDouble(draw) ? 'double' : 'bracket', next: isRR(draw) ? f.next : '', reset: draw.reset !== false, pad: draw.pad !== false, byeCap: draw.byeCap, groups: Number(draw.groups), groupMax: Number(draw.groupMax), fcfs: Number(draw.fcfs) },
+                ['Format', 'Grand final', 'Groups', 'Maximum group size', 'Bracket', 'Maximum bye percentage', 'First-Come-First-Serve percentage']);
         }
         // How the matches of a draw are to be played and ranked under a format. Nothing if it is another kind of draw than announced.
         function playRules(f, draw) {
             if (!f) return {};
             if (isNextStage(f, draw)) return { bestOf: f.nextBestOf, playAll: 0 };
-            if (isRR(draw) !== (f.format !== 'bracket')) return {};
+            if (isRR(draw) !== (f.format === 'rr')) return {};
             return isRR(draw) ? { bestOf: f.bestOf, playAll: f.playAll, ranking: f.ranking, diagonal: f.diagonal } : { bestOf: f.bestOf, playAll: 0 };
         }
         function playChanges(f, draw, state) {
@@ -79,7 +85,7 @@
             if (isNextStage(f, draw)) return changedRules(f, { ...f, nextBestOf: state.bestOf }, ['Sets in the bracket']);
             return changedRules(f, { ...f, bestOf: state.bestOf, playAll: state.playAll, ...(isRR(draw) ? { ranking: state.ranking, diagonal: state.diagonal } : {}) }, ['Sets', 'Ranking', 'Walkovers and adjudged wins']);
         }
-        const stageChanges = (f, now) => f?.format === 'rr+' ? changedRules(f, { ...f, ...now }, ['Going through from each group', 'Places in the bracket']) : [];
+        const stageChanges = (f, now) => f?.next ? changedRules(f, { ...f, ...now }, ['Format', 'Going through from each group', 'Places in the bracket', 'Grand final']) : [];
 
         // ---- the post ----
         const withLinks = text => { const out = []; let at = 0; for (const m of text.matchAll(WEB)) { out.push(text.slice(at, m.index), { a: m[0], t: m[0] }); at = m.index + m[0].length; } return [...out, text.slice(at)].filter(Boolean); };
@@ -98,7 +104,7 @@
 
         // Takes a format announcement out of pasted lines. Its own fingerprint is only what the post says; whoever checks it has to hash the text.
         const FORMAT_LINE = /^format fingerprint:[\s`]*([0-9a-f]{64})\b/i, FORMAT_PART = /^format announcement, part \d+ of \d+$/i;
-        const FORMAT_LABELS = /^(?:community|tournament|format|groups|maximum group size|bracket|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through from each group|places in the bracket|sets in the bracket): /i;
+        const FORMAT_LABELS = /^(?:community|tournament|format|grand final|groups|maximum group size|bracket|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through from each group|places in the bracket|sets in the bracket): /i;
         function takeFormat(lines) {
             const start = lines.findIndex(l => !l.quote && /^format announcement$/i.test(l.text));
             if (start < 0) return { lines };
@@ -147,8 +153,9 @@
         function fillFormatSettings(f) {
             if (!f) return;
             const el = id => document.getElementById(id);
-            el('opt-format').value = f.format === 'bracket' ? 'bracket' : 'rr';
-            if (f.format === 'bracket') { el('opt-pad').checked = f.pad; el('opt-bye-cap').value = f.byeCap; }
+            el('opt-format').value = f.format;
+            if (f.format === 'double') { el('opt-reset').checked = f.reset; el('opt-bye-cap').value = f.byeCap; }
+            else if (f.format === 'bracket') { el('opt-pad').checked = f.pad; el('opt-bye-cap').value = f.byeCap; }
             else { if (f.groups) el('opt-groups').value = String(f.groups); el('opt-group-max').value = String(f.groupMax); }
             el('opt-fcfs').value = String(f.fcfs);
             showFormat('opt');
@@ -169,17 +176,18 @@
         const formNames = () => ({ community: cleanLabel(document.getElementById('ann-community').value), tournament: cleanLabel(document.getElementById('ann-tournament').value) });
         function readForm() {
             const v = id => document.getElementById(`ann-${id}`).value, on = id => document.getElementById(`ann-${id}`).checked, sets = v('sets');
-            return { format: v('format'), pad: on('pad'), byeCap: v('bye-cap'), groups: Number(v('groups')), groupMax: Number(v('group-max')), fcfs: Number(v('fcfs')),
-                bestOf: sets.startsWith('all ') ? 3 : Number(sets), playAll: v('format') !== 'bracket' && sets.startsWith('all ') ? Number(sets.slice(4)) : 0, ranking: formRanking, diagonal: on('diagonal'),
+            return { format: v('format'), next: v('format') === 'rr' ? v('next-kind') : '', reset: on('reset'), pad: on('pad'), byeCap: v('bye-cap'), groups: Number(v('groups')), groupMax: Number(v('group-max')), fcfs: Number(v('fcfs')),
+                bestOf: sets.startsWith('all ') ? 3 : Number(sets), playAll: v('format') === 'rr' && sets.startsWith('all ') ? Number(sets.slice(4)) : 0, ranking: formRanking, diagonal: on('diagonal'),
                 through: Number(v('through')), mode: v('mode'), apart: on('apart'), nextBestOf: Number(v('next-sets')), other: ownRules(v('other')) };
         }
         function fillFormatForm(f, on) {
             const el = id => document.getElementById(`ann-${id}`);
             const choose = (id, value) => { if ([...el(id).options].some(o => o.value === String(value))) el(id).value = String(value); };
             if (f) {
-                choose('format', f.format); showFormFields();
+                if (f.format === 'rr+') f = { ...f, format: 'rr', next: 'bracket' };   // how the first version kept it
+                choose('format', f.format); choose('next-kind', f.next); showFormFields();
                 for (const [id, value] of [['bye-cap', f.byeCap], ['groups', f.groups], ['group-max', f.groupMax], ['fcfs', f.fcfs], ['sets', f.playAll ? `all ${f.playAll}` : f.bestOf], ['through', f.through], ['mode', f.mode], ['next-sets', f.nextBestOf]]) choose(id, value);
-                for (const id of ['pad', 'diagonal', 'apart']) if (typeof f[id] === 'boolean') el(id).checked = f[id];
+                for (const id of ['pad', 'reset', 'diagonal', 'apart']) if (typeof f[id] === 'boolean') el(id).checked = f[id];
                 formRanking = cleanRanking(f.ranking) || usualRanking();
                 if (Array.isArray(f.other)) el('other').value = f.other.filter(l => typeof l === 'string').join('\n');
             }
@@ -188,11 +196,12 @@
             showFormFields();
         }
         function showFormFields() {
-            const el = id => document.getElementById(`ann-${id}`), show = (id, on) => el(id).classList.toggle('hidden', !on), format = el('format').value, rr = format !== 'bracket', sets = el('sets');
+            const el = id => document.getElementById(`ann-${id}`), show = (id, on) => el(id).classList.toggle('hidden', !on), format = el('format').value, rr = format === 'rr', two = format === 'double', next = rr && el('next-kind').value, sets = el('sets');
             show('fields', formOn());
             show('groups-field', rr); show('group-max-field', rr); show('ranking-field', rr);
-            show('pad-field', !rr); show('bye-cap-field', !rr && el('pad').checked); show('fcfs-field', rr || el('pad').checked);
-            show('next', format === 'rr+'); show('apart-field', el('mode').value !== 'fixed' && Number(el('through').value) > 1);
+            show('next-kind-field', rr); show('reset-field', two);
+            show('pad-field', format === 'bracket'); show('bye-cap-field', two || !rr && el('pad').checked); show('fcfs-field', rr || two || el('pad').checked);
+            show('next', !!next); show('apart-field', el('mode').value !== 'fixed' && Number(el('through').value) > 1);
             if (sets.dataset.kind !== String(rr)) {
                 const was = sets.value;
                 sets.replaceChildren(...setOptions(rr));
@@ -233,6 +242,7 @@
             add('ann-through', Array.from({ length: MAX_GROUP_SIZE }, (_, i) => new Option(String(i + 1), String(i + 1))));
             add('ann-next-sets', BEST_OF.map(n => new Option(firstTo(n), String(n))));
             for (const [to, from] of [['ann-bye-cap', 'opt-bye-cap'], ['ann-fcfs', 'opt-fcfs'], ['ann-mode', 'stage-mode']]) add(to, [...el(from).options].map(o => new Option(o.textContent, o.value, o.defaultSelected)));
+            el('ann-next-kind').append(...[...el('stage-kind').options].map(o => new Option(o.textContent, o.value)));
             let saved = {};
             try { saved = JSON.parse(localStorage.getItem('pp-format') || '{}') || {}; } catch (e) { /* storage blocked */ }
             const opts = getOptions();

@@ -103,7 +103,7 @@
 
         async function computeDeterministicPairings(seed, seededPlayers, unseededPlayers, opts = {}) {
             if (isRR(opts)) return computeRoundRobin(seed, seededPlayers, unseededPlayers, opts);
-            const pad = opts.pad !== false, at = !!opts.at, tags = opts.tags !== false;
+            const pad = opts.pad !== false || isDouble(opts), at = !!opts.at, tags = opts.tags !== false;
             const proof = [];
             seededPlayers.forEach(name => proof.push({ name, input: '(seeded)', hash: '— (fixed seed order)' }));
 
@@ -135,6 +135,7 @@
             }
 
             const totalPlayers = seededPlayers.length + admitted.length;
+            if (isDouble(opts) && totalPlayers < 3) throw new Error('Double elimination needs at least 3 players who get in.');
             if (!pad) bracketSize = Math.max(2, totalPlayers + (totalPlayers % 2));
             const slotOrder = pad ? generateBracketOrder(bracketSize) : generateFoldOrder(bracketSize);
             // Keeping groups apart starts from signup order, and draws the slots from random numbers like those of a round robin

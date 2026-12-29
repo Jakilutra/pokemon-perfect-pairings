@@ -4,6 +4,7 @@
         // ============================================================
         const MAX_GROUPS = 16, MAX_GROUP_SIZE = 20;
         const isRR = opts => opts?.format === 'rr';
+        const isDouble = opts => opts?.format === 'double';   // a bracket with a losers bracket. It is drawn like any other bracket.
         const groupLetter = i => String.fromCharCode(65 + i);
         const plural = (n, one, many = one + 's') => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 
