@@ -173,6 +173,7 @@
             : state.rounds.map((matches, i) => [i + 1, state.knockout ? bracketRoundName(i + 1, matches.length) : 'First round']);
         // Unix time to and from a date field, which has the time of this device
         const toField = at => { const d = new Date(at * 1000); return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); };
+        const halfTyped = field => !!field.validity?.badInput;   // its value is empty then, as if nothing had been typed
         const fromField = text => unixTime(Math.floor(new Date(text).getTime() / 1000));
         function renderDeadlines(state) {
             const list = document.getElementById('deadline-list'), names = roundNames(state), set = names.filter(([r]) => state.deadlines[r]).length;
@@ -274,8 +275,21 @@
             }));
             get('wd-undo').classList.toggle('hidden', !state.log.length);
             const nobody = !state.leavers.length && !state.empty.length;
+            if (get('wd-form').dataset.draw !== lastDraw.policyHash) closeWithdrawal();   // it was opened for another draw
             get('wd-open').disabled = nobody;
             if (nobody) closeWithdrawal();
+        }
+        // A button that has to be clicked twice within five seconds, with nothing changed in between
+        function askTwice(id, again, about, run) {
+            const b = document.getElementById(id), usual = b.textContent;
+            let timer = null, asked = '';
+            const reset = () => { clearTimeout(timer); timer = null; b.textContent = usual; };
+            b.addEventListener('click', () => {
+                const sure = timer && asked === about();
+                reset();
+                if (sure) { run(); return; }
+                asked = about(); b.textContent = again; timer = setTimeout(reset, 5000);
+            });
         }
         const closeWithdrawal = () => { document.getElementById('wd-form').classList.add('hidden'); document.getElementById('wd-buttons').classList.remove('hidden'); };
         // Substitutes who are not in yet, in the order they were drawn
@@ -299,6 +313,7 @@
                 get('wd-rest').value = 'lose';
                 get('wd-at').value = toField(now / 1000);
                 fields();
+                get('wd-form').dataset.draw = lastDraw.policyHash;
                 get('wd-form').classList.remove('hidden');
                 get('wd-buttons').classList.add('hidden');
                 get('wd-out').focus();
@@ -310,7 +325,10 @@
                 const state = playState(), out = get('wd-out').value, choice = get('wd-in').value, at = fromField(get('wd-at').value);
                 const name = choice === 'none' ? '' : choice === 'other' ? parsePlayers(get('wd-name').value)[0] || '' : lastDraw.substitutes[Number(choice.slice(4)) - 1];
                 const place = state.holders.find(h => h.name === out), taken = state.holders.map(h => h.name);
-                const problem = !place ? 'That player is no longer in the draw.' : !(at > 0) ? 'Enter the date and time.' : choice === 'none' ? (place.gone ? `${out} is already logged as out. Choose who comes in.` : '') : !name ? 'Enter the name of the new player.'
+                const problem = !place ? 'That player is no longer in the draw.'
+                    // Something may have changed since the form was opened
+                    : place.gone && !state.empty.includes(out) ? `The place of ${out} can no longer be filled, because later matches have been played.` : !place.gone && !state.leavers.includes(out) ? `${out} has no matches left to drop out of.`
+                    : !(at > 0) ? 'Enter the date and time.' : choice === 'none' ? (place.gone ? `${out} is already logged as out. Choose who comes in.` : '') : !name ? 'Enter the name of the new player.'
                     : /^~bye( \d+)?$/i.test(name) ? 'Names like "~BYE" are reserved for byes.' : /@(?:everyone|here)\b/i.test(name) ? 'That name could notify your whole Discord server. Remove the @ from it.'
                     : findDuplicateNames(taken, [name], true).length ? `${name} is already in the draw.` : '';
                 get('wd-problem').textContent = problem;
@@ -322,11 +340,7 @@
                 get('wd-open').focus();
                 showToast(`${withdrawalText(entry)}.`, 'success');
             });
-            let armed = null;
-            const disarm = () => { clearTimeout(armed); armed = null; get('wd-undo').textContent = 'Undo the last one'; };
-            get('wd-undo').addEventListener('click', () => {
-                if (!armed) { get('wd-undo').textContent = 'Click again to undo it'; armed = setTimeout(disarm, 5000); return; }
-                disarm();
+            askTwice('wd-undo', 'Click again to undo it', () => JSON.stringify([lastDraw?.policyHash, lastSavedDraw()?.log.at(-1)]), () => {
                 let gone = 0;
                 saveResults(d => {
                     const log = d.log.slice(0, -1);
@@ -393,7 +407,8 @@
 
         function setupPlay() {
             const get = id => document.getElementById(id), dialog = get('match-dialog');
-            let open = null, started = 0, bracket = false;
+            let open = null, started = 0, bracket = false, players = '';
+            const playersOf = key => JSON.stringify(playState()?.matches.find(x => x.key === key && x.known && !x.off)?.sides ?? null);
             // The form for everything that is not a plain score
             const battles = id => get(id).value.trim() === '' ? null : Number(get(id).value);
             const favourLabel = () => {
@@ -416,11 +431,17 @@
                 document.querySelectorAll('body > header, body > main, body > footer').forEach(x => { x.inert = false; });
                 document.querySelector(`#play-view [data-match="${key}"]`)?.focus();
             };
-            const save = result => { const key = open; if (setResult(key, result)) close(); };
+            const save = result => {
+                const key = open;
+                if (result && halfTyped(get('match-at'))) { get('match-problem').textContent = 'Finish the date and time, or empty the whole field if you do not know it.'; get('match-at').focus(); return; }
+                if (playersOf(key) !== players) { close(); showToast('This match was changed in another tab, so nothing was saved. Open it again.', 'error'); return; }
+                if (setResult(key, result)) close();
+            };
             const show = key => {
                 const state = playState(), m = state?.matches.find(x => x.key === key && x.known && !x.off);
                 if (!m) return;
                 open = key;
+                players = playersOf(key);
                 get('match-title').textContent = matchTitle(state, m);
                 const need = battlesToWin(state.bestOf), r = m.walkover ? null : m.result, same = x => r && ['win', 'a', 'b', 't', 'how'].every(k => x[k] === r[k]);
                 started = r?.at || Math.floor(Date.now() / 1000);
@@ -469,6 +490,7 @@
                 e.preventDefault();
                 const [a, b, t] = ['match-a', 'match-b', 'match-t'].map(battles), how = get('match-how').value, label = favourLabel(), side = get('match-favour').value;
                 const problem = [a, b, t].some(n => n !== null && !(Number.isInteger(n) && n >= 0 && n <= MAX_SCORE)) ? `Battles are whole numbers from 0 to ${MAX_SCORE}.`
+                    : !how && a === 0 && b === 0 && !t ? 'Nothing was played. Choose what decided it, such as a dead match (*D).'
                     : label && side === '' ? `${label === 'Who won' ? 'Not all battles are filled in, so choose who won' : label === 'In favour of' ? 'Choose who it was decided for' : 'Choose who goes through'}.` : '';
                 get('match-problem').textContent = problem;
                 if (problem) return;
@@ -487,8 +509,14 @@
             });
             ['match-a', 'match-b'].forEach(id => get(id).addEventListener('input', fields));
             get('deadline-list').addEventListener('change', e => {
+                if (halfTyped(e.target)) return;
                 const at = fromField(e.target.value), round = e.target.dataset.round;
                 saveResults(d => { const deadlines = { ...d.deadlines }; if (at) deadlines[round] = at; else delete deadlines[round]; return { deadlines }; });
+            });
+            // Left half typed: back to what is saved
+            get('deadline-list').addEventListener('focusout', e => {
+                const at = lastSavedDraw()?.deadlines[e.target.dataset.round];
+                if (halfTyped(e.target)) e.target.value = at ? toField(at) : '';
             });
             get('play-key').innerHTML = renderDoc(keyDoc().slice(1), 'html');
             get('btn-copy-key').addEventListener('click', () => { const post = renderDoc(keyDoc(), copyFormat); copyText(post, copiedMessage(post, 'Key copied.')); });
@@ -517,11 +545,7 @@
                 const b = e.target.closest('[data-part]'), i = Number(b?.dataset.part);
                 if (b && await copyText(postParts('play-preview')[i], `Part ${i + 1} copied.`)) partCopied('play-preview', i);
             });
-            let armed = null;
-            const disarm = () => { clearTimeout(armed); armed = null; get('btn-clear-play').textContent = 'Clear all results'; };
-            get('btn-clear-play').addEventListener('click', () => {
-                if (!armed) { get('btn-clear-play').textContent = 'Click again to clear them'; armed = setTimeout(disarm, 5000); return; }
-                disarm();
+            askTwice('btn-clear-play', 'Click again to clear them', () => lastDraw?.policyHash || '', () => {
                 saveResults(() => ({ results: {}, order: {} }));
             });
         }

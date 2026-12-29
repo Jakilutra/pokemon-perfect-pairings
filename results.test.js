@@ -544,6 +544,31 @@ describe('ties, decided matches and the results markup', () => {
     assert.ok(md.indexOf('[1.0') < md.indexOf('[0.0'), 'the match listed first finished second');
   });
 
+  test('nothing is saved from a half-typed date, a 0-0 that nothing decided, or a match that another tab has changed', async () => {
+    const { c } = await drawn({ format: 'rr', players: names(4).join('\n') }), [key, second] = [...c.document.querySelectorAll('#play-view [data-match]')].map(x => x.dataset.match);
+    assert.match(other(c, key, { a: 0, b: 0 }), /Nothing was played/);
+    const half = (el, on) => Object.defineProperty(el, 'validity', { configurable: true, value: { badInput: on } });
+    click(c, matchOf(c, key)); half(c.$('match-at'), true);
+    click(c, c.document.querySelector('#match-sides button'));
+    assert.match(c.$('match-problem').textContent, /Finish the date and time/);
+    half(c.$('match-at'), false); c.$('match-at').value = '';
+    click(c, c.document.querySelector('#match-sides button'));
+    assert.equal(stored(c)[0].results[key].at, 0, 'an emptied field means the time is not known');
+    const field = c.document.querySelector('#deadline-list [data-round="1"]'), fire = (el, type) => el.dispatchEvent(new c.window.Event(type, { bubbles: true }));
+    field.value = '2027-01-03T20:00'; fire(field, 'change');
+    const saved = JSON.stringify(stored(c)[0].deadlines); assert.notEqual(saved, '{}');
+    const now = c.document.querySelector('#deadline-list [data-round="1"]'); half(now, true); now.value = ''; fire(now, 'change'); fire(now, 'focusout');
+    assert.equal(JSON.stringify(stored(c)[0].deadlines), saved); assert.equal(now.value, '2027-01-03T20:00');
+    // Another tab replaces a player while the dialog is open here
+    click(c, matchOf(c, second));
+    const draws = stored(c), id = matchOf(c, second).getAttribute('aria-label').match(/: (\w+) vs/)[1];
+    c.window.localStorage.setItem('pp-history', JSON.stringify(draws.map(d => ({ ...d, log: [{ at: 5, id, out: id, in: 'Newt', kept: [] }] }))));
+    click(c, c.document.querySelector('#match-sides button'));
+    assert.match(H.toastText(c), /changed in another tab/);
+    assert.equal(stored(c)[0].results[second], undefined);
+    assert.ok(c.$('match-dialog').classList.contains('hidden'));
+  });
+
   test('damaged outcomes, deadlines and notes are dropped', () => {
     const clean = r => plain(P.call('cleanResult', r));
     for (const bad of [{}, { win: 2 }, { win: 0, a: -1, b: 0 }, { win: 0, a: 1.5, b: 0 }, { win: 0, a: 'x', b: 0 }, { how: 'constructor', win: 0, a: 0, b: 0 }, { how: 'W', win: null, a: 0, b: 0 }, { win: null, a: null, b: 1 }, null, 'x', 5]) assert.equal(clean(bad), null, JSON.stringify(bad));
@@ -693,6 +718,35 @@ describe('the withdrawal log', () => {
     assert.ok(!table.includes(a)); assert.match(table, /P5/);
     assert.match(matchOf(c, key).textContent, new RegExp(`${a} 2–0 ${b}`));
     assert.match(c.document.querySelector('#play-view tbody tr').textContent, /P5.*1–0/);
+  });
+
+  test('a form that was left open cannot log someone who is out by now, and closes when another draw is opened', async () => {
+    const { c } = await drawn({ players: names(8).join('\n') }), [a, b] = matchOf(c, '1.1').getAttribute('aria-label').match(/: (\w+) vs (\w+)/).slice(1), first = stored(c)[0].id;
+    c.$('wd-open').click(); change(c, 'wd-out', a); change(c, 'wd-in', 'none');
+    enter(c, '1.1', `${b} wins 2–0`);
+    const submit = () => { c.$('wd-form').dispatchEvent(new c.window.Event('submit', { bubbles: true, cancelable: true })); return c.$('wd-problem').textContent; };
+    assert.equal(submit(), `${a} has no matches left to drop out of.`);
+    assert.equal(stored(c)[0].log.length, 0);
+    // A second draw with the same players: the form belongs to the first one
+    const storage = Object.fromEntries(Object.entries(c.window.localStorage)), other = await boot({ storage });
+    await H.hostDraw(other, { players: names(8).reverse().join('\n') }); other.$('btn-to-play').click();
+    other.$('wd-open').click();
+    await other.window.eval('openSavedDraw')(first);
+    await H.waitFor(() => other.window.eval('lastDraw?.policyHash') === first, { message: 'the first draw' });
+    assert.ok(other.$('wd-form').classList.contains('hidden'));
+  });
+
+  test('a button that asks twice asks again when another draw was opened in between', async () => {
+    const { c } = await drawn({ players: names(8).join('\n') }), first = stored(c)[0].id;
+    enter(c, '1.1', matchOf(c, '1.1').getAttribute('aria-label').match(/: (\w+) vs/)[1] + ' wins 2–0');
+    const other = await boot({ storage: Object.fromEntries(Object.entries(c.window.localStorage)) });
+    await H.hostDraw(other, { players: names(8).reverse().join('\n') }); other.$('btn-to-play').click();
+    other.$('btn-clear-play').click();
+    await other.window.eval('openSavedDraw')(first);
+    await H.waitFor(() => other.window.eval('lastDraw?.policyHash') === first, { message: 'the first draw' });
+    const results = () => Object.keys(stored(other).find(d => d.id === first).results).length;
+    other.$('btn-clear-play').click(); assert.equal(results(), 1, 'the first click here only asks');
+    other.$('btn-clear-play').click(); assert.equal(results(), 0);
   });
 
   test('names that cannot come in are refused', async () => {
@@ -909,5 +963,6 @@ describe('from groups to a bracket', () => {
     [...later.document.querySelectorAll('#history-list li')].find(li => /^announced/.test(li.dataset.id)).querySelector('[data-action="open"]').click();
     await H.waitFor(() => /the players are on the Generate tab/.test(H.toastText(later)), { message: 'the announcement' });
     assert.deepEqual([later.$('gen-players').value, later.$('gen-seeded').value, later.window.eval('apartLetters()')], [players, seeded, apart]);
+    await new Promise(r => setTimeout(r, 300));   // the page is still updating the possible draws; closing it now would fail the run
   });
 });
