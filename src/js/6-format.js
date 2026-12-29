@@ -31,10 +31,11 @@
         }
         // Rules in the host's own words, one per line. Bullets are left out, because the post adds its own, and web addresses are written the way they can be posted.
         const WEB = /https?:\/\/[^\s<>]*[^\s<>.,;:!?'")\]]/g;
+        const RULE_LENGTH = 500, webText = url => bbUrl(mdUrl(url)).replace(/\\/g, '%5C');
         const ownRules = text => String(text ?? '').split('\n').map(l => {
             let t = cleanLabel(l.replace(/\u200B/g, ''));
             for (let m; (m = t.match(LIST_ITEM));) t = m[1];
-            return t.replace(WEB, mdUrl).slice(0, 500).trim();
+            return t.replace(WEB, webText).slice(0, RULE_LENGTH).trim();
         }).filter(t => t && !/^[-*+•◦‣]$/.test(t));
         // The text that is hashed
         const formatText = (f, event) => [...[['Community', event.community], ['Tournament', event.tournament]].filter(([, v]) => v), ...formatRules(f)].map(([k, v]) => `${k}: ${v}`)
@@ -107,6 +108,15 @@
         // Takes a format announcement out of pasted lines. Its own fingerprint is only what the post says; whoever checks it has to hash the text.
         const FORMAT_LINE = /^format fingerprint:[\s`]*([0-9a-f]{64})\b/i, FORMAT_PART = /^format announcement, part \d+ of \d+$/i;
         const FORMAT_LABELS = /^(?:community|tournament|format|grand final|rounds|groups|maximum group size|bracket|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through|going through from each group|places in the bracket|sets in the bracket): /i;
+        // The lines that the page itself writes under the fingerprint, as they are read back
+        let belowLines = null;
+        function belowFormat() {
+            return belowLines ||= new Set(['md', 'bb'].flatMap(fmt => {
+                const read = postLines(renderDoc(formatDoc(DRAND_GENESIS + 60, 'Format: x', '0'.repeat(64)), fmt), fmt === 'bb').map(l => l.text);
+                return read.slice(read.findIndex(l => FORMAT_LINE.test(l)) + 1);
+            }));
+        }
+        // extra: lines in the post that its fingerprint does not cover
         function takeFormat(lines) {
             const start = lines.findIndex(l => !l.quote && /^format announcement$/i.test(l.text));
             if (start < 0) return { lines };
@@ -115,13 +125,17 @@
             const texts = lines.map(l => l.text), title = i => /^(?:final player list|pairings)$/i.test(texts.slice(0, i).filter(Boolean).pop() ?? '');
             const printed = texts.findIndex((t, i) => i > start && (FORMAT_LINE.test(t) || (/^version: ?\d+$/i.test(t) && title(i)))), own = printed > 0 && FORMAT_LINE.test(texts[printed]);
             const stop = after(own ? printed : start), end = stop < 0 ? lines.length : stop;
-            const body = lines.slice(start + 1, own ? printed : end).filter(l => !l.quote && l.text).map(l => l.text.replace(/^\*\*(community|tournament):\*\*\s*/i, '$1: '));
-            // Discord puts names and times between the parts of a split post. Then only lines that this page writes are read.
+            const above = lines.slice(start + 1, own ? printed : end).filter(l => l.text), body = above.map(l => l.text.replace(/^\*\*(community|tournament):\*\*\s*/i, '$1: '));
+            const quoted = new Set(body.filter((_, i) => above[i].quote)), about = /^(?:author|draw time|randomness): /i;   // this page never writes a quote box above the fingerprint, so such a line counts as a change
+            // Discord puts names and times between the parts of a split post. Then only lines that this page writes are read, and the others are pointed out.
             const split = body.some(l => FORMAT_PART.test(l)), at = body.findIndex(l => new RegExp(`^${OTHER_RULES}$`, 'i').test(l)), head = at < 0 ? body : body.slice(0, at), tail = at < 0 ? [] : body.slice(at + 1);
             const first = head.findIndex(l => /^(?:community|tournament|format): /i.test(l)), bullets = tail.some(l => LIST_ITEM.test(l));
-            const rules = head.slice(Math.max(first, 0)).filter(l => split ? FORMAT_LABELS.test(l) : !/^(?:author|draw time|randomness): /i.test(l));
-            const more = tail.filter(l => !split || !(FORMAT_PART.test(l) || /^other rules \(continued\)$/i.test(l)) && (!bullets || LIST_ITEM.test(l))).map(l => l.match(LIST_ITEM)?.[1].trim() ?? l);
-            return { lines: [...lines.slice(0, start), ...lines.slice(end)], announcement: { text: [...rules, ...(more.length ? [OTHER_RULES, ...more] : [])].join('\n'), stated: own ? lines[printed].text.match(FORMAT_LINE)[1].toLowerCase() : '' } };
+            const rules = head.filter((l, i) => quoted.has(l) || (split ? FORMAT_LABELS.test(l) : i >= first || !about.test(l)));
+            const mark = l => FORMAT_PART.test(l) || /^other rules \(continued\)$/i.test(l), read = l => !split || quoted.has(l) || !mark(l) && (!bullets || LIST_ITEM.test(l));
+            const below = own ? lines.slice(printed + 1, end).map(l => l.text).filter(l => l && !mark(l) && !belowFormat().has(l)) : [];
+            const extra = [...(split ? [...head.filter((l, i) => !rules.includes(l) && !mark(l) && !(i < first && about.test(l))), ...tail.filter(l => !read(l) && !mark(l))] : []), ...below];
+            const more = tail.filter(read).map(l => l.match(LIST_ITEM)?.[1].trim() ?? l);
+            return { lines: [...lines.slice(0, start), ...lines.slice(end)], announcement: { extra, text: [...rules, ...(more.length ? [OTHER_RULES, ...more] : [])].join('\n'), stated: own ? lines[printed].text.match(FORMAT_LINE)[1].toLowerCase() : '' } };
         }
 
         // The boxes that say whether what is on a tab follows the announced format
@@ -236,8 +250,8 @@
                 if (!formOn() || text !== formatText(readForm(), formNames())) return;   // changed while hashing, so a newer call shows it
                 shownFormat = { text, hash };
             }
-            const posted = !generateLocked() && announced.hash && !stageFrom ? announced.hash : '';
-            note.textContent = posted && posted !== shownFormat.hash ? 'You already copied a format for this tournament, and this one is different. If you copy it again, post it as a correction before signups close.' : '';
+            const posted = !generateLocked() && announced.hash && !stageFrom ? announced.hash : '', long = document.getElementById('ann-other').value.split('\n').some(l => cleanLabel(l).length > RULE_LENGTH);
+            note.textContent = long ? `A rule can have up to ${RULE_LENGTH} characters, and the rest is cut off. Split the long one into two lines.` : posted && posted !== shownFormat.hash ? 'You already copied a format for this tournament, and this one is different. If you copy it again, post it as a correction before signups close.' : '';
             const now = document.getElementById('tp-output').textContent;
             setPreview('tp-preview', /^\d+$/.test(now) ? formatDoc(Number(now), shownFormat.text, shownFormat.hash, cleanLabel(document.getElementById('gen-author').value)) : null);
         }

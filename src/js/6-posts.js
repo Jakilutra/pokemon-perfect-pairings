@@ -32,7 +32,7 @@
                     return fmt === 'html' ? `<code>${escapeHtml(x.code)}</code>` : fmt === 'md' ? '`' + x.code + '`' : `[ICODE]${x.code}[/ICODE]`;
                 }
                 if (fmt === 'html') return `<a href="${escapeHtml(x.a)}" target="_blank" rel="noopener noreferrer">${escapeHtml(x.t)}</a>`;
-                return fmt === 'md' ? mdLink(x.a, x.t) : `[URL=${bbUrl(x.a)}]${x.t}[/URL]`;
+                return fmt === 'md' ? mdLink(x.a, x.t) : `[URL=${bbUrl(x.a)}]${inlineOut([x.t], fmt)}[/URL]`;
             }).join('');
         }
 

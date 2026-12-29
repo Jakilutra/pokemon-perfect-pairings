@@ -48,7 +48,7 @@ async function host(values, draw, { fmt = 'md', change } = {}) {
 const check = async (posts, change) => { const v = await H.verifierFrom(posts, change), r = await H.runVerify(v); return { v, ...r }; };
 
 const rnd = mulberry32(2912), pick = a => a[Math.floor(rnd() * a.length)];
-const WORDS = ['Gen 9 OU', '**bold**', 'https://a.b/c_d(e)_f', 'see https://pp.org/x?y=1&z=[2].', '- dash', '1. first', '> quote', '# head', '`code`', '[B]x[/B]', '[*]', '\\', '__u__', '~~', 'Pairings', 'Version: 2', 'Final player list', 'Other rules', 'Format: bracket', 'Groups: 9', 'é 日本 🎮', '\u200B', 'a  b', '@Ann', '<b>', '&amp;', '-# small', '+', 'Draw time: now', 'Unix timestamp 1700000000', 'Substitutes (priority order):', '* x', '•'];
+const WORDS = ['Gen 9 OU', '**bold**', 'https://a.b/c_d(e)_f', 'see https://pp.org/x?y=1&z=[2].', 'https://a.b/[/B]c', 'https://a.b/[/URL]', 'https://a.b/\\_x\\*', '- dash', '1. first', '> quote', '# head', '`code`', '[B]x[/B]', '[*]', '\\', '__u__', '~~', 'Pairings', 'Version: 2', 'Final player list', 'Other rules', 'Format: bracket', 'Groups: 9', 'é 日本 🎮', '\u200B', 'a  b', '@Ann', '<b>', '&amp;', '-# small', '+', 'Draw time: now', 'Unix timestamp 1700000000', 'Substitutes (priority order):', '* x', '•'];
 const randomRules = () => Array.from({ length: Math.floor(rnd() * 5) }, () => Array.from({ length: 1 + Math.floor(rnd() * 3) }, () => pick(WORDS)).join(pick([' ', ', ', ' '])));
 const randomForm = P => { const ids = plain(P.get('DEFAULT_RANKING')).map(r => r.id); for (let i = ids.length - 1; i; i--) { const j = Math.floor(rnd() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
   return { format: pick(['bracket', 'double', 'rr', 'rr']), next: pick(['', 'bracket', 'double', 'double1']), reset: rnd() < 0.5, pad: rnd() < 0.7, byeCap: pick(['half-minus-one', '0.25', '0.10', '0']), groups: Math.floor(rnd() * 17), groupMax: 3 + Math.floor(rnd() * 18), fcfs: pick([1, 0.625, 0]), bestOf: pick([1, 3, 5, 7, 9, 21]), playAll: pick([0, 0, 2, 3, 10]),
@@ -84,7 +84,7 @@ describe('the text of a format', () => {
       const rules = randomRules(), many = i % 8 === 0 ? names(60, 'A rule with quite a few words in it, number ') : [];
       const f = { ...randomForm(P), other: plain(P.call('ownRules', [...rules, ...many].join('\n'))) }, text = P.call('formatText', f, { community: pick(['', 'P_P *x*']), tournament: 'Cup' });
       const doc = P.call('formatDoc', Number(H.TS), text, sha(text), pick(['', 'Lutra']));
-      const read = post => { const r = plain(P.call('parsePost', post)); return r.announcement; }, list = '## Final player list\n\n**Version:** 2\n\n**Draw time:** x (Unix timestamp `1765985580`)';
+      const read = (post, extra = []) => { const r = plain(P.call('parsePost', post)), { extra: also, ...a } = r.announcement; assert.deepEqual([...new Set(also)], extra, 'nothing honest is pointed out'); return a; }, list = '## Final player list\n\n**Version:** 2\n\n**Draw time:** x (Unix timestamp `1765985580`)';
       for (const fmt of ['md', 'bb']) assert.deepEqual(read(P.call('renderDoc', doc, fmt)), { text, stated: sha(text) }, fmt);
       const md = P.call('renderDoc', doc, 'md');
       assert.deepEqual([md + '\n\n' + list, list + '\n\n' + md].map(p => { const r = plain(P.call('parsePost', p)); return [r.announcement?.text, r.listPost, r.ts, r.groups]; }), Array(2).fill([text, true, '1765985580', undefined]));
@@ -92,7 +92,7 @@ describe('the text of a format', () => {
       if (split.length > 1) {
         parts++;
         assert.ok([...split].every(m => m.length <= 2000));
-        assert.deepEqual(read([...split].join('\n\nLutra — Today at 16:00\n\n')), { text, stated: sha(text) }, 'in parts');
+        assert.deepEqual(read([...split].join('\n\nLutra — Today at 16:00\n\n'), ['Lutra — Today at 16:00']), { text, stated: sha(text) }, 'in parts');
         assert.match(plain(P.call('parsePost', split[0])).missingParts.join(), /part 2|parts 2/);
       }
       // As shown on the page: no markup left
@@ -216,6 +216,23 @@ describe('a draw under an announced format', () => {
     for (const posts of [[A.listPost.replace(a, b), A.resultsPost], [A.listPost, A.resultsPost.replaceAll(a, b)], [A.listPost.replace(/> Format fingerprint.*/, ''), A.resultsPost]]) assert.doesNotMatch((await check(posts)).banner, /VERIFIED/);
     assert.doesNotMatch((await check([A.listPost.replaceAll(a, b), A.resultsPost.replaceAll(a, b)])).banner, /VERIFIED/, 'the draw policy covers it');
     assert.doesNotMatch((await check([A.listPost, A.resultsPost], v => { v.$('ver-rules').value = ''; })).banner, /VERIFIED/);
+  });
+
+  test('a rule that somebody adds to the post is never passed over in silence', async () => {
+    const { post, listPost, resultsPost } = await host({ format: 'bracket', other: 'Gen 9 OU\nOne week per round' }, { players: names(8).join('\n') }), at = '- One week', swap = (a, b) => { assert.ok(post.includes(a)); return post.replace(a, b); };
+    for (const p of [swap(at, `- No legendaries\n${at}`), swap(at, `> No legendaries\n${at}`), swap(at, `No legendaries\n${at}`), swap('**Format:**', '**Prize:** none  \n**Format:**'), swap('**Format:**', '> Prize: none\n\n**Format:**'), swap('**Format:**', '**Draw time:** never  \n**Format:**').replace('**Tournament:**', '**Draw time:** x  \n**Tournament:**')]) {
+      const r = await check([p, listPost, resultsPost]); assert.ok(!/VERIFIED/.test(r.banner) || p.includes('Draw time:** never'), r.banner);
+    }
+    // Where names and times of Discord can stand, and below the fingerprint, it is shown
+    for (const p of [swap(at, `Format announcement, part 1 of 1\nNo legendaries\n${at}`), swap('**Format:**', 'Format announcement, part 1 of 1\nNo legendaries\n**Format:**'), `${post}\n\nNo legendaries`]) {
+      const r = await check([p, listPost, resultsPost]); assert.match(r.banner, /lines that its fingerprint does not cover, so they are not part of the rules: “No legendaries”\./);
+    }
+    assert.doesNotMatch((await check([post, listPost, resultsPost])).banner, /does not cover/);
+  });
+
+  test('a rule that is too long is cut, and the host is told', async () => {
+    const c = await boot(); fill(c, { other: `${'x'.repeat(495)} https://a.b/(c)` }); await settle(); assert.match(c.$('ann-note').textContent, /up to 500 characters/);
+    fill(c, { other: 'short' }); await settle(); assert.equal(c.$('ann-note').textContent, '');
   });
 
   test('other settings than announced are said on the page, in the list post and to whoever checks', async () => {
