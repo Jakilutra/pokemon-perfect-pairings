@@ -2310,6 +2310,22 @@ describe('draw history', () => {
     assert.equal(offline.$('gen-drand-seed').value, '');
   });
 
+  test('malformed entries, from a file or already stored, are refused or cleaned and never stop the page', async () => {
+    const h = await H.boot();
+    await H.hostDraw(h, { players: 'Ann\nBob\nCy' });
+    const [good] = JSON.parse(h.window.localStorage.getItem('pp-history'));
+    const wrong = [null, [], 'x', { ...good, id: [good.id] }, { ...good, players: null }, { ...good, ts: Number(good.ts) }, { ...good, groups: '<b>' }, { ...good, groupMax: 99 }, { ...good, fcfs: '1' },
+      { ...good, byeCap: '__proto__' }, { ...good, version: 1 }, { ...good, players: good.players + '\nMallory' }];
+    const r = await H.page(h).plain('importHistory', JSON.stringify({ app: 'pokemon-perfect-pairings', draws: wrong }));
+    assert.deepEqual(r, { added: 0, known: 0, bad: wrong.length });
+    const odd = { ...good, seed: [good.seed], name: { a: 1 }, created: 'soon', event: { community: '', tournament: '', round: '', extra: 1 } };
+    const c = await H.boot({ storage: { 'pp-history': JSON.stringify([...wrong, odd]) } });
+    assert.equal(c.document.querySelectorAll('#progress-steps li').length, 4, 'the page started');
+    const kept = H.page(c).call('loadHistory').find(d => typeof d.id === 'string' && d.id === good.id && d.players === good.players && d.version === 2);
+    assert.deepEqual([kept.seed, kept.name, typeof kept.created], ['', '', 'number']);
+    for (const raw of ['null', '{}', '[1,[]]', '{bad']) assert.ok((await H.boot({ storage: { 'pp-history': raw } })).document.querySelector('#progress-steps li'), raw);
+  });
+
   test('while an imported number is being checked, the form is locked, and a new commitment is not overwritten', async () => {
     const h = await H.boot(), d = await H.hostDraw(h, { players: 'Ann\nBob\nCy' });
     const file = JSON.stringify({ app: 'pokemon-perfect-pairings', format: 1, draws: JSON.parse(h.window.localStorage.getItem('pp-history')) });
