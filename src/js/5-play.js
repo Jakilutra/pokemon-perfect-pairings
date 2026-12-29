@@ -16,6 +16,12 @@
         const PLAY_ALL = [2, 3, 4, 5, 6, 7, 8, 9, 10], setLength = ({ bestOf, playAll }) => playAll ? `All ${playAll} battles played` : firstTo(bestOf);
         // The battles that count as won for whoever is given the set: those still needed, or all that are left
         const missingBattles = (own, played, bestOf, playAll) => Math.max(0, playAll ? playAll - played : battlesToWin(bestOf) - own);
+        // Whether a score can happen in a set of that length. Only for sets that their battles decided; the host settled the others.
+        function scoreFits(r, bestOf, playAll) {
+            if (!r || r.how || r.a === null || r.b === null) return true;
+            const need = battlesToWin(bestOf), high = Math.max(r.a, r.b), low = Math.min(r.a, r.b);
+            return playAll ? r.a + r.b + r.t === playAll : low < need && (r.win === null || high === need);
+        }
         const isSide = v => v === 0 || v === 1, unixTime = v => Number.isSafeInteger(v) && v > 0 && v < 8e12 ? v : 0;
         function cleanResult(r) {
             const count = n => Number.isInteger(n) && n >= 0 && n <= MAX_SCORE;

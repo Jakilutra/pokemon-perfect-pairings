@@ -906,6 +906,30 @@ describe('from groups to a bracket', () => {
     return x;
   }
 
+  test('results that do not fit the length of the sets are pointed out, never changed, and brackets are left alone', async () => {
+    const { c } = await played({ groups: 1, players: 'A\nB\nC\nD' }), note = () => c.$('play-misfits').textContent, length = v => { c.$('play-best-of').value = v; c.$('play-best-of').dispatchEvent(new c.window.Event('change')); };
+    const keys = [...c.document.querySelectorAll('#play-view [data-match]')].map(e => e.dataset.match), save = (k, r) => c.window.eval('setResult')(k, { win: null, go: null, a: null, b: null, t: 0, how: '', at: 0, note: '', ...r });
+    assert.equal(note(), '');
+    const before = JSON.stringify(stored(c)[0].results);
+    length('all 4'); assert.match(note(), /^6 results do not fit "All 4 battles played": . vs . \((?:2–0|0–2)\), .* and 1 more\. They still count as entered/);
+    assert.equal(JSON.stringify(stored(c)[0].results), before);
+    for (const k of keys) save(k, { a: 2, b: 2 }); assert.equal(note(), '');
+    save(keys[0], { a: 1, b: 1, t: 2 }); assert.equal(note(), '');
+    length('3'); assert.match(note(), /^5 results do not fit "First-to-2-wins \(~best of 3\)"/);
+    // Battles unknown, and whatever the host settled, always fit
+    for (const k of keys) save(k, { win: 0 }); assert.equal(note(), '');
+    for (const how of ['A', 'F', 'W']) save(keys[0], { win: 1, a: 1, b: 0, how }); assert.equal(note(), '');
+    save(keys[0], { win: 0, a: 1, b: 0 }); assert.match(note(), /^1 result does not fit .*\(1–0\)\./);
+    save(keys[0], { win: 0, a: 2, b: 1, t: 3 }); assert.equal(note(), '');
+    const b = await drawn({ format: 'bracket', players: 'A\nB\nC\nD' }); b.c.window.eval('setResult')('1.1', { win: 0, go: null, a: 3, b: 1, t: 0, how: '', at: 0, note: '' });
+    assert.equal(b.c.$('play-misfits').textContent, '');
+  });
+
+  test('every score keeps its battles through saving, also when one of them is 0', async () => {
+    const { c } = await drawn({ format: 'bracket', players: 'A\nB' }), clean = r => plain(c.window.eval('cleanResult')(r));
+    for (let a = 0; a <= 11; a++) for (let b = 0; b <= 11; b++) for (const t of [0, 2]) { const r = { win: a > b ? 0 : a < b ? 1 : null, go: null, a, b, t, how: '', at: 0, note: '' }; assert.deepEqual(clean(JSON.parse(JSON.stringify(r))), r); }
+  });
+
   test('fixed places never let two players of a group meet in round one (2 to 16 groups, up to 4 going through)', () => {
     for (let G = 2; G <= 16; G++) for (let N = 1; N <= 4; N++) {
       const groups = Array.from({ length: G }, (_, i) => ({ g: { letter: String.fromCharCode(65 + i) }, table: Array.from({ length: N }, (_, p) => ({ name: `${i}.${p}`, won: 3 - p, tied: 0, lost: p, played: 3, battlesTied: 0, battlesGiven: 0, battlesWon: 6 + (i * 7 + p * 3) % 5, battlesLost: 6 })) }));

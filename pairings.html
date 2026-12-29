@@ -1176,6 +1176,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     </div>
                     <p id="play-winner" class="hidden px-4 py-3 rounded-xl bg-[#F6C927] text-[#1b1b1f] font-title text-3xl leading-tight break-words"></p>
                     <div id="play-format" class="hidden"><span class="flex-1 min-w-[14rem]"></span><button type="button" id="btn-play-format" class="text-xs font-semibold underline underline-offset-2">Use the announced rules</button></div>
+                    <p id="play-misfits" role="status" class="text-xs font-semibold text-amber-900 dark:text-amber-200 break-words empty:hidden"></p>
                     <p id="play-hint" class="text-xs text-slate-600 dark:text-slate-300"></p>
                     <details id="deadlines" class="pp-details">
                         <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100"><span id="deadline-text"></span></summary>
@@ -3696,6 +3697,12 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         const PLAY_ALL = [2, 3, 4, 5, 6, 7, 8, 9, 10], setLength = ({ bestOf, playAll }) => playAll ? `All ${playAll} battles played` : firstTo(bestOf);
         // The battles that count as won for whoever is given the set: those still needed, or all that are left
         const missingBattles = (own, played, bestOf, playAll) => Math.max(0, playAll ? playAll - played : battlesToWin(bestOf) - own);
+        // Whether a score can happen in a set of that length. Only for sets that their battles decided; the host settled the others.
+        function scoreFits(r, bestOf, playAll) {
+            if (!r || r.how || r.a === null || r.b === null) return true;
+            const need = battlesToWin(bestOf), high = Math.max(r.a, r.b), low = Math.min(r.a, r.b);
+            return playAll ? r.a + r.b + r.t === playAll : low < need && (r.win === null || high === need);
+        }
         const isSide = v => v === 0 || v === 1, unixTime = v => Number.isSafeInteger(v) && v > 0 && v < 8e12 ? v : 0;
         function cleanResult(r) {
             const count = n => Number.isInteger(n) && n >= 0 && n <= MAX_SCORE;
@@ -5936,6 +5943,9 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const format = readFormat(lastDraw.rules), changes = playChanges(format, lastDraw, state);
             formatBox('play-format', changes.length > 0, !lastDraw.rulesHash || !Object.keys(playRules(format, lastDraw)).length ? '' : changes.length ? `Different from the format you announced. ${changes.join('. ')}. The results post will say so.` : `${state.groups ? 'Played and ranked' : 'Played'} by the format you announced.`);
             get('btn-play-format').classList.toggle('hidden', !changes.length);
+            // In a bracket the final can be longer, and there are no battle points
+            const odd = state.groups ? [...state.matches].filter(m => !m.walkover && !scoreFits(m.result, state.bestOf, state.playAll)) : [];
+            get('play-misfits').textContent = odd.length ? `${plural(odd.length, 'result does', 'results do')} not fit "${setLength(state)}": ${odd.slice(0, 5).map(m => `${m.sides.join(' vs ')} (${m.result.a}–${m.result.b}${m.result.t ? `, ${m.result.t} tied` : ''})`).join(', ')}${odd.length > 5 ? ` and ${odd.length - 5} more` : ''}. They still count as entered. Click a match to correct it, or change the length of the sets.` : '';
             renderRanking(state);
             renderDeadlines(state);
             renderWithdrawals(state);

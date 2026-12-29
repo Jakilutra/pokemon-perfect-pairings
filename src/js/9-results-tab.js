@@ -35,6 +35,9 @@
             const format = readFormat(lastDraw.rules), changes = playChanges(format, lastDraw, state);
             formatBox('play-format', changes.length > 0, !lastDraw.rulesHash || !Object.keys(playRules(format, lastDraw)).length ? '' : changes.length ? `Different from the format you announced. ${changes.join('. ')}. The results post will say so.` : `${state.groups ? 'Played and ranked' : 'Played'} by the format you announced.`);
             get('btn-play-format').classList.toggle('hidden', !changes.length);
+            // In a bracket the final can be longer, and there are no battle points
+            const odd = state.groups ? [...state.matches].filter(m => !m.walkover && !scoreFits(m.result, state.bestOf, state.playAll)) : [];
+            get('play-misfits').textContent = odd.length ? `${plural(odd.length, 'result does', 'results do')} not fit "${setLength(state)}": ${odd.slice(0, 5).map(m => `${m.sides.join(' vs ')} (${m.result.a}–${m.result.b}${m.result.t ? `, ${m.result.t} tied` : ''})`).join(', ')}${odd.length > 5 ? ` and ${odd.length - 5} more` : ''}. They still count as entered. Click a match to correct it, or change the length of the sets.` : '';
             renderRanking(state);
             renderDeadlines(state);
             renderWithdrawals(state);
