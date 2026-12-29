@@ -70,3 +70,11 @@
         .seal-check { stroke-dasharray: 60; animation: seal .45s .1s ease-out backwards; }
         @keyframes seal { from { stroke-dashoffset: 60; } }
         @media (prefers-reduced-motion: reduce) { .seal-check { animation: none; } }
+        /* The footer stays in view like the header, except on small screens, where the two would leave too little room for the page */
+        html { scroll-padding-top: 9rem; }
+        @media (min-width: 768px) { html { scroll-padding-top: 6.5rem; } }
+        @media (min-width: 768px) and (min-height: 600px) {
+            #footer { position: sticky; bottom: 0; z-index: 20; }
+            #footer-text { max-height: 50vh; overflow-y: auto; }
+            html { scroll-padding-bottom: 4rem; }
+        }

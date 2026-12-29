@@ -145,7 +145,7 @@ Do this once on the real site, in a desktop browser and on an iPad or phone in S
 4. **Date field (iPad).** Announcement tab: the date, hour and minute fields sit side by side without touching, in portrait and landscape.
 5. **Themes.** Open the theme menu, try all seven. Hover over the main buttons: text must stay readable and the button should get darker.
 6. **Line numbers.** Paste a long list (30+ names): the numbers keep up, scroll with the box, and a very long name scrolls sideways instead of wrapping.
-7. **Footer and sections.** The footer text spans the content width with no stray short last line, and the four intro sections open and close.
+7. **Footer and sections.** The slim footer stays in view on a computer or iPad (on a phone it sits at the end of the page) and opens to the full text, and the four intro sections open and close.
 
 ## Reading a failure
 

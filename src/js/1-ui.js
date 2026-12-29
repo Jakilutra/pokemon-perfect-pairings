@@ -20,7 +20,7 @@
                 error: 'bg-red-600 text-white border-red-700',
                 info: 'bg-slate-800 text-white border-slate-700'
             };
-            toast.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 transition-all duration-300 ${styles[type] || styles.info}`;
+            toast.className = `fixed bottom-5 md:bottom-16 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 transition-all duration-300 ${styles[type] || styles.info}`;
             toast.textContent = message;
             toast.classList.remove('hidden');
             const sr = document.getElementById('sr-live');

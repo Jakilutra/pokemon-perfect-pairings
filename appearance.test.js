@@ -16,9 +16,9 @@ const EIGHT = 'A\nB\nC\nD\nE\nF\nG\nH';
 
 // ---------------------------------------------------------------------------------------------
 describe('footer', () => {
-  test('the footer is three blocks as wide as the page content, wrapped in balance so there is no stray short last line', async () => {
+  test('the full footer text is three blocks as wide as the page content, wrapped in balance so there is no stray short last line', async () => {
     const c = await boot();
-    const blocks = [...c.document.querySelectorAll('footer > div > div')];
+    const blocks = [...c.document.querySelectorAll('#footer-text > div')];
     assert.equal(blocks.length, 3, 'privacy note, test-suite link, credits');
     for (const block of blocks) {
       assert.match(block.className, /\btext-balance\b/, 'balanced wrapping');
@@ -33,6 +33,15 @@ describe('footer', () => {
     assert.match(text, /\S\u00A0Lutra/, 'a non-breaking space keeps the credit name from being left alone on a line');
     const nowrap = [...c.document.querySelectorAll('footer .whitespace-nowrap')].map(e => e.textContent);
     assert.deepEqual(nowrap, ['(pairings-source.zip)'], 'the file name is never split across lines');
+  });
+
+  test('the footer is a slim bar that stays in view on larger screens and opens to the full text', async () => {
+    const c = await boot(), more = c.$('footer-more');
+    assert.equal(more.open, false);
+    assert.equal(more.querySelector('summary').textContent, 'Your player lists stay in this browser');
+    assert.deepEqual([...c.document.querySelectorAll('footer > div > div a')].map(a => a.textContent), ['Source', 'GitHub', 'Lutra'], 'the main links need no opening');
+    const css = [...c.document.querySelectorAll('style')].map(s => s.textContent).join('\n');
+    assert.match(css, /@media \(min-width: 768px\) and \(min-height: 600px\) \{\s*#footer \{ position: sticky; bottom: 0;/);
   });
 
   test('there is a download link for the test suite, as a plain file next to the page', async () => {
