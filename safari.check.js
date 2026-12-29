@@ -58,6 +58,23 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       await page.click('#btn-generate');
       await page.waitForSelector('#bracket-view svg');
 
+      // Results: play the first match, then the whole bracket
+      const drawnLink = await page.inputValue('#plain-text-output');
+      await page.click('#btn-to-play');
+      await page.waitForSelector('#play-bracket svg');
+      for (let i = 0; i < 100; i++) {
+        const open = page.locator('#play-view [data-match][aria-label*="no result"]');
+        if (!await open.count()) break;
+        await open.first().click();
+        await page.locator('#match-sides button').first().click();
+      }
+      assert.match(await page.textContent('#play-winner'), /Winner: /, `${name}: the bracket was played to the end`);
+      const [played] = await Promise.all([page.waitForEvent('download'), page.click('#play-picture .picture-download')]);
+      assert.ok(fs.statSync(await played.path()).size > 1000, `${name}: results PNG is empty`);
+      await noSideScroll('Results');
+      await page.click('#tab-generate');
+      assert.equal(await page.inputValue('#plain-text-output'), drawnLink, `${name}: results left the draw alone`);
+
       // The draw above is in History, and opens again after the page is reloaded
       const drawn = await page.inputValue('#plain-text-output');
       await page.reload();

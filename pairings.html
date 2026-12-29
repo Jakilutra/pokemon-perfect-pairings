@@ -44,7 +44,7 @@
         html.dark { color-scheme: dark; }
         /* The bracket is the same navy in every theme, so the box must not take the theme's own dark shade */
         #bracket-view { color-scheme: dark; background: #0f172a; }
-        #bracket-view svg { display: block; margin: 0 auto; }
+        #bracket-view svg, #play-bracket svg { display: block; margin: 0 auto; }
         .rich h2 { font-size: 1.125rem; font-weight: 700; margin: 0 0 .5rem; }
         .rich p { margin: .25rem 0 .6rem; }
         .rich blockquote { margin: .25rem 0 .75rem; padding: .6rem .9rem; border-left: 4px solid rgb(var(--pp-blue)); background: rgb(var(--pp-blue) / .08); border-radius: .5rem; }
@@ -67,8 +67,9 @@
         .rich ul { list-style: disc; padding-left: 1.4rem; margin: .25rem 0 .75rem; }
         #intro.folded .intro-text > :not(h2) { display: none; }
         /* Progress: a track with one mark per step */
-        #progress-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        #progress-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
         .step { position: relative; display: flex; flex-direction: column; align-items: center; gap: .35rem; text-align: center; font-size: .75rem; line-height: 1rem; font-weight: 600; color: rgb(var(--slate-500)); }
+        @media (max-width: 479px) { .step { font-size: .6875rem; padding: 0 .15rem; } }
         .step + .step::before { content: ""; position: absolute; top: calc(1rem - 2px); right: calc(50% + 1rem); width: calc(100% - 2rem); height: 4px; background: rgb(var(--slate-200)); }
         .step-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 9999px; border: 2px solid rgb(var(--slate-300)); font-size: .875rem; font-weight: 700; }
         .step[data-state="done"], .step[data-state="next"] { color: rgb(var(--slate-900)); }
@@ -89,6 +90,16 @@
         .group-grid tbody th { text-align: left; font-weight: 600; padding: 0 .75rem 0 .5rem; white-space: nowrap; }
         .group-grid .self { padding: 3px; }
         .group-grid .self span { display: block; height: 100%; border-radius: 3px; background: var(--group); }
+        #play-view .group-grid td, #play-view .group-grid thead th { min-width: 2.25rem; }
+        .match-hit { fill: transparent; cursor: pointer; outline: none; }
+        .match-hit:hover { fill: rgb(255 255 255 / .08); }
+        .match-hit:focus-visible { stroke: #fff; stroke-width: 2.5; }
+        .group-grid .won { font-weight: 700; color: #166534; }
+        .group-grid .lost { color: #991b1b; }
+        .group-grid .open { color: rgb(var(--slate-600)); font-size: .75rem; }
+        .dark .group-grid .won { color: #86efac; }
+        .dark .group-grid .lost { color: #fca5a5; }
+        .dark .group-grid .open { color: rgb(var(--slate-300)); }
         /* The seal of a verified draw */
         .seal-check { stroke-dasharray: 60; animation: seal .45s .1s ease-out backwards; }
         @keyframes seal { from { stroke-dashoffset: 60; } }
@@ -102,7 +113,7 @@
             html { scroll-padding-bottom: 4rem; }
         }
     </style>
-    <style id="tailwind">*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(147,197,253,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(147,197,253,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/*! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com*/*,:after,:before{box-sizing:border-box;border:0 solid #e5e7eb}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:Inter,system-ui,-apple-system,sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0}fieldset,legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}.visible{visibility:visible}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0}.inset-y-0{top:0;bottom:0}.bottom-5{bottom:1.25rem}.left-0{left:0}.right-0{right:0}.right-4{right:1rem}.right-5{right:1.25rem}.top-0{top:0}.top-4{top:1rem}.z-10{z-index:10}.z-30{z-index:30}.z-40{z-index:40}.z-50{z-index:50}.col-span-2{grid-column:span 2/span 2}.mx-auto{margin-left:auto;margin-right:auto}.mb-1{margin-bottom:.25rem}.mb-1\.5{margin-bottom:.375rem}.mb-2{margin-bottom:.5rem}.mb-3{margin-bottom:.75rem}.mb-5{margin-bottom:1.25rem}.ml-auto{margin-left:auto}.mt-0\.5{margin-top:.125rem}.mt-1{margin-top:.25rem}.mt-1\.5{margin-top:.375rem}.mt-10{margin-top:2.5rem}.mt-2{margin-top:.5rem}.mt-3{margin-top:.75rem}.mt-4{margin-top:1rem}.mt-5{margin-top:1.25rem}.block{display:block}.inline-block{display:inline-block}.inline{display:inline}.flex{display:flex}.inline-flex{display:inline-flex}.table{display:table}.grid{display:grid}.contents{display:contents}.hidden{display:none}.h-1\.5{height:.375rem}.h-1\/2{height:50%}.h-10{height:2.5rem}.h-24{height:6rem}.h-3\.5{height:.875rem}.h-4{height:1rem}.h-8{height:2rem}.max-h-72{max-height:18rem}.max-h-96{max-height:24rem}.max-h-\[70vh\]{max-height:70vh}.min-h-0{min-height:0}.min-h-6{min-height:1.5rem}.min-h-8{min-height:2rem}.min-h-\[1rem\]{min-height:1rem}.min-h-screen{min-height:100vh}.w-1\.5{width:.375rem}.w-10{width:2.5rem}.w-16{width:4rem}.w-24{width:6rem}.w-3\.5{width:.875rem}.w-4{width:1rem}.w-48{width:12rem}.w-6{width:1.5rem}.w-8{width:2rem}.w-96{width:24rem}.w-fit{width:-moz-fit-content;width:fit-content}.w-full{width:100%}.min-w-0{min-width:0}.max-w-2xl{max-width:42rem}.max-w-5xl{max-width:64rem}.max-w-\[90vw\]{max-width:90vw}.max-w-full{max-width:100%}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.border-collapse{border-collapse:collapse}.rotate-180{--tw-rotate:180deg}.rotate-180,.transform{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.resize-y{resize:vertical}.list-inside{list-style-position:inside}.list-decimal{list-style-type:decimal}.list-disc{list-style-type:disc}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-cols-\[minmax\(0\2c 1fr\)_auto\]{grid-template-columns:minmax(0,1fr) auto}.flex-row{flex-direction:row}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.items-baseline{align-items:baseline}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:.25rem}.gap-1\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-2\.5{gap:.625rem}.gap-3{gap:.75rem}.gap-4{gap:1rem}.gap-5{gap:1.25rem}.gap-6{gap:1.5rem}.gap-x-5{-moz-column-gap:1.25rem;column-gap:1.25rem}.gap-x-6{-moz-column-gap:1.5rem;column-gap:1.5rem}.gap-y-1{row-gap:.25rem}.gap-y-2{row-gap:.5rem}.gap-y-3{row-gap:.75rem}.space-y-0\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.125rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.125rem*var(--tw-space-y-reverse))}.space-y-1>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.25rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.25rem*var(--tw-space-y-reverse))}.space-y-1\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.375rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.375rem*var(--tw-space-y-reverse))}.space-y-2>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.5rem*var(--tw-space-y-reverse))}.space-y-3>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.75rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.75rem*var(--tw-space-y-reverse))}.space-y-4>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem*var(--tw-space-y-reverse))}.space-y-5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem*var(--tw-space-y-reverse))}.space-y-6>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.5rem*var(--tw-space-y-reverse))}.divide-y>:not([hidden])~:not([hidden]){--tw-divide-y-reverse:0;border-top-width:calc(1px*(1 - var(--tw-divide-y-reverse)));border-bottom-width:calc(1px*var(--tw-divide-y-reverse))}.divide-slate-200>:not([hidden])~:not([hidden]){--tw-divide-opacity:1;border-color:rgb(var(--slate-200)/var(--tw-divide-opacity,1))}.self-start{align-self:flex-start}.self-center{align-self:center}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.overscroll-contain{overscroll-behavior:contain}.truncate{overflow:hidden;text-overflow:ellipsis}.truncate,.whitespace-nowrap{white-space:nowrap}.whitespace-pre{white-space:pre}.whitespace-pre-wrap{white-space:pre-wrap}.text-balance{text-wrap:balance}.break-words{overflow-wrap:break-word}.break-all{word-break:break-all}.rounded{border-radius:.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:.5rem}.rounded-xl{border-radius:.75rem}.rounded-t-none{border-top-left-radius:0;border-top-right-radius:0}.border{border-width:1px}.border-2{border-width:2px}.border-b{border-bottom-width:1px}.border-b-2{border-bottom-width:2px}.border-b-4{border-bottom-width:4px}.border-l-2{border-left-width:2px}.border-r{border-right-width:1px}.border-t{border-top-width:1px}.border-amber-200{--tw-border-opacity:1;border-color:rgb(253 230 138/var(--tw-border-opacity,1))}.border-amber-300{--tw-border-opacity:1;border-color:rgb(252 211 77/var(--tw-border-opacity,1))}.border-blue-100{--tw-border-opacity:1;border-color:rgb(var(--blue-100)/var(--tw-border-opacity,1))}.border-blue-200{--tw-border-opacity:1;border-color:rgb(var(--blue-200)/var(--tw-border-opacity,1))}.border-emerald-200{--tw-border-opacity:1;border-color:rgb(167 243 208/var(--tw-border-opacity,1))}.border-emerald-700{--tw-border-opacity:1;border-color:rgb(4 120 87/var(--tw-border-opacity,1))}.border-emerald-800{--tw-border-opacity:1;border-color:rgb(6 95 70/var(--tw-border-opacity,1))}.border-pp-blue{--tw-border-opacity:1;border-color:rgb(var(--pp-blue)/var(--tw-border-opacity,1))}.border-pp-blue\/30{border-color:rgb(var(--pp-blue)/.3)}.border-pp-border{--tw-border-opacity:1;border-color:rgb(var(--pp-border)/var(--tw-border-opacity,1))}.border-pp-red{--tw-border-opacity:1;border-color:rgb(var(--pp-red)/var(--tw-border-opacity,1))}.border-red-300{--tw-border-opacity:1;border-color:rgb(252 165 165/var(--tw-border-opacity,1))}.border-red-700{--tw-border-opacity:1;border-color:rgb(185 28 28/var(--tw-border-opacity,1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(var(--slate-200)/var(--tw-border-opacity,1))}.border-slate-300{--tw-border-opacity:1;border-color:rgb(var(--slate-300)/var(--tw-border-opacity,1))}.border-slate-700{--tw-border-opacity:1;border-color:rgb(var(--slate-700)/var(--tw-border-opacity,1))}.border-slate-800{--tw-border-opacity:1;border-color:rgb(var(--slate-800)/var(--tw-border-opacity,1))}.bg-amber-50{--tw-bg-opacity:1;background-color:rgb(255 251 235/var(--tw-bg-opacity,1))}.bg-amber-50\/50{background-color:rgba(255,251,235,.5)}.bg-amber-50\/70{background-color:rgba(255,251,235,.7)}.bg-black\/40{background-color:rgba(0,0,0,.4)}.bg-blue-50\/50{background-color:rgb(var(--blue-50)/.5)}.bg-blue-50\/60{background-color:rgb(var(--blue-50)/.6)}.bg-emerald-50{--tw-bg-opacity:1;background-color:rgb(236 253 245/var(--tw-bg-opacity,1))}.bg-emerald-500{--tw-bg-opacity:1;background-color:rgb(16 185 129/var(--tw-bg-opacity,1))}.bg-emerald-700{--tw-bg-opacity:1;background-color:rgb(4 120 87/var(--tw-bg-opacity,1))}.bg-pp-blue{--tw-bg-opacity:1;background-color:rgb(var(--pp-blue)/var(--tw-bg-opacity,1))}.bg-pp-blueLight{--tw-bg-opacity:1;background-color:rgb(var(--pp-blue-light)/var(--tw-bg-opacity,1))}.bg-pp-blueLight\/70{background-color:rgb(var(--pp-blue-light)/.7)}.bg-pp-cream{--tw-bg-opacity:1;background-color:rgb(var(--pp-cream)/var(--tw-bg-opacity,1))}.bg-pp-red{--tw-bg-opacity:1;background-color:rgb(var(--pp-red)/var(--tw-bg-opacity,1))}.bg-red-50{--tw-bg-opacity:1;background-color:rgb(254 242 242/var(--tw-bg-opacity,1))}.bg-red-600{--tw-bg-opacity:1;background-color:rgb(220 38 38/var(--tw-bg-opacity,1))}.bg-slate-100{--tw-bg-opacity:1;background-color:rgb(var(--slate-100)/var(--tw-bg-opacity,1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(var(--slate-50)/var(--tw-bg-opacity,1))}.bg-slate-50\/70{background-color:rgb(var(--slate-50)/.7)}.bg-slate-800{--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(var(--slate-900)/var(--tw-bg-opacity,1))}.bg-white{--tw-bg-opacity:1;background-color:rgb(var(--white)/var(--tw-bg-opacity,1))}.p-1{padding:.25rem}.p-2{padding:.5rem}.p-2\.5{padding:.625rem}.p-3{padding:.75rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.px-1{padding-left:.25rem;padding-right:.25rem}.px-1\.5{padding-left:.375rem;padding-right:.375rem}.px-2{padding-left:.5rem;padding-right:.5rem}.px-2\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-3\.5{padding-left:.875rem;padding-right:.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.py-0\.5{padding-top:.125rem;padding-bottom:.125rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-2\.5{padding-top:.625rem;padding-bottom:.625rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.pb-1{padding-bottom:.25rem}.pb-3{padding-bottom:.75rem}.pl-1{padding-left:.25rem}.pl-2{padding-left:.5rem}.pl-3{padding-left:.75rem}.pr-1{padding-right:.25rem}.pr-14{padding-right:3.5rem}.pt-2{padding-top:.5rem}.pt-2\.5{padding-top:.625rem}.pt-3{padding-top:.75rem}.pt-4{padding-top:1rem}.text-left{text-align:left}.text-center{text-align:center}.text-right{text-align:right}.font-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}.font-sans{font-family:Inter,system-ui,-apple-system,sans-serif}.font-title{font-family:Jersey\ 15,Inter,system-ui,sans-serif}.text-2xl{font-size:1.5rem;line-height:2rem}.text-4xl{font-size:2.25rem;line-height:2.5rem}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:.875rem;line-height:1.25rem}.text-xs{font-size:.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-normal{font-weight:400}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.lowercase{text-transform:lowercase}.normal-case{text-transform:none}.leading-none{line-height:1}.leading-relaxed{line-height:1.625}.leading-tight{line-height:1.25}.tracking-wider{letter-spacing:.05em}.text-amber-700{--tw-text-opacity:1;color:rgb(180 83 9/var(--tw-text-opacity,1))}.text-amber-800{--tw-text-opacity:1;color:rgb(146 64 14/var(--tw-text-opacity,1))}.text-amber-900{--tw-text-opacity:1;color:rgb(120 53 15/var(--tw-text-opacity,1))}.text-emerald-700{--tw-text-opacity:1;color:rgb(4 120 87/var(--tw-text-opacity,1))}.text-emerald-800{--tw-text-opacity:1;color:rgb(6 95 70/var(--tw-text-opacity,1))}.text-emerald-900{--tw-text-opacity:1;color:rgb(6 78 59/var(--tw-text-opacity,1))}.text-pp-blue{--tw-text-opacity:1;color:rgb(var(--pp-blue)/var(--tw-text-opacity,1))}.text-red-700{--tw-text-opacity:1;color:rgb(185 28 28/var(--tw-text-opacity,1))}.text-red-900{--tw-text-opacity:1;color:rgb(127 29 29/var(--tw-text-opacity,1))}.text-slate-500{--tw-text-opacity:1;color:rgb(var(--slate-500)/var(--tw-text-opacity,1))}.text-slate-600{--tw-text-opacity:1;color:rgb(var(--slate-600)/var(--tw-text-opacity,1))}.text-slate-700{--tw-text-opacity:1;color:rgb(var(--slate-700)/var(--tw-text-opacity,1))}.text-slate-800{--tw-text-opacity:1;color:rgb(var(--slate-800)/var(--tw-text-opacity,1))}.text-slate-900{--tw-text-opacity:1;color:rgb(var(--slate-900)/var(--tw-text-opacity,1))}.text-white{--tw-text-opacity:1;color:rgb(var(--white)/var(--tw-text-opacity,1))}.underline{text-decoration-line:underline}.underline-offset-2{text-underline-offset:2px}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.placeholder-slate-400::-moz-placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-400)/var(--tw-placeholder-opacity,1))}.placeholder-slate-400::placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-400)/var(--tw-placeholder-opacity,1))}.accent-pp-blue{accent-color:rgb(var(--pp-blue)/1)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color),0 4px 6px -4px var(--tw-shadow-color)}.shadow-lg,.shadow-sm{box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgba(0,0,0,.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgba(0,0,0,.1),0 8px 10px -6px rgba(0,0,0,.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color),0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.ring-2{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}.ring-amber-500{--tw-ring-opacity:1;--tw-ring-color:rgb(245 158 11/var(--tw-ring-opacity,1))}.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,-webkit-backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-colors{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-transform{transition-property:transform;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.duration-200{transition-duration:.2s}.duration-300{transition-duration:.3s}.selection\:bg-blue-200 ::-moz-selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:bg-blue-200 ::selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:text-blue-900 ::-moz-selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.selection\:text-blue-900 ::selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.selection\:bg-blue-200::-moz-selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:bg-blue-200::selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:text-blue-900::-moz-selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.selection\:text-blue-900::selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.empty\:hidden:empty{display:none}.hover\:bg-amber-50:hover{--tw-bg-opacity:1;background-color:rgb(255 251 235/var(--tw-bg-opacity,1))}.hover\:bg-blue-800:hover{--tw-bg-opacity:1;background-color:rgb(var(--blue-800)/var(--tw-bg-opacity,1))}.hover\:bg-emerald-800:hover{--tw-bg-opacity:1;background-color:rgb(6 95 70/var(--tw-bg-opacity,1))}.hover\:bg-pp-redDark:hover{--tw-bg-opacity:1;background-color:rgb(var(--pp-red-dark)/var(--tw-bg-opacity,1))}.hover\:bg-slate-100:hover{--tw-bg-opacity:1;background-color:rgb(var(--slate-100)/var(--tw-bg-opacity,1))}.hover\:bg-slate-200:hover{--tw-bg-opacity:1;background-color:rgb(var(--slate-200)/var(--tw-bg-opacity,1))}.hover\:bg-slate-50:hover{--tw-bg-opacity:1;background-color:rgb(var(--slate-50)/var(--tw-bg-opacity,1))}.hover\:text-blue-800:hover{--tw-text-opacity:1;color:rgb(var(--blue-800)/var(--tw-text-opacity,1))}.hover\:text-slate-800:hover{--tw-text-opacity:1;color:rgb(var(--slate-800)/var(--tw-text-opacity,1))}.hover\:text-slate-900:hover{--tw-text-opacity:1;color:rgb(var(--slate-900)/var(--tw-text-opacity,1))}.hover\:underline:hover{text-decoration-line:underline}.hover\:brightness-90:hover{--tw-brightness:brightness(.9);filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.focus\:border-amber-400:focus{--tw-border-opacity:1;border-color:rgb(251 191 36/var(--tw-border-opacity,1))}.focus\:border-pp-blue:focus{--tw-border-opacity:1;border-color:rgb(var(--pp-blue)/var(--tw-border-opacity,1))}.focus\:bg-slate-100:focus{--tw-bg-opacity:1;background-color:rgb(var(--slate-100)/var(--tw-bg-opacity,1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.focus\:ring-2:focus{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}.focus\:ring-amber-400:focus{--tw-ring-opacity:1;--tw-ring-color:rgb(251 191 36/var(--tw-ring-opacity,1))}.focus\:ring-pp-blue:focus{--tw-ring-opacity:1;--tw-ring-color:rgb(var(--pp-blue)/var(--tw-ring-opacity,1))}.active\:scale-95:active{--tw-scale-x:.95;--tw-scale-y:.95}.active\:scale-95:active,.active\:scale-\[0\.98\]:active{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.active\:scale-\[0\.98\]:active{--tw-scale-x:0.98;--tw-scale-y:0.98}.disabled\:opacity-50:disabled{opacity:.5}.dark\:divide-slate-800:is(.dark *)>:not([hidden])~:not([hidden]){--tw-divide-opacity:1;border-color:rgb(var(--slate-800)/var(--tw-divide-opacity,1))}.dark\:border-amber-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(146 64 14/var(--tw-border-opacity,1))}.dark\:border-amber-800\/70:is(.dark *){border-color:rgba(146,64,14,.7)}.dark\:border-blue-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--blue-800)/var(--tw-border-opacity,1))}.dark\:border-blue-900\/60:is(.dark *){border-color:rgb(var(--blue-900)/.6)}.dark\:border-emerald-600:is(.dark *){--tw-border-opacity:1;border-color:rgb(5 150 105/var(--tw-border-opacity,1))}.dark\:border-emerald-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(6 95 70/var(--tw-border-opacity,1))}.dark\:border-red-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(153 27 27/var(--tw-border-opacity,1))}.dark\:border-slate-300:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-300)/var(--tw-border-opacity,1))}.dark\:border-slate-600:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-600)/var(--tw-border-opacity,1))}.dark\:border-slate-700:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-700)/var(--tw-border-opacity,1))}.dark\:border-slate-700\/80:is(.dark *){border-color:rgb(var(--slate-700)/.8)}.dark\:border-slate-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-800)/var(--tw-border-opacity,1))}.dark\:bg-amber-950\/20:is(.dark *){background-color:rgba(69,26,3,.2)}.dark\:bg-amber-950\/40:is(.dark *){background-color:rgba(69,26,3,.4)}.dark\:bg-blue-950\/20:is(.dark *){background-color:rgb(var(--blue-950)/.2)}.dark\:bg-blue-950\/30:is(.dark *){background-color:rgb(var(--blue-950)/.3)}.dark\:bg-blue-950\/40:is(.dark *){background-color:rgb(var(--blue-950)/.4)}.dark\:bg-blue-950\/60:is(.dark *){background-color:rgb(var(--blue-950)/.6)}.dark\:bg-emerald-950\/40:is(.dark *){background-color:rgba(2,44,34,.4)}.dark\:bg-emerald-950\/60:is(.dark *){background-color:rgba(2,44,34,.6)}.dark\:bg-red-950\/40:is(.dark *){background-color:rgba(69,10,10,.4)}.dark\:bg-slate-800:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}.dark\:bg-slate-800\/40:is(.dark *){background-color:rgb(var(--slate-800)/.4)}.dark\:bg-slate-800\/60:is(.dark *){background-color:rgb(var(--slate-800)/.6)}.dark\:bg-slate-800\/70:is(.dark *){background-color:rgb(var(--slate-800)/.7)}.dark\:bg-slate-800\/80:is(.dark *){background-color:rgb(var(--slate-800)/.8)}.dark\:bg-slate-900:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-900)/var(--tw-bg-opacity,1))}.dark\:bg-slate-950:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-950)/var(--tw-bg-opacity,1))}.dark\:text-amber-200:is(.dark *){--tw-text-opacity:1;color:rgb(253 230 138/var(--tw-text-opacity,1))}.dark\:text-amber-300:is(.dark *){--tw-text-opacity:1;color:rgb(252 211 77/var(--tw-text-opacity,1))}.dark\:text-amber-400:is(.dark *){--tw-text-opacity:1;color:rgb(251 191 36/var(--tw-text-opacity,1))}.dark\:text-blue-300:is(.dark *){--tw-text-opacity:1;color:rgb(var(--blue-300)/var(--tw-text-opacity,1))}.dark\:text-blue-400:is(.dark *){--tw-text-opacity:1;color:rgb(var(--blue-400)/var(--tw-text-opacity,1))}.dark\:text-emerald-200:is(.dark *){--tw-text-opacity:1;color:rgb(167 243 208/var(--tw-text-opacity,1))}.dark\:text-emerald-300:is(.dark *){--tw-text-opacity:1;color:rgb(110 231 183/var(--tw-text-opacity,1))}.dark\:text-emerald-400:is(.dark *){--tw-text-opacity:1;color:rgb(52 211 153/var(--tw-text-opacity,1))}.dark\:text-red-200:is(.dark *){--tw-text-opacity:1;color:rgb(254 202 202/var(--tw-text-opacity,1))}.dark\:text-red-300:is(.dark *){--tw-text-opacity:1;color:rgb(252 165 165/var(--tw-text-opacity,1))}.dark\:text-slate-100:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-100)/var(--tw-text-opacity,1))}.dark\:text-slate-200:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-200)/var(--tw-text-opacity,1))}.dark\:text-slate-300:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-300)/var(--tw-text-opacity,1))}.dark\:text-slate-400:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-400)/var(--tw-text-opacity,1))}.dark\:text-white:is(.dark *){--tw-text-opacity:1;color:rgb(var(--white)/var(--tw-text-opacity,1))}.dark\:placeholder-slate-500:is(.dark *)::-moz-placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-500)/var(--tw-placeholder-opacity,1))}.dark\:placeholder-slate-500:is(.dark *)::placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-500)/var(--tw-placeholder-opacity,1))}.dark\:hover\:bg-amber-950\/30:hover:is(.dark *){background-color:rgba(69,26,3,.3)}.dark\:hover\:bg-slate-700:hover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-700)/var(--tw-bg-opacity,1))}.dark\:hover\:bg-slate-800:hover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}.dark\:hover\:bg-slate-800\/40:hover:is(.dark *){background-color:rgb(var(--slate-800)/.4)}.dark\:hover\:bg-slate-800\/60:hover:is(.dark *){background-color:rgb(var(--slate-800)/.6)}.dark\:hover\:text-blue-300:hover:is(.dark *){--tw-text-opacity:1;color:rgb(var(--blue-300)/var(--tw-text-opacity,1))}.dark\:hover\:text-slate-100:hover:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-100)/var(--tw-text-opacity,1))}.dark\:hover\:text-white:hover:is(.dark *){--tw-text-opacity:1;color:rgb(var(--white)/var(--tw-text-opacity,1))}.dark\:focus\:bg-slate-800:focus:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}@media (min-width:640px){.sm\:right-5{right:1.25rem}.sm\:top-5{top:1.25rem}.sm\:col-span-1{grid-column:span 1/span 1}.sm\:col-span-2{grid-column:span 2/span 2}.sm\:ml-auto{margin-left:auto}.sm\:inline{display:inline}.sm\:h-28{height:7rem}.sm\:w-28{width:7rem}.sm\:w-auto{width:auto}.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.sm\:grid-cols-\[minmax\(0\2c 1\.7fr\)_minmax\(0\2c 1fr\)_minmax\(0\2c 1fr\)\]{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr)}.sm\:flex-row{flex-direction:row}.sm\:items-center{align-items:center}.sm\:justify-between{justify-content:space-between}.sm\:gap-4{gap:1rem}.sm\:gap-6{gap:1.5rem}.sm\:self-auto{align-self:auto}.sm\:p-5{padding:1.25rem}.sm\:p-6{padding:1.5rem}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:py-8{padding-top:2rem;padding-bottom:2rem}.sm\:text-3xl{font-size:1.875rem;line-height:2.25rem}.sm\:text-5xl{font-size:3rem;line-height:1}.sm\:text-sm{font-size:.875rem;line-height:1.25rem}}@media (min-width:768px){.md\:absolute{position:absolute}.md\:bottom-16{bottom:4rem}.md\:right-6{right:1.5rem}.md\:top-2\.5{top:.625rem}.md\:col-span-1{grid-column:span 1/span 1}.md\:col-span-2{grid-column:span 2/span 2}.md\:col-span-3{grid-column:span 3/span 3}.md\:col-span-5{grid-column:span 5/span 5}.md\:col-span-7{grid-column:span 7/span 7}.md\:mt-0{margin-top:0}.md\:flex{display:flex}.md\:w-fit{width:-moz-fit-content;width:fit-content}.md\:flex-none{flex:none}.md\:grid-cols-12{grid-template-columns:repeat(12,minmax(0,1fr))}.md\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.md\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.md\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}.md\:grid-cols-\[auto_minmax\(0\2c 1fr\)\]{grid-template-columns:auto minmax(0,1fr)}.md\:grid-cols-\[minmax\(0\2c 2fr\)_minmax\(0\2c 3fr\)\]{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}.md\:items-center{align-items:center}.md\:gap-6{gap:1.5rem}.md\:whitespace-nowrap{white-space:nowrap}}@media (min-width:1024px){.lg\:inline{display:inline}.lg\:gap-12{gap:3rem}.lg\:px-3{padding-left:.75rem;padding-right:.75rem}.lg\:py-2{padding-top:.5rem;padding-bottom:.5rem}}@media (min-width:1280px){.xl\:absolute{position:absolute}.xl\:left-4{left:1rem}.xl\:top-1\/2{top:50%}.xl\:-mt-4{margin-top:-1rem}}.\[\&\>dd\]\:pl-4>dd{padding-left:1rem}</style>
+    <style id="tailwind">*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(147,197,253,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(147,197,253,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/*! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com*/*,:after,:before{box-sizing:border-box;border:0 solid #e5e7eb}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:Inter,system-ui,-apple-system,sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0}fieldset,legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}.visible{visibility:visible}.\!fixed{position:fixed!important}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0}.inset-y-0{top:0;bottom:0}.bottom-5{bottom:1.25rem}.left-0{left:0}.right-0{right:0}.right-4{right:1rem}.right-5{right:1.25rem}.top-0{top:0}.top-4{top:1rem}.z-10{z-index:10}.z-30{z-index:30}.z-40{z-index:40}.z-50{z-index:50}.col-span-2{grid-column:span 2/span 2}.mx-auto{margin-left:auto;margin-right:auto}.mb-1{margin-bottom:.25rem}.mb-1\.5{margin-bottom:.375rem}.mb-2{margin-bottom:.5rem}.mb-3{margin-bottom:.75rem}.mb-5{margin-bottom:1.25rem}.ml-auto{margin-left:auto}.mr-4{margin-right:1rem}.mt-0\.5{margin-top:.125rem}.mt-1{margin-top:.25rem}.mt-1\.5{margin-top:.375rem}.mt-10{margin-top:2.5rem}.mt-2{margin-top:.5rem}.mt-3{margin-top:.75rem}.mt-4{margin-top:1rem}.mt-5{margin-top:1.25rem}.block{display:block}.inline-block{display:inline-block}.inline{display:inline}.flex{display:flex}.inline-flex{display:inline-flex}.table{display:table}.grid{display:grid}.contents{display:contents}.hidden{display:none}.h-1\.5{height:.375rem}.h-1\/2{height:50%}.h-10{height:2.5rem}.h-24{height:6rem}.h-3\.5{height:.875rem}.h-4{height:1rem}.h-8{height:2rem}.max-h-72{max-height:18rem}.max-h-96{max-height:24rem}.max-h-\[70vh\]{max-height:70vh}.max-h-\[75vh\]{max-height:75vh}.max-h-full{max-height:100%}.min-h-0{min-height:0}.min-h-6{min-height:1.5rem}.min-h-8{min-height:2rem}.min-h-\[1rem\]{min-height:1rem}.min-h-screen{min-height:100vh}.w-1\.5{width:.375rem}.w-10{width:2.5rem}.w-16{width:4rem}.w-24{width:6rem}.w-3\.5{width:.875rem}.w-4{width:1rem}.w-48{width:12rem}.w-6{width:1.5rem}.w-7{width:1.75rem}.w-8{width:2rem}.w-96{width:24rem}.w-fit{width:-moz-fit-content;width:fit-content}.w-full{width:100%}.min-w-0{min-width:0}.max-w-2xl{max-width:42rem}.max-w-5xl{max-width:64rem}.max-w-\[90vw\]{max-width:90vw}.max-w-full{max-width:100%}.max-w-md{max-width:28rem}.max-w-xl{max-width:36rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.border-collapse{border-collapse:collapse}.rotate-180{--tw-rotate:180deg}.rotate-180,.transform{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.resize-y{resize:vertical}.list-inside{list-style-position:inside}.list-decimal{list-style-type:decimal}.list-disc{list-style-type:disc}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-cols-\[minmax\(0\2c 1fr\)_3rem_minmax\(0\2c 1fr\)\]{grid-template-columns:minmax(0,1fr) 3rem minmax(0,1fr)}.grid-cols-\[minmax\(0\2c 1fr\)_auto\]{grid-template-columns:minmax(0,1fr) auto}.flex-row{flex-direction:row}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-end{align-items:flex-end}.items-center{align-items:center}.items-baseline{align-items:baseline}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:.25rem}.gap-1\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-2\.5{gap:.625rem}.gap-3{gap:.75rem}.gap-4{gap:1rem}.gap-5{gap:1.25rem}.gap-6{gap:1.5rem}.gap-x-4{-moz-column-gap:1rem;column-gap:1rem}.gap-x-5{-moz-column-gap:1.25rem;column-gap:1.25rem}.gap-x-6{-moz-column-gap:1.5rem;column-gap:1.5rem}.gap-y-1{row-gap:.25rem}.gap-y-2{row-gap:.5rem}.gap-y-3{row-gap:.75rem}.space-y-0\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.125rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.125rem*var(--tw-space-y-reverse))}.space-y-1>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.25rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.25rem*var(--tw-space-y-reverse))}.space-y-1\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.375rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.375rem*var(--tw-space-y-reverse))}.space-y-2>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.5rem*var(--tw-space-y-reverse))}.space-y-3>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.75rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.75rem*var(--tw-space-y-reverse))}.space-y-4>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem*var(--tw-space-y-reverse))}.space-y-5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem*var(--tw-space-y-reverse))}.space-y-6>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.5rem*var(--tw-space-y-reverse))}.divide-y>:not([hidden])~:not([hidden]){--tw-divide-y-reverse:0;border-top-width:calc(1px*(1 - var(--tw-divide-y-reverse)));border-bottom-width:calc(1px*var(--tw-divide-y-reverse))}.divide-slate-200>:not([hidden])~:not([hidden]){--tw-divide-opacity:1;border-color:rgb(var(--slate-200)/var(--tw-divide-opacity,1))}.self-start{align-self:flex-start}.self-center{align-self:center}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.overscroll-contain{overscroll-behavior:contain}.truncate{overflow:hidden;text-overflow:ellipsis}.truncate,.whitespace-nowrap{white-space:nowrap}.whitespace-pre{white-space:pre}.whitespace-pre-wrap{white-space:pre-wrap}.text-balance{text-wrap:balance}.break-words{overflow-wrap:break-word}.break-all{word-break:break-all}.rounded{border-radius:.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:.5rem}.rounded-xl{border-radius:.75rem}.rounded-t-none{border-top-left-radius:0;border-top-right-radius:0}.border{border-width:1px}.border-2{border-width:2px}.border-b{border-bottom-width:1px}.border-b-2{border-bottom-width:2px}.border-b-4{border-bottom-width:4px}.border-l-2{border-left-width:2px}.border-r{border-right-width:1px}.border-t{border-top-width:1px}.border-amber-200{--tw-border-opacity:1;border-color:rgb(253 230 138/var(--tw-border-opacity,1))}.border-amber-300{--tw-border-opacity:1;border-color:rgb(252 211 77/var(--tw-border-opacity,1))}.border-amber-400{--tw-border-opacity:1;border-color:rgb(251 191 36/var(--tw-border-opacity,1))}.border-blue-100{--tw-border-opacity:1;border-color:rgb(var(--blue-100)/var(--tw-border-opacity,1))}.border-blue-200{--tw-border-opacity:1;border-color:rgb(var(--blue-200)/var(--tw-border-opacity,1))}.border-emerald-200{--tw-border-opacity:1;border-color:rgb(167 243 208/var(--tw-border-opacity,1))}.border-emerald-700{--tw-border-opacity:1;border-color:rgb(4 120 87/var(--tw-border-opacity,1))}.border-emerald-800{--tw-border-opacity:1;border-color:rgb(6 95 70/var(--tw-border-opacity,1))}.border-pp-blue{--tw-border-opacity:1;border-color:rgb(var(--pp-blue)/var(--tw-border-opacity,1))}.border-pp-blue\/30{border-color:rgb(var(--pp-blue)/.3)}.border-pp-border{--tw-border-opacity:1;border-color:rgb(var(--pp-border)/var(--tw-border-opacity,1))}.border-pp-red{--tw-border-opacity:1;border-color:rgb(var(--pp-red)/var(--tw-border-opacity,1))}.border-red-300{--tw-border-opacity:1;border-color:rgb(252 165 165/var(--tw-border-opacity,1))}.border-red-700{--tw-border-opacity:1;border-color:rgb(185 28 28/var(--tw-border-opacity,1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(var(--slate-200)/var(--tw-border-opacity,1))}.border-slate-300{--tw-border-opacity:1;border-color:rgb(var(--slate-300)/var(--tw-border-opacity,1))}.border-slate-700{--tw-border-opacity:1;border-color:rgb(var(--slate-700)/var(--tw-border-opacity,1))}.border-slate-800{--tw-border-opacity:1;border-color:rgb(var(--slate-800)/var(--tw-border-opacity,1))}.bg-\[\#F6C927\]{--tw-bg-opacity:1;background-color:rgb(246 201 39/var(--tw-bg-opacity,1))}.bg-amber-50{--tw-bg-opacity:1;background-color:rgb(255 251 235/var(--tw-bg-opacity,1))}.bg-amber-50\/50{background-color:rgba(255,251,235,.5)}.bg-amber-50\/70{background-color:rgba(255,251,235,.7)}.bg-black\/40{background-color:rgba(0,0,0,.4)}.bg-black\/50{background-color:rgba(0,0,0,.5)}.bg-blue-50\/50{background-color:rgb(var(--blue-50)/.5)}.bg-blue-50\/60{background-color:rgb(var(--blue-50)/.6)}.bg-emerald-50{--tw-bg-opacity:1;background-color:rgb(236 253 245/var(--tw-bg-opacity,1))}.bg-emerald-500{--tw-bg-opacity:1;background-color:rgb(16 185 129/var(--tw-bg-opacity,1))}.bg-emerald-700{--tw-bg-opacity:1;background-color:rgb(4 120 87/var(--tw-bg-opacity,1))}.bg-pp-blue{--tw-bg-opacity:1;background-color:rgb(var(--pp-blue)/var(--tw-bg-opacity,1))}.bg-pp-blueLight{--tw-bg-opacity:1;background-color:rgb(var(--pp-blue-light)/var(--tw-bg-opacity,1))}.bg-pp-blueLight\/70{background-color:rgb(var(--pp-blue-light)/.7)}.bg-pp-cream{--tw-bg-opacity:1;background-color:rgb(var(--pp-cream)/var(--tw-bg-opacity,1))}.bg-pp-red{--tw-bg-opacity:1;background-color:rgb(var(--pp-red)/var(--tw-bg-opacity,1))}.bg-red-50{--tw-bg-opacity:1;background-color:rgb(254 242 242/var(--tw-bg-opacity,1))}.bg-red-600{--tw-bg-opacity:1;background-color:rgb(220 38 38/var(--tw-bg-opacity,1))}.bg-slate-100{--tw-bg-opacity:1;background-color:rgb(var(--slate-100)/var(--tw-bg-opacity,1))}.bg-slate-200{--tw-bg-opacity:1;background-color:rgb(var(--slate-200)/var(--tw-bg-opacity,1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(var(--slate-50)/var(--tw-bg-opacity,1))}.bg-slate-50\/70{background-color:rgb(var(--slate-50)/.7)}.bg-slate-800{--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(var(--slate-900)/var(--tw-bg-opacity,1))}.bg-white{--tw-bg-opacity:1;background-color:rgb(var(--white)/var(--tw-bg-opacity,1))}.p-1{padding:.25rem}.p-2{padding:.5rem}.p-2\.5{padding:.625rem}.p-3{padding:.75rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.px-1{padding-left:.25rem;padding-right:.25rem}.px-1\.5{padding-left:.375rem;padding-right:.375rem}.px-2{padding-left:.5rem;padding-right:.5rem}.px-2\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-3\.5{padding-left:.875rem;padding-right:.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.py-0\.5{padding-top:.125rem;padding-bottom:.125rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-2\.5{padding-top:.625rem;padding-bottom:.625rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.pb-1{padding-bottom:.25rem}.pb-3{padding-bottom:.75rem}.pl-1{padding-left:.25rem}.pl-2{padding-left:.5rem}.pl-3{padding-left:.75rem}.pr-1{padding-right:.25rem}.pr-14{padding-right:3.5rem}.pt-1{padding-top:.25rem}.pt-2{padding-top:.5rem}.pt-2\.5{padding-top:.625rem}.pt-3{padding-top:.75rem}.pt-4{padding-top:1rem}.text-left{text-align:left}.text-center{text-align:center}.text-right{text-align:right}.font-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}.font-sans{font-family:Inter,system-ui,-apple-system,sans-serif}.font-title{font-family:Jersey\ 15,Inter,system-ui,sans-serif}.text-2xl{font-size:1.5rem;line-height:2rem}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-4xl{font-size:2.25rem;line-height:2.5rem}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:.875rem;line-height:1.25rem}.text-xs{font-size:.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-normal{font-weight:400}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.lowercase{text-transform:lowercase}.normal-case{text-transform:none}.leading-none{line-height:1}.leading-relaxed{line-height:1.625}.leading-tight{line-height:1.25}.tracking-wider{letter-spacing:.05em}.text-\[\#1b1b1f\]{--tw-text-opacity:1;color:rgb(27 27 31/var(--tw-text-opacity,1))}.text-amber-700{--tw-text-opacity:1;color:rgb(180 83 9/var(--tw-text-opacity,1))}.text-amber-800{--tw-text-opacity:1;color:rgb(146 64 14/var(--tw-text-opacity,1))}.text-amber-900{--tw-text-opacity:1;color:rgb(120 53 15/var(--tw-text-opacity,1))}.text-emerald-700{--tw-text-opacity:1;color:rgb(4 120 87/var(--tw-text-opacity,1))}.text-emerald-800{--tw-text-opacity:1;color:rgb(6 95 70/var(--tw-text-opacity,1))}.text-emerald-900{--tw-text-opacity:1;color:rgb(6 78 59/var(--tw-text-opacity,1))}.text-pp-blue{--tw-text-opacity:1;color:rgb(var(--pp-blue)/var(--tw-text-opacity,1))}.text-red-700{--tw-text-opacity:1;color:rgb(185 28 28/var(--tw-text-opacity,1))}.text-red-900{--tw-text-opacity:1;color:rgb(127 29 29/var(--tw-text-opacity,1))}.text-slate-500{--tw-text-opacity:1;color:rgb(var(--slate-500)/var(--tw-text-opacity,1))}.text-slate-600{--tw-text-opacity:1;color:rgb(var(--slate-600)/var(--tw-text-opacity,1))}.text-slate-700{--tw-text-opacity:1;color:rgb(var(--slate-700)/var(--tw-text-opacity,1))}.text-slate-800{--tw-text-opacity:1;color:rgb(var(--slate-800)/var(--tw-text-opacity,1))}.text-slate-900{--tw-text-opacity:1;color:rgb(var(--slate-900)/var(--tw-text-opacity,1))}.text-white{--tw-text-opacity:1;color:rgb(var(--white)/var(--tw-text-opacity,1))}.underline{text-decoration-line:underline}.underline-offset-2{text-underline-offset:2px}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.placeholder-slate-400::-moz-placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-400)/var(--tw-placeholder-opacity,1))}.placeholder-slate-400::placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-400)/var(--tw-placeholder-opacity,1))}.accent-pp-blue{accent-color:rgb(var(--pp-blue)/1)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color),0 4px 6px -4px var(--tw-shadow-color)}.shadow-lg,.shadow-sm{box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgba(0,0,0,.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgba(0,0,0,.1),0 8px 10px -6px rgba(0,0,0,.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color),0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.ring-2{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}.ring-amber-500{--tw-ring-opacity:1;--tw-ring-color:rgb(245 158 11/var(--tw-ring-opacity,1))}.ring-emerald-600{--tw-ring-opacity:1;--tw-ring-color:rgb(5 150 105/var(--tw-ring-opacity,1))}.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,-webkit-backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-colors{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-transform{transition-property:transform;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.duration-200{transition-duration:.2s}.duration-300{transition-duration:.3s}.selection\:bg-blue-200 ::-moz-selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:bg-blue-200 ::selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:text-blue-900 ::-moz-selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.selection\:text-blue-900 ::selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.selection\:bg-blue-200::-moz-selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:bg-blue-200::selection{--tw-bg-opacity:1;background-color:rgb(var(--blue-200)/var(--tw-bg-opacity,1))}.selection\:text-blue-900::-moz-selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.selection\:text-blue-900::selection{--tw-text-opacity:1;color:rgb(var(--blue-900)/var(--tw-text-opacity,1))}.empty\:hidden:empty{display:none}.hover\:bg-amber-50:hover{--tw-bg-opacity:1;background-color:rgb(255 251 235/var(--tw-bg-opacity,1))}.hover\:bg-blue-800:hover{--tw-bg-opacity:1;background-color:rgb(var(--blue-800)/var(--tw-bg-opacity,1))}.hover\:bg-emerald-800:hover{--tw-bg-opacity:1;background-color:rgb(6 95 70/var(--tw-bg-opacity,1))}.hover\:bg-pp-redDark:hover{--tw-bg-opacity:1;background-color:rgb(var(--pp-red-dark)/var(--tw-bg-opacity,1))}.hover\:bg-slate-100:hover{--tw-bg-opacity:1;background-color:rgb(var(--slate-100)/var(--tw-bg-opacity,1))}.hover\:bg-slate-200:hover{--tw-bg-opacity:1;background-color:rgb(var(--slate-200)/var(--tw-bg-opacity,1))}.hover\:bg-slate-50:hover{--tw-bg-opacity:1;background-color:rgb(var(--slate-50)/var(--tw-bg-opacity,1))}.hover\:text-blue-800:hover{--tw-text-opacity:1;color:rgb(var(--blue-800)/var(--tw-text-opacity,1))}.hover\:text-slate-800:hover{--tw-text-opacity:1;color:rgb(var(--slate-800)/var(--tw-text-opacity,1))}.hover\:text-slate-900:hover{--tw-text-opacity:1;color:rgb(var(--slate-900)/var(--tw-text-opacity,1))}.hover\:underline:hover{text-decoration-line:underline}.hover\:brightness-90:hover{--tw-brightness:brightness(.9);filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.focus\:border-amber-400:focus{--tw-border-opacity:1;border-color:rgb(251 191 36/var(--tw-border-opacity,1))}.focus\:border-pp-blue:focus{--tw-border-opacity:1;border-color:rgb(var(--pp-blue)/var(--tw-border-opacity,1))}.focus\:bg-slate-100:focus{--tw-bg-opacity:1;background-color:rgb(var(--slate-100)/var(--tw-bg-opacity,1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.focus\:ring-2:focus{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}.focus\:ring-amber-400:focus{--tw-ring-opacity:1;--tw-ring-color:rgb(251 191 36/var(--tw-ring-opacity,1))}.focus\:ring-pp-blue:focus{--tw-ring-opacity:1;--tw-ring-color:rgb(var(--pp-blue)/var(--tw-ring-opacity,1))}.active\:scale-95:active{--tw-scale-x:.95;--tw-scale-y:.95}.active\:scale-95:active,.active\:scale-\[0\.98\]:active{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.active\:scale-\[0\.98\]:active{--tw-scale-x:0.98;--tw-scale-y:0.98}.disabled\:pointer-events-none:disabled{pointer-events:none}.disabled\:opacity-50:disabled{opacity:.5}.dark\:divide-slate-800:is(.dark *)>:not([hidden])~:not([hidden]){--tw-divide-opacity:1;border-color:rgb(var(--slate-800)/var(--tw-divide-opacity,1))}.dark\:border-amber-700:is(.dark *){--tw-border-opacity:1;border-color:rgb(180 83 9/var(--tw-border-opacity,1))}.dark\:border-amber-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(146 64 14/var(--tw-border-opacity,1))}.dark\:border-amber-800\/70:is(.dark *){border-color:rgba(146,64,14,.7)}.dark\:border-blue-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--blue-800)/var(--tw-border-opacity,1))}.dark\:border-blue-900\/60:is(.dark *){border-color:rgb(var(--blue-900)/.6)}.dark\:border-emerald-600:is(.dark *){--tw-border-opacity:1;border-color:rgb(5 150 105/var(--tw-border-opacity,1))}.dark\:border-emerald-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(6 95 70/var(--tw-border-opacity,1))}.dark\:border-red-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(153 27 27/var(--tw-border-opacity,1))}.dark\:border-slate-300:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-300)/var(--tw-border-opacity,1))}.dark\:border-slate-600:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-600)/var(--tw-border-opacity,1))}.dark\:border-slate-700:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-700)/var(--tw-border-opacity,1))}.dark\:border-slate-700\/80:is(.dark *){border-color:rgb(var(--slate-700)/.8)}.dark\:border-slate-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(var(--slate-800)/var(--tw-border-opacity,1))}.dark\:bg-amber-950\/20:is(.dark *){background-color:rgba(69,26,3,.2)}.dark\:bg-amber-950\/40:is(.dark *){background-color:rgba(69,26,3,.4)}.dark\:bg-blue-950\/20:is(.dark *){background-color:rgb(var(--blue-950)/.2)}.dark\:bg-blue-950\/30:is(.dark *){background-color:rgb(var(--blue-950)/.3)}.dark\:bg-blue-950\/40:is(.dark *){background-color:rgb(var(--blue-950)/.4)}.dark\:bg-blue-950\/60:is(.dark *){background-color:rgb(var(--blue-950)/.6)}.dark\:bg-emerald-950\/40:is(.dark *){background-color:rgba(2,44,34,.4)}.dark\:bg-emerald-950\/60:is(.dark *){background-color:rgba(2,44,34,.6)}.dark\:bg-red-950\/40:is(.dark *){background-color:rgba(69,10,10,.4)}.dark\:bg-slate-700:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-700)/var(--tw-bg-opacity,1))}.dark\:bg-slate-800:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}.dark\:bg-slate-800\/40:is(.dark *){background-color:rgb(var(--slate-800)/.4)}.dark\:bg-slate-800\/60:is(.dark *){background-color:rgb(var(--slate-800)/.6)}.dark\:bg-slate-800\/70:is(.dark *){background-color:rgb(var(--slate-800)/.7)}.dark\:bg-slate-800\/80:is(.dark *){background-color:rgb(var(--slate-800)/.8)}.dark\:bg-slate-900:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-900)/var(--tw-bg-opacity,1))}.dark\:bg-slate-950:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-950)/var(--tw-bg-opacity,1))}.dark\:text-amber-200:is(.dark *){--tw-text-opacity:1;color:rgb(253 230 138/var(--tw-text-opacity,1))}.dark\:text-amber-300:is(.dark *){--tw-text-opacity:1;color:rgb(252 211 77/var(--tw-text-opacity,1))}.dark\:text-amber-400:is(.dark *){--tw-text-opacity:1;color:rgb(251 191 36/var(--tw-text-opacity,1))}.dark\:text-blue-300:is(.dark *){--tw-text-opacity:1;color:rgb(var(--blue-300)/var(--tw-text-opacity,1))}.dark\:text-blue-400:is(.dark *){--tw-text-opacity:1;color:rgb(var(--blue-400)/var(--tw-text-opacity,1))}.dark\:text-emerald-200:is(.dark *){--tw-text-opacity:1;color:rgb(167 243 208/var(--tw-text-opacity,1))}.dark\:text-emerald-300:is(.dark *){--tw-text-opacity:1;color:rgb(110 231 183/var(--tw-text-opacity,1))}.dark\:text-emerald-400:is(.dark *){--tw-text-opacity:1;color:rgb(52 211 153/var(--tw-text-opacity,1))}.dark\:text-red-200:is(.dark *){--tw-text-opacity:1;color:rgb(254 202 202/var(--tw-text-opacity,1))}.dark\:text-red-300:is(.dark *){--tw-text-opacity:1;color:rgb(252 165 165/var(--tw-text-opacity,1))}.dark\:text-slate-100:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-100)/var(--tw-text-opacity,1))}.dark\:text-slate-200:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-200)/var(--tw-text-opacity,1))}.dark\:text-slate-300:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-300)/var(--tw-text-opacity,1))}.dark\:text-slate-400:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-400)/var(--tw-text-opacity,1))}.dark\:text-white:is(.dark *){--tw-text-opacity:1;color:rgb(var(--white)/var(--tw-text-opacity,1))}.dark\:placeholder-slate-500:is(.dark *)::-moz-placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-500)/var(--tw-placeholder-opacity,1))}.dark\:placeholder-slate-500:is(.dark *)::placeholder{--tw-placeholder-opacity:1;color:rgb(var(--slate-500)/var(--tw-placeholder-opacity,1))}.dark\:hover\:bg-amber-950\/30:hover:is(.dark *){background-color:rgba(69,26,3,.3)}.dark\:hover\:bg-slate-700:hover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-700)/var(--tw-bg-opacity,1))}.dark\:hover\:bg-slate-800:hover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}.dark\:hover\:bg-slate-800\/40:hover:is(.dark *){background-color:rgb(var(--slate-800)/.4)}.dark\:hover\:bg-slate-800\/60:hover:is(.dark *){background-color:rgb(var(--slate-800)/.6)}.dark\:hover\:text-blue-300:hover:is(.dark *){--tw-text-opacity:1;color:rgb(var(--blue-300)/var(--tw-text-opacity,1))}.dark\:hover\:text-slate-100:hover:is(.dark *){--tw-text-opacity:1;color:rgb(var(--slate-100)/var(--tw-text-opacity,1))}.dark\:hover\:text-white:hover:is(.dark *){--tw-text-opacity:1;color:rgb(var(--white)/var(--tw-text-opacity,1))}.dark\:focus\:bg-slate-800:focus:is(.dark *){--tw-bg-opacity:1;background-color:rgb(var(--slate-800)/var(--tw-bg-opacity,1))}@media (min-width:640px){.sm\:right-5{right:1.25rem}.sm\:top-5{top:1.25rem}.sm\:col-span-1{grid-column:span 1/span 1}.sm\:col-span-2{grid-column:span 2/span 2}.sm\:ml-auto{margin-left:auto}.sm\:inline{display:inline}.sm\:h-28{height:7rem}.sm\:w-28{width:7rem}.sm\:w-auto{width:auto}.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.sm\:grid-cols-\[minmax\(0\2c 1\.7fr\)_minmax\(0\2c 1fr\)_minmax\(0\2c 1fr\)\]{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr)}.sm\:flex-row{flex-direction:row}.sm\:items-center{align-items:center}.sm\:justify-between{justify-content:space-between}.sm\:gap-4{gap:1rem}.sm\:gap-6{gap:1.5rem}.sm\:self-auto{align-self:auto}.sm\:p-5{padding:1.25rem}.sm\:p-6{padding:1.5rem}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:py-8{padding-top:2rem;padding-bottom:2rem}.sm\:text-3xl{font-size:1.875rem;line-height:2.25rem}.sm\:text-5xl{font-size:3rem;line-height:1}.sm\:text-sm{font-size:.875rem;line-height:1.25rem}}@media (min-width:768px){.md\:absolute{position:absolute}.md\:bottom-16{bottom:4rem}.md\:right-6{right:1.5rem}.md\:top-2\.5{top:.625rem}.md\:col-span-1{grid-column:span 1/span 1}.md\:col-span-2{grid-column:span 2/span 2}.md\:col-span-3{grid-column:span 3/span 3}.md\:col-span-5{grid-column:span 5/span 5}.md\:col-span-7{grid-column:span 7/span 7}.md\:mt-0{margin-top:0}.md\:flex{display:flex}.md\:w-fit{width:-moz-fit-content;width:fit-content}.md\:flex-none{flex:none}.md\:grid-cols-12{grid-template-columns:repeat(12,minmax(0,1fr))}.md\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.md\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.md\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}.md\:grid-cols-\[auto_minmax\(0\2c 1fr\)\]{grid-template-columns:auto minmax(0,1fr)}.md\:grid-cols-\[minmax\(0\2c 2fr\)_minmax\(0\2c 3fr\)\]{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}.md\:items-center{align-items:center}.md\:gap-6{gap:1.5rem}.md\:whitespace-nowrap{white-space:nowrap}}@media (min-width:1024px){.lg\:inline{display:inline}.lg\:gap-12{gap:3rem}.lg\:px-3{padding-left:.75rem;padding-right:.75rem}.lg\:py-2{padding-top:.5rem;padding-bottom:.5rem}}@media (min-width:1280px){.xl\:absolute{position:absolute}.xl\:left-4{left:1rem}.xl\:top-1\/2{top:50%}.xl\:-mt-4{margin-top:-1rem}}.\[\&\>\:last-child\]\:col-span-2>:last-child{grid-column:span 2/span 2}.\[\&\>dd\]\:pl-4>dd{padding-left:1rem}</style>
 </head>
 <body class="bg-pp-cream dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans min-h-screen flex flex-col antialiased selection:bg-blue-200 selection:text-blue-900 transition-colors duration-200">
 
@@ -187,7 +198,7 @@
                                 <li><strong class="text-slate-800 dark:text-slate-100">At the draw time: Fetch drand, then Generate.</strong> Once the time has passed, click <strong class="text-slate-800 dark:text-slate-100">Fetch drand</strong> to get the random number (it asks three public drand servers and only accepts matching answers), then <strong class="text-slate-800 dark:text-slate-100">Generate Pairings</strong>. Click <strong class="text-slate-800 dark:text-slate-100">Copy pairings post</strong> and publish it.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">Verify Pairings tab: anyone can check.</strong> Paste the player list post published before the draw time, along with the pairings post, click <strong class="text-slate-800 dark:text-slate-100">Fill fields from post</strong>, then <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed. A pairings post or verify link on its own never earns it, because the host writes those after the draw.</li>
                             </ol>
-                            <p class="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Hosts: each draw is saved under History, at the top left of the page, when you copy its announcement or list post, or generate it. You can close the page and open the draw again later, even before its draw time. If a post is too long for one Discord message, buttons to copy it in parts appear under it. When checking a draw, paste all of its parts together.</p>
+                            <p class="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Hosts: each draw is saved under History, at the top left of the page, when you copy its announcement or list post, or generate it. You can close the page and open the draw again later, even before its draw time. During the tournament, enter the scores on the Results tab: it fills in the bracket, ranks the groups, and can make a bracket from the group winners. If a post is too long for one Discord message, buttons to copy it in parts appear under it. When checking a draw, paste all of its parts together.</p>
                         </div>
                     </details>
                     <details id="guide-inside" class="pp-details rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
@@ -404,7 +415,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         </section>
 
         <!-- Tab Switcher -->
-        <div id="tabbar" role="tablist" aria-label="Sections" class="grid grid-cols-2 gap-1 md:flex p-1 bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-xl w-full md:w-fit shadow-sm">
+        <div id="tabbar" role="tablist" aria-label="Sections" class="grid grid-cols-2 [&>:last-child]:col-span-2 gap-1 md:flex p-1 bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-xl w-full md:w-fit shadow-sm">
             <button id="tab-timestamp" type="button" class="flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 bg-pp-blue text-white shadow-sm flex items-center justify-center gap-2">
                 <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
@@ -422,6 +433,10 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
                 Verify Pairings
+            </button>
+            <button id="tab-play" type="button" class="flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 flex items-center justify-center gap-2">
+                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4M7 4h10v5a5 5 0 01-10 0V4zm0 1H4v2a3 3 0 003 3m10-5h3v2a3 3 0 01-3 3"/></svg>
+                Results
             </button>
             <button id="tab-names" type="button" class="flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 flex items-center justify-center gap-2">
                 <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h13m0 0l-4-4m4 4l-4 4M17 17H4m0 0l4 4m-4-4l4-4"/></svg>
@@ -770,8 +785,12 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                                 </svg>
                                 Copy pairings post
                             </button>
+                            <button type="button" id="btn-to-play"
+                                class="w-full sm:w-auto sm:ml-auto px-5 py-2.5 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 transition active:scale-95">
+                                Enter results
+                            </button>
                             <button type="button" id="btn-send-to-verify"
-                                class="w-full sm:w-auto sm:ml-auto px-5 py-2.5 bg-pp-blue hover:bg-blue-800 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">
+                                class="w-full sm:w-auto px-5 py-2.5 bg-pp-blue hover:bg-blue-800 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">
                                 Test in Verify Tab &rarr;
                             </button>
                         </div>
@@ -952,6 +971,71 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         </section>
 
+        <!-- ============================================ -->
+        <!-- SECTION 4: RESULTS                           -->
+        <!-- ============================================ -->
+        <section id="panel-play" class="hidden space-y-6">
+            <div id="play-empty" class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+                <h2 class="text-base font-bold text-slate-900 dark:text-white">No draw is open</h2>
+                <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Results belong to a draw. Generate one, or open one from History, and its matches appear here.</p>
+                <button type="button" id="btn-play-history" class="mt-4 px-4 py-2.5 bg-pp-blue hover:bg-blue-800 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">Open History</button>
+            </div>
+            <div id="play-body" class="hidden space-y-6">
+                <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+                    <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+                        <div class="min-w-0">
+                            <h2 id="play-title" class="font-title font-normal text-3xl leading-none text-slate-900 dark:text-white break-words"></h2>
+                            <p id="play-count" class="mt-1 text-sm text-slate-600 dark:text-slate-300"></p>
+                            <p id="play-links" class="text-sm empty:hidden"></p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                            <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">Best of <select id="play-best-of" class="px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option>1</option><option>3</option><option>5</option><option>7</option></select></label>
+                            <span id="play-picture" class="flex gap-4"><button type="button" class="picture-copy text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline">Copy picture</button><button type="button" class="picture-download text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline">Download PNG</button></span>
+                        </div>
+                    </div>
+                    <p id="play-winner" class="hidden px-4 py-3 rounded-xl bg-[#F6C927] text-[#1b1b1f] font-title text-3xl leading-tight break-words"></p>
+                    <p id="play-hint" class="text-xs text-slate-600 dark:text-slate-300"></p>
+                    <div id="play-view" tabindex="0" role="region" aria-label="Matches and results" class="overflow-x-auto"></div>
+                </div>
+                <div id="stage" class="hidden bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 dark:text-white">Next stage: a bracket</h2>
+                        <p class="text-sm text-slate-600 dark:text-slate-300">The best players of each group go on to a bracket. The groups stay in History as they are.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-x-6 gap-y-3">
+                        <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Going through from each group<select id="stage-count" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                        <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Places in the bracket<select id="stage-mode" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="draw">Drawn: group winners seeded, the others drawn</option><option value="fixed">Fixed: no draw, group rivals kept apart</option></select></label>
+                        <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Name of the stage<input id="stage-name" type="text" maxlength="80" value="Knockout" autocomplete="off" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                    </div>
+                    <p id="stage-note" class="text-xs text-slate-600 dark:text-slate-300"></p>
+                    <div id="stage-players" class="text-sm text-slate-700 dark:text-slate-200 space-y-1"></div>
+                    <p id="stage-problem" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden"></p>
+                    <button type="button" id="btn-stage" class="px-5 py-2.5 bg-pp-red hover:bg-pp-redDark text-white text-sm font-semibold rounded-xl shadow-sm transition active:scale-95 disabled:opacity-50 disabled:pointer-events-none">Set up the bracket</button>
+                </div>
+                <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Results post preview</div>
+                        <div class="flex items-center gap-3">
+                            <label class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">Copy as
+                                <select class="fmt-select px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-pp-blue"><option value="md">Markdown</option><option value="bb">BBCode</option></select>
+                            </label>
+                            <button type="button" data-source-toggle="play-preview" class="text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline underline-offset-2">Show source</button>
+                        </div>
+                    </div>
+                    <div id="play-preview" tabindex="0" role="region" aria-label="Results post preview" data-clip="max-h-72 overflow-y-auto overscroll-contain" data-empty="Enter a result to see the post."></div>
+                    <div class="mt-4 flex flex-wrap items-center gap-2">
+                        <button type="button" id="btn-copy-play" class="w-full sm:w-auto px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">Copy results post</button>
+                        <button type="button" id="btn-clear-play" class="w-full sm:w-auto sm:ml-auto px-4 py-2 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 transition active:scale-95">Clear all results</button>
+                    </div>
+                    <div id="play-parts" class="hidden mt-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 space-y-2">
+                    <p data-parts-text class="text-xs font-semibold text-slate-700 dark:text-slate-200"></p>
+                    <div data-parts-buttons class="flex flex-wrap gap-2 empty:hidden"></div>
+                    <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-600 dark:text-slate-300"><input type="checkbox" class="nitro-check w-4 h-4 accent-pp-blue shrink-0"> I have Discord Nitro (4,000 characters per message)</label>
+                </div>
+                </div>
+            </div>
+        </section>
+
     <section id="panel-names" class="hidden space-y-6">
             <p class="text-sm">Convert a post between Discord and the forum. Names and formatting are swapped automatically.</p>
             <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3">
@@ -1006,6 +1090,26 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             </div>
             <input type="file" id="history-file" accept=".json,application/json" class="hidden" aria-label="History file to import">
             <p class="text-xs text-slate-500 dark:text-slate-400">Saved only in this browser, which may clear it. Export a copy to keep it safe or move it to another device.</p>
+        </div>
+    </div>
+
+    <!-- The result of one match -->
+    <div id="match-dialog" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="match-title">
+        <div id="match-backdrop" class="absolute inset-0 bg-black/50"></div>
+        <div class="relative w-full max-w-md max-h-full overflow-y-auto p-5 rounded-2xl bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-700 shadow-xl space-y-4">
+            <h2 id="match-title" class="text-sm font-semibold text-slate-600 dark:text-slate-300"></h2>
+            <div id="match-sides" class="grid grid-cols-2 gap-3"></div>
+            <form id="match-form" class="flex flex-wrap items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+                <span>Other score</span>
+                <input id="match-a" aria-label="First score" type="number" inputmode="numeric" min="0" max="99" required class="w-16 px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100 text-center"><span aria-hidden="true">–</span><input id="match-b" aria-label="Second score" type="number" inputmode="numeric" min="0" max="99" required class="w-16 px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100 text-center">
+                <button class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-pp-blue hover:bg-blue-800 text-white">Save score</button>
+            </form>
+            <p id="match-problem" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden" role="alert"></p>
+            <p id="match-note" class="text-xs text-slate-600 dark:text-slate-300 empty:hidden"></p>
+            <div class="flex justify-between gap-2 pt-1">
+                <button type="button" id="match-clear" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Remove result</button>
+                <button type="button" id="match-cancel" class="ml-auto px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+            </div>
         </div>
     </div>
 
@@ -1121,6 +1225,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 generate: { btn: document.getElementById('tab-generate'), panel: document.getElementById('panel-generate') },
                 verify: { btn: document.getElementById('tab-verify'), panel: document.getElementById('panel-verify') },
                 timestamp: { btn: document.getElementById('tab-timestamp'), panel: document.getElementById('panel-timestamp') },
+                play: { btn: document.getElementById('tab-play'), panel: document.getElementById('panel-play') },
                 names: { btn: document.getElementById('tab-names'), panel: document.getElementById('panel-names') },
             };
             const activeCls = ['bg-pp-blue', 'text-white', 'shadow-sm'];
@@ -1143,6 +1248,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 }
             });
             renderProgress();
+            renderPlay();
         }
 
         // Plain character order. localeCompare follows the device's language (Danish puts "aa" after "z"), which changed draws.
@@ -1762,6 +1868,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             document.getElementById('gen-results-container').classList.add('hidden');
             lastDraw = null;
             openDrawId = null;
+            stageFrom = '';
             drawVersion = VERSION;
             renderProgress();
         }
@@ -2017,7 +2124,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             document.querySelectorAll('.picture-copy').forEach(b => b.addEventListener('click', copyPicture));
             document.querySelectorAll('.picture-download').forEach(b => b.addEventListener('click', downloadPicture));
             setupIntro();
+            setupPlay();
             document.getElementById('tab-names').addEventListener('click', () => switchTab('names'));
+            ['tab-play', 'btn-to-play'].forEach(id => document.getElementById(id).addEventListener('click', () => switchTab('play')));
 
             const el = id => document.getElementById(id);
             const saved = { 'gen-community': 'pp-community', 'gen-author': 'pp-author', 'names-forum': 'pp-names-forum', 'names-discord': 'pp-names-discord' };
@@ -2199,7 +2308,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     document.getElementById('results-match-count').textContent = plural(plan ? plan.matches : matches.length, 'match', 'matches');
                     document.getElementById('results-ts-display').textContent = seed;
                     lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, byeCap: opts.byeCap, fcfs: opts.fcfs,
-                        version: versionOf(opts), format: opts.format, groups: opts.groups, groupMax: opts.groupMax, plan, drawn: groups, at: opts.at,
+                        version: versionOf(opts), format: opts.format, groups: opts.groups, groupMax: opts.groupMax, plan, drawn: groups, pairs, tags: opts.tags, at: opts.at,
                         seeded: document.getElementById('gen-seeded').value,
                         players: document.getElementById('gen-players').value, substitutes, proof, admittedUnseeded, bracketSize,
                         seededCount: seeded.length, admissionRecords: proof.filter(x => x.status) };
@@ -2640,7 +2749,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             // Arrow keys move between tabs
             document.getElementById('tabbar').addEventListener('keydown', e => {
                 if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-                const order = ['timestamp', 'generate', 'verify', 'names'];
+                const order = ['timestamp', 'generate', 'verify', 'play', 'names'];
                 const current = order.findIndex(k => document.getElementById('tab-' + k) === document.activeElement);
                 if (current < 0) return;
                 e.preventDefault();   // the arrows would also scroll a page that is wider than the screen
@@ -2695,6 +2804,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             return meets;
         }
 
+        // The lines of a group's table: without standings in the order of the list with the rounds, otherwise ranked, with the scores
+        function groupRows(g, ranked) {
+            const meets = groupGrid(g), at = new Map(g.players.map((n, i) => [n, i]));
+            if (!ranked) return g.players.map((name, a) => ({ name, pos: a + 1, cells: g.players.map((_, b) => ({ text: a === b ? '' : String(meets[a][b]) })) }));
+            const results = new Map(ranked.matches.filter(m => m.result).flatMap(m => m.sides.map((name, side) => [`${at.get(name)}|${at.get(m.sides[1 - side])}`, { text: scoreFor(m.result, side), state: m.result[0] === side ? 'won' : 'lost' }])));
+            return ranked.table.map(row => ({ ...row, cells: ranked.table.map(other => row === other ? { text: '' }
+                : results.get(`${at.get(row.name)}|${at.get(other.name)}`) || { text: `R${meets[at.get(row.name)][at.get(other.name)]}` }) }));
+        }
+
         const SVG_NS = 'http://www.w3.org/2000/svg', TITLE_FONT = "'Jersey 15', system-ui, sans-serif";
         const eventTitle = (event, otherwise) => [event.community, event.tournament, event.round && (/^\d+$/.test(event.round) ? `Round ${event.round}` : event.round)].filter(Boolean).join(' · ') || otherwise;
         // How wide a text is in pixels. Names differ a lot ("WWWW" and "illi"), so it is measured where the browser can.
@@ -2731,9 +2849,10 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         }
 
         // Every group with its grid, laid out as close to a wide screen's shape as the number of groups allows
-        function groupsPicture(groups, event, caption) {
-            const most = Math.max(...groups.map(g => g.players.length)), S = 26, M = 16, GAP = 14;
-            const room = Math.ceil(Math.min(190, Math.max(64, ...groups.flatMap(g => g.players.map(n => textWidth(n, 14, 600)))))), nameW = room + 14, W = Math.max(150, 30 + nameW + most * S + 10), H = 34 + S + most * S + 10;
+        // With results (one entry of standings() per group) the players are in order, and the boxes hold the scores.
+        function groupsPicture(groups, event, caption, tables = null) {
+            const most = Math.max(...groups.map(g => g.players.length)), S = tables ? 32 : 26, M = 16, GAP = 14;
+            const room = Math.ceil(Math.min(190, Math.max(64, ...groups.flatMap(g => g.players.map(n => textWidth(n, 14, 600)))))), nameW = room + 14, extra = tables ? 88 : 0, W = Math.max(150, 30 + nameW + most * S + 10 + extra), H = 34 + S + most * S + 10;
             // Rows that are not full look unfinished, so they count against a layout
             const shape = c => { const r = Math.ceil(groups.length / c); return Math.abs(Math.log((c * (W + GAP)) / (r * (H + GAP) + 90) / 1.5)) + (r * c - groups.length) / groups.length; };
             let cols = 1;
@@ -2742,21 +2861,30 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const left = (width - cols * W - (cols - 1) * GAP) / 2, head = 62 + caption.length * 15;
             const { svg, add } = startPicture(width, head + rows * H + (rows - 1) * GAP + M + 18, `Groups and rounds of ${plural(groups.length, 'group')}`, eventTitle(event, 'Groups'), caption);
             groups.forEach((g, k) => {
-                const x = left + k % cols * (W + GAP), y = head + Math.floor(k / cols) * (H + GAP), [fill, ink] = groupColour(g.letter), meets = groupGrid(g);
+                const x = left + k % cols * (W + GAP), y = head + Math.floor(k / cols) * (H + GAP), [fill, ink] = groupColour(g.letter), rows = groupRows(g, tables?.[k]);
                 add('rect', { x, y, width: W, height: H, rx: 8, fill: '#1e293b' });
                 add('path', { d: `M${x} ${y + 30}V${y + 8}a8 8 0 0 1 8 -8H${x + W - 8}a8 8 0 0 1 8 8V${y + 30}Z`, fill });
                 add('text', { x: x + 12, y: y + 23, 'font-size': 24, 'font-family': TITLE_FONT, fill: ink }, `Group ${g.letter}`);
                 const gx = x + 30 + nameW, gy = y + 34 + S, cell = (cx, cy, t, more) => add('text', { x: cx + S / 2, y: cy + S / 2 + 4, 'font-size': 12, 'text-anchor': 'middle', fill: '#cbd5e1', ...more }, t);
-                g.players.forEach((name, a) => {
+                const colour = { won: '#86efac', lost: '#fca5a5' };
+                rows.forEach((row, a) => {
                     if (a % 2 === 0) add('rect', { x: x + 6, y: gy + a * S, width: W - 12, height: S, fill: '#27364d' });
                     cell(gx + a * S, gy - S, a + 1, { fill: '#94a3b8' });
-                    cell(x + 4, gy + a * S, a + 1, { fill: '#94a3b8' });
-                    add('text', { x: x + 32, y: gy + a * S + S / 2 + 5, 'font-size': 14, 'font-weight': 600, fill: '#f1f5f9' }, shorten(name, room, 14, 600));
-                    add('rect', { x: gx + a * S + 2, y: gy + a * S + 2, width: S - 4, height: S - 4, rx: 3, fill });
-                    g.players.forEach((_, b) => { if (a !== b) cell(gx + b * S, gy + a * S, meets[a][b]); });
+                    cell(x + 4, gy + a * S, row.pos, { fill: '#94a3b8' });
+                    add('text', { x: x + 32, y: gy + a * S + S / 2 + 5, 'font-size': 14, 'font-weight': 600, fill: '#f1f5f9' }, shorten(row.name, room, 14, 600));
+                    row.cells.forEach((box, b) => {
+                        if (a === b) add('rect', { x: gx + a * S + 2, y: gy + a * S + 2, width: S - 4, height: S - 4, rx: 3, fill });
+                        else cell(gx + b * S, gy + a * S, box.text, box.state ? { fill: colour[box.state], 'font-weight': 600 } : tables ? { fill: '#94a3b8', 'font-size': 11 } : {});
+                    });
+                    if (!tables) return;
+                    const end = gx + most * S;
+                    if (a === 0) { cell(end + 8, gy - S, 'W–L', { fill: '#94a3b8' }); cell(end + 48, gy - S, 'Diff', { fill: '#94a3b8' }); }
+                    cell(end + 8, gy + a * S, `${row.won}–${row.lost}`, { 'font-weight': 700, fill: '#f1f5f9' });
+                    cell(end + 48, gy + a * S, signed(row.diff));
                 });
             });
-            add('text', { x: M, y: Number(svg.getAttribute('height')) - 12, 'font-size': 11, fill: '#94a3b8' }, 'The number in a box is the round in which those two players meet.');
+            add('text', { x: M, y: Number(svg.getAttribute('height')) - 12, 'font-size': 11, fill: '#94a3b8' }, tables ? 'Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round. Diff: game difference.'
+                : 'The number in a box is the round in which those two players meet.');
             return svg;
         }
 
@@ -2778,10 +2906,19 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         // The picture of the draw on the Generate tab
         function currentPicture() {
+            if (activeTab === 'play') return playPicture();
             if (lastDraw?.drawn) return groupsPicture(lastDraw.drawn, lastDraw.event, pictureCaption(lastDraw));
             return document.querySelector('#bracket-view svg');
         }
-        const pictureCaption = d => [`Drawn from drand quicknet round #${roundFor(Number(d.ts)).round}, ${new Date(Number(d.ts) * 1000).toUTCString()}`, `List fingerprint ${d.hash}`];
+        // The same with the results so far
+        function playPicture() {
+            const state = playState();
+            if (!state) return null;
+            if (state.groups) return groupsPicture(lastDraw.drawn, lastDraw.event, pictureCaption(lastDraw), state.groups);
+            return state.knockout ? bracketPicture(lastDraw.pairs, lastDraw, lastDraw.event, pictureCaption(lastDraw), state.results).svg : null;
+        }
+        const pictureCaption = d => [d.admittedUnseeded.length || d.drawn ? `Drawn from drand quicknet round #${roundFor(Number(d.ts)).round}, ${new Date(Number(d.ts) * 1000).toUTCString()}`
+            : 'Every player is seeded, so nothing was left to a draw.', `List fingerprint ${d.hash}`];
 
         async function downloadPicture() {
             const svg = currentPicture();
@@ -2814,6 +2951,137 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             ${GROUP_COLOURS.map(([fill], i) => `<circle cx="60" cy="60" r="52" fill="none" stroke="${fill}" stroke-width="12" stroke-dasharray="${2 * Math.PI * 52 / 16} 999" transform="rotate(${i * 22.5 - 90} 60 60)"/>`).join('')}
             <circle cx="60" cy="60" r="43" fill="#047857" stroke="#fff" stroke-width="4"/>
             <path class="seal-check" d="M40 61l14 14 27-29" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+        // ============================================================
+        // RESULTS: who won each match, brackets that fill in, and group standings. Kept apart from the draw, so nothing here can change it.
+        // ============================================================
+        // A result is [who won: 0 or 1, score of the first player, score of the second], or only [who won]. "First" is the name the draw lists first.
+        // Its key is the round and match in a bracket ("2.1"), with the group in front in a round robin ("A.2.1").
+        const BEST_OF = [1, 3, 5, 7], MAX_SCORE = 99;
+        function cleanResults(raw) {
+            const out = {};
+            if (raw && typeof raw === 'object' && !Array.isArray(raw)) for (const [key, r] of Object.entries(raw).slice(0, 1e5)) {
+                if (!/^(?:[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key) || !Array.isArray(r) || (r[0] !== 0 && r[0] !== 1)) continue;
+                const scored = [r[1], r[2]].every(n => Number.isInteger(n) && n >= 0 && n <= MAX_SCORE) && (r[1] > r[2] ? 0 : 1) === r[0] && r[1] !== r[2];
+                if (scored) out[key] = [r[0], r[1], r[2]]; else if (r.length === 1) out[key] = [r[0]];
+            }
+            return out;
+        }
+        // The order that the host chose for players who are level on everything, per group
+        function cleanOrder(raw) {
+            const out = {};
+            if (raw && typeof raw === 'object') for (const [letter, names] of Object.entries(raw))
+                if (/^[A-P]$/.test(letter) && Array.isArray(names) && names.length <= MAX_GROUP_SIZE && names.every(n => typeof n === 'string')) out[letter] = [...names];
+            return out;
+        }
+
+        // Every round of a bracket. A side is a name, a bye, or null while it is not known yet.
+        function bracketRounds(pairs, results = {}, knockout = true) {
+            const rounds = [];
+            let sides = pairs.map(([a, b]) => [a, b]);
+            for (let r = 1; sides.length; r++) {
+                const matches = sides.map((pair, i) => {
+                    const key = `${r}.${i + 1}`, bye = pair.some(n => n !== null && isBye(n)), known = !bye && pair.every(n => n !== null);
+                    const result = known && results[key] ? results[key] : null;
+                    return { key, round: r, sides: pair, bye, known, result, winner: bye ? pair.find(n => !isBye(n)) ?? null : result ? pair[result[0]] : null };
+                });
+                rounds.push(matches);
+                sides = knockout && matches.length > 1 ? matches.filter((_, i) => i % 2 === 0).map((m, i) => [m.winner, matches[2 * i + 1].winner]) : [];
+            }
+            return rounds;
+        }
+        // Changes one result of a bracket (null takes it away). If someone else goes through, the later matches on that path no longer happened.
+        function changeBracket(pairs, results, key, result, knockout = true) {
+            const winner = all => bracketRounds(pairs, all, knockout).flat().find(m => m.key === key)?.winner, next = { ...results }, cleared = [];
+            if (result) next[key] = result; else delete next[key];
+            if (winner(results) !== winner(next)) {
+                let [r, i] = key.split('.').map(Number);
+                for (r++, i = Math.ceil(i / 2); r <= Math.log2(pairs.length) + 1; r++, i = Math.ceil(i / 2)) if (next[`${r}.${i}`]) { cleared.push(`${r}.${i}`); delete next[`${r}.${i}`]; }
+            }
+            return { results: next, cleared };
+        }
+        const bracketRoundName = (r, count) => count === 1 ? 'Final' : count === 2 ? 'Semifinals' : count === 4 ? 'Quarterfinals' : `Round of ${count * 2}`;
+
+        const groupMatches = (g, results = {}) => g.rounds.flatMap((round, r) => round.matches.map((sides, i) => {
+            const key = `${g.letter}.${r + 1}.${i + 1}`, result = results[key] || null;
+            return { key, round: r + 1, sides, known: true, result, winner: result ? sides[result[0]] : null };
+        }));
+
+        // Wins first. Then, between players with the same wins: wins in the matches among them, then game difference in all matches.
+        // Whenever that separates some of them, the ones still level are compared again among themselves.
+        function standings(g, results = {}, order = []) {
+            const matches = groupMatches(g, results), rows = new Map(g.players.map(name => [name, { name, played: 0, won: 0, lost: 0, diff: 0, beat: new Set() }]));
+            for (const { sides, result } of matches) if (result) {
+                const [w, l] = [rows.get(sides[result[0]]), rows.get(sides[1 - result[0]])], by = result.length > 1 ? Math.abs(result[1] - result[2]) : 0;
+                w.played++; l.played++; w.won++; l.lost++; w.diff += by; l.diff -= by; w.beat.add(l.name);
+            }
+            const split = (list, value) => {
+                const sets = new Map();
+                list.forEach(x => { const v = value(x); sets.set(v, [...(sets.get(v) || []), x]); });
+                return [...sets].sort((a, b) => b[0] - a[0]).map(s => s[1]);
+            };
+            const separate = list => {
+                if (list.length < 2) return [list];
+                for (const value of [x => list.filter(y => x.beat.has(y.name)).length, x => x.diff]) { const sets = split(list, value); if (sets.length > 1) return sets.flatMap(separate); }
+                return [list];
+            };
+            const table = [];
+            for (const set of split([...rows.values()], x => x.won).flatMap(separate)) {
+                const decided = set.length > 1 && set.every(x => order.includes(x.name));
+                if (decided) set.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+                const pos = table.length + 1;
+                set.forEach((x, i) => table.push({ ...x, pos: decided ? pos + i : pos, level: set.length > 1 && !decided, decided, set: pos }));
+            }
+            return { table, matches, played: matches.filter(m => m.result).length, total: matches.length, complete: matches.every(m => m.result) };
+        }
+
+        // Where everything stands: the open draw with its saved results
+        function playState() {
+            const entry = lastDraw && lastSavedDraw();
+            if (!lastDraw) return null;
+            const results = entry?.results || {}, order = entry?.order || {}, bestOf = entry?.bestOf || 3;
+            if (lastDraw.drawn) {
+                const groups = lastDraw.drawn.map(g => ({ g, ...standings(g, results, order[g.letter]) })), total = groups.reduce((n, x) => n + x.total, 0), played = groups.reduce((n, x) => n + x.played, 0);
+                const top = groups.length === 1 && groups[0].complete && !groups[0].table[0].level ? groups[0].table[0].name : null;
+                return { entry, results, order, bestOf, groups, matches: lastDraw.drawn.flatMap(g => groupMatches(g, results)), total, played, complete: played === total, winner: top };
+            }
+            const knockout = lastDraw.pad !== false, rounds = bracketRounds(lastDraw.pairs, results, knockout), matches = rounds.flat().filter(m => !m.bye), played = matches.filter(m => m.result).length;
+            return { entry, results, order, bestOf, rounds, knockout, matches, total: matches.length, played, complete: played === matches.length, winner: knockout ? rounds[rounds.length - 1][0].winner : null };
+        }
+
+        // "2–1", from the side of the first or second player. Without a score: "W" or "L".
+        const scoreFor = (result, side) => result.length > 1 ? `${result[1 + side]}–${result[2 - side]}` : result[0] === side ? 'W' : 'L';
+        const signed = n => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
+        const resultText = m => m.result ? `${m.winner} beat ${m.sides[1 - m.result[0]]}${m.result.length > 1 ? ' ' + scoreFor(m.result, m.result[0]) : ''}` : `${m.sides[0]} vs ${m.sides[1]}, no result yet`;
+
+        // ---- From groups to a bracket ----
+        // The best of each group, in tiers: all winners, then all runners-up, and so on. Inside a tier the best record comes first
+        // (share of matches won, then game difference per match), then the group letter.
+        function qualifiers(groups, count) {
+            return Array.from({ length: count }, (_, t) => groups.map(({ g, table }) => ({ ...table[t], letter: g.letter, place: t + 1 }))
+                .sort((a, b) => (b.won / (b.played || 1)) - (a.won / (a.played || 1)) || (b.diff / (b.played || 1)) - (a.diff / (a.played || 1)) || (a.letter < b.letter ? -1 : 1)));
+        }
+        // Fixed places: the tiers in order, then players of one tier swap places until those from the same group meet as late as possible
+        function fixedSeeds(tiers) {
+            const seeds = tiers.flat(), size = 2 ** Math.max(1, Math.ceil(Math.log2(seeds.length))), slots = generateBracketOrder(size), at = [];
+            slots.forEach((seed, i) => { at[seed - 1] = i; });
+            const meet = (a, b) => 32 - Math.clz32(at[a] ^ at[b]);   // the round in which two seeds can meet
+            const cost = list => { let sum = 0; for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) if (list[a].letter === list[b].letter) sum += 64 ** -meet(a, b); return sum; };
+            let best = cost(seeds);
+            for (let better = true; better;) {
+                better = false;
+                let swap = null;
+                for (let t = 1, from = tiers[0].length; t < tiers.length; from += tiers[t++].length)
+                    for (let a = from; a < from + tiers[t].length; a++) for (let b = a + 1; b < from + tiers[t].length; b++) {
+                        [seeds[a], seeds[b]] = [seeds[b], seeds[a]];
+                        const c = cost(seeds);
+                        [seeds[a], seeds[b]] = [seeds[b], seeds[a]];
+                        if (c < best * (1 - 1e-9)) { best = c; swap = [a, b]; }
+                    }
+                if (swap) { const [a, b] = swap; [seeds[a], seeds[b]] = [seeds[b], seeds[a]]; better = true; }
+            }
+            return seeds;
+        }
         function getOptions() {
             return {
                 version: drawVersion,
@@ -2851,34 +3119,40 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const view = document.getElementById('bracket-view');
             const show = !isRR(opts) && opts.pad !== false && pairs.length > 0;
             document.getElementById('bracket-section').classList.toggle('hidden', !show);
-            view.replaceChildren();
-            if (!show) return;
+            view.replaceChildren(...(show ? [bracketPicture(pairs, opts, event, caption).svg] : []));
+        }
+
+        // Without results only byes are known in advance: whoever has one is already in round two. Also returns where each match is, to click on.
+        function bracketPicture(pairs, opts, event, caption, results = {}) {
+            const played = bracketRounds(pairs, results), hits = [];
+            const scoreRoom = Object.keys(results).length ? 24 : 0;
             const size = pairs.length * 2, rounds = Math.round(Math.log2(size)), cols = rounds * 2 - 1;
             const slot = (name, rank) => ({ name: atSign(name, opts.at && 'post') + name,
                 rank: opts.tags !== false && !isBye(name) ? rank : null, bye: isBye(name) });
-            const first = pairs.map(([a, b, ra, rb]) => [slot(a, ra), slot(b, rb)]);
+            const slots = new Map(pairs.flatMap(([a, b, ra, rb]) => [[a, slot(a, ra)], [b, slot(b, rb)]]));
+            // The two sides of a match, with the score of each if it has a result
+            const entriesOf = m => m.sides.map((name, side) => name === null ? null : { ...slots.get(name), ...(m.result ? { won: m.result[0] === side, score: m.result.length > 1 ? String(m.result[1 + side]) : m.result[0] === side ? 'W' : 'L' } : {}) });
             const tagRoom = opts.tags === false ? 0 : textWidth(`[${size}]`, 10) + 8;
-            const W = Math.ceil(Math.min(240, Math.max(128, ...first.flat().map(x => textWidth(x.name, 13, 600) + tagRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
+            const W = Math.ceil(Math.min(240, Math.max(128, ...[...slots.values()].map(x => textWidth(x.name, 13, 600) + tagRoom + scoreRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
             const half = Math.max(1, size / 4) * unit;
             const width = Math.max(460, M * 2 + cols * W + (cols - 1) * G), height = top + Math.max(half, unit * 2) + M;
             const mid = top + (height - top - M) / 2, left = (width - cols * W - (cols - 1) * G) / 2;
             const { svg, add } = startPicture(width, height, `Bracket for ${size} slots`, eventTitle(event, 'Bracket'), caption);
             // Each quarter of the bracket has a colour, so a path to the final is easy to follow
             const quarter = (side, r, i) => rounds > 2 && r < rounds - 2 ? GROUP_COLOURS[side * 2 + (i >= (size >> (r + 3)) ? 1 : 0)][0] : '#64748b';
-            const label = r => r === rounds - 1 ? 'Final' : r === rounds - 2 ? 'Semifinals' : r === rounds - 3 ? 'Quarterfinals' : `Round of ${size >> r}`;
+            const label = r => bracketRoundName(r, size >> (r + 1));
             const box = (x, y, entry, colour = '#475569') => {   // y is the middle of the slot
                 add('rect', { x, y: y - H / 2, width: W, height: H, rx: 4, fill: entry && !entry.bye ? '#1e293b' : '#0f172a', stroke: colour });
                 if (entry && !entry.bye) add('rect', { x, y: y - H / 2, width: 4, height: H, rx: 2, fill: colour });
                 if (!entry) return;
-                add('text', { x: x + 11, y: y + 4, 'font-size': 13, 'font-weight': entry.bye ? 400 : 600, fill: entry.bye ? '#94a3b8' : '#f1f5f9' }, shorten(entry.name, W - 19 - (entry.rank ? tagRoom : 0), 13, 600)).append(
+                add('text', { x: x + 11, y: y + 4, 'font-size': 13, 'font-weight': entry.bye ? 400 : 600, fill: entry.bye || entry.won === false ? '#94a3b8' : '#f1f5f9' }, shorten(entry.name, W - 19 - (entry.rank ? tagRoom : 0) - scoreRoom, 13, 600)).append(
                     Object.assign(document.createElementNS(SVG_NS, 'title'), { textContent: entry.name }));
-                if (entry.rank) add('text', { x: x + W - 8, y: y + 4, 'font-size': 10, 'text-anchor': 'end', fill: '#94a3b8' }, `[${entry.rank}]`);
+                if (entry.rank) add('text', { x: x + W - 8 - scoreRoom, y: y + 4, 'font-size': 10, 'text-anchor': 'end', fill: '#94a3b8' }, `[${entry.rank}]`);
+                if (entry.score) add('text', { x: x + W - 8, y: y + 5, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', fill: entry.won ? '#fde047' : '#94a3b8' }, entry.score);
             };
             const line = (x1, y1, x2, y2, stroke) => add('path', { d: `M${x1} ${y1}H${(x1 + x2) / 2}V${y2}H${x2}`, fill: 'none', stroke, 'stroke-width': 1.5 });
             const colX = c => left + c * (W + G);
             const head = (c, text) => add('text', { x: colX(c) + W / 2, y: top - 12, 'font-size': 18, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#e2e8f0' }, text);
-            // Only byes are known in advance: whoever has one is already in round two
-            const through = m => m && (m[0].bye ? m[1] : m[1].bye ? m[0] : null);
             const centre = (r, i) => mid - half / 2 + (i + 0.5) * unit * 2 ** r;
             for (const side of [0, 1]) {
                 for (let r = 0; r < rounds - 1; r++) {
@@ -2886,7 +3160,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     head(col, label(r));
                     for (let i = 0; i < count; i++) {
                         const n = side * count + i, y = centre(r, i);
-                        const entries = r === 0 ? first[n] : r === 1 ? [through(first[2 * n]), through(first[2 * n + 1])] : [null, null];
+                        const m = played[r][n], entries = entriesOf(m);
+                        hits.push({ m, x: colX(col), y: y - H, width: W, height: H * 2 });
                         const colour = quarter(side, r, i);
                         box(colX(col), y - H / 2, entries[0], colour);
                         box(colX(col), y + H / 2, entries[1], colour);
@@ -2899,10 +3174,12 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             }
             const c = rounds - 1;
             head(c, 'Final');
-            const finalists = rounds === 1 ? first[0] : rounds === 2 ? [through(first[0]), through(first[1])] : [null, null];
+            const final = played[rounds - 1][0], finalists = entriesOf(final);
+            hits.push({ m: final, x: colX(c), y: mid - H, width: W, height: H * 2 });
             box(colX(c), mid - H / 2, finalists[0], '#F6C927');
             box(colX(c), mid + H / 2, finalists[1], '#F6C927');
-            view.append(svg);
+            if (final.winner) add('text', { x: colX(c) + W / 2, y: mid - H - 12, 'font-size': 26, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#F6C927' }, shorten(final.winner, W + G * 2, 26, 400, TITLE_FONT));
+            return { svg, hits };
         }
 
         function showBoxes(pairs, opts = {}) {
@@ -3374,7 +3651,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         }
 
         // The part buttons under the two long posts
-        const PART_BOXES = { 'list-preview': { box: 'list-parts', name: 'Player list' }, 'res-preview': { box: 'res-parts', name: 'Pairings' } };
+        const PART_BOXES = { 'list-preview': { box: 'list-parts', name: 'Player list' }, 'res-preview': { box: 'res-parts', name: 'Pairings' },
+            'play-preview': { box: 'play-parts', name: 'Results' } };
         const postParts = id => splitPost(document.getElementById(id)._blocks, discordLimit(), PART_BOXES[id].name);
         function showParts(id) {
             const { box: boxId } = PART_BOXES[id], box = document.getElementById(boxId), blocks = document.getElementById(id)._blocks;
@@ -3408,7 +3686,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         const OWN_LINE = new RegExp('^(?:(?:version|community|tournament|round|draw time|randomness|format|groups|maximum group size|group sizes|rounds|matches|bracket|maximum bye percentage|first-come-first-serve percentage|drand quicknet round #\\d+'
             + '|check it|verify|list fingerprint|draw policy fingerprint|sha-256 fingerprint of this list|bracket slots|players entering|byes|seeded entrants|unseeded entrants'
             + '|first-come-first-serve admissions|sha-256 admissions|substitutes|substitutes \\(priority order\\)(?:, continued)?|replacement procedure|name conversions):'
-            + '|(?:final player list|pairings|pairings announcement|draw audit summary|unseeded admission audit|(?:seeded players \\(in seed order\\)|unseeded players)(?: \\(continued\\))?|(?:player list|pairings), part \\d+ of \\d+)$'
+            + '|(?:final player list|results so far|final results|pairings|pairings announcement|draw audit summary|unseeded admission audit|(?:seeded players \\(in seed order\\)|unseeded players)(?: \\(continued\\))?|(?:player list|pairings|results), part \\d+ of \\d+)$'
             + '|check the result at |the draw policy is committed with |the final player list \\(including |the published bye limit and |the published draw settings \\()', 'i');
         const STATUS = / — (?:admitted|substitute)(?: \([^)]*\))?$/i;   // the end of a line in the admission audit
         // "12 May" and "May 12th" are dates, even with a player called May
@@ -3506,7 +3784,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         }
 
         function refreshPreviews() {
-            ['tp-preview', 'list-preview', 'res-preview'].forEach(id => renderPreview(document.getElementById(id)));
+            ['tp-preview', 'list-preview', 'res-preview', 'play-preview'].forEach(id => renderPreview(document.getElementById(id)));
             Object.keys(PART_BOXES).forEach(showParts);
         }
 
@@ -3714,9 +3992,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // DRAW HISTORY: every announced, committed or generated draw, saved in this browser only
         // ============================================================
         const HISTORY_KEY = 'pp-history';
+        let openSavedDraw = () => {}, startStage = () => {};   // set on load
         let restoreOptions = () => {};      // set on load: puts the remembered draw settings back
         let historyMemory = [];             // used when the browser refuses to store anything
         let historyStored = true, historyWarned = false;
+        let stageFrom = '';                 // set while a bracket is being made from a group stage
         let openDrawId = null;              // the history entry now on the Generate tab
 
         // A draw that has only been announced has no lists to fingerprint yet, so its id is made from its time
@@ -3740,7 +4020,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version: format === 'rr' || d.version === 2 ? 2 : 1,
                 at: d.at === true, tags: d.tags !== false, seed: typeof d.seed === 'string' && /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
                 unchecked: d.unchecked === true,
-                announced: d.announced !== false, listed: d.listed !== false, verified: d.verified === true };   // the random number came from a file, and has not been compared with drand yet
+                announced: d.announced !== false, listed: d.listed !== false, verified: d.verified === true,
+                results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, order: cleanOrder(d.order),
+                from: typeof d.from === 'string' && /^[0-9a-f]{64}$/.test(d.from) ? d.from : '' };   // the group stage a bracket was made from   // the random number came from a file, and has not been compared with drand yet
         }
         const drawId = async d => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, event: d.event }, d.ts);
 
@@ -3772,7 +4054,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         function saveDraw(id, details) {
             const draws = loadHistory(), old = draws.find(d => d.id === id), now = Date.now();
             const announcement = draws.find(d => d.id === announcedId(details.ts));
-            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, ...old, ...details, id });
+            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: announcement?.from || stageFrom, ...old, ...details, id });
             if (!draw) return;
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;
@@ -3806,7 +4088,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         function drawDetails(d) {
             const when = new Date(Number(d.ts) * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
             if (isAnnounced(d)) return [Number(d.ts) * 1000 > Date.now() ? 'Announced · list not posted yet' : 'Announced · time passed, no list posted', `${when} UTC`];
-            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} players${isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : ''}`, `${when} UTC`];
+            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} players${isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : ''}${Object.keys(d.results).length ? ` · ${plural(Object.keys(d.results).length, 'result')}` : ''}`, `${when} UTC`];
         }
 
         function renderHistory() {
@@ -3857,7 +4139,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 if (isAnnounced(d) && [...draws.values(), ...good].some(x => x.ts === d.ts && !isAnnounced(x))) { known++; continue; }
                 if (!mine) { draws.set(d.id, d); added++; continue; }
                 known++;
-                if (!mine.seed && d.seed) draws.set(d.id, { ...mine, seed: d.seed, unchecked: true, updated: d.updated });
+                // Results entered on another device, for a draw that has none here
+                if (!Object.keys(mine.results).length && Object.keys(d.results).length) draws.set(d.id, { ...draws.get(d.id), results: d.results, bestOf: d.bestOf, order: d.order });
+                if (!mine.seed && d.seed) draws.set(d.id, { ...draws.get(d.id), seed: d.seed, unchecked: true, updated: d.updated });
             }
             if (good.length) storeHistory([...draws.values()]);
             return { added, known, bad };
@@ -3892,7 +4176,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             el('history-backdrop').addEventListener('click', () => setOpen(false));
             drawer.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.target.closest('form')) setOpen(false); });
             el('history-search').addEventListener('input', () => { disarm(); renderHistory(); });
-            window.addEventListener('storage', e => { if (e.key === HISTORY_KEY) renderProgress(); });   // another tab may have checked this draw
+            window.addEventListener('storage', e => { if (e.key === HISTORY_KEY) { renderProgress(); renderPlay(); } });   // another tab may have checked this draw
             window.addEventListener('storage', e => { if (e.key === HISTORY_KEY && !drawer.classList.contains('hidden') && !drawer.querySelector('form')) { disarm(); renderHistory(); } });
 
             const locked = () => el('gen-timestamp').disabled;
@@ -3961,7 +4245,34 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     el('drand-round-info').textContent = `drand quicknet round #${roundFor(Number(d.ts)).round} (saved with this draw)`;
                     await runGenerate(true);
                 }
+                if (lastDraw && (d.from || Object.keys(d.results).length)) switchTab('play');   // under way, so its results are what matters
                 if (lastDraw || !d.seed) showToast(`Opened "${drawTitle(d)}".` + (imported || (d.seed ? '' : Number(d.ts) * 1000 > Date.now() ? ' It is still waiting for its draw time.' : ' It is ready: click Fetch drand, then Generate Pairings.')), imported ? 'error' : 'success');
+            });
+            openSavedDraw = openDraw;
+            // Puts the players of the next stage on the Generate tab. With fixed places nothing is left to chance, so it is drawn at once.
+            startStage = inOrder(async ({ from, seeded, players, event, author, fixed }) => {
+                fillForm({ ts: '', seeded: seeded.join('\n'), players: players.join('\n'), event });
+                stageFrom = from;
+                el('gen-community').value = event.community;
+                el('gen-author').value = author;
+                el('opt-format').value = 'bracket'; el('opt-pad').checked = true; el('opt-bye-cap').value = 'half-minus-one'; el('opt-fcfs').value = '1';
+                setPicker();
+                if (!fixed) {
+                    showSettings();
+                    switchTab('timestamp');
+                    showToast('The players are on the Generate tab. Announce a draw time, then post the list and draw as usual.', 'success');
+                    return;
+                }
+                const ts = Math.floor(Date.now() / 1000) - 6;   // a round that is certainly published
+                el('gen-timestamp').value = String(ts);
+                showSettings();
+                switchTab('generate');
+                try { el('gen-drand-seed').value = (await fetchDrand(roundFor(ts).round)).randomness; }
+                catch (e) { showToast('The players are filled in, but drand did not answer. Click Fetch drand, then Generate Pairings.', 'error'); return; }
+                await runGenerate(true);
+                if (!lastDraw) return;
+                switchTab('play');
+                showToast('The bracket is ready.', 'success');
             });
             const REPLACE = 'Click again to replace the unsaved list on the Generate tab';
             el('btn-history-new').addEventListener('click', e => {
@@ -4047,7 +4358,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // ============================================================
         // PROGRESS OF THE DRAW ON THE GENERATE TAB, above the tabs
         // ============================================================
-        const STEPS = [['Announced', 'timestamp'], ['List posted', 'generate'], ['Drawn', 'generate'], ['Verified', 'verify']];
+        const STEPS = [['Announced', 'timestamp'], ['List posted', 'generate'], ['Drawn', 'generate'], ['Verified', 'verify'], ['Played', 'play']];
         let activeTab = 'timestamp', lastEntry;
 
         // The draw time, and which steps are done. A step that was passed over (a test draw is never announced) stays marked as missing.
@@ -4061,13 +4372,14 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const committed = entry && !isAnnounced(entry);
             return { ts, title: entry ? drawTitle(entry) : '', done: [
                 !!ts && (draws.some(d => d.id === announcedId(ts)) || !!committed && entry.announced),
-                !!committed && entry.listed, !!lastDraw, !!lastDraw && !!committed && entry.verified] };
+                !!committed && entry.listed, !!lastDraw, !!lastDraw && !!committed && entry.verified,
+                !!lastDraw && !!playState()?.complete] };
         }
 
         function renderProgress() {
             const box = document.getElementById('progress'), { ts, title, done } = drawProgress(), last = done.lastIndexOf(true);
             // Someone who only came to check a draw or convert names has no draw of their own to follow
-            box.classList.toggle('hidden', activeTab === 'names' || activeTab === 'verify' && last < 0);
+            box.classList.toggle('hidden', activeTab === 'names' || ['verify', 'play'].includes(activeTab) && last < 0);
             document.getElementById('progress-title').textContent = title || (ts ? 'Your draw' : 'New draw');
             document.getElementById('progress-steps').replaceChildren(...STEPS.map(([name], i) => {
                 const state = done[i] ? 'done' : i < last ? 'missed' : i === last + 1 ? 'next' : 'later';
@@ -4111,6 +4423,267 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 try { localStorage.setItem('pp-intro', folded ? 'hide' : 'show'); } catch (e) { /* storage blocked */ }
             });
             document.querySelectorAll('[data-open-guide]').forEach(b => b.addEventListener('click', () => fold(false)));
+        }
+
+        // ============================================================
+        // THE RESULTS TAB
+        // ============================================================
+        const lastSavedDraw = () => loadHistory().find(d => d.id === lastDraw?.policyHash);
+        const element = (tag, cls, ...content) => { const el = document.createElement(tag); if (cls) el.className = cls; el.append(...content); return el; };
+        const matchTitle = (state, m) => state.groups ? `Group ${m.key[0]}, round ${m.round}` : state.knockout ? bracketRoundName(m.round, state.rounds[m.round - 1].length) : 'First round';
+
+        function renderPlay() {
+            if (activeTab !== 'play') return;
+            const get = id => document.getElementById(id), state = playState();
+            get('play-empty').classList.toggle('hidden', !!state);
+            get('play-body').classList.toggle('hidden', !state);
+            if (!state) return;
+            get('play-title').textContent = eventTitle(lastDraw.event, state.groups ? 'Groups' : 'Bracket');
+            get('play-count').textContent = `${state.played} of ${plural(state.total, 'match', 'matches')} played`;
+            get('play-best-of').value = String(state.bestOf);
+            get('play-picture').classList.toggle('hidden', !state.groups && !state.knockout);
+            get('play-winner').classList.toggle('hidden', !state.winner);
+            get('play-winner').textContent = state.winner ? `Winner: ${state.winner}` : '';
+            get('play-hint').textContent = 'Click a match to enter its result. ' + (state.groups
+                ? 'Players are ranked by wins, then by the matches between those level on wins, then by game difference. In the table, R1, R2 and so on mean still to be played, in that round.' : '');
+            renderPlayLinks(state);
+            const view = get('play-view'), left = view.scrollLeft;
+            view.style.cssText = '';
+            view.replaceChildren(...(state.groups ? groupCards(state) : state.knockout ? [clickableBracket(state)] : [element('div', 'max-w-xl space-y-1', ...state.matches.map(m => matchRow(m, state)))]));
+            view.classList.toggle('grid', !!state.groups);
+            view.classList.toggle('gap-4', !!state.groups);
+            if (state.groups) view.style.gridTemplateColumns = `repeat(auto-fill, minmax(min(100%, ${Math.max(...state.groups.map(x => x.table.length)) <= 5 ? 26 : 60}rem), 1fr))`;
+            view.scrollLeft = left;
+            renderStage(state);
+            setPreview('play-preview', state.played ? playDoc(state) : null);
+        }
+
+        // The group stage a bracket came from, or the brackets made from this group stage
+        function renderPlayLinks(state) {
+            const draws = loadHistory(), box = document.getElementById('play-links');
+            const link = (text, d) => { const b = element('button', 'font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2 mr-4', text); b.type = 'button'; b.addEventListener('click', () => openSavedDraw(d.id)); return b; };
+            const parent = state.entry?.from && draws.find(d => d.id === state.entry.from), children = draws.filter(d => state.entry && d.from === state.entry.id);
+            box.replaceChildren(...(parent ? [link('Back to the groups', parent)] : []), ...children.map(d => link(`Open the bracket: ${drawTitle(d)}`, d)));
+        }
+
+        // A match as a button: both names, with the score or "vs" between them
+        function matchRow(m, state) {
+            const name = side => element('span', 'min-w-0 break-words ' + (side ? 'text-left ' : 'text-right ') + (m.result ? m.result[0] === side ? 'font-bold' : 'text-slate-600 dark:text-slate-300' : 'font-semibold'), m.sides[side]);
+            const b = element('button', 'w-full grid grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-center gap-1 px-2 py-1 rounded-lg text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition',
+                name(0), element('span', 'text-center ' + (m.result ? 'font-bold rounded bg-slate-200 dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'), m.result ? m.result.length > 1 ? scoreFor(m.result, 0) : m.result[0] ? 'L–W' : 'W–L' : 'vs'), name(1));
+            // Spaces between the parts, for screen readers; the grid does not show them
+            [...b.children].slice(1).forEach(part => part.before(' '));
+            b.type = 'button';
+            b.dataset.match = m.key;
+            b.setAttribute('aria-label', `${matchTitle(state, m)}: ${m.result ? `${b.textContent}, ${m.winner} won` : resultText(m)}`);
+            return b;
+        }
+
+        function groupCards(state) {
+            return state.groups.map(ranked => {
+                const { g, table, matches } = ranked, [fill, ink] = groupColour(g.letter), rows = groupRows(g, ranked);
+                const card = element('section', 'min-w-0 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800');
+                card.style.setProperty('--group', fill);
+                const head = element('h3', 'px-4 py-1.5 font-title font-normal text-2xl leading-tight', `Group ${g.letter}`);
+                Object.assign(head.style, { background: fill, color: ink });
+                const col = (text, label) => { const th = element('th', 'font-normal', text); th.scope = 'col'; if (label) th.setAttribute('aria-label', label); return th; };
+                const grid = element('table', 'group-grid', element('caption', 'sr-only', `Group ${g.letter}: standings and scores`),
+                    element('thead', '', element('tr', 'text-slate-600 dark:text-slate-300', element('td', ''), ...rows.map((r, i) => col(String(i + 1), r.name)), col('W–L', 'Won and lost'), col('Diff', 'Game difference'))),
+                    element('tbody', '', ...rows.map(r => {
+                        const th = element('th', '', element('span', 'inline-block w-7 font-normal text-slate-600 dark:text-slate-300', `${r.pos}${r.level && ranked.played ? '=' : ''}`), r.name);
+                        th.scope = 'row';
+                        return element('tr', '', th, ...r.cells.map((box, b) => rows[b] === r ? element('td', 'self', element('span', '')) : element('td', box.state || 'open', box.text)),
+                            element('td', 'px-2 font-bold whitespace-nowrap', `${r.won}–${r.lost}`), element('td', 'px-2', signed(r.diff)));
+                    })));
+                const rounds = element('div', 'grid gap-x-6 gap-y-3');
+                rounds.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 17rem), 1fr))';
+                rounds.append(...g.rounds.map((r, i) => element('div', 'min-w-0', element('h4', 'px-2 text-xs font-bold text-slate-600 dark:text-slate-300', `Round ${i + 1}`),
+                    ...matches.filter(m => m.round === i + 1).map(m => matchRow(m, state)), ...(r.rest === null ? [] : [element('div', 'px-2 text-xs text-slate-600 dark:text-slate-300 break-words', `Sits out: ${r.rest}`)]))));
+                const scroll = element('div', 'overflow-x-auto', grid);
+                scroll.tabIndex = 0;
+                scroll.setAttribute('role', 'region');
+                scroll.setAttribute('aria-label', `Table of group ${g.letter}`);
+                card.append(head, element('div', 'p-3 space-y-4', scroll, ...(ranked.complete ? levelBoxes(g, table) : []), rounds));
+                return card;
+            });
+        }
+
+        // Players who are level on everything once a group is finished: the host says who goes ahead, for example after a decider
+        function levelBoxes(g, table) {
+            const sets = new Map();
+            table.filter(r => r.level).forEach(r => sets.set(r.set, [...(sets.get(r.set) || []), r.name]));
+            const button = (text, order) => { const b = element('button', 'px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 break-words', text); b.type = 'button'; b.dataset.order = JSON.stringify([g.letter, order]); return b; };
+            return [...sets.values()].map(names => element('div', 'p-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 space-y-2',
+                element('p', 'font-semibold', `${listed(names)} are level on everything. Who goes first?`),
+                element('div', 'flex flex-wrap gap-2', ...names.map(n => button(n, [n, ...names.filter(x => x !== n)])))));
+        }
+
+        // The bracket picture with something to click on every match whose players are known
+        function clickableBracket(state) {
+            const { svg, hits } = bracketPicture(lastDraw.pairs, lastDraw, lastDraw.event, pictureCaption(lastDraw), state.results);
+            svg.setAttribute('role', 'group');
+            hits.sort((a, b) => a.m.round - b.m.round || Number(a.m.key.split('.')[1]) - Number(b.m.key.split('.')[1]));   // the order in which they are played
+            for (const { m, x, y, width, height } of hits) {
+                if (!m.known) continue;
+                const hit = document.createElementNS(SVG_NS, 'rect');
+                Object.entries({ x: x - 2, y: y - 2, width: width + 4, height: height + 4, rx: 5, class: 'match-hit', role: 'button', tabindex: 0, 'data-match': m.key, 'aria-label': `${matchTitle(state, m)}: ${resultText(m)}` }).forEach(([k, v]) => hit.setAttribute(k, v));
+                svg.append(hit);
+            }
+            const wrap = element('div', 'overflow-auto max-h-[75vh] rounded-xl border border-slate-300 dark:border-slate-700', svg);
+            wrap.id = 'play-bracket';
+            wrap.style.background = '#0f172a';
+            return wrap;
+        }
+
+        // ---- the post ----
+        function playDoc(state) {
+            const event = lastDraw.event, side = (m, i) => m.result?.[0] === i ? { b: m.sides[i] } : m.sides[i];
+            const line = m => m.result ? [side(m, 0), ` ${m.result.length > 1 ? scoreFor(m.result, 0) : m.result[0] ? 'lost to' : 'beat'} `, side(m, 1)] : [m.sides[0], ' vs ', m.sides[1], ' (to be played)'];
+            const blocks = [{ h: state.complete ? 'Final results' : 'Results so far' }];
+            const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
+            if (about.length) blocks.push({ lines: about });
+            const part = (title, matches) => { if (matches.length) blocks.push({ lines: [[{ b: title }]] }, { list: 'ul', items: matches.map(line) }); };
+            if (state.groups) {
+                blocks.push({ lines: [['Ranked by wins, then by the matches between players level on wins, then by game difference.']] });
+                for (const { g, table, matches } of state.groups) {
+                    blocks.push({ lines: [[{ b: `Group ${g.letter}, standings` }]] }, { list: 'ol', items: table.map(r => [`${r.name}: ${r.won}–${r.lost} (${signed(r.diff)})${r.level ? ', level' : ''}`]) });
+                    g.rounds.forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1)));
+                }
+            } else state.rounds.forEach((matches, i) => part(state.knockout ? bracketRoundName(i + 1, matches.length) : 'First round', matches.filter(m => m.known)));
+            return blocks;
+        }
+
+        // ---- next stage ----
+        function stagePlan(state) {
+            const count = Number(document.getElementById('stage-count').value), fixed = document.getElementById('stage-mode').value === 'fixed', tiers = qualifiers(state.groups, count);
+            const left = state.total - state.played;
+            // A tie matters when it touches a place that goes through
+            const level = state.groups.filter(({ table }) => table.some(r => r.level && r.set <= count)).map(({ g }) => g.letter);
+            const problem = left ? `${plural(left, 'match', 'matches')} still to be played.` : level.length ? `Players are level in ${level.length === 1 ? 'group' : 'groups'} ${listed(level)}. Choose who goes first there.` : '';
+            return { fixed, tiers, seeds: fixed ? fixedSeeds(tiers) : tiers[0], drawn: fixed ? [] : tiers.slice(1).flat(), problem };
+        }
+        function renderStage(state) {
+            const get = id => document.getElementById(id);
+            get('stage').classList.toggle('hidden', !state.groups);
+            if (!state.groups) return;
+            const smallest = Math.min(...state.groups.map(x => x.table.length)), least = state.groups.length === 1 ? 2 : 1, select = get('stage-count'), was = Number(select.value);
+            select.replaceChildren(...Array.from({ length: smallest - least + 1 }, (_, i) => new Option(String(i + least), String(i + least))));
+            select.value = String(was >= least && was <= smallest ? was : Math.min(smallest, state.groups.length === 1 ? 4 : 2));
+            const { fixed, tiers, seeds, drawn, problem } = stagePlan(state), players = tiers.flat().length, size = 2 ** Math.ceil(Math.log2(players));
+            get('stage-note').textContent = `${players} players${size > players ? `, so the top ${size - players} have a bye in the first round` : ''}. ` + (fixed
+                ? 'Everyone\'s place follows from the groups, so there is nothing to draw. Players from the same group only meet again as late as possible.'
+                : 'You announce a draw time and post the list as for any draw. Players from the same group can meet in the first round.');
+            const tag = p => `${p.name} (${p.letter}${p.place})`, row = (title, list) => element('p', 'break-words', element('span', 'font-semibold', `${title}: `), list.map(tag).join(', '));
+            get('stage-players').replaceChildren(...(state.played ? [row('Seeds, in order', seeds), ...(drawn.length ? [row('To be drawn', drawn)] : [])] : []));
+            get('stage-problem').textContent = state.played ? problem : '';
+            get('btn-stage').disabled = !!problem;
+        }
+
+        // ---- entering a result ----
+        function saveResults(change) {
+            const draws = loadHistory(), entry = draws.find(d => d.id === lastDraw?.policyHash);
+            if (!entry) { showToast('This draw is no longer in History, so results cannot be saved. Generate it again first.', 'error'); return false; }
+            storeHistory(draws.map(d => d === entry ? { ...d, ...change(d), updated: Date.now() } : d));
+            renderPlay();
+            return true;
+        }
+        function setResult(key, result) {
+            let cleared = [];
+            const saved = saveResults(d => {
+                if (lastDraw.drawn) { const results = { ...d.results }; if (result) results[key] = result; else delete results[key]; return { results }; }
+                const next = changeBracket(lastDraw.pairs, d.results, key, result, lastDraw.pad !== false);
+                cleared = next.cleared;
+                return { results: next.results };
+            });
+            if (saved && cleared.length) showToast(`Someone else goes through now, so ${plural(cleared.length, 'later result')} on that path ${cleared.length === 1 ? 'was' : 'were'} removed.`, 'info');
+            return saved;
+        }
+
+        function setupPlay() {
+            const get = id => document.getElementById(id), dialog = get('match-dialog');
+            let open = null;
+            const close = () => {
+                const key = open;
+                open = null;
+                dialog.classList.add('hidden');
+                document.querySelectorAll('body > header, body > main, body > footer').forEach(x => { x.inert = false; });
+                document.querySelector(`#play-view [data-match="${key}"]`)?.focus();
+            };
+            const save = result => { const key = open; if (setResult(key, result)) close(); };
+            const show = key => {
+                const state = playState(), m = state?.matches.find(x => x.key === key && x.known);
+                if (!m) return;
+                open = key;
+                get('match-title').textContent = matchTitle(state, m);
+                const need = (state.bestOf + 1) / 2, same = r => m.result && r.length === m.result.length && r.every((n, i) => n === m.result[i]);
+                get('match-sides').replaceChildren(...m.sides.map((name, side) => {
+                    const pick = (text, label, result, cls) => {
+                        const b = element('button', cls + (same(result) ? ' ring-2 ring-emerald-600' : ''), text);
+                        b.type = 'button'; b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', String(!!same(result)));
+                        b.addEventListener('click', () => save(result));
+                        return b;
+                    };
+                    const quiet = 'px-3 py-2 rounded-xl text-base font-bold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700';
+                    const scores = state.bestOf === 1 ? [] : Array.from({ length: need }, (_, lost) => { const r = side ? [1, lost, need] : [0, need, lost]; return pick(`${r[1]}–${r[2]}`, `${r[1]}–${r[2]}, ${name} wins`, r, quiet); });
+                    return element('div', 'min-w-0 flex flex-col gap-2', element('p', 'text-lg font-bold leading-tight text-center break-words text-slate-900 dark:text-white', name),
+                        ...scores, pick('Wins', `${name} wins, no score`, [side], state.bestOf === 1 ? quiet : quiet.replace('text-base font-bold', 'text-xs font-semibold')));
+                }));
+                [['match-a', 0], ['match-b', 1]].forEach(([id, side]) => { get(id).value = m.result?.length > 1 ? m.result[1 + side] : ''; get(id).setAttribute('aria-label', `Score of ${m.sides[side]}`); });
+                get('match-problem').textContent = '';
+                const later = state.rounds ? changeBracket(lastDraw.pairs, state.results, key, null, state.knockout).cleared.length : 0;
+                get('match-note').textContent = m.result && later ? `If someone else goes through, ${plural(later, 'later result')} on that path will be removed.` : '';
+                get('match-clear').classList.toggle('hidden', !m.result);
+                dialog.classList.remove('hidden');
+                document.querySelectorAll('body > header, body > main, body > footer').forEach(x => { x.inert = true; });
+                (dialog.querySelector('[aria-pressed="true"]') || dialog.querySelector('#match-sides button')).focus();
+            };
+            get('play-view').addEventListener('click', e => {
+                const match = e.target.closest('[data-match]'), order = e.target.closest('[data-order]');
+                if (match) show(match.dataset.match);
+                if (order) { const [letter, names] = JSON.parse(order.dataset.order); saveResults(d => ({ order: { ...d.order, [letter]: [...names, ...(d.order[letter] || []).filter(n => !names.includes(n))] } })); }
+            });
+            get('play-view').addEventListener('keydown', e => {
+                const hit = e.target.closest('.match-hit');
+                if (hit && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(hit.dataset.match); }
+            });
+            get('match-form').addEventListener('submit', e => {
+                e.preventDefault();
+                const [a, b] = [Number(get('match-a').value), Number(get('match-b').value)];
+                if (![a, b].every(n => Number.isInteger(n) && n >= 0 && n <= MAX_SCORE)) get('match-problem').textContent = `Scores are whole numbers from 0 to ${MAX_SCORE}.`;
+                else if (a === b) get('match-problem').textContent = 'A match needs a winner, so the two scores cannot be the same.';
+                else save([a > b ? 0 : 1, a, b]);
+            });
+            get('match-clear').addEventListener('click', () => save(null));
+            get('match-cancel').addEventListener('click', close);
+            get('match-backdrop').addEventListener('click', close);
+            dialog.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
+
+            get('play-best-of').addEventListener('change', e => saveResults(() => ({ bestOf: Number(e.target.value) })));
+            get('btn-play-history').addEventListener('click', () => get('btn-history').click());
+            ['stage-count', 'stage-mode'].forEach(id => get(id).addEventListener('change', () => renderStage(playState())));
+            get('btn-stage').addEventListener('click', () => {
+                const state = playState(), plan = state?.groups && state.entry && stagePlan(state);
+                if (!plan || plan.problem) return;
+                startStage({ from: state.entry.id, fixed: plan.fixed, seeded: plan.seeds.map(p => p.name), players: plan.drawn.map(p => p.name), author: state.entry.author,
+                    event: { ...lastDraw.event, round: cleanLabel(get('stage-name').value) } });
+            });
+            get('btn-copy-play').addEventListener('click', () => {
+                const blocks = get('play-preview')._blocks;
+                if (!blocks) { showToast('Enter a result first.', 'error'); return; }
+                const post = renderDoc(blocks, copyFormat);
+                copyText(post, copiedMessage(post, 'Results post copied.'));
+            });
+            get('play-parts').addEventListener('click', async e => {
+                const b = e.target.closest('[data-part]'), i = Number(b?.dataset.part);
+                if (b && await copyText(postParts('play-preview')[i], `Part ${i + 1} copied.`)) partCopied('play-preview', i);
+            });
+            let armed = null;
+            const disarm = () => { clearTimeout(armed); armed = null; get('btn-clear-play').textContent = 'Clear all results'; };
+            get('btn-clear-play').addEventListener('click', () => {
+                if (!armed) { get('btn-clear-play').textContent = 'Click again to clear them'; armed = setTimeout(disarm, 5000); return; }
+                disarm();
+                saveResults(() => ({ results: {}, order: {} }));
+            });
         }
     </script>
 </body>

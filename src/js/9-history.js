@@ -2,9 +2,11 @@
         // DRAW HISTORY: every announced, committed or generated draw, saved in this browser only
         // ============================================================
         const HISTORY_KEY = 'pp-history';
+        let openSavedDraw = () => {}, startStage = () => {};   // set on load
         let restoreOptions = () => {};      // set on load: puts the remembered draw settings back
         let historyMemory = [];             // used when the browser refuses to store anything
         let historyStored = true, historyWarned = false;
+        let stageFrom = '';                 // set while a bracket is being made from a group stage
         let openDrawId = null;              // the history entry now on the Generate tab
 
         // A draw that has only been announced has no lists to fingerprint yet, so its id is made from its time
@@ -28,7 +30,9 @@
                 author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version: format === 'rr' || d.version === 2 ? 2 : 1,
                 at: d.at === true, tags: d.tags !== false, seed: typeof d.seed === 'string' && /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
                 unchecked: d.unchecked === true,
-                announced: d.announced !== false, listed: d.listed !== false, verified: d.verified === true };   // the random number came from a file, and has not been compared with drand yet
+                announced: d.announced !== false, listed: d.listed !== false, verified: d.verified === true,
+                results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, order: cleanOrder(d.order),
+                from: typeof d.from === 'string' && /^[0-9a-f]{64}$/.test(d.from) ? d.from : '' };   // the group stage a bracket was made from   // the random number came from a file, and has not been compared with drand yet
         }
         const drawId = async d => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, event: d.event }, d.ts);
 
@@ -60,7 +64,7 @@
         function saveDraw(id, details) {
             const draws = loadHistory(), old = draws.find(d => d.id === id), now = Date.now();
             const announcement = draws.find(d => d.id === announcedId(details.ts));
-            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, ...old, ...details, id });
+            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: announcement?.from || stageFrom, ...old, ...details, id });
             if (!draw) return;
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;
@@ -94,7 +98,7 @@
         function drawDetails(d) {
             const when = new Date(Number(d.ts) * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
             if (isAnnounced(d)) return [Number(d.ts) * 1000 > Date.now() ? 'Announced · list not posted yet' : 'Announced · time passed, no list posted', `${when} UTC`];
-            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} players${isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : ''}`, `${when} UTC`];
+            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} players${isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : ''}${Object.keys(d.results).length ? ` · ${plural(Object.keys(d.results).length, 'result')}` : ''}`, `${when} UTC`];
         }
 
         function renderHistory() {
@@ -145,7 +149,9 @@
                 if (isAnnounced(d) && [...draws.values(), ...good].some(x => x.ts === d.ts && !isAnnounced(x))) { known++; continue; }
                 if (!mine) { draws.set(d.id, d); added++; continue; }
                 known++;
-                if (!mine.seed && d.seed) draws.set(d.id, { ...mine, seed: d.seed, unchecked: true, updated: d.updated });
+                // Results entered on another device, for a draw that has none here
+                if (!Object.keys(mine.results).length && Object.keys(d.results).length) draws.set(d.id, { ...draws.get(d.id), results: d.results, bestOf: d.bestOf, order: d.order });
+                if (!mine.seed && d.seed) draws.set(d.id, { ...draws.get(d.id), seed: d.seed, unchecked: true, updated: d.updated });
             }
             if (good.length) storeHistory([...draws.values()]);
             return { added, known, bad };
@@ -180,7 +186,7 @@
             el('history-backdrop').addEventListener('click', () => setOpen(false));
             drawer.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.target.closest('form')) setOpen(false); });
             el('history-search').addEventListener('input', () => { disarm(); renderHistory(); });
-            window.addEventListener('storage', e => { if (e.key === HISTORY_KEY) renderProgress(); });   // another tab may have checked this draw
+            window.addEventListener('storage', e => { if (e.key === HISTORY_KEY) { renderProgress(); renderPlay(); } });   // another tab may have checked this draw
             window.addEventListener('storage', e => { if (e.key === HISTORY_KEY && !drawer.classList.contains('hidden') && !drawer.querySelector('form')) { disarm(); renderHistory(); } });
 
             const locked = () => el('gen-timestamp').disabled;
@@ -249,7 +255,34 @@
                     el('drand-round-info').textContent = `drand quicknet round #${roundFor(Number(d.ts)).round} (saved with this draw)`;
                     await runGenerate(true);
                 }
+                if (lastDraw && (d.from || Object.keys(d.results).length)) switchTab('play');   // under way, so its results are what matters
                 if (lastDraw || !d.seed) showToast(`Opened "${drawTitle(d)}".` + (imported || (d.seed ? '' : Number(d.ts) * 1000 > Date.now() ? ' It is still waiting for its draw time.' : ' It is ready: click Fetch drand, then Generate Pairings.')), imported ? 'error' : 'success');
+            });
+            openSavedDraw = openDraw;
+            // Puts the players of the next stage on the Generate tab. With fixed places nothing is left to chance, so it is drawn at once.
+            startStage = inOrder(async ({ from, seeded, players, event, author, fixed }) => {
+                fillForm({ ts: '', seeded: seeded.join('\n'), players: players.join('\n'), event });
+                stageFrom = from;
+                el('gen-community').value = event.community;
+                el('gen-author').value = author;
+                el('opt-format').value = 'bracket'; el('opt-pad').checked = true; el('opt-bye-cap').value = 'half-minus-one'; el('opt-fcfs').value = '1';
+                setPicker();
+                if (!fixed) {
+                    showSettings();
+                    switchTab('timestamp');
+                    showToast('The players are on the Generate tab. Announce a draw time, then post the list and draw as usual.', 'success');
+                    return;
+                }
+                const ts = Math.floor(Date.now() / 1000) - 6;   // a round that is certainly published
+                el('gen-timestamp').value = String(ts);
+                showSettings();
+                switchTab('generate');
+                try { el('gen-drand-seed').value = (await fetchDrand(roundFor(ts).round)).randomness; }
+                catch (e) { showToast('The players are filled in, but drand did not answer. Click Fetch drand, then Generate Pairings.', 'error'); return; }
+                await runGenerate(true);
+                if (!lastDraw) return;
+                switchTab('play');
+                showToast('The bracket is ready.', 'success');
             });
             const REPLACE = 'Click again to replace the unsaved list on the Generate tab';
             el('btn-history-new').addEventListener('click', e => {

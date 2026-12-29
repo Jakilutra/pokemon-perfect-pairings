@@ -893,7 +893,7 @@ describe('line-number gutters on the player lists', () => {
 
 // ---------------------------------------------------------------------------------------------
 describe('keyboard and screen-reader support', () => {
-  const ORDER = ['timestamp', 'generate', 'verify', 'names'];
+  const ORDER = ['timestamp', 'generate', 'verify', 'play', 'names'];
   const tab = (c, k) => c.$('tab-' + k), panel = (c, k) => c.$('panel-' + k);
   const press = (c, el, key) => el.dispatchEvent(new c.window.KeyboardEvent('keydown', { key, bubbles: true }));
   const selected = c => ORDER.filter(k => tab(c, k).getAttribute('aria-selected') === 'true');
@@ -929,6 +929,8 @@ describe('keyboard and screen-reader support', () => {
     press(c, tab(c, 'generate'), 'ArrowRight');
     assert.deepEqual(selected(c), ['verify']); assert.equal(c.document.activeElement, tab(c, 'verify'));
     press(c, tab(c, 'verify'), 'ArrowRight');
+    assert.deepEqual(selected(c), ['play']);
+    press(c, tab(c, 'play'), 'ArrowRight');
     assert.deepEqual(selected(c), ['names']);
     press(c, tab(c, 'names'), 'ArrowRight');
     assert.deepEqual(selected(c), ['timestamp'], 'wraps to the first tab'); assert.equal(c.document.activeElement, tab(c, 'timestamp'));
@@ -2320,7 +2322,7 @@ describe('draw history', () => {
     assert.deepEqual(r, { added: 0, known: 0, bad: wrong.length });
     const odd = { ...good, seed: [good.seed], name: { a: 1 }, created: 'soon', event: { community: '', tournament: '', round: '', extra: 1 } };
     const c = await H.boot({ storage: { 'pp-history': JSON.stringify([...wrong, odd]) } });
-    assert.equal(c.document.querySelectorAll('#progress-steps li').length, 4, 'the page started');
+    assert.equal(c.document.querySelectorAll('#progress-steps li').length, 5, 'the page started');
     const kept = H.page(c).call('loadHistory').find(d => typeof d.id === 'string' && d.id === good.id && d.players === good.players && d.version === 2);
     assert.deepEqual([kept.seed, kept.name, typeof kept.created], ['', '', 'number']);
     for (const raw of ['null', '{}', '[1,[]]', '{bad']) assert.ok((await H.boot({ storage: { 'pp-history': raw } })).document.querySelector('#progress-steps li'), raw);

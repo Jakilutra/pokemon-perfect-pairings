@@ -14,6 +14,15 @@
             return meets;
         }
 
+        // The lines of a group's table: without standings in the order of the list with the rounds, otherwise ranked, with the scores
+        function groupRows(g, ranked) {
+            const meets = groupGrid(g), at = new Map(g.players.map((n, i) => [n, i]));
+            if (!ranked) return g.players.map((name, a) => ({ name, pos: a + 1, cells: g.players.map((_, b) => ({ text: a === b ? '' : String(meets[a][b]) })) }));
+            const results = new Map(ranked.matches.filter(m => m.result).flatMap(m => m.sides.map((name, side) => [`${at.get(name)}|${at.get(m.sides[1 - side])}`, { text: scoreFor(m.result, side), state: m.result[0] === side ? 'won' : 'lost' }])));
+            return ranked.table.map(row => ({ ...row, cells: ranked.table.map(other => row === other ? { text: '' }
+                : results.get(`${at.get(row.name)}|${at.get(other.name)}`) || { text: `R${meets[at.get(row.name)][at.get(other.name)]}` }) }));
+        }
+
         const SVG_NS = 'http://www.w3.org/2000/svg', TITLE_FONT = "'Jersey 15', system-ui, sans-serif";
         const eventTitle = (event, otherwise) => [event.community, event.tournament, event.round && (/^\d+$/.test(event.round) ? `Round ${event.round}` : event.round)].filter(Boolean).join(' · ') || otherwise;
         // How wide a text is in pixels. Names differ a lot ("WWWW" and "illi"), so it is measured where the browser can.
@@ -50,9 +59,10 @@
         }
 
         // Every group with its grid, laid out as close to a wide screen's shape as the number of groups allows
-        function groupsPicture(groups, event, caption) {
-            const most = Math.max(...groups.map(g => g.players.length)), S = 26, M = 16, GAP = 14;
-            const room = Math.ceil(Math.min(190, Math.max(64, ...groups.flatMap(g => g.players.map(n => textWidth(n, 14, 600)))))), nameW = room + 14, W = Math.max(150, 30 + nameW + most * S + 10), H = 34 + S + most * S + 10;
+        // With results (one entry of standings() per group) the players are in order, and the boxes hold the scores.
+        function groupsPicture(groups, event, caption, tables = null) {
+            const most = Math.max(...groups.map(g => g.players.length)), S = tables ? 32 : 26, M = 16, GAP = 14;
+            const room = Math.ceil(Math.min(190, Math.max(64, ...groups.flatMap(g => g.players.map(n => textWidth(n, 14, 600)))))), nameW = room + 14, extra = tables ? 88 : 0, W = Math.max(150, 30 + nameW + most * S + 10 + extra), H = 34 + S + most * S + 10;
             // Rows that are not full look unfinished, so they count against a layout
             const shape = c => { const r = Math.ceil(groups.length / c); return Math.abs(Math.log((c * (W + GAP)) / (r * (H + GAP) + 90) / 1.5)) + (r * c - groups.length) / groups.length; };
             let cols = 1;
@@ -61,21 +71,30 @@
             const left = (width - cols * W - (cols - 1) * GAP) / 2, head = 62 + caption.length * 15;
             const { svg, add } = startPicture(width, head + rows * H + (rows - 1) * GAP + M + 18, `Groups and rounds of ${plural(groups.length, 'group')}`, eventTitle(event, 'Groups'), caption);
             groups.forEach((g, k) => {
-                const x = left + k % cols * (W + GAP), y = head + Math.floor(k / cols) * (H + GAP), [fill, ink] = groupColour(g.letter), meets = groupGrid(g);
+                const x = left + k % cols * (W + GAP), y = head + Math.floor(k / cols) * (H + GAP), [fill, ink] = groupColour(g.letter), rows = groupRows(g, tables?.[k]);
                 add('rect', { x, y, width: W, height: H, rx: 8, fill: '#1e293b' });
                 add('path', { d: `M${x} ${y + 30}V${y + 8}a8 8 0 0 1 8 -8H${x + W - 8}a8 8 0 0 1 8 8V${y + 30}Z`, fill });
                 add('text', { x: x + 12, y: y + 23, 'font-size': 24, 'font-family': TITLE_FONT, fill: ink }, `Group ${g.letter}`);
                 const gx = x + 30 + nameW, gy = y + 34 + S, cell = (cx, cy, t, more) => add('text', { x: cx + S / 2, y: cy + S / 2 + 4, 'font-size': 12, 'text-anchor': 'middle', fill: '#cbd5e1', ...more }, t);
-                g.players.forEach((name, a) => {
+                const colour = { won: '#86efac', lost: '#fca5a5' };
+                rows.forEach((row, a) => {
                     if (a % 2 === 0) add('rect', { x: x + 6, y: gy + a * S, width: W - 12, height: S, fill: '#27364d' });
                     cell(gx + a * S, gy - S, a + 1, { fill: '#94a3b8' });
-                    cell(x + 4, gy + a * S, a + 1, { fill: '#94a3b8' });
-                    add('text', { x: x + 32, y: gy + a * S + S / 2 + 5, 'font-size': 14, 'font-weight': 600, fill: '#f1f5f9' }, shorten(name, room, 14, 600));
-                    add('rect', { x: gx + a * S + 2, y: gy + a * S + 2, width: S - 4, height: S - 4, rx: 3, fill });
-                    g.players.forEach((_, b) => { if (a !== b) cell(gx + b * S, gy + a * S, meets[a][b]); });
+                    cell(x + 4, gy + a * S, row.pos, { fill: '#94a3b8' });
+                    add('text', { x: x + 32, y: gy + a * S + S / 2 + 5, 'font-size': 14, 'font-weight': 600, fill: '#f1f5f9' }, shorten(row.name, room, 14, 600));
+                    row.cells.forEach((box, b) => {
+                        if (a === b) add('rect', { x: gx + a * S + 2, y: gy + a * S + 2, width: S - 4, height: S - 4, rx: 3, fill });
+                        else cell(gx + b * S, gy + a * S, box.text, box.state ? { fill: colour[box.state], 'font-weight': 600 } : tables ? { fill: '#94a3b8', 'font-size': 11 } : {});
+                    });
+                    if (!tables) return;
+                    const end = gx + most * S;
+                    if (a === 0) { cell(end + 8, gy - S, 'W–L', { fill: '#94a3b8' }); cell(end + 48, gy - S, 'Diff', { fill: '#94a3b8' }); }
+                    cell(end + 8, gy + a * S, `${row.won}–${row.lost}`, { 'font-weight': 700, fill: '#f1f5f9' });
+                    cell(end + 48, gy + a * S, signed(row.diff));
                 });
             });
-            add('text', { x: M, y: Number(svg.getAttribute('height')) - 12, 'font-size': 11, fill: '#94a3b8' }, 'The number in a box is the round in which those two players meet.');
+            add('text', { x: M, y: Number(svg.getAttribute('height')) - 12, 'font-size': 11, fill: '#94a3b8' }, tables ? 'Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round. Diff: game difference.'
+                : 'The number in a box is the round in which those two players meet.');
             return svg;
         }
 
@@ -97,10 +116,19 @@
 
         // The picture of the draw on the Generate tab
         function currentPicture() {
+            if (activeTab === 'play') return playPicture();
             if (lastDraw?.drawn) return groupsPicture(lastDraw.drawn, lastDraw.event, pictureCaption(lastDraw));
             return document.querySelector('#bracket-view svg');
         }
-        const pictureCaption = d => [`Drawn from drand quicknet round #${roundFor(Number(d.ts)).round}, ${new Date(Number(d.ts) * 1000).toUTCString()}`, `List fingerprint ${d.hash}`];
+        // The same with the results so far
+        function playPicture() {
+            const state = playState();
+            if (!state) return null;
+            if (state.groups) return groupsPicture(lastDraw.drawn, lastDraw.event, pictureCaption(lastDraw), state.groups);
+            return state.knockout ? bracketPicture(lastDraw.pairs, lastDraw, lastDraw.event, pictureCaption(lastDraw), state.results).svg : null;
+        }
+        const pictureCaption = d => [d.admittedUnseeded.length || d.drawn ? `Drawn from drand quicknet round #${roundFor(Number(d.ts)).round}, ${new Date(Number(d.ts) * 1000).toUTCString()}`
+            : 'Every player is seeded, so nothing was left to a draw.', `List fingerprint ${d.hash}`];
 
         async function downloadPicture() {
             const svg = currentPicture();

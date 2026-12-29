@@ -212,7 +212,9 @@
             document.querySelectorAll('.picture-copy').forEach(b => b.addEventListener('click', copyPicture));
             document.querySelectorAll('.picture-download').forEach(b => b.addEventListener('click', downloadPicture));
             setupIntro();
+            setupPlay();
             document.getElementById('tab-names').addEventListener('click', () => switchTab('names'));
+            ['tab-play', 'btn-to-play'].forEach(id => document.getElementById(id).addEventListener('click', () => switchTab('play')));
 
             const el = id => document.getElementById(id);
             const saved = { 'gen-community': 'pp-community', 'gen-author': 'pp-author', 'names-forum': 'pp-names-forum', 'names-discord': 'pp-names-discord' };
@@ -394,7 +396,7 @@
                     document.getElementById('results-match-count').textContent = plural(plan ? plan.matches : matches.length, 'match', 'matches');
                     document.getElementById('results-ts-display').textContent = seed;
                     lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, byeCap: opts.byeCap, fcfs: opts.fcfs,
-                        version: versionOf(opts), format: opts.format, groups: opts.groups, groupMax: opts.groupMax, plan, drawn: groups, at: opts.at,
+                        version: versionOf(opts), format: opts.format, groups: opts.groups, groupMax: opts.groupMax, plan, drawn: groups, pairs, tags: opts.tags, at: opts.at,
                         seeded: document.getElementById('gen-seeded').value,
                         players: document.getElementById('gen-players').value, substitutes, proof, admittedUnseeded, bracketSize,
                         seededCount: seeded.length, admissionRecords: proof.filter(x => x.status) };
@@ -835,7 +837,7 @@
             // Arrow keys move between tabs
             document.getElementById('tabbar').addEventListener('keydown', e => {
                 if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-                const order = ['timestamp', 'generate', 'verify', 'names'];
+                const order = ['timestamp', 'generate', 'verify', 'play', 'names'];
                 const current = order.findIndex(k => document.getElementById('tab-' + k) === document.activeElement);
                 if (current < 0) return;
                 e.preventDefault();   // the arrows would also scroll a page that is wider than the screen

@@ -2,7 +2,7 @@
         // ============================================================
         // PROGRESS OF THE DRAW ON THE GENERATE TAB, above the tabs
         // ============================================================
-        const STEPS = [['Announced', 'timestamp'], ['List posted', 'generate'], ['Drawn', 'generate'], ['Verified', 'verify']];
+        const STEPS = [['Announced', 'timestamp'], ['List posted', 'generate'], ['Drawn', 'generate'], ['Verified', 'verify'], ['Played', 'play']];
         let activeTab = 'timestamp', lastEntry;
 
         // The draw time, and which steps are done. A step that was passed over (a test draw is never announced) stays marked as missing.
@@ -16,13 +16,14 @@
             const committed = entry && !isAnnounced(entry);
             return { ts, title: entry ? drawTitle(entry) : '', done: [
                 !!ts && (draws.some(d => d.id === announcedId(ts)) || !!committed && entry.announced),
-                !!committed && entry.listed, !!lastDraw, !!lastDraw && !!committed && entry.verified] };
+                !!committed && entry.listed, !!lastDraw, !!lastDraw && !!committed && entry.verified,
+                !!lastDraw && !!playState()?.complete] };
         }
 
         function renderProgress() {
             const box = document.getElementById('progress'), { ts, title, done } = drawProgress(), last = done.lastIndexOf(true);
             // Someone who only came to check a draw or convert names has no draw of their own to follow
-            box.classList.toggle('hidden', activeTab === 'names' || activeTab === 'verify' && last < 0);
+            box.classList.toggle('hidden', activeTab === 'names' || ['verify', 'play'].includes(activeTab) && last < 0);
             document.getElementById('progress-title').textContent = title || (ts ? 'Your draw' : 'New draw');
             document.getElementById('progress-steps').replaceChildren(...STEPS.map(([name], i) => {
                 const state = done[i] ? 'done' : i < last ? 'missed' : i === last + 1 ? 'next' : 'later';

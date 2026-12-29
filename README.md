@@ -33,7 +33,7 @@ To test a different copy of the page: `PAIRINGS_HTML=/path/to/other.html npm tes
 
 ## Two kinds of tests
 
-**Contract tests** (`unit.test.js`, `spec.test.js`, `app.test.js`, `round-robin.test.js`) guard what players rely on: the draw, the commitment format, verification,
+**Contract tests** (`unit.test.js`, `spec.test.js`, `app.test.js`, `round-robin.test.js`, `version-2.test.js`, `discord-parts.test.js`, `verify-attack.test.js`, `results.test.js`) guard what players rely on: the draw, the commitment format, verification,
 safety and the privacy claims. A failure here is serious. Do not "fix" it by editing the test unless you meant to change the rules.
 
 **Appearance tests** (`appearance.test.js`) pin exact button labels, headings, section order and a few CSS classes that were chosen on purpose.
@@ -125,6 +125,12 @@ never "the draw is no longer fair".
 - The progress bar marks a step as done only when it was, and as skipped when it was passed over. Only a green result gets the seal and the last step.
 - The introduction folds away on a second visit, and opens again for the guide links.
 
+**results.test.js** (entering results, standings, the next stage)
+- Random brackets of 2 to 40 players are played to the end: one winner, byes go through by themselves, and changing a winner removes exactly the later results that depended on it.
+- Standings: wins, then the matches between the players level on wins, then game difference; anyone still level is put in order by the host. The order never depends on how players are listed.
+- Results are kept with the draw in History and in exported files, survive damaged data, and never change the draw, its posts or its fingerprints.
+- From groups to a bracket, drawn or with fixed places: the right players in the right order, and the new stage verifies like any other draw.
+
 **appearance.test.js** (looks and wording; expected to change when you restyle)
 - Exact labels of the copy buttons and preview headings, the colour of the copy button, the placement of "Copy as".
 - Layout intent (not exact classes): the footer matches the main content's width, date fields can shrink, section arrows turn.
@@ -182,6 +188,15 @@ Edit in `src/`, then `npm install` (once), `npm run build`, `npm test`. In the s
   (nobody knows a practical way to pick among all of them exactly evenly for large groups), but all players in a group are treated alike.
 - The number of 1-factorizations is known exactly up to 14 players (OEIS A000438). For 16 and 18 the page uses the estimates of Dinitz, Garnick and McKay.
   For 20 it uses our own estimate, from the same kind of random sampling, which gave 1.486e44 and 1.523e63 for 16 and 18 (published: 1.48e44 and 1.52e63).
+
+## Results
+
+- Results are bookkeeping by the host. They are not part of the draw, the commitment or verification, and the page says nothing about whether they are true.
+- A result is a winner, with or without a score. "Best of" only decides which scores are offered; other scores can be typed.
+- Groups are ranked by wins, then by wins in the matches between the players who are level, then by game difference over the whole group. When a step separates some of them,
+  it starts again for those still level. Any players left level after that are ordered by the host, and the table shows "=" until then.
+- The next stage takes the best 1 or more of each group. **Drawn**: group winners are seeded and the rest are drawn, by the normal version 2 rules, with a new commitment.
+  Two players of one group can meet in round one of a drawn bracket. **Fixed**: everyone is seeded by their finish and placed so that group rivals meet as late as possible, so no randomness decides anything.
 
 ## Safari (WebKit) check
 

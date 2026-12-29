@@ -179,6 +179,7 @@
             document.getElementById('gen-results-container').classList.add('hidden');
             lastDraw = null;
             openDrawId = null;
+            stageFrom = '';
             drawVersion = VERSION;
             renderProgress();
         }

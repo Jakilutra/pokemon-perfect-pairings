@@ -84,28 +84,28 @@ describe('pictures', () => {
 describe('the progress bar', () => {
   test('follows a draw from the announcement to the green check', async () => {
     const c = await boot(), change = id => c.$(id).dispatchEvent(new c.window.Event('change'));
-    assert.equal(steps(c), 'next later later later');
+    assert.equal(steps(c), 'next later later later later');
     assert.match(c.$('progress-note').textContent, /Pick a draw time/);
     c.$('btn-copy-announcement').click();
-    await H.waitFor(() => steps(c) === 'done next later later');
+    await H.waitFor(() => steps(c) === 'done next later later later');
     assert.match(c.$('progress-clock').textContent, /^1d|^2\dh|^23h/);
     assert.equal(c.document.querySelector('#progress-steps [aria-current="step"]').textContent, '2List posted');
     c.$('btn-tp-use').click();
     c.$('gen-players').value = 'Ann\nBob\nCy'; c.$('gen-players').dispatchEvent(new c.window.Event('input', { bubbles: true }));
     c.$('btn-copy-listpost').click();
-    await H.waitFor(() => steps(c) === 'done done next later');
+    await H.waitFor(() => steps(c) === 'done done next later later');
     await H.fetchDrand(c);
     await H.generate(c);
-    assert.equal(steps(c), 'done done done next');
+    assert.equal(steps(c), 'done done done next later');
     c.$('btn-send-to-verify').click();
     assert.match((await H.runVerify(c)).banner, /VERIFIED/);
-    assert.equal(steps(c), 'done done done done');
+    assert.equal(steps(c), 'done done done done next');
     // and it is remembered
     const later = await boot({ storage: { 'pp-history': c.window.localStorage.getItem('pp-history') } });
     later.$('btn-history').click(); later.document.querySelector('#history-list [data-action="open"]').click();
-    await H.waitFor(() => steps(later) === 'done done done done');
+    await H.waitFor(() => steps(later) === 'done done done done next');
     c.$('btn-new-commitment').click(); c.$('btn-new-commitment').click();
-    assert.doesNotMatch(steps(c), /done$/);
+    assert.doesNotMatch(steps(c), /done later$|done next$/);
     change('opt-pad');
   });
 
@@ -115,23 +115,23 @@ describe('the progress bar', () => {
     const key = 'pp-history', stored = JSON.parse(c.window.localStorage.getItem(key));
     c.window.localStorage.setItem(key, JSON.stringify(stored.map(d => ({ ...d, verified: true }))));   // what another tab would save
     c.window.dispatchEvent(new c.window.StorageEvent('storage', { key }));
-    assert.equal(steps(c), 'missed done done done');
+    assert.equal(steps(c), 'missed done done done next');
     const title = c.$('progress-title').textContent;
     c.$('btn-history').click();
     const del = () => c.document.querySelector('#history-list [data-action="delete"]').click();
     del(); del();
     assert.equal(JSON.parse(c.window.localStorage.getItem(key)).length, 0);
-    assert.equal(steps(c), 'missed done done done');
+    assert.equal(steps(c), 'missed done done done next');
     assert.equal(c.$('progress-title').textContent, title);
     c.$('btn-new-commitment').click(); c.$('btn-new-commitment').click();
-    assert.equal(steps(c), 'next later later later');
+    assert.equal(steps(c), 'next later later later later');
   });
 
   test('steps that were passed over are marked as skipped, not as done', async () => {
     const c = await boot();
     H.fillGenerate(c, { players: 'Ann\nBob\nCy' });
     await H.fetchDrand(c); await H.generate(c);
-    assert.equal(steps(c), 'missed missed done next');
+    assert.equal(steps(c), 'missed missed done next later');
     assert.match(c.$('progress-steps').textContent, /List posted \(skipped\)/);
   });
 
@@ -142,13 +142,13 @@ describe('the progress bar', () => {
     c.$('ver-listhash').value = '0'.repeat(64);
     assert.doesNotMatch((await H.runVerify(c)).banner, /VERIFIED/);
     assert.equal(c.$('verify-status-banner').querySelector('.seal-check'), null, 'no seal');
-    assert.equal(steps(c), 'missed done done next');
+    assert.equal(steps(c), 'missed done done next later');
     const other = await H.hostDraw(await boot(), { players: 'Xi\nYu\nZoe' });
     c.$('btn-clear-verify').click();
     c.$('ver-paste').value = [other.listPost, other.resultsPost].join('\n\n'); c.$('btn-fill-post').click();
     assert.match((await H.runVerify(c)).banner, /VERIFIED/);
     assert.ok(c.$('verify-status-banner').querySelector('.seal-check'), 'the seal');
-    assert.equal(steps(c), 'missed done done next', 'the draw on the Generate tab was not the one checked');
+    assert.equal(steps(c), 'missed done done next later', 'the draw on the Generate tab was not the one checked');
   });
 
   test('an imported draw is not taken as verified, and players who only verify do not see the bar', async () => {

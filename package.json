@@ -4,7 +4,7 @@
   "description": "Test suite for pairings.html (provably fair tournament pairings)",
   "scripts": {
     "test": "node --test",
-    "test:contract": "node --test unit.test.js spec.test.js app.test.js round-robin.test.js version-2.test.js discord-parts.test.js verify-attack.test.js",
+    "test:contract": "node --test unit.test.js spec.test.js app.test.js round-robin.test.js version-2.test.js discord-parts.test.js verify-attack.test.js results.test.js",
     "test:appearance": "node --test appearance.test.js look.test.js",
     "test:unit": "node --test unit.test.js",
     "test:spec": "node --test spec.test.js",

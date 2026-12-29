@@ -21,7 +21,7 @@
         html.dark { color-scheme: dark; }
         /* The bracket is the same navy in every theme, so the box must not take the theme's own dark shade */
         #bracket-view { color-scheme: dark; background: #0f172a; }
-        #bracket-view svg { display: block; margin: 0 auto; }
+        #bracket-view svg, #play-bracket svg { display: block; margin: 0 auto; }
         .rich h2 { font-size: 1.125rem; font-weight: 700; margin: 0 0 .5rem; }
         .rich p { margin: .25rem 0 .6rem; }
         .rich blockquote { margin: .25rem 0 .75rem; padding: .6rem .9rem; border-left: 4px solid rgb(var(--pp-blue)); background: rgb(var(--pp-blue) / .08); border-radius: .5rem; }
@@ -44,8 +44,9 @@
         .rich ul { list-style: disc; padding-left: 1.4rem; margin: .25rem 0 .75rem; }
         #intro.folded .intro-text > :not(h2) { display: none; }
         /* Progress: a track with one mark per step */
-        #progress-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        #progress-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
         .step { position: relative; display: flex; flex-direction: column; align-items: center; gap: .35rem; text-align: center; font-size: .75rem; line-height: 1rem; font-weight: 600; color: rgb(var(--slate-500)); }
+        @media (max-width: 479px) { .step { font-size: .6875rem; padding: 0 .15rem; } }
         .step + .step::before { content: ""; position: absolute; top: calc(1rem - 2px); right: calc(50% + 1rem); width: calc(100% - 2rem); height: 4px; background: rgb(var(--slate-200)); }
         .step-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 9999px; border: 2px solid rgb(var(--slate-300)); font-size: .875rem; font-weight: 700; }
         .step[data-state="done"], .step[data-state="next"] { color: rgb(var(--slate-900)); }
@@ -66,6 +67,16 @@
         .group-grid tbody th { text-align: left; font-weight: 600; padding: 0 .75rem 0 .5rem; white-space: nowrap; }
         .group-grid .self { padding: 3px; }
         .group-grid .self span { display: block; height: 100%; border-radius: 3px; background: var(--group); }
+        #play-view .group-grid td, #play-view .group-grid thead th { min-width: 2.25rem; }
+        .match-hit { fill: transparent; cursor: pointer; outline: none; }
+        .match-hit:hover { fill: rgb(255 255 255 / .08); }
+        .match-hit:focus-visible { stroke: #fff; stroke-width: 2.5; }
+        .group-grid .won { font-weight: 700; color: #166534; }
+        .group-grid .lost { color: #991b1b; }
+        .group-grid .open { color: rgb(var(--slate-600)); font-size: .75rem; }
+        .dark .group-grid .won { color: #86efac; }
+        .dark .group-grid .lost { color: #fca5a5; }
+        .dark .group-grid .open { color: rgb(var(--slate-300)); }
         /* The seal of a verified draw */
         .seal-check { stroke-dasharray: 60; animation: seal .45s .1s ease-out backwards; }
         @keyframes seal { from { stroke-dashoffset: 60; } }

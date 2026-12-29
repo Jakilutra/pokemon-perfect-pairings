@@ -35,34 +35,40 @@
             const view = document.getElementById('bracket-view');
             const show = !isRR(opts) && opts.pad !== false && pairs.length > 0;
             document.getElementById('bracket-section').classList.toggle('hidden', !show);
-            view.replaceChildren();
-            if (!show) return;
+            view.replaceChildren(...(show ? [bracketPicture(pairs, opts, event, caption).svg] : []));
+        }
+
+        // Without results only byes are known in advance: whoever has one is already in round two. Also returns where each match is, to click on.
+        function bracketPicture(pairs, opts, event, caption, results = {}) {
+            const played = bracketRounds(pairs, results), hits = [];
+            const scoreRoom = Object.keys(results).length ? 24 : 0;
             const size = pairs.length * 2, rounds = Math.round(Math.log2(size)), cols = rounds * 2 - 1;
             const slot = (name, rank) => ({ name: atSign(name, opts.at && 'post') + name,
                 rank: opts.tags !== false && !isBye(name) ? rank : null, bye: isBye(name) });
-            const first = pairs.map(([a, b, ra, rb]) => [slot(a, ra), slot(b, rb)]);
+            const slots = new Map(pairs.flatMap(([a, b, ra, rb]) => [[a, slot(a, ra)], [b, slot(b, rb)]]));
+            // The two sides of a match, with the score of each if it has a result
+            const entriesOf = m => m.sides.map((name, side) => name === null ? null : { ...slots.get(name), ...(m.result ? { won: m.result[0] === side, score: m.result.length > 1 ? String(m.result[1 + side]) : m.result[0] === side ? 'W' : 'L' } : {}) });
             const tagRoom = opts.tags === false ? 0 : textWidth(`[${size}]`, 10) + 8;
-            const W = Math.ceil(Math.min(240, Math.max(128, ...first.flat().map(x => textWidth(x.name, 13, 600) + tagRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
+            const W = Math.ceil(Math.min(240, Math.max(128, ...[...slots.values()].map(x => textWidth(x.name, 13, 600) + tagRoom + scoreRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
             const half = Math.max(1, size / 4) * unit;
             const width = Math.max(460, M * 2 + cols * W + (cols - 1) * G), height = top + Math.max(half, unit * 2) + M;
             const mid = top + (height - top - M) / 2, left = (width - cols * W - (cols - 1) * G) / 2;
             const { svg, add } = startPicture(width, height, `Bracket for ${size} slots`, eventTitle(event, 'Bracket'), caption);
             // Each quarter of the bracket has a colour, so a path to the final is easy to follow
             const quarter = (side, r, i) => rounds > 2 && r < rounds - 2 ? GROUP_COLOURS[side * 2 + (i >= (size >> (r + 3)) ? 1 : 0)][0] : '#64748b';
-            const label = r => r === rounds - 1 ? 'Final' : r === rounds - 2 ? 'Semifinals' : r === rounds - 3 ? 'Quarterfinals' : `Round of ${size >> r}`;
+            const label = r => bracketRoundName(r, size >> (r + 1));
             const box = (x, y, entry, colour = '#475569') => {   // y is the middle of the slot
                 add('rect', { x, y: y - H / 2, width: W, height: H, rx: 4, fill: entry && !entry.bye ? '#1e293b' : '#0f172a', stroke: colour });
                 if (entry && !entry.bye) add('rect', { x, y: y - H / 2, width: 4, height: H, rx: 2, fill: colour });
                 if (!entry) return;
-                add('text', { x: x + 11, y: y + 4, 'font-size': 13, 'font-weight': entry.bye ? 400 : 600, fill: entry.bye ? '#94a3b8' : '#f1f5f9' }, shorten(entry.name, W - 19 - (entry.rank ? tagRoom : 0), 13, 600)).append(
+                add('text', { x: x + 11, y: y + 4, 'font-size': 13, 'font-weight': entry.bye ? 400 : 600, fill: entry.bye || entry.won === false ? '#94a3b8' : '#f1f5f9' }, shorten(entry.name, W - 19 - (entry.rank ? tagRoom : 0) - scoreRoom, 13, 600)).append(
                     Object.assign(document.createElementNS(SVG_NS, 'title'), { textContent: entry.name }));
-                if (entry.rank) add('text', { x: x + W - 8, y: y + 4, 'font-size': 10, 'text-anchor': 'end', fill: '#94a3b8' }, `[${entry.rank}]`);
+                if (entry.rank) add('text', { x: x + W - 8 - scoreRoom, y: y + 4, 'font-size': 10, 'text-anchor': 'end', fill: '#94a3b8' }, `[${entry.rank}]`);
+                if (entry.score) add('text', { x: x + W - 8, y: y + 5, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', fill: entry.won ? '#fde047' : '#94a3b8' }, entry.score);
             };
             const line = (x1, y1, x2, y2, stroke) => add('path', { d: `M${x1} ${y1}H${(x1 + x2) / 2}V${y2}H${x2}`, fill: 'none', stroke, 'stroke-width': 1.5 });
             const colX = c => left + c * (W + G);
             const head = (c, text) => add('text', { x: colX(c) + W / 2, y: top - 12, 'font-size': 18, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#e2e8f0' }, text);
-            // Only byes are known in advance: whoever has one is already in round two
-            const through = m => m && (m[0].bye ? m[1] : m[1].bye ? m[0] : null);
             const centre = (r, i) => mid - half / 2 + (i + 0.5) * unit * 2 ** r;
             for (const side of [0, 1]) {
                 for (let r = 0; r < rounds - 1; r++) {
@@ -70,7 +76,8 @@
                     head(col, label(r));
                     for (let i = 0; i < count; i++) {
                         const n = side * count + i, y = centre(r, i);
-                        const entries = r === 0 ? first[n] : r === 1 ? [through(first[2 * n]), through(first[2 * n + 1])] : [null, null];
+                        const m = played[r][n], entries = entriesOf(m);
+                        hits.push({ m, x: colX(col), y: y - H, width: W, height: H * 2 });
                         const colour = quarter(side, r, i);
                         box(colX(col), y - H / 2, entries[0], colour);
                         box(colX(col), y + H / 2, entries[1], colour);
@@ -83,10 +90,12 @@
             }
             const c = rounds - 1;
             head(c, 'Final');
-            const finalists = rounds === 1 ? first[0] : rounds === 2 ? [through(first[0]), through(first[1])] : [null, null];
+            const final = played[rounds - 1][0], finalists = entriesOf(final);
+            hits.push({ m: final, x: colX(c), y: mid - H, width: W, height: H * 2 });
             box(colX(c), mid - H / 2, finalists[0], '#F6C927');
             box(colX(c), mid + H / 2, finalists[1], '#F6C927');
-            view.append(svg);
+            if (final.winner) add('text', { x: colX(c) + W / 2, y: mid - H - 12, 'font-size': 26, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#F6C927' }, shorten(final.winner, W + G * 2, 26, 400, TITLE_FONT));
+            return { svg, hits };
         }
 
         function showBoxes(pairs, opts = {}) {

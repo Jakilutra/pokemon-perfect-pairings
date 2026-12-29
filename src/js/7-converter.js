@@ -6,7 +6,7 @@
         const OWN_LINE = new RegExp('^(?:(?:version|community|tournament|round|draw time|randomness|format|groups|maximum group size|group sizes|rounds|matches|bracket|maximum bye percentage|first-come-first-serve percentage|drand quicknet round #\\d+'
             + '|check it|verify|list fingerprint|draw policy fingerprint|sha-256 fingerprint of this list|bracket slots|players entering|byes|seeded entrants|unseeded entrants'
             + '|first-come-first-serve admissions|sha-256 admissions|substitutes|substitutes \\(priority order\\)(?:, continued)?|replacement procedure|name conversions):'
-            + '|(?:final player list|pairings|pairings announcement|draw audit summary|unseeded admission audit|(?:seeded players \\(in seed order\\)|unseeded players)(?: \\(continued\\))?|(?:player list|pairings), part \\d+ of \\d+)$'
+            + '|(?:final player list|results so far|final results|pairings|pairings announcement|draw audit summary|unseeded admission audit|(?:seeded players \\(in seed order\\)|unseeded players)(?: \\(continued\\))?|(?:player list|pairings|results), part \\d+ of \\d+)$'
             + '|check the result at |the draw policy is committed with |the final player list \\(including |the published bye limit and |the published draw settings \\()', 'i');
         const STATUS = / — (?:admitted|substitute)(?: \([^)]*\))?$/i;   // the end of a line in the admission audit
         // "12 May" and "May 12th" are dates, even with a player called May
@@ -104,7 +104,7 @@
         }
 
         function refreshPreviews() {
-            ['tp-preview', 'list-preview', 'res-preview'].forEach(id => renderPreview(document.getElementById(id)));
+            ['tp-preview', 'list-preview', 'res-preview', 'play-preview'].forEach(id => renderPreview(document.getElementById(id)));
             Object.keys(PART_BOXES).forEach(showParts);
         }
 
