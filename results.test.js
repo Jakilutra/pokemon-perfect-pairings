@@ -395,6 +395,36 @@ describe('ties, decided matches and the results markup', () => {
     assert.deepEqual(points(table({ 'A.1.1': full(null, 0, 0, { how: 'D' }) }).Ann), [1, 0]);
   });
 
+  test('diagonal points: what a walkover gives without being played is worth 0.7, battles that were played count in full', () => {
+    const g = { letter: 'A', players: ['Ann', 'Bob', 'Cy', 'Dee'], rounds: [['Ann', 'Bob'], ['Ann', 'Cy'], ['Ann', 'Dee'], ['Bob', 'Cy']].map(m => ({ matches: [m], rest: null })) }, R = P.get('RANKINGS');
+    const W = (a, b) => full(0, a, b, { how: 'W' }), t = Object.fromEntries(plain(P.call('standings', g, { 'A.1.1': W(1, 1), 'A.2.1': W(0, 0), 'A.3.1': W(0, 0), 'A.4.1': full(0, 2, 0) }, [], P.get('DEFAULT_RANKING'), [], 3, true)).table.map(x => [x.name, x]));
+    // Ann: 3 sets at 1.4. Battles: 1 played at 2, and 1 + 2 + 2 given at 1.4
+    assert.deepEqual([R.setPoints.value(t.Ann), R.battlePoints.value(t.Ann), t.Ann.won], [4.2, 9, 3]);
+    assert.deepEqual([R.setPoints.value(t.Bob), R.battlePoints.value(t.Bob)], [2, 6], 'a win that was played is worth 2');
+  });
+
+  test('the diagonal tickbox changes the table, the post and the picture, is kept with the draw and used for the next one', async () => {
+    const { c } = await drawn({ format: 'rr', players: names(4).join('\n') }), key = c.document.querySelector('#play-view [data-match]').dataset.match;
+    other(c, key, { how: 'W', favour: 0 });
+    const top = () => c.document.querySelector('#play-view tbody tr').textContent, tick = on => { c.$('ranking-diagonal').checked = on; c.$('ranking-diagonal').dispatchEvent(new c.window.Event('change', { bubbles: true })); };
+    assert.match(top(), /1–024100%/);
+    tick(true);
+    assert.match(top(), /1–01\.42\.8100%/);
+    assert.match(await H.copyThrough(c, 'btn-copy-play'), /A walkover is worth 0\.7 of the points\.[\s\S]*SP 1\.4, BP 2\.8/);
+    assert.match(c.window.eval('currentPicture()').textContent, /worth 0\.7 of the points/);
+    assert.equal(stored(c)[0].diagonal, true);
+    const later = await boot({ storage: Object.fromEntries(Object.entries(c.window.localStorage)) }); await H.hostDraw(later, { format: 'rr', players: names(4, 'Q').join('\n') }); later.$('btn-to-play').click();
+    assert.ok(later.$('ranking-diagonal').checked);
+    tick(false);
+    assert.match(top(), /1–024100%/);
+    assert.equal(stored(c)[0].diagonal, false);
+    // A group stage that was under way before this existed is not changed by it
+    const old = await boot({ storage: { 'pp-diagonal': '1', 'pp-history': JSON.stringify(stored(c).map(d => ({ ...d, diagonal: undefined }))) } });
+    old.$('btn-history').click(); old.document.querySelector('#history-list [data-action="open"]').click();
+    await H.waitFor(() => old.document.querySelector('#ranking-list li'));
+    assert.equal(old.$('ranking-diagonal').checked, false);
+  });
+
   test('head-to-head counts a tie as one point each', () => {
     const g = { letter: 'A', players: ['Ann', 'Bob'], rounds: [{ matches: [['Ann', 'Bob']], rest: null }] };
     assert.ok(plain(P.call('standings', g, { 'A.1.1': full(null, 1, 1) })).table.every(x => x.level));

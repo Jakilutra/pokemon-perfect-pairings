@@ -32,7 +32,7 @@
                 at: d.at === true, tags: d.tags !== false, seed: typeof d.seed === 'string' && /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
                 unchecked: d.unchecked === true,
                 announced: d.announced !== false, listed: d.listed !== false, verified: d.verified === true,
-                results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, order: cleanOrder(d.order), ranking: cleanRanking(d.ranking), log: cleanLog(d.log), deadlines: cleanDeadlines(d.deadlines),
+                results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, order: cleanOrder(d.order), ranking: cleanRanking(d.ranking), diagonal: typeof d.diagonal === 'boolean' ? d.diagonal : null, log: cleanLog(d.log), deadlines: cleanDeadlines(d.deadlines),
                 from: typeof d.from === 'string' && /^[0-9a-f]{64}$/.test(d.from) ? d.from : '' };   // the group stage a bracket was made from   // the random number came from a file, and has not been compared with drand yet
         }
         const drawId = async d => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, apart: d.apart, event: d.event }, d.ts);
@@ -153,7 +153,7 @@
                 if (!mine) { draws.set(d.id, d); added++; continue; }
                 known++;
                 // Results entered on another device, for a draw that has none here
-                if (!Object.keys(mine.results).length && !mine.log.length && (Object.keys(d.results).length || d.log.length)) draws.set(d.id, { ...draws.get(d.id), results: d.results, bestOf: d.bestOf, order: d.order, ranking: d.ranking, log: d.log, deadlines: d.deadlines });
+                if (!Object.keys(mine.results).length && !mine.log.length && (Object.keys(d.results).length || d.log.length)) draws.set(d.id, { ...draws.get(d.id), results: d.results, bestOf: d.bestOf, order: d.order, ranking: d.ranking, diagonal: d.diagonal, log: d.log, deadlines: d.deadlines });
                 if (!mine.seed && d.seed) draws.set(d.id, { ...draws.get(d.id), seed: d.seed, unchecked: true, updated: d.updated });
             }
             if (good.length) storeHistory([...draws.values()]);

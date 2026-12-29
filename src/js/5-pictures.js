@@ -73,7 +73,7 @@
 
         // Every group with its grid, laid out as close to a wide screen's shape as the number of groups allows
         // With results (one entry of standings() per group) the players are in order, and the boxes hold the scores.
-        function groupsPicture(groups, event, caption, tables = null, ranking = DEFAULT_RANKING) {
+        function groupsPicture(groups, event, caption, tables = null, ranking = DEFAULT_RANKING, diagonal = false) {
             const columns = tables ? rankingColumns(ranking).map(id => ({ id, ...RANKINGS[id] })) : [], widthOf = c => Math.max(40, Math.ceil(textWidth(c.short, 12)) + 14);
             const most = Math.max(...groups.map(g => g.players.length)), lines = groups.map((g, k) => groupRows(g, tables?.[k])), S = tables ? Math.max(32, Math.ceil(Math.max(...lines.flat().flatMap(r => r.cells.map(c => textWidth(c.text, 12, 600))))) + 8) : 26, R = tables ? 32 : 26, M = 16, GAP = 14;
             const room = Math.ceil(Math.min(190, Math.max(64, ...(tables ? tables.flatMap(t => t.table.map(r => r.name)) : groups.flatMap(g => g.players)).map(n => textWidth(n, 14, 600))))), nameW = room + 14, recordW = tables && tables.some(hasTies) ? 58 : 40, extra = tables ? 8 + recordW + columns.reduce((n, c) => n + widthOf(c), 0) : 0, W = Math.max(150, 30 + nameW + most * S + 10 + extra), H = 34 + R + most * R + 10;
@@ -83,7 +83,7 @@
             for (let c = 2; c <= groups.length; c++) if (shape(c) < shape(cols)) cols = c;
             const rows = Math.ceil(groups.length / cols), width = Math.max(460, M * 2 + cols * W + (cols - 1) * GAP);
             const left = (width - cols * W - (cols - 1) * GAP) / 2, head = 62 + caption.length * 15;
-            const foot = wrapText(tables ? `${rankingText(ranking)} Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round.${columns.map(c => ` ${c.short}: ${c.name.toLowerCase()}.`).join('')}`
+            const foot = wrapText(tables ? `${rankingText(ranking, diagonal)} Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round.${columns.map(c => ` ${c.short}: ${c.name.toLowerCase()}.`).join('')}`
                 : 'The number in a box is the round in which those two players meet.', width - M * 2, 11);
             const { svg, add } = startPicture(width, head + rows * H + (rows - 1) * GAP + M + 4 + foot.length * 14, `Groups and rounds of ${plural(groups.length, 'group')}`, eventTitle(event, 'Groups'), caption);
             groups.forEach((g, k) => {
@@ -141,7 +141,7 @@
         function playPicture() {
             const state = playState();
             if (!state) return null;
-            if (state.groups) return groupsPicture(lastDraw.drawn, lastDraw.event, pictureCaption(lastDraw), state.groups, state.ranking);
+            if (state.groups) return groupsPicture(lastDraw.drawn, lastDraw.event, pictureCaption(lastDraw), state.groups, state.ranking, state.diagonal);
             return state.knockout ? bracketPicture(lastDraw.pairs, lastDraw, lastDraw.event, pictureCaption(lastDraw), state.results, state.log).svg : null;
         }
         const pictureCaption = d => [d.admittedUnseeded.length || d.drawn ? `Drawn from drand quicknet round #${roundFor(Number(d.ts)).round}, ${new Date(Number(d.ts) * 1000).toUTCString()}`

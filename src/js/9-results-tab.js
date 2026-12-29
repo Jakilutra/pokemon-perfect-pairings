@@ -140,7 +140,7 @@
             if (due.length) blocks.push({ lines: due });
             const part = (title, matches) => { if (matches.length) blocks.push({ lines: [[{ b: title }]] }, { list: 'ul', items: matches.map(line) }); };
             if (state.groups) {
-                blocks.push({ lines: [[rankingText(state.ranking)]] });
+                blocks.push({ lines: [[rankingText(state.ranking, state.diagonal)]] });
                 const extra = r => { const parts = rankingColumns(state.ranking).map(id => `${RANKINGS[id].short} ${RANKINGS[id].show(RANKINGS[id].value(r))}`); return parts.length ? ` (${parts.join(', ')})` : ''; };
                 for (const { g, table, matches } of state.groups) {
                     blocks.push({ lines: [[{ b: `Group ${g.letter}, standings` }]] }, { list: 'ol', items: table.map(r => [`${r.name}: ${recordText(r, ties)}${extra(r)}${r.gone ? ', withdrew' : r.level ? ', level' : ''}`]) });
@@ -189,11 +189,12 @@
         // ---- how a group is ranked ----
         // New group stages start with the rules used last
         function usualRanking() { try { return cleanRanking(JSON.parse(localStorage.getItem('pp-ranking'))) || DEFAULT_RANKING; } catch (e) { return DEFAULT_RANKING; } }
+        const usualDiagonal = () => { try { return localStorage.getItem('pp-diagonal') === '1'; } catch (e) { return false; } };
         function renderRanking(state) {
             const get = id => document.getElementById(id);
             get('ranking').classList.toggle('hidden', !state.groups);
             if (!state.groups) return;
-            get('ranking-text').textContent = rankingText(state.ranking);
+            get('ranking-text').textContent = rankingText(state.ranking, state.diagonal);
             const small = 'shrink-0 w-8 h-8 rounded-lg text-sm font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40';
             get('ranking-list').replaceChildren(...state.ranking.map(({ id, on }, i, all) => {
                 const rule = RANKINGS[id], row = element('li', 'rank-row'), box = element('input', 'w-4 h-4 accent-pp-blue shrink-0');
@@ -205,6 +206,7 @@
                 row.append(grip, element('label', 'flex-1 min-w-0 flex items-center gap-2 cursor-pointer', box, element('span', on ? '' : 'text-slate-600 dark:text-slate-300', element('span', 'block text-sm font-semibold', rule.name), element('span', 'block text-xs text-slate-600 dark:text-slate-300', rule.note))), move(-1, '↑'), move(1, '↓'));
                 return row;
             }));
+            get('ranking-diagonal').checked = state.diagonal;
             const on = activeRules(state.ranking), bare = state.matches.filter(m => m.result && (m.result.a === null || m.result.b === null)).length;
             get('ranking-note').textContent = [!on.length && 'With nothing ticked everyone is level, and you choose the order when a group is finished.',
                 bare && on.some(id => id.startsWith('battle')) && `The battles of ${plural(bare, 'match', 'matches')} are not fully known (U), so the unknown ones add nothing to the battle figures.`].filter(Boolean).join(' ');
@@ -215,6 +217,11 @@
             try { localStorage.setItem('pp-ranking', JSON.stringify(ranking)); } catch (e) { /* storage blocked */ }
         }
         function setupRanking() {
+            document.getElementById('ranking-diagonal').addEventListener('change', e => {
+                const diagonal = e.target.checked;
+                if (!saveResults(() => ({ diagonal, order: {} }))) return;
+                try { localStorage.setItem('pp-diagonal', diagonal ? '1' : '0'); } catch (err) { /* storage blocked */ }
+            });
             const list = document.getElementById('ranking-list'), rowsNow = () => [...list.children].map(li => ({ id: li.dataset.rule, on: li.querySelector('input').checked }));
             list.addEventListener('change', e => {
                 const id = e.target.closest('li').dataset.rule;
@@ -358,7 +365,7 @@
             const draws = loadHistory(), entry = draws.find(d => d.id === lastDraw?.policyHash);
             if (!entry) { showToast('This draw is no longer in History, so results cannot be saved. Generate it again first.', 'error'); return false; }
             // A group stage keeps the ranking it was started with, whatever is chosen for a later one
-            const ranking = lastDraw.drawn ? { ranking: playState().ranking } : {};
+            const now = lastDraw.drawn && playState(), ranking = now ? { ranking: now.ranking, diagonal: now.diagonal } : {};
             storeHistory(draws.map(d => d === entry ? { ...d, ...ranking, ...change(d), updated: Date.now() } : d));
             renderPlay();
             return true;

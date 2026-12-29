@@ -112,9 +112,12 @@
         // ---- Ranking a group ----
         // The host puts these in order and ticks the ones that apply. Each one only separates players who are level on everything above it.
         // A win is worth 2 points and a tie 1, for sets and for battles. A walkover gives the full points of a won set: the battles still needed count as won.
+        // With diagonal points, whatever a walkover gives without being played is worth 0.7 of that (about cos 45°): the set, and the battles still needed.
+        // Points are added up in tenths, so that equal totals are exactly equal. "cut" is what the diagonal takes off.
+        const DIAGONAL = 0.7;
         const RANKINGS = {
-            setPoints: { name: 'Set points', note: '2 for a set won, 1 for a tie.', value: x => 2 * x.won + x.tied, short: 'SP', show: String },
-            battlePoints: { name: 'Battle points', note: '2 for a battle won, 1 for a tie. After a walkover, the battles still needed count as won.', value: x => 2 * (x.battlesWon + x.battlesGiven) + x.battlesTied, short: 'BP', show: String, perSet: true },
+            setPoints: { name: 'Set points', note: '2 for a set won, 1 for a tie.', value: x => (20 * x.won + 10 * x.tied - (x.setCut || 0)) / 10, short: 'SP', show: String, perSet: true },
+            battlePoints: { name: 'Battle points', note: '2 for a battle won, 1 for a tie. After a walkover, the battles still needed count as won.', value: x => (20 * (x.battlesWon + x.battlesGiven) + 10 * x.battlesTied - (x.battleCut || 0)) / 10, short: 'BP', show: String, perSet: true },
             headToHead: { name: 'Head-to-head', note: 'Set points from the matches between players who are still level.' },
             setRatio: { name: 'Set win ratio', note: 'Sets won out of sets played. A tie counts as half.', value: x => x.played ? (x.won + x.tied / 2) / x.played : 0, short: 'Set %', show: n => percent(n) },
             battleRatio: { name: 'Battle win ratio', note: 'Battles won out of battles played. A tie counts as half.', value: x => { const all = x.battlesWon + x.battlesTied + x.battlesLost; return all ? (x.battlesWon + x.battlesTied / 2) / all : 0; }, short: 'Battle %', show: n => percent(n) },
@@ -132,20 +135,21 @@
             return list.length ? [...list, ...DEFAULT_RANKING.filter(r => !seen.has(r.id)).map(r => ({ id: r.id, on: false }))] : null;
         }
         const activeRules = ranking => ranking.filter(r => r.on).map(r => r.id);
-        const rankingText = ranking => { const names = activeRules(ranking).map(id => RANKINGS[id].name.toLowerCase()); return names.length ? `Ranked by ${names.join(', then ')}.` : 'Ranked by the host.'; };
+        const rankingText = (ranking, diagonal) => { const names = activeRules(ranking).map(id => RANKINGS[id].name.toLowerCase()); return (names.length ? `Ranked by ${names.join(', then ')}.` : 'Ranked by the host.') + (diagonal ? ` A walkover is worth ${DIAGONAL} of the points.` : ''); };
         // The columns next to won and lost. Head-to-head can be read in the table.
         const rankingColumns = ranking => activeRules(ranking).filter(id => RANKINGS[id].show);
 
         // Goes down the list of rules. Whenever one separates some players, those still level are compared again from the top among themselves.
-        function standings(g, results = {}, order = [], ranking = DEFAULT_RANKING, log = [], bestOf = 3) {
+        function standings(g, results = {}, order = [], ranking = DEFAULT_RANKING, log = [], bestOf = 3, diagonal = false) {
             const matches = groupMatches(g, results, log), rules = activeRules(ranking);
-            const rows = new Map(g.players.map(id => [id, { id, ...holder(log, id), played: 0, won: 0, tied: 0, lost: 0, battlesWon: 0, battlesTied: 0, battlesLost: 0, battlesGiven: 0, from: new Map() }]));
+            const rows = new Map(g.players.map(id => [id, { id, ...holder(log, id), played: 0, won: 0, tied: 0, lost: 0, battlesWon: 0, battlesTied: 0, battlesLost: 0, battlesGiven: 0, setCut: 0, battleCut: 0, from: new Map() }]));
             for (const { ids, result } of matches) if (result) ids.forEach((id, side) => {
                 const x = rows.get(id), [own, other] = side ? [result.b ?? 0, result.a ?? 0] : [result.a ?? 0, result.b ?? 0], won = result.win === side, tied = result.win === null;
                 x.played++; x[won ? 'won' : tied ? 'tied' : 'lost']++;
                 x.battlesWon += own; x.battlesTied += result.t; x.battlesLost += other;
-                if (won && result.how === 'W') x.battlesGiven += Math.max(0, battlesToWin(bestOf) - own);
-                x.from.set(ids[1 - side], won ? 2 : tied ? 1 : 0);
+                const given = won && result.how === 'W' ? Math.max(0, battlesToWin(bestOf) - own) : 0, cut = won && result.how === 'W' && diagonal ? Math.round(20 * (1 - DIAGONAL)) : 0;
+                x.battlesGiven += given; x.setCut += cut; x.battleCut += given * cut;
+                x.from.set(ids[1 - side], (won ? 20 : tied ? 10 : 0) - cut);
             });
             const separate = list => {
                 if (list.length < 2) return list.length ? [list] : [];
@@ -173,11 +177,12 @@
             const entry = lastDraw && lastSavedDraw();
             if (!lastDraw) return null;
             const results = entry?.results || {}, order = entry?.order || {}, bestOf = entry?.bestOf || 3, log = entry?.log || [], deadlines = entry?.deadlines || {};
+            const diagonal = entry?.diagonal ?? (!Object.keys(results).length && usualDiagonal());
             const ranking = entry?.ranking || (Object.keys(results).length ? FIRST_RANKING : usualRanking());
             if (lastDraw.drawn) {
-                const groups = lastDraw.drawn.map(g => ({ g, ...standings(g, results, order[g.letter], ranking, log, bestOf) })), total = groups.reduce((n, x) => n + x.total, 0), played = groups.reduce((n, x) => n + x.played, 0);
+                const groups = lastDraw.drawn.map(g => ({ g, ...standings(g, results, order[g.letter], ranking, log, bestOf, diagonal) })), total = groups.reduce((n, x) => n + x.total, 0), played = groups.reduce((n, x) => n + x.played, 0);
                 const top = groups.length === 1 && groups[0].complete && !groups[0].table[0].level && !groups[0].table[0].gone ? groups[0].table[0].name : null;
-                return { entry, results, order, bestOf, log, ranking, deadlines, groups, matches: groups.flatMap(x => x.matches), prefixes: completionPrefixes(groups.flatMap(x => x.matches), deadlines), total, played, complete: played === total, winner: top,
+                return { entry, results, order, bestOf, log, ranking, diagonal, deadlines, groups, matches: groups.flatMap(x => x.matches), prefixes: completionPrefixes(groups.flatMap(x => x.matches), deadlines), total, played, complete: played === total, winner: top,
                     holders: groups.flatMap(x => x.table), empty: groups.flatMap(x => x.table).filter(x => x.gone).map(x => x.name), leavers: groups.flatMap(x => x.table).filter(x => !x.gone).map(x => x.name) };
             }
             const knockout = lastDraw.pad !== false, rounds = bracketRounds(lastDraw.pairs, results, knockout, log), all = rounds.flat(), matches = all.filter(m => !m.bye && !m.empty), played = matches.filter(m => m.result).length;
@@ -233,7 +238,7 @@
         // The best of each group, in tiers: all winners, then all runners-up, and so on. Inside a tier players from different groups are compared by the same rules,
         // without head-to-head and per set played, because groups can differ in size. Then the group letter.
         function qualifiers(groups, count, ranking = DEFAULT_RANKING) {
-            const rules = activeRules(ranking).filter(id => id !== 'headToHead').map(id => id === 'setPoints' || id === 'setDiff' ? 'setRatio' : id);
+            const rules = activeRules(ranking).filter(id => id !== 'headToHead');
             const value = (x, id) => RANKINGS[id].value(x) / (RANKINGS[id].perSet ? x.played || 1 : 1);
             return Array.from({ length: count }, (_, t) => groups.map(({ g, table }) => ({ ...table[t], letter: g.letter, place: t + 1 }))
                 .sort((a, b) => rules.reduce((d, id) => d || value(b, id) - value(a, id), 0) || (a.letter < b.letter ? -1 : 1)));

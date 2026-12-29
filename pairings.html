@@ -1043,6 +1043,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <div class="pt-3 max-w-xl space-y-2">
                             <p class="text-xs text-slate-600 dark:text-slate-300">Tick what applies and drag the most important to the top. Each rule only separates players who are level on every rule above it. A set is a match, and a battle is one game of it.</p>
                             <ol id="ranking-list" class="space-y-1.5"></ol>
+                            <label class="flex items-start gap-2 pt-1 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="ranking-diagonal" class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span><span class="block font-semibold">Diagonal points for walkovers</span><span class="block text-xs text-slate-600 dark:text-slate-300">When an opponent drops out, the set and any battles left unplayed are worth 0.7 of their points (about cos 45°). Battles that were played count in full.</span></span></label>
                             <p id="ranking-note" class="text-xs text-slate-600 dark:text-slate-300 empty:hidden"></p>
                         </div>
                     </details>
@@ -3058,7 +3059,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         // Every group with its grid, laid out as close to a wide screen's shape as the number of groups allows
         // With results (one entry of standings() per group) the players are in order, and the boxes hold the scores.
-        function groupsPicture(groups, event, caption, tables = null, ranking = DEFAULT_RANKING) {
+        function groupsPicture(groups, event, caption, tables = null, ranking = DEFAULT_RANKING, diagonal = false) {
             const columns = tables ? rankingColumns(ranking).map(id => ({ id, ...RANKINGS[id] })) : [], widthOf = c => Math.max(40, Math.ceil(textWidth(c.short, 12)) + 14);
             const most = Math.max(...groups.map(g => g.players.length)), lines = groups.map((g, k) => groupRows(g, tables?.[k])), S = tables ? Math.max(32, Math.ceil(Math.max(...lines.flat().flatMap(r => r.cells.map(c => textWidth(c.text, 12, 600))))) + 8) : 26, R = tables ? 32 : 26, M = 16, GAP = 14;
             const room = Math.ceil(Math.min(190, Math.max(64, ...(tables ? tables.flatMap(t => t.table.map(r => r.name)) : groups.flatMap(g => g.players)).map(n => textWidth(n, 14, 600))))), nameW = room + 14, recordW = tables && tables.some(hasTies) ? 58 : 40, extra = tables ? 8 + recordW + columns.reduce((n, c) => n + widthOf(c), 0) : 0, W = Math.max(150, 30 + nameW + most * S + 10 + extra), H = 34 + R + most * R + 10;
@@ -3068,7 +3069,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             for (let c = 2; c <= groups.length; c++) if (shape(c) < shape(cols)) cols = c;
             const rows = Math.ceil(groups.length / cols), width = Math.max(460, M * 2 + cols * W + (cols - 1) * GAP);
             const left = (width - cols * W - (cols - 1) * GAP) / 2, head = 62 + caption.length * 15;
-            const foot = wrapText(tables ? `${rankingText(ranking)} Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round.${columns.map(c => ` ${c.short}: ${c.name.toLowerCase()}.`).join('')}`
+            const foot = wrapText(tables ? `${rankingText(ranking, diagonal)} Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round.${columns.map(c => ` ${c.short}: ${c.name.toLowerCase()}.`).join('')}`
                 : 'The number in a box is the round in which those two players meet.', width - M * 2, 11);
             const { svg, add } = startPicture(width, head + rows * H + (rows - 1) * GAP + M + 4 + foot.length * 14, `Groups and rounds of ${plural(groups.length, 'group')}`, eventTitle(event, 'Groups'), caption);
             groups.forEach((g, k) => {
@@ -3126,7 +3127,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         function playPicture() {
             const state = playState();
             if (!state) return null;
-            if (state.groups) return groupsPicture(lastDraw.drawn, lastDraw.event, pictureCaption(lastDraw), state.groups, state.ranking);
+            if (state.groups) return groupsPicture(lastDraw.drawn, lastDraw.event, pictureCaption(lastDraw), state.groups, state.ranking, state.diagonal);
             return state.knockout ? bracketPicture(lastDraw.pairs, lastDraw, lastDraw.event, pictureCaption(lastDraw), state.results, state.log).svg : null;
         }
         const pictureCaption = d => [d.admittedUnseeded.length || d.drawn ? `Drawn from drand quicknet round #${roundFor(Number(d.ts)).round}, ${new Date(Number(d.ts) * 1000).toUTCString()}`
@@ -3277,9 +3278,12 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // ---- Ranking a group ----
         // The host puts these in order and ticks the ones that apply. Each one only separates players who are level on everything above it.
         // A win is worth 2 points and a tie 1, for sets and for battles. A walkover gives the full points of a won set: the battles still needed count as won.
+        // With diagonal points, whatever a walkover gives without being played is worth 0.7 of that (about cos 45°): the set, and the battles still needed.
+        // Points are added up in tenths, so that equal totals are exactly equal. "cut" is what the diagonal takes off.
+        const DIAGONAL = 0.7;
         const RANKINGS = {
-            setPoints: { name: 'Set points', note: '2 for a set won, 1 for a tie.', value: x => 2 * x.won + x.tied, short: 'SP', show: String },
-            battlePoints: { name: 'Battle points', note: '2 for a battle won, 1 for a tie. After a walkover, the battles still needed count as won.', value: x => 2 * (x.battlesWon + x.battlesGiven) + x.battlesTied, short: 'BP', show: String, perSet: true },
+            setPoints: { name: 'Set points', note: '2 for a set won, 1 for a tie.', value: x => (20 * x.won + 10 * x.tied - (x.setCut || 0)) / 10, short: 'SP', show: String, perSet: true },
+            battlePoints: { name: 'Battle points', note: '2 for a battle won, 1 for a tie. After a walkover, the battles still needed count as won.', value: x => (20 * (x.battlesWon + x.battlesGiven) + 10 * x.battlesTied - (x.battleCut || 0)) / 10, short: 'BP', show: String, perSet: true },
             headToHead: { name: 'Head-to-head', note: 'Set points from the matches between players who are still level.' },
             setRatio: { name: 'Set win ratio', note: 'Sets won out of sets played. A tie counts as half.', value: x => x.played ? (x.won + x.tied / 2) / x.played : 0, short: 'Set %', show: n => percent(n) },
             battleRatio: { name: 'Battle win ratio', note: 'Battles won out of battles played. A tie counts as half.', value: x => { const all = x.battlesWon + x.battlesTied + x.battlesLost; return all ? (x.battlesWon + x.battlesTied / 2) / all : 0; }, short: 'Battle %', show: n => percent(n) },
@@ -3297,20 +3301,21 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             return list.length ? [...list, ...DEFAULT_RANKING.filter(r => !seen.has(r.id)).map(r => ({ id: r.id, on: false }))] : null;
         }
         const activeRules = ranking => ranking.filter(r => r.on).map(r => r.id);
-        const rankingText = ranking => { const names = activeRules(ranking).map(id => RANKINGS[id].name.toLowerCase()); return names.length ? `Ranked by ${names.join(', then ')}.` : 'Ranked by the host.'; };
+        const rankingText = (ranking, diagonal) => { const names = activeRules(ranking).map(id => RANKINGS[id].name.toLowerCase()); return (names.length ? `Ranked by ${names.join(', then ')}.` : 'Ranked by the host.') + (diagonal ? ` A walkover is worth ${DIAGONAL} of the points.` : ''); };
         // The columns next to won and lost. Head-to-head can be read in the table.
         const rankingColumns = ranking => activeRules(ranking).filter(id => RANKINGS[id].show);
 
         // Goes down the list of rules. Whenever one separates some players, those still level are compared again from the top among themselves.
-        function standings(g, results = {}, order = [], ranking = DEFAULT_RANKING, log = [], bestOf = 3) {
+        function standings(g, results = {}, order = [], ranking = DEFAULT_RANKING, log = [], bestOf = 3, diagonal = false) {
             const matches = groupMatches(g, results, log), rules = activeRules(ranking);
-            const rows = new Map(g.players.map(id => [id, { id, ...holder(log, id), played: 0, won: 0, tied: 0, lost: 0, battlesWon: 0, battlesTied: 0, battlesLost: 0, battlesGiven: 0, from: new Map() }]));
+            const rows = new Map(g.players.map(id => [id, { id, ...holder(log, id), played: 0, won: 0, tied: 0, lost: 0, battlesWon: 0, battlesTied: 0, battlesLost: 0, battlesGiven: 0, setCut: 0, battleCut: 0, from: new Map() }]));
             for (const { ids, result } of matches) if (result) ids.forEach((id, side) => {
                 const x = rows.get(id), [own, other] = side ? [result.b ?? 0, result.a ?? 0] : [result.a ?? 0, result.b ?? 0], won = result.win === side, tied = result.win === null;
                 x.played++; x[won ? 'won' : tied ? 'tied' : 'lost']++;
                 x.battlesWon += own; x.battlesTied += result.t; x.battlesLost += other;
-                if (won && result.how === 'W') x.battlesGiven += Math.max(0, battlesToWin(bestOf) - own);
-                x.from.set(ids[1 - side], won ? 2 : tied ? 1 : 0);
+                const given = won && result.how === 'W' ? Math.max(0, battlesToWin(bestOf) - own) : 0, cut = won && result.how === 'W' && diagonal ? Math.round(20 * (1 - DIAGONAL)) : 0;
+                x.battlesGiven += given; x.setCut += cut; x.battleCut += given * cut;
+                x.from.set(ids[1 - side], (won ? 20 : tied ? 10 : 0) - cut);
             });
             const separate = list => {
                 if (list.length < 2) return list.length ? [list] : [];
@@ -3338,11 +3343,12 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const entry = lastDraw && lastSavedDraw();
             if (!lastDraw) return null;
             const results = entry?.results || {}, order = entry?.order || {}, bestOf = entry?.bestOf || 3, log = entry?.log || [], deadlines = entry?.deadlines || {};
+            const diagonal = entry?.diagonal ?? (!Object.keys(results).length && usualDiagonal());
             const ranking = entry?.ranking || (Object.keys(results).length ? FIRST_RANKING : usualRanking());
             if (lastDraw.drawn) {
-                const groups = lastDraw.drawn.map(g => ({ g, ...standings(g, results, order[g.letter], ranking, log, bestOf) })), total = groups.reduce((n, x) => n + x.total, 0), played = groups.reduce((n, x) => n + x.played, 0);
+                const groups = lastDraw.drawn.map(g => ({ g, ...standings(g, results, order[g.letter], ranking, log, bestOf, diagonal) })), total = groups.reduce((n, x) => n + x.total, 0), played = groups.reduce((n, x) => n + x.played, 0);
                 const top = groups.length === 1 && groups[0].complete && !groups[0].table[0].level && !groups[0].table[0].gone ? groups[0].table[0].name : null;
-                return { entry, results, order, bestOf, log, ranking, deadlines, groups, matches: groups.flatMap(x => x.matches), prefixes: completionPrefixes(groups.flatMap(x => x.matches), deadlines), total, played, complete: played === total, winner: top,
+                return { entry, results, order, bestOf, log, ranking, diagonal, deadlines, groups, matches: groups.flatMap(x => x.matches), prefixes: completionPrefixes(groups.flatMap(x => x.matches), deadlines), total, played, complete: played === total, winner: top,
                     holders: groups.flatMap(x => x.table), empty: groups.flatMap(x => x.table).filter(x => x.gone).map(x => x.name), leavers: groups.flatMap(x => x.table).filter(x => !x.gone).map(x => x.name) };
             }
             const knockout = lastDraw.pad !== false, rounds = bracketRounds(lastDraw.pairs, results, knockout, log), all = rounds.flat(), matches = all.filter(m => !m.bye && !m.empty), played = matches.filter(m => m.result).length;
@@ -3398,7 +3404,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // The best of each group, in tiers: all winners, then all runners-up, and so on. Inside a tier players from different groups are compared by the same rules,
         // without head-to-head and per set played, because groups can differ in size. Then the group letter.
         function qualifiers(groups, count, ranking = DEFAULT_RANKING) {
-            const rules = activeRules(ranking).filter(id => id !== 'headToHead').map(id => id === 'setPoints' || id === 'setDiff' ? 'setRatio' : id);
+            const rules = activeRules(ranking).filter(id => id !== 'headToHead');
             const value = (x, id) => RANKINGS[id].value(x) / (RANKINGS[id].perSet ? x.played || 1 : 1);
             return Array.from({ length: count }, (_, t) => groups.map(({ g, table }) => ({ ...table[t], letter: g.letter, place: t + 1 }))
                 .sort((a, b) => rules.reduce((d, id) => d || value(b, id) - value(a, id), 0) || (a.letter < b.letter ? -1 : 1)));
@@ -4392,7 +4398,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 at: d.at === true, tags: d.tags !== false, seed: typeof d.seed === 'string' && /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
                 unchecked: d.unchecked === true,
                 announced: d.announced !== false, listed: d.listed !== false, verified: d.verified === true,
-                results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, order: cleanOrder(d.order), ranking: cleanRanking(d.ranking), log: cleanLog(d.log), deadlines: cleanDeadlines(d.deadlines),
+                results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, order: cleanOrder(d.order), ranking: cleanRanking(d.ranking), diagonal: typeof d.diagonal === 'boolean' ? d.diagonal : null, log: cleanLog(d.log), deadlines: cleanDeadlines(d.deadlines),
                 from: typeof d.from === 'string' && /^[0-9a-f]{64}$/.test(d.from) ? d.from : '' };   // the group stage a bracket was made from   // the random number came from a file, and has not been compared with drand yet
         }
         const drawId = async d => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, apart: d.apart, event: d.event }, d.ts);
@@ -4513,7 +4519,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 if (!mine) { draws.set(d.id, d); added++; continue; }
                 known++;
                 // Results entered on another device, for a draw that has none here
-                if (!Object.keys(mine.results).length && !mine.log.length && (Object.keys(d.results).length || d.log.length)) draws.set(d.id, { ...draws.get(d.id), results: d.results, bestOf: d.bestOf, order: d.order, ranking: d.ranking, log: d.log, deadlines: d.deadlines });
+                if (!Object.keys(mine.results).length && !mine.log.length && (Object.keys(d.results).length || d.log.length)) draws.set(d.id, { ...draws.get(d.id), results: d.results, bestOf: d.bestOf, order: d.order, ranking: d.ranking, diagonal: d.diagonal, log: d.log, deadlines: d.deadlines });
                 if (!mine.seed && d.seed) draws.set(d.id, { ...draws.get(d.id), seed: d.seed, unchecked: true, updated: d.updated });
             }
             if (good.length) storeHistory([...draws.values()]);
@@ -4949,7 +4955,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             if (due.length) blocks.push({ lines: due });
             const part = (title, matches) => { if (matches.length) blocks.push({ lines: [[{ b: title }]] }, { list: 'ul', items: matches.map(line) }); };
             if (state.groups) {
-                blocks.push({ lines: [[rankingText(state.ranking)]] });
+                blocks.push({ lines: [[rankingText(state.ranking, state.diagonal)]] });
                 const extra = r => { const parts = rankingColumns(state.ranking).map(id => `${RANKINGS[id].short} ${RANKINGS[id].show(RANKINGS[id].value(r))}`); return parts.length ? ` (${parts.join(', ')})` : ''; };
                 for (const { g, table, matches } of state.groups) {
                     blocks.push({ lines: [[{ b: `Group ${g.letter}, standings` }]] }, { list: 'ol', items: table.map(r => [`${r.name}: ${recordText(r, ties)}${extra(r)}${r.gone ? ', withdrew' : r.level ? ', level' : ''}`]) });
@@ -4998,11 +5004,12 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // ---- how a group is ranked ----
         // New group stages start with the rules used last
         function usualRanking() { try { return cleanRanking(JSON.parse(localStorage.getItem('pp-ranking'))) || DEFAULT_RANKING; } catch (e) { return DEFAULT_RANKING; } }
+        const usualDiagonal = () => { try { return localStorage.getItem('pp-diagonal') === '1'; } catch (e) { return false; } };
         function renderRanking(state) {
             const get = id => document.getElementById(id);
             get('ranking').classList.toggle('hidden', !state.groups);
             if (!state.groups) return;
-            get('ranking-text').textContent = rankingText(state.ranking);
+            get('ranking-text').textContent = rankingText(state.ranking, state.diagonal);
             const small = 'shrink-0 w-8 h-8 rounded-lg text-sm font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40';
             get('ranking-list').replaceChildren(...state.ranking.map(({ id, on }, i, all) => {
                 const rule = RANKINGS[id], row = element('li', 'rank-row'), box = element('input', 'w-4 h-4 accent-pp-blue shrink-0');
@@ -5014,6 +5021,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 row.append(grip, element('label', 'flex-1 min-w-0 flex items-center gap-2 cursor-pointer', box, element('span', on ? '' : 'text-slate-600 dark:text-slate-300', element('span', 'block text-sm font-semibold', rule.name), element('span', 'block text-xs text-slate-600 dark:text-slate-300', rule.note))), move(-1, '↑'), move(1, '↓'));
                 return row;
             }));
+            get('ranking-diagonal').checked = state.diagonal;
             const on = activeRules(state.ranking), bare = state.matches.filter(m => m.result && (m.result.a === null || m.result.b === null)).length;
             get('ranking-note').textContent = [!on.length && 'With nothing ticked everyone is level, and you choose the order when a group is finished.',
                 bare && on.some(id => id.startsWith('battle')) && `The battles of ${plural(bare, 'match', 'matches')} are not fully known (U), so the unknown ones add nothing to the battle figures.`].filter(Boolean).join(' ');
@@ -5024,6 +5032,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             try { localStorage.setItem('pp-ranking', JSON.stringify(ranking)); } catch (e) { /* storage blocked */ }
         }
         function setupRanking() {
+            document.getElementById('ranking-diagonal').addEventListener('change', e => {
+                const diagonal = e.target.checked;
+                if (!saveResults(() => ({ diagonal, order: {} }))) return;
+                try { localStorage.setItem('pp-diagonal', diagonal ? '1' : '0'); } catch (err) { /* storage blocked */ }
+            });
             const list = document.getElementById('ranking-list'), rowsNow = () => [...list.children].map(li => ({ id: li.dataset.rule, on: li.querySelector('input').checked }));
             list.addEventListener('change', e => {
                 const id = e.target.closest('li').dataset.rule;
@@ -5167,7 +5180,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const draws = loadHistory(), entry = draws.find(d => d.id === lastDraw?.policyHash);
             if (!entry) { showToast('This draw is no longer in History, so results cannot be saved. Generate it again first.', 'error'); return false; }
             // A group stage keeps the ranking it was started with, whatever is chosen for a later one
-            const ranking = lastDraw.drawn ? { ranking: playState().ranking } : {};
+            const now = lastDraw.drawn && playState(), ranking = now ? { ranking: now.ranking, diagonal: now.diagonal } : {};
             storeHistory(draws.map(d => d === entry ? { ...d, ...ranking, ...change(d), updated: Date.now() } : d));
             renderPlay();
             return true;
