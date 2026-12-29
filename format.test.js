@@ -360,3 +360,39 @@ describe('the format in the rest of the page', () => {
     assert.match(c.copied[0], FP); assert.match(c.$('btn-copy-announcement').textContent, /Copy format announcement/);
   });
 });
+
+describe('a damaged or swapped format fingerprint', () => {
+  test('a format fingerprint in the list post that is missing, changed or cut short never gives a green pass', async () => {
+    const real = await host({ format: 'bracket', other: 'Gen 9 OU' }, { players: names(6).join('\n') });
+    const other = await host({ format: 'bracket', other: 'Gen 8 OU' }, { players: names(6).join('\n') });
+    const fp = real.post.match(FP)[1], wrong = other.post.match(FP)[1], line = /> Format fingerprint.*\n?/;
+    assert.match((await check([real.post, real.listPost, real.resultsPost])).banner, /VERIFIED/);
+    const damaged = {
+      'line removed': real.listPost.replace(line, ''), 'label changed': real.listPost.replace('Format fingerprint:', 'Format finger-print:'),
+      'cut short': real.listPost.replace(fp, fp.slice(0, 50)), 'left empty': real.listPost.replace(fp, ''), 'of another format': real.listPost.replace(fp, wrong)
+    };
+    for (const [what, listPost] of Object.entries(damaged)) {
+      assert.notEqual(listPost, real.listPost, what);
+      for (const posts of [[real.post, listPost, real.resultsPost], [listPost, real.resultsPost], [other.post, listPost, real.resultsPost]]) {
+        const { banner } = await check(posts);
+        assert.ok(!banner.includes('VERIFIED'), `${what}: ${banner.slice(0, 120)}`);
+        assert.match(banner, /different format fingerprint/, what);
+      }
+    }
+  });
+
+  test('changing the format fingerprint by hand after the posts were read never gives a green pass', async () => {
+    const real = await host({ format: 'bracket', other: 'Gen 9 OU' }, { players: names(6).join('\n') });
+    const other = await host({ format: 'bracket', other: 'Gen 8 OU' }, { players: names(6).join('\n') }), wrong = other.post.match(FP)[1];
+    for (const [posts, value] of [[[real.post, real.listPost, real.resultsPost], wrong], [[other.post, real.listPost, real.resultsPost], wrong], [[real.listPost, real.resultsPost], '']]) {
+      const { banner } = await check(posts, v => { v.$('ver-rules').value = value; });
+      assert.match(banner, /Draw Policy Fingerprint Does Not Match/);
+    }
+  });
+
+  test('a problem with the format announcement is said once', async () => {
+    const real = await host({ format: 'bracket', other: 'Gen 9 OU' }, { players: names(6).join('\n') });
+    const { banner } = await check([real.post.replace('Gen 9 OU', 'Gen 8 OU'), real.listPost, real.resultsPost]);
+    assert.equal(banner.split('does not match its own fingerprint').length, 2);
+  });
+});

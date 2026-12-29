@@ -174,7 +174,8 @@
                 const value = own && (own[key].length || silent || key === 'hash' || key === 'policyHash') ? own[key][0] : all[key][0];
                 if (value !== undefined) res[key] = value;
                 const different = new Set(all[key]);
-                if (silent && own && different.size && !own[key].length) different.add(''); // named later but not in the list post
+                // Named later but not in the list post, or cut short there
+                if ((silent || key === 'formatHash') && own && different.size && !own[key].length) different.add('');
                 if (different.size > 1) (res.conflicts = res.conflicts || []).push(key);
             }
             if (all.ts.length) {

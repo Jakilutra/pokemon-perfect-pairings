@@ -130,7 +130,7 @@
             const problem = !format.stated ? 'The format announcement was not copied up to its fingerprint, so it could not be checked.'
                 : hash !== format.stated ? 'The text of the format announcement does not match its own fingerprint, so it was changed after it was made, or not copied whole.'
                     : committed && committed !== hash ? 'This is not the format announcement that the host committed to before the draw.' : '';
-            if (problem) return { problem, note: note(problem, true) };
+            if (problem) return { problem, note: '' };   // the banner says it
             const changes = drawChanges(settings, opts), extra = format.extra || [], shown = extra.slice(0, 5).map(l => `“${l.length > 80 ? `${l.slice(0, 80)}…` : l}”`).join(', ');
             return { problem: '', note: (committed ? note('The format announcement is the one committed with this draw.') : note('The player list post does not mention this format announcement, so its rules are not committed with this draw.', true))
                 + (changes.length ? note(`The draw is different from the format announcement. ${changes.join('. ')}.`, true) : settings ? '' : note('Its rules were not written by this version of the page, so whether the draw follows them has to be checked by hand.', true))
