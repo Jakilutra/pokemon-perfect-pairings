@@ -49,20 +49,28 @@
                     ? /\[(\/?)(B|S|U|I)\]|\[ICODE\](.*?)\[\/ICODE\]|\[URL=([^\]]*)\](.*?)\[\/URL\]|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/gi
                     : /\\([\\`*_\[\]<>~#+\-.)])|(\*\*|~~|__|\*)|`([^`]*)`|\[((?:\\.|[^\]\\])*)\]\(([^)\s]*)\)|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/g;
                 let res = '', run = '', last = 0;
-                const open = {}, TAGS = { '**': 'B', '~~': 'S', __: 'U', '*': 'I' }, MARKS = { B: '**', S: '~~', U: '__', I: '*' }, paired = bb ? null : pairedMarks(line, tokens);
-                const flush = () => { if (run) res += literal(run.replace(/\u200B/g, ''), res === '', keep); run = ''; };
+                let open = [], reopen = [];
+                const TAGS = { '**': 'B', '~~': 'S', __: 'U', '*': 'I' }, MARKS = { B: '**', S: '~~', U: '__', I: '*' }, paired = bb ? null : pairedMarks(line, tokens);
+                const start = tag => { res += `[${tag}]`; open.push(tag); };
+                const flush = () => { if (run) { reopen.forEach(start); reopen = []; res += literal(run.replace(/\u200B/g, ''), res === '', keep); } run = ''; };
                 for (const m of line.matchAll(tokens)) {
                     run += line.slice(last, m.index); last = m.index + m[0].length;
                     if (!bb && m[1] !== undefined) { run += m[1]; continue; }
                     if (!bb && (m[2] === '__' || m[2] === '*') && !paired.has(m.index)) { run += m[2]; continue; }
                     flush();
-                    if (m[6]) { const url = bb ? m[6] : m[6].replace(/\\(.)/g, '$1'); res += bb ? url : `[URL=${url}]${url}[/URL]`; }   // a bare address
+                    if (m[6]) { const url = bb ? m[6] : m[6].replace(/\\(.)/g, '$1'); res += bb ? url : `[URL=${bbUrl(url)}]${url}[/URL]`; }   // a bare address
                     else if (bb && m[2]) res += MARKS[m[2].toUpperCase()];
                     else if (bb && m[3] !== undefined) res += '`' + m[3] + '`';
                     else if (bb) res += mdLink(m[4], m[5]);
-                    else if (m[2]) { const tag = TAGS[m[2]]; res += open[tag] ? `[/${tag}]` : `[${tag}]`; open[tag] = !open[tag]; }
+                    else if (m[2]) {
+                        // BBCode closes the last opened first, but "***x***" closes them in either order. Whatever is open inside is closed too, and opened again if more text follows.
+                        const tag = TAGS[m[2]], at = open.indexOf(tag);
+                        if (reopen.includes(tag)) reopen = reopen.filter(x => x !== tag);
+                        else if (at < 0) start(tag);
+                        else { const inside = open.slice(at + 1); open.splice(at).reverse().forEach(x => { res += `[/${x}]`; }); reopen = [...inside, ...reopen]; }
+                    }
                     else if (m[3] !== undefined) res += `[ICODE]${m[3]}[/ICODE]`;
-                    else res += `[URL=${m[5]}]${m[4].replace(/\\(.)/g, '$1')}[/URL]`;
+                    else res += `[URL=${bbUrl(m[5])}]${m[4].replace(/\\(.)/g, '$1')}[/URL]`;
                 }
                 run += line.slice(last);
                 flush();

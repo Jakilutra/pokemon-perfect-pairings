@@ -151,6 +151,7 @@
                         th.scope = 'row';
                         return make('tr', '', th, ...g.players.map((_, b) => a === b ? make('td', 'self', make('span', '')) : make('td', '', String(meets[a][b]))));
                     })));
+                nameColumn(table, g.players);
                 const rounds = make('div', 'grid gap-x-6 gap-y-3');
                 rounds.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 13rem), 1fr))';
                 rounds.append(...g.rounds.map((r, i) => {

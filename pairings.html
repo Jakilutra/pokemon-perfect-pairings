@@ -88,6 +88,8 @@
         .dark .group-grid tbody tr:nth-child(odd) { background: rgb(var(--slate-700) / .45); }
         .group-grid td, .group-grid thead th { min-width: 1.75rem; text-align: center; }
         .group-grid tbody th { text-align: left; font-weight: 600; padding: 0 .75rem 0 .5rem; white-space: nowrap; }
+        /* On a phone a long name wraps, so the scores next to it stay in view */
+        @media (max-width: 639px) { .group-grid tbody th { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; min-width: min(var(--name), 9rem); max-width: 9rem; padding: .2rem .5rem .2rem 2.25rem; position: relative; } .group-grid tbody th > span:first-child { position: absolute; left: .5rem; top: 50%; transform: translateY(-50%); } }
         .group-grid .self { padding: 3px; }
         .group-grid .self span { display: block; height: 100%; border-radius: 3px; background: var(--group); }
         #play-view .group-grid td, #play-view .group-grid thead th { min-width: 2.25rem; padding: 0 .2rem; white-space: nowrap; }
@@ -1736,6 +1738,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         th.scope = 'row';
                         return make('tr', '', th, ...g.players.map((_, b) => a === b ? make('td', 'self', make('span', '')) : make('td', '', String(meets[a][b]))));
                     })));
+                nameColumn(table, g.players);
                 const rounds = make('div', 'grid gap-x-6 gap-y-3');
                 rounds.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 13rem), 1fr))';
                 rounds.append(...g.rounds.map((r, i) => {
@@ -3054,6 +3057,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             return { svg, add, top: 62 + caption.length * 15 };
         }
 
+        // How wide the column of names wants to be, for the tables on the page
+        const nameColumn = (grid, names) => grid.style.setProperty('--name', `${Math.ceil(Math.max(...names.map(n => textWidth(n, 13, 600)))) + 52}px`);
         const hasTies = ranked => ranked.table.some(r => r.tied);
         const recordText = (r, ties) => ties ? `${r.won}–${r.tied}–${r.lost}` : `${r.won}–${r.lost}`;   // ties in the middle, as in a score
 
@@ -3600,6 +3605,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         const mdUrl = u => u.replace(/[()\s]/g, c => ({ '(': '%28', ')': '%29', ' ': '%20' }[c]));
 
         // Discord does not make a link of [address](address), and turns a bare address into one by itself
+        const bbUrl = url => url.replace(/[\[\]]/g, encodeURIComponent);   // a bracket would end the tag
         const mdLink = (url, text) => text === url ? mdUrl(url) : `[${escMd(text)}](${mdUrl(url)})`;
 
         // Inline parts: a string, {b}, {code}, {a: url, t: text} or {t: text, b, i, u, s}
@@ -3619,7 +3625,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                     return fmt === 'html' ? `<code>${escapeHtml(x.code)}</code>` : fmt === 'md' ? '`' + x.code + '`' : `[ICODE]${x.code}[/ICODE]`;
                 }
                 if (fmt === 'html') return `<a href="${escapeHtml(x.a)}" target="_blank" rel="noopener noreferrer">${escapeHtml(x.t)}</a>`;
-                return fmt === 'md' ? mdLink(x.a, x.t) : `[URL=${x.a}]${x.t}[/URL]`;
+                return fmt === 'md' ? mdLink(x.a, x.t) : `[URL=${bbUrl(x.a)}]${x.t}[/URL]`;
             }).join('');
         }
 
@@ -4100,20 +4106,28 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                     ? /\[(\/?)(B|S|U|I)\]|\[ICODE\](.*?)\[\/ICODE\]|\[URL=([^\]]*)\](.*?)\[\/URL\]|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/gi
                     : /\\([\\`*_\[\]<>~#+\-.)])|(\*\*|~~|__|\*)|`([^`]*)`|\[((?:\\.|[^\]\\])*)\]\(([^)\s]*)\)|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/g;
                 let res = '', run = '', last = 0;
-                const open = {}, TAGS = { '**': 'B', '~~': 'S', __: 'U', '*': 'I' }, MARKS = { B: '**', S: '~~', U: '__', I: '*' }, paired = bb ? null : pairedMarks(line, tokens);
-                const flush = () => { if (run) res += literal(run.replace(/\u200B/g, ''), res === '', keep); run = ''; };
+                let open = [], reopen = [];
+                const TAGS = { '**': 'B', '~~': 'S', __: 'U', '*': 'I' }, MARKS = { B: '**', S: '~~', U: '__', I: '*' }, paired = bb ? null : pairedMarks(line, tokens);
+                const start = tag => { res += `[${tag}]`; open.push(tag); };
+                const flush = () => { if (run) { reopen.forEach(start); reopen = []; res += literal(run.replace(/\u200B/g, ''), res === '', keep); } run = ''; };
                 for (const m of line.matchAll(tokens)) {
                     run += line.slice(last, m.index); last = m.index + m[0].length;
                     if (!bb && m[1] !== undefined) { run += m[1]; continue; }
                     if (!bb && (m[2] === '__' || m[2] === '*') && !paired.has(m.index)) { run += m[2]; continue; }
                     flush();
-                    if (m[6]) { const url = bb ? m[6] : m[6].replace(/\\(.)/g, '$1'); res += bb ? url : `[URL=${url}]${url}[/URL]`; }   // a bare address
+                    if (m[6]) { const url = bb ? m[6] : m[6].replace(/\\(.)/g, '$1'); res += bb ? url : `[URL=${bbUrl(url)}]${url}[/URL]`; }   // a bare address
                     else if (bb && m[2]) res += MARKS[m[2].toUpperCase()];
                     else if (bb && m[3] !== undefined) res += '`' + m[3] + '`';
                     else if (bb) res += mdLink(m[4], m[5]);
-                    else if (m[2]) { const tag = TAGS[m[2]]; res += open[tag] ? `[/${tag}]` : `[${tag}]`; open[tag] = !open[tag]; }
+                    else if (m[2]) {
+                        // BBCode closes the last opened first, but "***x***" closes them in either order. Whatever is open inside is closed too, and opened again if more text follows.
+                        const tag = TAGS[m[2]], at = open.indexOf(tag);
+                        if (reopen.includes(tag)) reopen = reopen.filter(x => x !== tag);
+                        else if (at < 0) start(tag);
+                        else { const inside = open.slice(at + 1); open.splice(at).reverse().forEach(x => { res += `[/${x}]`; }); reopen = [...inside, ...reopen]; }
+                    }
                     else if (m[3] !== undefined) res += `[ICODE]${m[3]}[/ICODE]`;
-                    else res += `[URL=${m[5]}]${m[4].replace(/\\(.)/g, '$1')}[/URL]`;
+                    else res += `[URL=${bbUrl(m[5])}]${m[4].replace(/\\(.)/g, '$1')}[/URL]`;
                 }
                 run += line.slice(last);
                 flush();
@@ -4879,8 +4893,8 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const b = element('button', 'w-full grid items-center gap-1 px-2 py-1 rounded-lg text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition',
                 ...(prefixed ? [element('span', 'text-xs text-left text-slate-600 dark:text-slate-300', prefix || '')] : []),
                 name(0), element('span', 'px-1 text-center whitespace-nowrap ' + (m.result ? 'font-bold rounded bg-slate-200 dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'), m.off ? '–' : m.result ? scoreFor(m.result, 0) : 'vs'), name(1));
-            state.wide ??= state.matches.some(x => x.result && scoreFor(x.result, 0).length > 4);   // room for "*W1–0" in every row, or in none
-            b.style.gridTemplateColumns = `${prefixed ? '2.5rem ' : ''}minmax(0,1fr) ${state.wide ? 4.75 : 3}rem minmax(0,1fr)`;
+            state.wide ??= Math.max(...state.matches.map(x => x.result ? scoreFor(x.result, 0).length : 0));   // room for the longest score in every row
+            b.style.gridTemplateColumns = `${prefixed ? '2.5rem ' : ''}minmax(0,1fr) ${state.wide > 4 ? Math.max(4.75, state.wide * 0.62) : 3}rem minmax(0,1fr)`;
             // Spaces between the parts, for screen readers; the grid does not show them
             [...b.children].slice(1).forEach(part => part.before(' '));
             b.type = 'button';
@@ -4909,6 +4923,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                         return element('tr', '', th, ...r.cells.map((box, b) => rows[b] === r ? element('td', 'self', element('span', '')) : element('td', box.state || 'open', box.text)),
                             element('td', 'px-2 font-bold whitespace-nowrap', recordText(r, ties)), ...columns.map(c => element('td', 'px-2', c.show(c.value(r)))));
                     })));
+                nameColumn(grid, rows.map(r => r.name));
                 const rounds = element('div', 'grid gap-x-6 gap-y-3');
                 rounds.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 17rem), 1fr))';
                 rounds.append(...g.rounds.map((r, i) => element('div', 'min-w-0', element('h4', 'px-2 text-xs font-bold text-slate-600 dark:text-slate-300', `Round ${i + 1}`),

@@ -12,6 +12,7 @@
         const mdUrl = u => u.replace(/[()\s]/g, c => ({ '(': '%28', ')': '%29', ' ': '%20' }[c]));
 
         // Discord does not make a link of [address](address), and turns a bare address into one by itself
+        const bbUrl = url => url.replace(/[\[\]]/g, encodeURIComponent);   // a bracket would end the tag
         const mdLink = (url, text) => text === url ? mdUrl(url) : `[${escMd(text)}](${mdUrl(url)})`;
 
         // Inline parts: a string, {b}, {code}, {a: url, t: text} or {t: text, b, i, u, s}
@@ -31,7 +32,7 @@
                     return fmt === 'html' ? `<code>${escapeHtml(x.code)}</code>` : fmt === 'md' ? '`' + x.code + '`' : `[ICODE]${x.code}[/ICODE]`;
                 }
                 if (fmt === 'html') return `<a href="${escapeHtml(x.a)}" target="_blank" rel="noopener noreferrer">${escapeHtml(x.t)}</a>`;
-                return fmt === 'md' ? mdLink(x.a, x.t) : `[URL=${x.a}]${x.t}[/URL]`;
+                return fmt === 'md' ? mdLink(x.a, x.t) : `[URL=${bbUrl(x.a)}]${x.t}[/URL]`;
             }).join('');
         }
 

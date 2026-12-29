@@ -552,6 +552,29 @@ describe('ties, decided matches and the results markup', () => {
     assert.deepEqual(plain(P.call('cleanDeadlines', { 1: 5, 2: -1, x: 5, 3: '7', 100: 5 })), { 1: 5 });
   });
 
+  test('names full of markup go from Discord to the forum and back unchanged (3,000 random lines)', () => {
+    const rnd = mulberry32(808), int = n => Math.floor(rnd() * n), conv = t => P.call('convertPost', t, [], []).text.trim(), one = (blocks, fmt) => P.call('renderDoc', blocks, fmt);
+    const bits = ['*', '**', '_', '__', '~~', '[', ']', '(', ')', '\\', '`', 'a', 'Ann', '[b]', '[/b]', '[U]', '[*]', '[URL=x]', '||', '>', '#', '-', '1', ' ', 'é', '<i>', '&amp;', '*W1', '[0.0]'];
+    const name = () => { for (;;) { const n = P.call('cleanLabel', Array.from({ length: 1 + int(4) }, () => bits[int(bits.length)]).join('')); if (n) return n; } };
+    const marks = () => { const won = rnd() < 0.5; return { b: won, i: !won && rnd() < 0.4, u: rnd() < 0.4, s: rnd() < 0.4 }; };   // nobody both wins and ties
+    for (let i = 0; i < 3000; i++) {
+      const blocks = [{ h: 'Results so far' }, { list: 'ul', items: [['[0.0] ', { t: name(), ...marks() }, ' *W1-0 ', { t: name(), ...marks() }, ` (${name()})`]] }], md = one(blocks, 'md').trim(), bb = one(blocks, 'bb').trim();
+      assert.equal(conv(md), bb); assert.equal(conv(bb), md);
+    }
+  });
+
+  test('BBCode from the converter is always properly nested, and brackets in an address do not end the tag', () => {
+    const conv = t => P.call('convertPost', t, [], []).text;
+    assert.equal(conv('***Ann*** and __***Bob***__ won'), '[B][I]Ann[/I][/B] and [U][B][I]Bob[/I][/B][/U] won');
+    assert.equal(conv('~~**Ann~~ x** y'), '[S][B]Ann[/B][/S][B] x[/B] y');
+    assert.equal(conv('[here](https://a.b/x[1]y)'), '[URL=https://a.b/x%5B1%5Dy]here[/URL]');
+    const rnd = mulberry32(909), bits = ['*', '**', '__', '~~', '***', ' ', 'Ann', 'x'];
+    for (let i = 0; i < 3000; i++) {
+      const open = [], text = 'x ' + Array.from({ length: 2 + Math.floor(rnd() * 9) }, () => bits[Math.floor(rnd() * bits.length)]).join('');
+      for (const [, end, tag] of conv(text).matchAll(/\[(\/?)([BIUS])\]/g)) if (end) assert.equal(open.pop(), tag, `${text} -> ${conv(text)}`); else open.push(tag);
+    }
+  });
+
   test('the converter leaves "*" and "__" inside words and on their own alone', () => {
     const conv = t => P.call('convertPost', t, [], []).text;
     assert.equal(conv('snake__case__name and 2*3*4 * x'), 'snake__case__name and 2*3*4 * x');

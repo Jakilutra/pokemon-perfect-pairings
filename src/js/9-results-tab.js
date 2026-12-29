@@ -53,8 +53,8 @@
             const b = element('button', 'w-full grid items-center gap-1 px-2 py-1 rounded-lg text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition',
                 ...(prefixed ? [element('span', 'text-xs text-left text-slate-600 dark:text-slate-300', prefix || '')] : []),
                 name(0), element('span', 'px-1 text-center whitespace-nowrap ' + (m.result ? 'font-bold rounded bg-slate-200 dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'), m.off ? '–' : m.result ? scoreFor(m.result, 0) : 'vs'), name(1));
-            state.wide ??= state.matches.some(x => x.result && scoreFor(x.result, 0).length > 4);   // room for "*W1–0" in every row, or in none
-            b.style.gridTemplateColumns = `${prefixed ? '2.5rem ' : ''}minmax(0,1fr) ${state.wide ? 4.75 : 3}rem minmax(0,1fr)`;
+            state.wide ??= Math.max(...state.matches.map(x => x.result ? scoreFor(x.result, 0).length : 0));   // room for the longest score in every row
+            b.style.gridTemplateColumns = `${prefixed ? '2.5rem ' : ''}minmax(0,1fr) ${state.wide > 4 ? Math.max(4.75, state.wide * 0.62) : 3}rem minmax(0,1fr)`;
             // Spaces between the parts, for screen readers; the grid does not show them
             [...b.children].slice(1).forEach(part => part.before(' '));
             b.type = 'button';
@@ -83,6 +83,7 @@
                         return element('tr', '', th, ...r.cells.map((box, b) => rows[b] === r ? element('td', 'self', element('span', '')) : element('td', box.state || 'open', box.text)),
                             element('td', 'px-2 font-bold whitespace-nowrap', recordText(r, ties)), ...columns.map(c => element('td', 'px-2', c.show(c.value(r)))));
                     })));
+                nameColumn(grid, rows.map(r => r.name));
                 const rounds = element('div', 'grid gap-x-6 gap-y-3');
                 rounds.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 17rem), 1fr))';
                 rounds.append(...g.rounds.map((r, i) => element('div', 'min-w-0', element('h4', 'px-2 text-xs font-bold text-slate-600 dark:text-slate-300', `Round ${i + 1}`),

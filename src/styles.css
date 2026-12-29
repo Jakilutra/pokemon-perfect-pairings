@@ -65,6 +65,8 @@
         .dark .group-grid tbody tr:nth-child(odd) { background: rgb(var(--slate-700) / .45); }
         .group-grid td, .group-grid thead th { min-width: 1.75rem; text-align: center; }
         .group-grid tbody th { text-align: left; font-weight: 600; padding: 0 .75rem 0 .5rem; white-space: nowrap; }
+        /* On a phone a long name wraps, so the scores next to it stay in view */
+        @media (max-width: 639px) { .group-grid tbody th { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; min-width: min(var(--name), 9rem); max-width: 9rem; padding: .2rem .5rem .2rem 2.25rem; position: relative; } .group-grid tbody th > span:first-child { position: absolute; left: .5rem; top: 50%; transform: translateY(-50%); } }
         .group-grid .self { padding: 3px; }
         .group-grid .self span { display: block; height: 100%; border-radius: 3px; background: var(--group); }
         #play-view .group-grid td, #play-view .group-grid thead th { min-width: 2.25rem; padding: 0 .2rem; white-space: nowrap; }

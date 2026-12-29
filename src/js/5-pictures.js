@@ -68,6 +68,8 @@
             return { svg, add, top: 62 + caption.length * 15 };
         }
 
+        // How wide the column of names wants to be, for the tables on the page
+        const nameColumn = (grid, names) => grid.style.setProperty('--name', `${Math.ceil(Math.max(...names.map(n => textWidth(n, 13, 600)))) + 52}px`);
         const hasTies = ranked => ranked.table.some(r => r.tied);
         const recordText = (r, ties) => ties ? `${r.won}–${r.tied}–${r.lost}` : `${r.won}–${r.lost}`;   // ties in the middle, as in a score
 
