@@ -465,6 +465,48 @@ describe('ties, decided matches and the results markup', () => {
     }
   });
 
+  test('groups can play a fixed number of battles: every score on offer, ties, points and walkovers', async () => {
+    const { c } = await drawn({ format: 'rr', players: names(4).join('\n') }), keys = [...c.document.querySelectorAll('#play-view [data-match]')].map(x => x.dataset.match), entry = () => stored(c)[0];
+    const offered = key => { click(c, matchOf(c, key)); const t = [...c.document.querySelectorAll('#match-sides button, #match-tie button')].map(b => b.textContent.replace('Wins, battles unknown', 'U')).join(' '); c.$('match-cancel').click(); return t; };
+    set(c, 'play-best-of', 'all 2');
+    assert.equal(c.$('play-best-of').selectedOptions[0].textContent, 'All 2 battles played');
+    assert.equal(offered(keys[0]), '2–0 U 0–2 U 1–1, a tie');
+    set(c, 'play-best-of', 'all 3'); assert.equal(offered(keys[0]), '3–0 2–1 U 0–3 1–2 U');
+    set(c, 'play-best-of', 'all 4'); assert.equal(offered(keys[0]), '4–0 3–1 U 0–4 1–3 U 2–2, a tie');
+    click(c, matchOf(c, keys[0])); click(c, c.document.querySelector('#match-tie button'));
+    assert.deepEqual(untimed(entry().results), { [keys[0]]: result(null, 2, 2) });
+    assert.match(other(c, keys[1], { a: 2, b: 1 }), /Every match here is 4 battles, and this adds up to 3/);
+    assert.equal(other(c, keys[1], { a: 2, t: 1, b: 1 }), '');
+    assert.equal(other(c, keys[2], { a: 1, b: 1, how: 'W', favour: 0 }), '', 'a match that was not finished says why');
+    assert.match(await H.copyThrough(c, 'btn-copy-play'), /\*\*Sets:\*\* All 4 battles played/);
+    // Three battles, 2-1: 2 set points for the winner, 4 and 2 battle points. A walkover gets every battle that was left.
+    const g = { letter: 'A', players: ['Ann', 'Bob', 'Cy'], rounds: [['Ann', 'Bob'], ['Ann', 'Cy']].map(m => ({ matches: [m], rest: null })) }, R = P.get('RANKINGS');
+    const table = (r, playAll, diagonal) => Object.fromEntries(plain(P.call('standings', g, r, [], P.get('DEFAULT_RANKING'), [], 3, diagonal, playAll)).table.map(x => [x.name, [R.setPoints.value(x), R.battlePoints.value(x)]]));
+    assert.deepEqual(table({ 'A.1.1': full(0, 2, 1) }, 3, false), { Ann: [2, 4], Bob: [0, 2], Cy: [0, 0] });
+    assert.deepEqual(table({ 'A.1.1': full(0, 1, 1, { how: 'W', t: 1 }) }, 5, false).Ann, [2, 7], '1 won, 1 tied and 2 given');
+    assert.deepEqual(table({ 'A.1.1': full(0, 1, 0, { how: 'A' }) }, 3, true).Ann, [1.4, 4.8], '2 for the one played, 2 x 1.4 for the others');
+    // It is kept with the draw, and back to first-to-x works
+    const later = await boot({ storage: { 'pp-history': c.window.localStorage.getItem('pp-history') } });
+    later.$('btn-history').click(); later.document.querySelector('#history-list [data-action="open"]').click();
+    await H.waitFor(() => later.$('play-best-of').value === 'all 4', { message: 'the saved length' });
+    set(c, 'play-best-of', '5'); assert.deepEqual([entry().bestOf, entry().playAll], [5, 0]);
+    // A bracket needs somebody to go through, so it has no such choice
+    const b = (await drawn({ players: names(4).join('\n') })).c;
+    assert.equal([...b.$('play-best-of').options].some(o => /^all/.test(o.value)), false);
+  });
+
+  test('the reasons for an unfinished match are one click away', async () => {
+    const { c } = await drawn({ players: names(4).join('\n') }), button = t => [...c.document.querySelectorAll('#match-decided button')].find(b => b.textContent.includes(t));
+    click(c, matchOf(c, '1.1'));
+    assert.deepEqual([...c.document.querySelectorAll('#match-decided button')].map(b => b.textContent), ['Walkover *W', 'Adjudged *A', 'Coin flip *F', '75:25 flip *F²', 'Dead match *D']);
+    button('*A').click();
+    assert.ok(c.$('match-more').open);
+    assert.deepEqual([c.$('match-how').value, c.$('match-a').value, c.$('match-b').value, c.document.activeElement.id], ['A', '0', '0', 'match-favour']);
+    c.$('match-favour').value = '1';
+    c.$('match-form').dispatchEvent(new c.window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.deepEqual(untimed(stored(c)[0].results), { '1.1': full(1, 0, 0, { how: 'A' }) });
+  });
+
   test('head-to-head counts a tie as one point each', () => {
     const g = { letter: 'A', players: ['Ann', 'Bob'], rounds: [{ matches: [['Ann', 'Bob']], rest: null }] };
     assert.ok(plain(P.call('standings', g, { 'A.1.1': full(null, 1, 1) })).table.every(x => x.level));
@@ -498,7 +540,6 @@ describe('ties, decided matches and the results markup', () => {
     has('Newt came in (banned)');
     assert.equal((md.match(/\\\*/g) || []).length, 2, 'the stars count the matches that were not completed');
     assert.match(c.$('play-count').textContent, /4 of 7 matches played, 2 not completed/);
-    set(c, 'play-best-of', '5');
     const fmt = c.document.querySelector('.fmt-select'); fmt.value = 'bb'; fmt.dispatchEvent(new c.window.Event('change'));
     const bb = await H.copyThrough(c, 'btn-copy-play');
     assert.ok(bb.includes(`[*][1.0] [S][I]${sides[0][0]}[/I][/S] 1-1 [U][I]${sides[0][1]}[/I][/U]`), bb);
