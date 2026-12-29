@@ -203,8 +203,8 @@ Edit in `src/`, then `npm install` (once), `npm run build`, `npm test`. In the s
 - A set is a match and a battle is one game of it. A set is first to x wins (~best of 2x - 1), which decides the scores on offer. Any other score can be typed, with tied battles, or with unknown battles (U).
 - **Outcomes that the battles did not decide:** adjudged (\*A), coin flip (\*F), weighted coin flip (\*F²), walkover (\*W) and dead (\*D, a tie). There is one \* in the score of every match that was not completed, so they can be counted;
   a dead match is written `*D-D` for that reason. In a bracket the host says who goes through after a tie.
-- **Points:** 2 for a win and 1 for a tie, for sets and for battles. A walkover gives the full points of a won set: the battles still needed count as won for battle points, but not for the battle ratio or difference.
-  With "Diagonal points for walkovers" ticked, that set and those unplayed battles are worth 0.7 of their points (about cos 45°).
+- **Points:** 2 for a win and 1 for a tie, for sets and for battles. A walkover or an adjudged win gives the full points of a won set: the battles still needed count as won for battle points, but not for the battle ratio or difference.
+  With "Diagonal points for walkovers and adjudged wins" ticked, that set and those unplayed battles are worth 0.7 of their points (about cos 45°).
 - **Ranking a group.** The host ticks the rules that apply and drags them into order. At first: set points, battle points, head-to-head, set win ratio, battle win ratio, battle difference, and set difference unticked. In the ratios a tie counts as half a win.
   Each rule only separates players who are level on every rule above it, and those still level are compared again among themselves. Anyone left level is ordered by the host.
   The rules are saved with the group stage and suggested for the next one. They are not part of a commitment yet.

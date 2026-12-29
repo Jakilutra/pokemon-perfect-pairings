@@ -391,13 +391,14 @@ describe('ties, decided matches and the results markup', () => {
     assert.equal(t.Bob.battlesWon, 2, 'the given battle counts for points only, not for the ratio and the difference');
     assert.equal(R.setRatio.value(t.Ann), 0.75);
     assert.deepEqual(points(table({ 'A.1.1': full(0, 0, 0, { how: 'W' }) }, 5).Ann), [2, 6]);
-    assert.deepEqual(points(table({ 'A.1.1': full(0, 1, 0, { how: 'A' }) }).Ann), [2, 2], 'only a walkover gives the battles that were not played');
+    assert.deepEqual(points(table({ 'A.1.1': full(0, 1, 0, { how: 'A' }) }).Ann), [2, 4], 'an adjudged win gives them like a walkover');
+    assert.deepEqual(points(table({ 'A.1.1': full(0, 1, 1, { how: 'F' }) }).Ann), [2, 2], 'a coin flip gives no battles');
     assert.deepEqual(points(table({ 'A.1.1': full(null, 0, 0, { how: 'D' }) }).Ann), [1, 0]);
   });
 
-  test('diagonal points: what a walkover gives without being played is worth 0.7, battles that were played count in full', () => {
+  test('diagonal points: what a walkover or an adjudged win gives without being played is worth 0.7, battles that were played count in full', () => {
     const g = { letter: 'A', players: ['Ann', 'Bob', 'Cy', 'Dee'], rounds: [['Ann', 'Bob'], ['Ann', 'Cy'], ['Ann', 'Dee'], ['Bob', 'Cy']].map(m => ({ matches: [m], rest: null })) }, R = P.get('RANKINGS');
-    const W = (a, b) => full(0, a, b, { how: 'W' }), t = Object.fromEntries(plain(P.call('standings', g, { 'A.1.1': W(1, 1), 'A.2.1': W(0, 0), 'A.3.1': W(0, 0), 'A.4.1': full(0, 2, 0) }, [], P.get('DEFAULT_RANKING'), [], 3, true)).table.map(x => [x.name, x]));
+    const W = (a, b, how = 'W') => full(0, a, b, { how }), t = Object.fromEntries(plain(P.call('standings', g, { 'A.1.1': W(1, 1), 'A.2.1': W(0, 0), 'A.3.1': W(0, 0, 'A'), 'A.4.1': full(0, 2, 0) }, [], P.get('DEFAULT_RANKING'), [], 3, true)).table.map(x => [x.name, x]));
     // Ann: 3 sets at 1.4. Battles: 1 played at 2, and 1 + 2 + 2 given at 1.4
     assert.deepEqual([R.setPoints.value(t.Ann), R.battlePoints.value(t.Ann), t.Ann.won], [4.2, 9, 3]);
     assert.deepEqual([R.setPoints.value(t.Bob), R.battlePoints.value(t.Bob)], [2, 6], 'a win that was played is worth 2');
@@ -410,8 +411,8 @@ describe('ties, decided matches and the results markup', () => {
     assert.match(top(), /1–024100%/);
     tick(true);
     assert.match(top(), /1–01\.42\.8100%/);
-    assert.match(await H.copyThrough(c, 'btn-copy-play'), /A walkover is worth 0\.7 of the points\.[\s\S]*SP 1\.4, BP 2\.8/);
-    assert.match(c.window.eval('currentPicture()').textContent, /worth 0\.7 of the points/);
+    assert.match(await H.copyThrough(c, 'btn-copy-play'), /Walkovers and adjudged wins are worth 0\.7 of the points\.[\s\S]*SP 1\.4, BP 2\.8/);
+    assert.match(c.window.eval('currentPicture()').textContent, /Walkovers and adjudged wins are worth 0\.7/);
     assert.equal(stored(c)[0].diagonal, true);
     const later = await boot({ storage: Object.fromEntries(Object.entries(c.window.localStorage)) }); await H.hostDraw(later, { format: 'rr', players: names(4, 'Q').join('\n') }); later.$('btn-to-play').click();
     assert.ok(later.$('ranking-diagonal').checked);

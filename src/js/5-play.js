@@ -111,13 +111,13 @@
 
         // ---- Ranking a group ----
         // The host puts these in order and ticks the ones that apply. Each one only separates players who are level on everything above it.
-        // A win is worth 2 points and a tie 1, for sets and for battles. A walkover gives the full points of a won set: the battles still needed count as won.
-        // With diagonal points, whatever a walkover gives without being played is worth 0.7 of that (about cos 45°): the set, and the battles still needed.
+        // A win is worth 2 points and a tie 1, for sets and for battles. A walkover or an adjudged win gives the full points of a won set: the battles still needed count as won.
+        // With diagonal points, whatever such a win gives without being played is worth 0.7 of that (about cos 45°): the set, and the battles still needed.
         // Points are added up in tenths, so that equal totals are exactly equal. "cut" is what the diagonal takes off.
         const DIAGONAL = 0.7;
         const RANKINGS = {
             setPoints: { name: 'Set points', note: '2 for a set won, 1 for a tie.', value: x => (20 * x.won + 10 * x.tied - (x.setCut || 0)) / 10, short: 'SP', show: String, perSet: true },
-            battlePoints: { name: 'Battle points', note: '2 for a battle won, 1 for a tie. After a walkover, the battles still needed count as won.', value: x => (20 * (x.battlesWon + x.battlesGiven) + 10 * x.battlesTied - (x.battleCut || 0)) / 10, short: 'BP', show: String, perSet: true },
+            battlePoints: { name: 'Battle points', note: '2 for a battle won, 1 for a tie. After a walkover or an adjudged win, the battles still needed count as won.', value: x => (20 * (x.battlesWon + x.battlesGiven) + 10 * x.battlesTied - (x.battleCut || 0)) / 10, short: 'BP', show: String, perSet: true },
             headToHead: { name: 'Head-to-head', note: 'Set points from the matches between players who are still level.' },
             setRatio: { name: 'Set win ratio', note: 'Sets won out of sets played. A tie counts as half.', value: x => x.played ? (x.won + x.tied / 2) / x.played : 0, short: 'Set %', show: n => percent(n) },
             battleRatio: { name: 'Battle win ratio', note: 'Battles won out of battles played. A tie counts as half.', value: x => { const all = x.battlesWon + x.battlesTied + x.battlesLost; return all ? (x.battlesWon + x.battlesTied / 2) / all : 0; }, short: 'Battle %', show: n => percent(n) },
@@ -135,7 +135,7 @@
             return list.length ? [...list, ...DEFAULT_RANKING.filter(r => !seen.has(r.id)).map(r => ({ id: r.id, on: false }))] : null;
         }
         const activeRules = ranking => ranking.filter(r => r.on).map(r => r.id);
-        const rankingText = (ranking, diagonal) => { const names = activeRules(ranking).map(id => RANKINGS[id].name.toLowerCase()); return (names.length ? `Ranked by ${names.join(', then ')}.` : 'Ranked by the host.') + (diagonal ? ` A walkover is worth ${DIAGONAL} of the points.` : ''); };
+        const rankingText = (ranking, diagonal) => { const names = activeRules(ranking).map(id => RANKINGS[id].name.toLowerCase()); return (names.length ? `Ranked by ${names.join(', then ')}.` : 'Ranked by the host.') + (diagonal ? ` Walkovers and adjudged wins are worth ${DIAGONAL} of the points.` : ''); };
         // The columns next to won and lost. Head-to-head can be read in the table.
         const rankingColumns = ranking => activeRules(ranking).filter(id => RANKINGS[id].show);
 
@@ -147,7 +147,7 @@
                 const x = rows.get(id), [own, other] = side ? [result.b ?? 0, result.a ?? 0] : [result.a ?? 0, result.b ?? 0], won = result.win === side, tied = result.win === null;
                 x.played++; x[won ? 'won' : tied ? 'tied' : 'lost']++;
                 x.battlesWon += own; x.battlesTied += result.t; x.battlesLost += other;
-                const given = won && result.how === 'W' ? Math.max(0, battlesToWin(bestOf) - own) : 0, cut = won && result.how === 'W' && diagonal ? Math.round(20 * (1 - DIAGONAL)) : 0;
+                const awarded = won && (result.how === 'W' || result.how === 'A'), given = awarded ? Math.max(0, battlesToWin(bestOf) - own) : 0, cut = awarded && diagonal ? Math.round(20 * (1 - DIAGONAL)) : 0;
                 x.battlesGiven += given; x.setCut += cut; x.battleCut += given * cut;
                 x.from.set(ids[1 - side], (won ? 20 : tied ? 10 : 0) - cut);
             });
