@@ -7,9 +7,9 @@
         const NO_FORMAT = { text: '', hash: '', keep: false };
         let announced = NO_FORMAT;     // the format that the draw on the Generate tab belongs to. keep: it does not depend on finding its announcement again
         let droppedFormat = null;      // the one that the host chose to leave out
-        const FIRST = { bracket: 'bracket', double: 'double elimination', rr: 'round robin', swiss: 'Swiss' };
+        const FIRST = { bracket: 'single elimination', double: 'double elimination', rr: 'round robin', swiss: 'Swiss' };
         // What comes after the groups. double1: double elimination with one set in the grand final
-        const NEXT = { '': '', bracket: ', then a bracket', double: ', then double elimination', double1: ', then double elimination' };
+        const NEXT = { '': '', bracket: ', then single elimination', double: ', then double elimination', double1: ', then double elimination' };
         const nextKind = draw => !isDouble(draw) ? 'bracket' : draw.reset === false ? 'double1' : 'double';
         const PLACES = { full: 'fully drawn, nobody is seeded', part: 'part-drawn, only the group winners are seeded', fixed: 'fixed by the groups, nothing is drawn' };
         const APART = { true: ', players from the same group are kept apart in round one', false: ', players from the same group can meet in round one' };
@@ -43,7 +43,9 @@
 
         // The settings that a text stands for, or null if this page would not have written it like that
         function readFormat(text) {
-            const [head, other] = splitFormat(String(text ?? '')), said = new Map(head.map(l => l.match(/^([^:]+): (.*)$/)).filter(Boolean).map(m => [m[1], m[2]]));
+            const [lines, other] = splitFormat(String(text ?? '')), head = lines.map(l => l.replace(/^(Format: (?:.*, then )?)(?:a )?bracket$/, '$1single elimination'));   // as it was called at first
+            text = [...head, ...(other.length ? [OTHER_RULES, ...other] : [])].join('\n');
+            const said = new Map(head.map(l => l.match(/^([^:]+): (.*)$/)).filter(Boolean).map(m => [m[1], m[2]]));
             const which = (options, value, write) => options.find(o => write(o) === value);
             const kind = said.get('Format') ?? '', first = Object.keys(FIRST).find(k => kind === FIRST[k] || kind.startsWith(`${FIRST[k]},`)), reset = said.get('Grand final') !== deciderText(false);
             const next = which(['', 'bracket', reset ? 'double' : 'double1'], kind.slice(FIRST[first]?.length), n => NEXT[n]) ?? '';

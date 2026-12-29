@@ -57,12 +57,12 @@ const randomForm = P => { const ids = plain(P.get('DEFAULT_RANKING')).map(r => r
 describe('the text of a format', () => {
   test('GOLDEN: the text and its fingerprint never change (if this fails, published formats can no longer be checked)', async () => {
     const c = await boot(), post = await announce(c, { format: 'rr+', groups: 4, 'group-max': 5, sets: 3, diagonal: true, through: 2, mode: 'part', apart: true, 'next-sets': 5, other: 'Gen 9 OU\n- One week per round' });
-    const text = ['Community: PP', 'Tournament: Winter Cup', 'Format: round robin, then a bracket', 'Groups: 4', 'Maximum group size: 5', 'First-Come-First-Serve percentage: 100%', 'Sets: First-to-2-wins (~best of 3)',
+    const text = ['Community: PP', 'Tournament: Winter Cup', 'Format: round robin, then single elimination', 'Groups: 4', 'Maximum group size: 5', 'First-Come-First-Serve percentage: 100%', 'Sets: First-to-2-wins (~best of 3)',
       'Ranking: set points, then battle points, then head-to-head, then set win ratio, then battle win ratio, then battle difference', 'Walkovers and adjudged wins: 0.7 of the points for whatever was not played', 'Going through from each group: 2',
       'Places in the bracket: part-drawn, only the group winners are seeded, players from the same group are kept apart in round one', 'Sets in the bracket: First-to-3-wins (~best of 5)', 'Other rules', 'Gen 9 OU', 'One week per round'].join('\n');
     assert.equal(stored(c)[0].rules, text);
     assert.equal(post.match(FP)[1], sha(text));
-    assert.equal(sha(text), '0e55ef19ff4039e1cfa316390c81aaab79565f85bc1c71812c0582326dffb757');
+    assert.equal(sha(text), '6594488fd44316fcd0b2009bedea4a3d9d2893895e287987a845b56b4f8ccd8a');
   });
 
   test('every combination of settings can be read back from its text', async () => {
@@ -73,6 +73,8 @@ describe('the text of a format', () => {
       assert.deepEqual(plain(P.call('formatRules', g)), plain(P.call('formatRules', f)));
       assert.deepEqual(plain(g.other), f.other);
     }
+    // Announced when it was still called a bracket: the settings are the same
+    for (const t of ['bracket', 'rr']) { const f = { ...randomForm(P), format: t, next: 'bracket', other: ['Format: bracket'] }, now = P.call('formatText', f, {}), old = now.replace(/single elimination/, t === 'rr' ? 'a bracket' : 'bracket'); assert.notEqual(old, now); assert.deepEqual(plain(P.call('readFormat', old)), plain(P.call('readFormat', now))); }
     for (const bad of ['', 'x', 'Format: bracket', 'Format: chess\nSets: 1']) assert.equal(P.call('readFormat', bad), null, bad);
   });
 
