@@ -65,6 +65,13 @@ describe('honest and altered draws with hostile names', () => {
     }
   });
 
+  test('a player named like the substitutes heading does not start the substitute list', async () => {
+    for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {
+      const d = await H.hostDraw(await boot(), { format: 'rr', groupMax: 4, players: ['1.', 'Substitutes (priority order): x', `2. ${seed}`, seed, 'Late', 'Later'].join('\n') });
+      assert.match((await H.runVerify(await H.verifierFrom([d.listPost, d.resultsPost]))).banner, /VERIFIED/, seed);
+    }
+  });
+
   test('a number is never taken off when that would turn one player into another', async () => {
     let tried = 0;
     for (const format of ['rr', 'bracket']) for (let k = 0; k < 10; k++) {

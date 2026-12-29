@@ -200,7 +200,7 @@
             let inSubs = false;
             for (const l of lines) {
                 if (!l.text) continue;
-                if (/^\**substitutes \(priority order\)/i.test(l.text)) { inSubs = true; continue; }
+                if (/^\**substitutes \(priority order\)(?:, continued)?:?\**$/i.test(l.text)) { inSubs = true; continue; }
                 const item = inSubs && l.text.replace(/^~~(.*)~~$/, '$1').replace(/^\[s\](.*)\[\/s\]$/i, '$1').match(/^\d+[.)]\s+(.+)$/);
                 if (item) { subs.push(item[1].trim()); subLines.add(l); }
                 else inSubs = false;
