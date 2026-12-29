@@ -961,7 +961,7 @@ describe('from groups to a bracket', () => {
     const list = await H.copyThrough(c, 'btn-copy-listpost');
     await H.fetchDrand(c); await H.generate(c);
     const post = await H.copyThrough(c, 'btn-copy-results');
-    assert.match(list, /\*\*Version:\*\* 3[\s\S]*\*\*Kept apart in round one:\*\* [A-D]{4} [A-D]{4} \(the group/);
+    assert.match(list, /\*\*Version:\*\* 2[\s\S]*\*\*Kept apart in round one:\*\* [A-D]{4} [A-D]{4} \(the group/);
     assert.match((await H.runVerify(await H.verifierFrom([list, post]))).banner, /VERIFIED/);
     assert.ok(stored(c).some(d => d.seed && d.from === parent && d.event.round === 'Knockout'));
     // An unrelated draw afterwards is not linked
@@ -989,7 +989,7 @@ describe('from groups to a bracket', () => {
     set('stage-mode', 'full'); set('stage-apart', true);
     c.$('btn-stage').click();
     await H.waitFor(() => /kept apart in round one/.test(c.$('opt-apart-note').textContent));
-    assert.equal(c.window.eval('getOptions().version'), 3);
+    assert.equal(c.window.eval('getOptions().version'), 2);
   });
 
   test('an announced next stage keeps its players and groups for the day of the draw', async () => {

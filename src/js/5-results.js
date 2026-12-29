@@ -1,7 +1,7 @@
         function getOptions() {
             const format = document.getElementById('opt-format').value, apart = format === 'rr' ? '' : apartLetters();
             return {
-                version: apart ? 3 : drawVersion,
+                version: apart ? VERSION : drawVersion,
                 apart, format,
                 groups: Number(document.getElementById('opt-groups').value),
                 groupMax: Number(document.getElementById('opt-group-max').value),

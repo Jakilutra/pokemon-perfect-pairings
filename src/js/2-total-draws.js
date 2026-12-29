@@ -60,7 +60,7 @@
                 : { admitted: unseeded, bracketSize: Math.max(2, seeded + unseeded + (seeded + unseeded) % 2) };
             const { who, waiting } = pad ? admissionCount(unseeded, admitted, opts.fcfs) : { who: 1n, waiting: 1n };
             const entrants = seeded + admitted, order = pad ? generateBracketOrder(bracketSize) : generateFoldOrder(bracketSize);
-            const letters = versionOf(opts) === 3 ? [...opts.apart] : null;
+            const letters = apartOf(opts) ? [...apartOf(opts)] : null;
             if (letters && admitted < unseeded) throw new Error('It depends on who gets in');   // the groups of those who play are not known yet
             const all = letters ? apartWays(letters.slice(0, seeded), letters.slice(seeded), order) || factorial(admitted) : factorial(admitted);   // every way to fill the slots
             const kind = slot => slot <= seeded ? `seed ${slot}` : slot <= entrants ? 'player' : 'bye';

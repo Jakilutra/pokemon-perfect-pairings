@@ -156,13 +156,17 @@
             const all = statedValues(lines);
             const own = listPart && statedValues(listPart);
             const res = { listPost: !!listPart };
+            // Whether it says that groups are kept apart, even if the letters cannot be read. A whole bracket list post that does not say so keeps nobody apart.
+            res.keepsApart = (listPart ?? lines).some(l => /^kept apart in round one:|^the draw policy is committed\b.*\bthe groups kept apart\b/i.test(l.text));
+            const nobodyApart = !!own?.ts.length && own.format[0] === 'bracket' && !res.keepsApart;
             for (const key of Object.keys(COMMITTED)) {
                 const eventName = EVENT_KEYS.includes(key);
                 // The list post wins. Its fingerprints and event names are the commitment, so nothing posted later may fill a gap in them
-                const value = own && (own[key].length || eventName || key === 'hash' || key === 'policyHash') ? own[key][0] : all[key][0];
+                const silent = eventName || (key === 'apart' && nobodyApart);   // the list post not giving it means something too
+                const value = own && (own[key].length || silent || key === 'hash' || key === 'policyHash') ? own[key][0] : all[key][0];
                 if (value !== undefined) res[key] = value;
                 const different = new Set(all[key]);
-                if (eventName && own && different.size && !own[key].length) different.add(''); // named later but not in the list post
+                if (silent && own && different.size && !own[key].length) different.add(''); // named later but not in the list post
                 if (different.size > 1) (res.conflicts = res.conflicts || []).push(key);
             }
             if (all.ts.length) {
@@ -276,7 +280,7 @@
         const groupSettings = d => [[{ b: 'Format:' }, ' round robin'], [{ b: 'Groups:' }, ` ${d.groups}`], [{ b: 'Maximum group size:' }, ` ${d.groupMax}`],
             [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(d.fcfs) * 100}%`]];
 
-        const apartLine = (opts, seeded) => versionOf(opts) === 3 ? [[{ b: 'Kept apart in round one:' }, ` ${apartText(opts.apart, seeded)} (the group of each player, in list order)`]] : [];
+        const apartLine = (opts, seeded) => apartOf(opts) ? [[{ b: 'Kept apart in round one:' }, ` ${apartText(apartOf(opts), seeded)} (the group of each player, in list order)`]] : [];
 
         function listPostDoc(ts, seeded, unseeded, hash, policyFingerprint, opts) {
             const blocks = [
@@ -292,7 +296,7 @@
             if (seeded.length) blocks.push({ lines: [[{ b: 'Seeded players (in seed order)' }]] }, { list: 'ol', items: seeded.map(n => [n]) });
             if (unseeded.length) blocks.push({ lines: [[{ b: 'Unseeded players' }]] }, { list: 'ul', items: unseeded.map(n => [n]) });
             blocks.push({ quote: true, lines: [['SHA-256 fingerprint of this list: ', { code: hash }], ['Draw policy fingerprint: ', { code: policyFingerprint }]] });
-            blocks.push({ quote: true, lines: [['The draw policy is committed with this fingerprint. ' + (isRR(opts) ? 'Changing the format, the number of groups, the maximum group size' : 'Changing bracket padding, the maximum bye percentage' + (versionOf(opts) === 3 ? ', the groups kept apart' : '')) + ' or the First-Come-First-Serve percentage changes the policy fingerprint. Publish a new commitment if any setting must change.']] });
+            blocks.push({ quote: true, lines: [['The draw policy is committed with this fingerprint. ' + (isRR(opts) ? 'Changing the format, the number of groups, the maximum group size' : 'Changing bracket padding, the maximum bye percentage' + (apartOf(opts) ? ', the groups kept apart' : '')) + ' or the First-Come-First-Serve percentage changes the policy fingerprint. Publish a new commitment if any setting must change.']] });
             if (pageUrl()) blocks.push({ lines: [['Check the result at ', { a: pageUrl(), t: pageUrl() }]] });
             return blocks;
         }
@@ -335,7 +339,7 @@
                 ...(lastDraw.substitutes?.length ? [{ quote: true, again: [{ b: 'Substitutes (priority order), continued:' }], lines: [[{ b: 'Substitutes (priority order):' }], ...lastDraw.substitutes.map((n, i) => [`${i + 1}. ${n}`]), ['Replacement procedure: if an entrant withdraws before the tournament begins, the highest-priority available substitute takes that place. Mark the substitute as used on the post; for further withdrawals, take the next unused one.']] }] : [])
             ];
             if (pageUrl()) {
-                const link = verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), ...(lastDraw.version > 1 ? { v: lastDraw.version } : {}), ...(lastDraw.version === 3 ? { a: lastDraw.apart } : {}), ...(rr ? { k: 'rr', n: lastDraw.groups, m: lastDraw.groupMax } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
+                const link = verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), ...(lastDraw.version > 1 ? { v: lastDraw.version } : {}), ...(apartOf(lastDraw) ? { a: apartOf(lastDraw) } : {}), ...(rr ? { k: 'rr', n: lastDraw.groups, m: lastDraw.groupMax } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
                 // The link holds the whole draw. With many matches it would be too long for a browser or a post, so then there is none.
                 if (!rr || link.length <= MAX_LINK) blocks.push({ optional: true, lines: [[{ b: 'Verify:' }, ' ', { a: link, t: 'check this draw in the verifier' }]] });
             }

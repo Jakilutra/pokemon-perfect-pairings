@@ -110,9 +110,9 @@ never "the draw is no longer fair".
 - `version1-posts.json` holds posts made by the page before version 2. They must keep verifying, and so must their links.
 - A list posted under version 1 and reopened from History is still drawn the version 1 way.
 
-**version-3.test.js** (brackets that keep players from the same group apart)
+**kept-apart.test.js** (brackets that keep players from the same group apart)
 - Nobody meets a group rival in round one, every such bracket is equally likely, and their number is counted exactly (checked by trying every one).
-- Posts, links, History and exports carry the groups. Other letters, another version or a missing line never give a green pass. All other draws stay version 2.
+- Posts, links, History and exports carry the groups. Other letters, another version or a missing line never give a green pass. Posts and links of the short-lived version 3 are refused with the reason.
 
 **discord-parts.test.js** (long posts copied as several Discord messages)
 - Every part is within 2,000 characters (4,000 with the Nitro box ticked), and the parts pasted together verify, also with Discord's author and time lines in between.
@@ -172,11 +172,12 @@ Do this once on the real site, in a desktop browser and on an iPad or phone in S
 
 ## Version
 
-New posts carry "Version: 2", or "Version: 3" for a bracket that keeps group rivals apart. A copy of the page that is too old for a post says it needs updating instead of reporting a mismatch.
+New posts carry "Version: 2". A copy of the page that is too old for a post says it needs updating instead of reporting a mismatch.
 
-- **Version 3** is only used for a bracket after a group stage in which players from the same group are kept apart in round one. The group of every player is in the list post and in the draw policy fingerprint.
-  The slots are filled at random, starting again whenever two rivals would meet, so every bracket that keeps them apart is equally likely.
 - **Version 2** added round robins, and gave brackets a second hash for the slots: `SHA-256("bracket|" + randomness + "|" + name)`.
+  A bracket after a group stage can also keep players from the same group apart in round one. The group of every player is then in the list post and in the draw policy fingerprint.
+  Its slots are filled at random, starting again whenever two rivals would meet, so every bracket that keeps them apart is equally likely.
+  For a few hours on 29 December 2026 these brackets were called version 3. Posts from then no longer verify, and the next version is 4, so that the number never means two things.
 - **Version 1** was brackets only, and used one hash both to choose who gets in and to place them. At 62.5% First-Come-First-Serve with substitutes, players who got in
   by a low hash were then placed ahead of early signups. With 8 seeds and 32 signups for 24 places, early signups met a seed in round one 48% of the time and the others 9%, instead of 33% each.
   Draws at 0% or 100%, or without substitutes, were not affected. Version 1 posts still verify, and version 1 lists saved in History are still drawn as they were committed.

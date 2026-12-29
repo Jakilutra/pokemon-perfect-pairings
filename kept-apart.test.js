@@ -1,5 +1,5 @@
 'use strict';
-// Version 3 brackets keep players from the same group apart in round one. All other draws stay version 2.
+// Version 2 brackets after a group stage can keep players from the same group apart in round one.
 const { describe, test, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./helpers');
@@ -16,9 +16,9 @@ async function host(letters, seeds = 0, setup = {}) {
   return { c, all, d: await H.hostDraw(c, { ...setup, seeded: all.slice(0, seeds).join('\n'), players: all.slice(seeds).join('\n') }) };
 }
 
-describe('version 3 brackets', () => {
+describe('groups kept apart in round one', () => {
   test('GOLDEN: a fixed draw never changes (if this fails, published brackets stop verifying)', async () => {
-    const P = page(await boot()), opts = { version: 3, apart: 'ABCDABCDABCD', fcfs: 1 };
+    const P = page(await boot()), opts = { version: 2, apart: 'ABCDABCDABCD', fcfs: 1 };
     const d = await P.plain('computeDeterministicPairings', SEED, ['P1', 'P2', 'P3', 'P4'], names(12).slice(4), opts);
     assert.deepEqual(d.pairs.map(p => p.slice(0, 2).join(' v ')), GOLDEN.pairs);
     assert.equal(await P.call('drawPolicyHash', ['P1', 'P2', 'P3', 'P4'], names(12).slice(4), opts, H.TS), GOLDEN.policy);
@@ -46,9 +46,9 @@ describe('version 3 brackets', () => {
   });
 
   test('if they cannot be kept apart, everyone still gets a place', async () => {
-    const P = page(await boot()), d = await P.plain('computeDeterministicPairings', SEED, [], names(4), { version: 3, apart: 'AAAB', fcfs: 1 });
+    const P = page(await boot()), d = await P.plain('computeDeterministicPairings', SEED, [], names(4), { version: 2, apart: 'AAAB', fcfs: 1 });
     assert.deepEqual(d.pairs.flatMap(p => p.slice(0, 2)).sort(), names(4));
-    await assert.rejects(P.call('computeDeterministicPairings', SEED, [], names(4), { version: 3, apart: 'AB', fcfs: 1 }), /one group letter for every player/);
+    await assert.rejects(P.call('computeDeterministicPairings', SEED, [], names(4), { version: 2, apart: 'AB', fcfs: 1 }), /one group letter for every player/);
   });
 
   test('the host is told before posting when the rule cannot be kept', async () => {
@@ -63,7 +63,7 @@ describe('version 3 brackets', () => {
 
   for (const fmt of ['md', 'bb']) test(`posts say so and verify, also by link (${fmt})`, async () => {
     const { c, all, d } = await host('ABCDBADC-', 4, { fmt });
-    assert.match(d.listPost, /Version:(?:\*\*|\[\/B\]) 3/);
+    assert.match(d.listPost, /Version:(?:\*\*|\[\/B\]) 2/);
     assert.match(d.listPost, /Kept apart in round one:(?:\*\*|\[\/B\]) ABCD BADC- \(the group of each player, in list order\)/);
     assert.match(d.resultsPost, /Kept apart in round one:/);
     const v = await H.verifierFrom([d.listPost, d.resultsPost]), r = await H.runVerify(v);
@@ -83,7 +83,7 @@ describe('version 3 brackets', () => {
     const changed = d.listPost.replace('ABCD BADC', 'ABCD BACD'), check = async (posts, change) => (await H.runVerify(await H.verifierFrom(posts, change))).banner;
     assert.doesNotMatch(await check([changed, d.resultsPost]), /VERIFIED/);
     assert.match(await check([d.listPost, d.resultsPost.replace('ABCD BADC', 'ABCD BACD')]), /Posts Disagree|different list of kept-apart groups/);
-    assert.doesNotMatch(await check([d.listPost, d.resultsPost], v => { v.$('ver-version').value = '2'; }), /VERIFIED/);
+    assert.doesNotMatch(await check([d.listPost, d.resultsPost], v => { v.$('ver-version').value = '1'; }), /VERIFIED/);
     const v = await H.verifierFrom([d.listPost.replace(/.*Kept apart in round one.*\n/, '')]);
     assert.match(v.$('toast').textContent, /Could not read the list of kept-apart groups/);
   });
@@ -112,7 +112,7 @@ describe('version 3 brackets', () => {
 
   test('it opens again from History, survives an export, and damaged letters are refused', async () => {
     const { c, d } = await host('ABCDBADC', 4), saved = JSON.parse(c.window.localStorage.getItem('pp-history'));
-    assert.deepEqual([saved[0].version, saved[0].apart], [3, 'ABCDBADC']);
+    assert.deepEqual([saved[0].version, saved[0].apart], [2, 'ABCDBADC']);
     const later = await boot({ storage: { 'pp-history': JSON.stringify(saved) } });
     later.$('btn-history').click(); later.document.querySelector('#history-list [data-action="open"]').click();
     await H.waitFor(() => later.$('plain-text-output').value, { message: 'the saved draw' });
@@ -123,19 +123,56 @@ describe('version 3 brackets', () => {
     assert.deepEqual(plain(await empty.window.eval('importHistory')(file('ABCDBADC'))), { added: 1, known: 0, bad: 0 });
   });
 
-  test('a draw that has nobody to keep apart stays version 2, and so does a new draw afterwards', async () => {
+  test('a draw that has nobody to keep apart is an ordinary bracket, and so is a new draw afterwards', async () => {
     const { c } = await host('ABCD', 0);
-    assert.equal(c.window.eval('lastDraw.version'), 2);
+    assert.equal(c.window.eval('lastDraw.apart'), '');
     c.window.eval(`groupOf = groupsFrom(['P1','P2','P3','P4'], 'AABB')`);
-    assert.equal(c.window.eval('getOptions().version'), 3);
+    assert.equal(c.window.eval('getOptions().apart'), 'AABB');
     c.$('btn-history').click(); c.$('btn-history-new').click(); if (/again/.test(c.$('btn-history-new').textContent)) c.$('btn-history-new').click();
     await H.waitFor(() => /New draw started/.test(H.toastText(c)));
     H.fillGenerate(c, { players: names(4).join('\n') });
-    assert.equal(c.window.eval('getOptions().version'), 2);
+    assert.equal(c.window.eval('getOptions().apart'), '');
+  });
+
+  test('a post that hides or invents the groups never gives a green pass', async () => {
+    const { d } = await host('ABCDBADC', 4), bare = d.listPost.replace(/.*Kept apart in round one.*\n/, '').replace(', the groups kept apart', '');
+    const check = async (posts, change) => (await H.runVerify(await H.verifierFrom(posts, change))).banner;
+    assert.doesNotMatch(await check([bare]), /VERIFIED/);
+    for (const posts of [[bare, d.resultsPost], [d.resultsPost, bare]]) assert.match(await check(posts), /Posts Disagree|different list of kept-apart groups/);
+    // Pasted one after the other it is the same
+    const apart = await H.verifierFrom([bare]);
+    apart.$('ver-paste').value = d.resultsPost; apart.$('btn-fill-post').click();
+    assert.match((await H.runVerify(apart)).banner, /Posts Disagree|different list of kept-apart groups/);
+    assert.doesNotMatch(await check([d.listPost, d.resultsPost], v => { v.$('ver-apart').value = ''; }), /VERIFIED/);
+    const v = await H.verifierFrom([d.listPost, d.resultsPost], x => { x.$('ver-apart').value = 'ABC 123'; });
+    v.$('btn-verify').click();
+    await H.waitFor(() => /can only hold the letters A to P/.test(H.toastText(v)));
+  });
+
+  test('an ordinary version 2 bracket is drawn and committed as before', async () => {
+    const P = page(await boot()), base = { version: 2, fcfs: 1 };
+    for (const apart of [undefined, '']) {
+      const d = await P.plain('computeDeterministicPairings', SEED, ['P1', 'P2', 'P3', 'P4'], names(12).slice(4), { ...base, apart });
+      assert.deepEqual(d.pairs.map(p => p.slice(0, 2).join(' v ')), GOLDEN.ordinary);
+      assert.equal(await P.call('drawPolicyHash', ['P1', 'P2', 'P3', 'P4'], names(12).slice(4), { ...base, apart }, H.TS), GOLDEN.ordinaryPolicy);
+    }
+  });
+
+  test('version 3, which existed for a few hours, is refused with the reason', async () => {
+    const { c, d } = await host('ABCDBADC', 4), v = await boot();
+    v.$('ver-paste').value = d.listPost.replace(/(Version:\*\*) 2/, '$1 3'); v.$('btn-fill-post').click();
+    assert.match(H.toastText(v), /part of version 2 now/);
+    const hash = d.resultsPost.match(/#v=([A-Za-z0-9_-]+)/)[1], old = JSON.parse(Buffer.from(hash, 'base64url')), link = await boot({ hash: '#v=' + Buffer.from(JSON.stringify({ ...old, v: 3 })).toString('base64url') });
+    assert.match(H.toastText(link), /part of version 2 now/);
+    // A saved draw of version 3 is not opened, as its posts cannot be made again
+    const saved = JSON.parse(c.window.localStorage.getItem('pp-history'))[0], id = await page(c).call('drawId', saved, 3);
+    const later = await boot({ storage: { 'pp-history': JSON.stringify([{ ...saved, version: 3, id }]) } });
+    later.$('btn-history').click(); later.document.querySelector('#history-list [data-action="open"]').click();
+    await H.waitFor(() => /saved as version 3/.test(H.toastText(later)));
   });
 
   test('the possible draws count only brackets that keep them apart, and still multiply to the total', async () => {
-    const P = page(await boot()), d = P.call('bracketCounts', 2, 6, { version: 3, apart: 'ABABABAB', fcfs: 1 });
+    const P = page(await boot()), d = P.call('bracketCounts', 2, 6, { version: 2, apart: 'ABABABAB', fcfs: 1 });
     assert.equal(String(d.total), '144');
     assert.equal(d.steps.reduce((x, s) => x * s.ways, d.total / d.total), d.total);
   });
@@ -143,5 +180,8 @@ describe('version 3 brackets', () => {
 
 const GOLDEN = {
   pairs: ['P1 v ~BYE 1', 'P6 v P5', 'P4 v ~BYE 4', 'P10 v P12', 'P2 v ~BYE 2', 'P11 v P8', 'P3 v ~BYE 3', 'P7 v P9'],
-  policy: '7c9433ce487e97738b490d4547fa08d8e2e61f53361d558dc014d4da6f4fd268'
+  policy: 'f7c03209288bbea0dbefcc226703220f5097853a6330b146ce771777f6fa6aa6',
+  // An ordinary version 2 bracket with the same players, taken from the page as it was before groups could be kept apart under version 2
+  ordinary: ['P1 v ~BYE 1', 'P11 v P12', 'P4 v ~BYE 4', 'P9 v P7', 'P2 v ~BYE 2', 'P8 v P6', 'P3 v ~BYE 3', 'P5 v P10'],
+  ordinaryPolicy: '331c43e49ebe058339d5946061a73d0030580ec5a892a3340ab1fa6f54ffdc71'
 };

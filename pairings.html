@@ -264,7 +264,7 @@ This hash decides who gets in. Bracket slots use a hash of their own, in step 8.
 
 5. List fingerprint
 SHA-256 of the following text. Lines are joined with a single newline character and there is no newline at the end:
-  version <1, 2 or 3>
+  version <1 or 2>
   community <community name>
   tournament <tournament name>
   round <round>
@@ -273,7 +273,7 @@ SHA-256 of the following text. Lines are joined with a single newline character 
   <each seeded player, in seed order>
   unseeded <number of unseeded players>
   <each unseeded player, in signup order>
-The first line is the version number from the top of the host's posts. New draws are version 2, or version 3 for a bracket that keeps players from the same group apart in round one. Version 1 was only for brackets. The three differ in step 8. Always include the community, tournament and round lines: if a post leaves one of these out, keep its line and leave nothing after the space. The author's name is not included.
+The first line is the version number from the top of the host's posts. New draws are version 2. Version 1 was only for brackets, and differs in step 8. Always include the community, tournament and round lines: if a post leaves one of these out, keep its line and leave nothing after the space. The author's name is not included.
 
 Example (community Perfect, tournament Winter Cup, round 1, timestamp 1765985580, seeded: Ash, unseeded: Alice, Bob, Cara). The text is these eleven lines:
   version 2
@@ -304,9 +304,9 @@ Example: the eleven example lines above followed by these three lines (padded, b
 The policy fingerprint is:
   e6fcbb78241630e0c87d385e2c41c4b04246341072281afb041cc98f45405d85
 
-Version 3 adds one more line:
+A bracket after a group stage can keep players from the same group apart in round one. Its posts then have a line "Kept apart in round one", and there is one more line here:
   apart=<one letter per player, without spaces>
-The letters stand for the players in list order: the seeds, then the unseeded signups. Each is the group the player comes from, A to P, or a hyphen for none. The host's posts give them after "Kept apart in round one", with spaces to make them easier to count.
+The letters stand for the players in list order: the seeds, then the unseeded signups. Each is the group the player comes from, A to P, or a hyphen for none. The posts show them with spaces to make them easier to count.
 
 Round robins have their own lines, in step 10.
 
@@ -333,7 +333,7 @@ The slots are filled like this:
   remaining slots up to B   byes: slot B is "~BYE 1", slot B - 1 is "~BYE 2", and so on
 Version 1 had no placement hash: it used the player hash from step 4 here as well.
 
-Version 3 has no placement hash either. It draws the slots with random numbers, so that no two players from the same group meet in round one:
+If the posts have a line "Kept apart in round one", there is no placement hash either. The slots are then drawn with random numbers, so that no two players from the same group meet in round one:
 
 a. The numbers are made and used as in step 11, with pick(m), from this text with k = 0, 1, 2 and so on:
   SHA-256( "kept apart|" + randomness + "|slots|" + k )
@@ -426,7 +426,7 @@ Example, with the randomness of step 4 and one group of Ash, Alice, Bob, Cara (s
   Bob vs Alice
 
 14. Where to see this in the tool
-Generate Pairings tab: both fingerprints sit under the player lists, and "Show Proof / Hash Table" lists every player's hash input and hash. Below them are the placement hashes of a bracket (in version 3, the hash for k = 0), or the first hash (k = 0) of each purpose of a round robin.
+Generate Pairings tab: both fingerprints sit under the player lists, and "Show Proof / Hash Table" lists every player's hash input and hash. Below them are the placement hashes of a bracket (the hash for k = 0 if groups are kept apart), or the first hash (k = 0) of each purpose of a round robin.
 
 Verify Pairings tab: recomputes everything from the posts and compares it with what was published.</script>
                         </div>
@@ -937,8 +937,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <div><label for="ver-group-max" class="block text-xs font-semibold mb-1">Largest group</label><select id="ver-group-max" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></select></div>
                         </div>
                         <div id="ver-version-field"><label for="ver-version" class="block text-xs font-semibold mb-1">Version (first line of the host's post)</label>
-                            <select id="ver-version" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"><option value="3">3 (players from the same group kept apart)</option><option value="2" selected>2</option><option value="1">1</option></select></div>
-                        <div id="ver-apart-field" class="hidden"><label for="ver-apart" class="block text-xs font-semibold mb-1">Kept apart in round one (the group letters from the host's post)</label>
+                            <select id="ver-version" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"><option value="2" selected>2</option><option value="1">1</option></select></div>
+                        <div id="ver-apart-field" class="hidden"><label for="ver-apart" class="block text-xs font-semibold mb-1">Kept apart in round one (group letters, if the host's post has them)</label>
                             <input id="ver-apart" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"></div>
                         <label id="ver-pad-field" class="flex items-start gap-2 cursor-pointer text-sm text-slate-700 dark:text-slate-200">
                             <input type="checkbox" id="ver-pad" checked class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0">
@@ -1463,9 +1463,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
             // Version 1 placed players by the hash that also decided who got in. With some places reserved for early signups and others won by a low hash,
             // the winners were then placed ahead of the early signups. Version 2 places by a second hash, so how a player got in says nothing about their slot.
-            const version = versionOf(opts), apart = version === 3 ? cleanApart(opts.apart) : '';
-            if (version === 3 && apart.length !== seededPlayers.length + unseededPlayers.length) throw new Error(`Version 3 needs one group letter for every player: ${seededPlayers.length + unseededPlayers.length}, not ${apart.length}.`);
-            const placement = version !== 2 ? null : new Map(await Promise.all(unseededPlayers.map(async name => {
+            const apart = apartOf(opts);
+            if (apart && apart.length !== seededPlayers.length + unseededPlayers.length) throw new Error(`Keeping groups apart needs one group letter for every player: ${seededPlayers.length + unseededPlayers.length}, not ${apart.length}.`);
+            const placement = versionOf(opts) < 2 || apart ? null : new Map(await Promise.all(unseededPlayers.map(async name => {
                 const input = `bracket|${seed}|${name}`;
                 return [name, { name, input, hash: await sha256Hex(input) }];
             })));
@@ -1489,8 +1489,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const totalPlayers = seededPlayers.length + admitted.length;
             if (!pad) bracketSize = Math.max(2, totalPlayers + (totalPlayers % 2));
             const slotOrder = pad ? generateBracketOrder(bracketSize) : generateFoldOrder(bracketSize);
-            // Version 3 starts from signup order, and draws the slots from random numbers like those of a round robin
-            if (version === 3) admitted = await placeApart(seed, [...apart.slice(0, seededPlayers.length)],
+            // Keeping groups apart starts from signup order, and draws the slots from random numbers like those of a round robin
+            if (apart) admitted = await placeApart(seed, [...apart.slice(0, seededPlayers.length)],
                 admitted.sort((a, b) => a.index - b.index).map(p => ({ ...p, letter: apart[seededPlayers.length + p.index] })), slotOrder);
             const orderedPlayers = [...seededPlayers, ...admitted.map(p => p.name)];
             const padded = [...orderedPlayers];
@@ -1504,18 +1504,20 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             }
             // Shown under the proof table: the second hash of everyone who plays, in slot order
             const streams = placement ? admitted.map((p, i) => ({ ...placement.get(p.name), status: `Placed in slot ${seededPlayers.length + i + 1}` })) : [];
-            if (version === 3) { const input = streamText(seed, 'slots', 0, 'kept apart'); streams.push({ name: '(everyone who is not seeded)', input, hash: await sha256Hex(input), status: 'Random numbers: who goes in which slot' }); }
+            if (apart) { const input = streamText(seed, 'slots', 0, 'kept apart'); streams.push({ name: '(everyone who is not seeded)', input, hash: await sha256Hex(input), status: 'Random numbers: who goes in which slot' }); }
             return { matches, pairs, proof, streams, substitutes, admittedUnseeded: admitted.map(p => p.name), bracketSize };
         }
 
         // ============================================================
-        // VERSION 3 BRACKETS: players who come from the same group are kept apart in round one
+        // BRACKETS AFTER A GROUP STAGE: players who come from the same group are kept apart in round one
         // ============================================================
         // "apart" holds one letter per player, seeds first and then the signups in list order: the group they come from, or "-" for none.
         // It is part of the draw policy fingerprint. Every bracket without such a first-round match is equally likely.
         const APART_TRIES = 1e6;   // the hardest group stage that this page can make needs about 55,000 on average, and usual ones about 6
         const rivals = (a, b) => a === b && a !== '-' && a !== undefined;
         const cleanApart = v => { const s = String(v ?? '').replace(/\s+/g, '').toUpperCase(); return /^[A-P-]+$/.test(s) ? s : ''; };
+        // The letters a draw is made with, or nothing if it keeps nobody apart. Version 1 and round robins never do.
+        const apartOf = opts => isRR(opts) || versionOf(opts) < 2 ? '' : cleanApart(opts.apart);
         // Written in fives, so it can be counted: "ABCD BCDAD A"
         const apartText = (apart, seeded) => [apart.slice(0, seeded), ...(apart.slice(seeded).match(/.{1,5}/g) || [])].filter(Boolean).join(' ');
 
@@ -1567,11 +1569,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         // Whether the settings on the Generate tab leave no way to keep the groups apart
         function apartProblem(opts, seeded, unseeded) {
-            if (versionOf(opts) !== 3) return '';
+            if (!apartOf(opts)) return '';
             let plan;
             try { plan = opts.pad === false ? { admitted: unseeded, bracketSize: seeded + unseeded + (seeded + unseeded) % 2 } : bracketPlan(seeded, unseeded, opts.byeCap); } catch (e) { return ''; }
             if (plan.admitted < unseeded) return 'With these settings not everyone from the groups gets in. Choose the bye limit 50% [-1].';
-            const letters = [...opts.apart], order = opts.pad === false ? generateFoldOrder(plan.bracketSize) : generateBracketOrder(plan.bracketSize);
+            const letters = [...apartOf(opts)], order = opts.pad === false ? generateFoldOrder(plan.bracketSize) : generateBracketOrder(plan.bracketSize);
             return apartWays(letters.slice(0, seeded), letters.slice(seeded), order) ? '' : 'Players from the same group cannot be kept apart in round one with this list.';
         }
 
@@ -1820,7 +1822,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 : { admitted: unseeded, bracketSize: Math.max(2, seeded + unseeded + (seeded + unseeded) % 2) };
             const { who, waiting } = pad ? admissionCount(unseeded, admitted, opts.fcfs) : { who: 1n, waiting: 1n };
             const entrants = seeded + admitted, order = pad ? generateBracketOrder(bracketSize) : generateFoldOrder(bracketSize);
-            const letters = versionOf(opts) === 3 ? [...opts.apart] : null;
+            const letters = apartOf(opts) ? [...apartOf(opts)] : null;
             if (letters && admitted < unseeded) throw new Error('It depends on who gets in');   // the groups of those who play are not known yet
             const all = letters ? apartWays(letters.slice(0, seeded), letters.slice(seeded), order) || factorial(admitted) : factorial(admitted);   // every way to fill the slots
             const kind = slot => slot <= seeded ? `seed ${slot}` : slot <= entrants ? 'player' : 'bye';
@@ -1901,8 +1903,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             tournament: cleanLabel(document.getElementById(`${prefix}-tournament`).value), round: cleanLabel(document.getElementById(`${prefix}-round`).value) });
         // Version 2 has round robins, and brackets that are placed by a hash of their own. Version 1 brackets are only made for draws that were committed
         // before that (reopened from History) and checked for old posts. A page from before version 2 asks for an update instead of failing the check.
-        // Version 3 is a bracket that keeps players from the same group apart in round one. Only such draws use it, so everything else can still be checked with an older page.
-        const VERSION = 2, NEWEST_VERSION = 3;
+        // A version 2 bracket after a group stage can also keep players from the same group apart in round one (see apartOf). For a few hours on 29 December 2026
+        // such brackets were called version 3, so that number is used up: the next version is 4.
+        const VERSION = 2;
         let drawVersion = VERSION;   // of the draw on the Generate tab
         const versionOf = opts => isRR(opts) ? 2 : opts?.version ?? 1;
         function canonicalList(seeded, unseeded, ts = '', event = {}, version = 1) {
@@ -1912,7 +1915,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         const listHash = (seeded, unseeded, ts = '', event = {}, version = 1) => sha256Hex(canonicalList(seeded, unseeded, ts, event, version));
         function canonicalPolicy(seeded, unseeded, opts, ts = '') {
             if (isRR(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=round-robin', `groups=${opts.groups}`, `groupMax=${opts.groupMax}`, `fcfs=${Number(opts.fcfs ?? 0)}`].join('\n');
-            return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`, ...(versionOf(opts) === 3 ? [`apart=${cleanApart(opts.apart)}`] : [])].join('\n');
+            return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : [])].join('\n');
         }
         const drawPolicyHash = (seeded, unseeded, opts, ts = '') => sha256Hex(canonicalPolicy(seeded, unseeded, opts, ts));
 
@@ -1923,7 +1926,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             show(`${tab}-groups-fields`, rr);
             show(`${tab}-pad-field`, !rr);
             show(`${tab}-bye-cap-field`, !rr);
-            if (tab === 'ver') { show('ver-version-field', !rr); show('ver-apart-field', !rr && document.getElementById('ver-version').value === '3'); }
+            if (tab === 'ver') { show('ver-version-field', !rr); show('ver-apart-field', !rr && document.getElementById('ver-version').value === '2'); }
             show(tab === 'opt' ? 'pad-policy-selects' : 'ver-pad-policy', rr || pad);
             if (tab === 'opt') { show('opt-tags-field', !rr); show('opt-bracket-note', !rr); show('opt-groups-note', rr); }
         }
@@ -2708,6 +2711,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     pad: document.getElementById('ver-pad').checked, byeCap: document.getElementById('ver-bye-cap').value, fcfs: Number(document.getElementById('ver-fcfs').value),
                     event: eventFrom('ver') };
                 const rr = isRR(verifyOpts);
+                if (!rr && verifyOpts.version > 1 && !verifyOpts.apart && document.getElementById('ver-apart').value.trim()) { showToast('The kept-apart groups can only hold the letters A to P and hyphens. Copy them from the host\'s post.', 'error'); return; }
                 let matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, plan;
                 try { ({ matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, plan } = await computeDeterministicPairings(seed, seeded, unseeded, verifyOpts)); }
                 catch (err) { showToast(err.message, 'error'); return; }
@@ -2766,7 +2770,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     ? `<p class="text-xs mt-2 break-all">No published draw policy fingerprint was supplied. Computed policy fingerprint: ${policyFp}</p>`
                     : policyMatches
                         ? `<p class="text-xs mt-2 break-all">✅ Draw policy fingerprint matches.<br>${policyFp}</p>`
-                        : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The ${rr ? 'group' : verifyOpts.version === 3 ? 'bracket, bye-limit, kept-apart' : 'bracket, bye-limit'} and First-Come-First-Serve settings differ from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}`;
+                        : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The ${rr ? 'group' : apartOf(verifyOpts) ? 'bracket, bye-limit, kept-apart' : 'bracket, bye-limit'} and First-Come-First-Serve settings differ from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}`;
                 const banner = document.getElementById('verify-status-banner');
                 // Fingerprints only cover one set of event names, so posts that disagree never earn a green pass
                 const conflicts = [...new Set([...(parsePost(document.getElementById('ver-paste').value).conflicts || []), ...verifyContext.conflicts])];
@@ -2809,7 +2813,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         ${sealSvg()}
                         <div class="min-w-0">
                             <h3 class="font-title font-normal text-4xl sm:text-5xl leading-none text-emerald-800 dark:text-emerald-200">VERIFIED <span class="sr-only">— </span><span class="block font-sans font-bold text-base mt-1">Exact Match!</span></h3>
-                            <p class="text-xs sm:text-sm mt-1">The pairings, player-list fingerprint and draw-policy fingerprint all match. ${rr ? 'The number of groups, the largest group size' : `The selected bracket, bye limit${verifyOpts.version === 3 ? ', groups kept apart' : ''}`} and First-Come-First-Serve policy are committed.</p>
+                            <p class="text-xs sm:text-sm mt-1">The pairings, player-list fingerprint and draw-policy fingerprint all match. ${rr ? 'The number of groups, the largest group size' : `The selected bracket, bye limit${apartOf(verifyOpts) ? ', groups kept apart' : ''}`} and First-Come-First-Serve policy are committed.</p>
                             ${roundNote}${fpNote}
                         </div>
                     `;
@@ -2833,7 +2837,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         ? 'The pairings reproduce from drand, but neither the supplied list fingerprint nor the draw policy fingerprint matches this timestamp, player list, and settings.'
                         : fingerprintMismatch
                             ? 'The pairings reproduce from drand, but the supplied list fingerprint does not match this timestamp and player list.'
-                            : `The pairings reproduce from drand, but the supplied draw policy fingerprint does not match the timestamp, player list, and selected ${rr ? 'groups' : `bracket padding, bye limit${verifyOpts.version === 3 ? ', groups kept apart' : ''}`} and First-Come-First-Serve settings.`;
+                            : `The pairings reproduce from drand, but the supplied draw policy fingerprint does not match the timestamp, player list, and selected ${rr ? 'groups' : `bracket padding, bye limit${apartOf(verifyOpts) ? ', groups kept apart' : ''}`} and First-Come-First-Serve settings.`;
                     banner.className = 'p-5 rounded-2xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-4';
                     banner.innerHTML = `
                         <div class="text-2xl leading-none">⚠️</div>
@@ -3458,7 +3462,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         function getOptions() {
             const format = document.getElementById('opt-format').value, apart = format === 'rr' ? '' : apartLetters();
             return {
-                version: apart ? 3 : drawVersion,
+                version: apart ? VERSION : drawVersion,
                 apart, format,
                 groups: Number(document.getElementById('opt-groups').value),
                 groupMax: Number(document.getElementById('opt-group-max').value),
@@ -3758,13 +3762,17 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const all = statedValues(lines);
             const own = listPart && statedValues(listPart);
             const res = { listPost: !!listPart };
+            // Whether it says that groups are kept apart, even if the letters cannot be read. A whole bracket list post that does not say so keeps nobody apart.
+            res.keepsApart = (listPart ?? lines).some(l => /^kept apart in round one:|^the draw policy is committed\b.*\bthe groups kept apart\b/i.test(l.text));
+            const nobodyApart = !!own?.ts.length && own.format[0] === 'bracket' && !res.keepsApart;
             for (const key of Object.keys(COMMITTED)) {
                 const eventName = EVENT_KEYS.includes(key);
                 // The list post wins. Its fingerprints and event names are the commitment, so nothing posted later may fill a gap in them
-                const value = own && (own[key].length || eventName || key === 'hash' || key === 'policyHash') ? own[key][0] : all[key][0];
+                const silent = eventName || (key === 'apart' && nobodyApart);   // the list post not giving it means something too
+                const value = own && (own[key].length || silent || key === 'hash' || key === 'policyHash') ? own[key][0] : all[key][0];
                 if (value !== undefined) res[key] = value;
                 const different = new Set(all[key]);
-                if (eventName && own && different.size && !own[key].length) different.add(''); // named later but not in the list post
+                if (silent && own && different.size && !own[key].length) different.add(''); // named later but not in the list post
                 if (different.size > 1) (res.conflicts = res.conflicts || []).push(key);
             }
             if (all.ts.length) {
@@ -3878,7 +3886,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         const groupSettings = d => [[{ b: 'Format:' }, ' round robin'], [{ b: 'Groups:' }, ` ${d.groups}`], [{ b: 'Maximum group size:' }, ` ${d.groupMax}`],
             [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(d.fcfs) * 100}%`]];
 
-        const apartLine = (opts, seeded) => versionOf(opts) === 3 ? [[{ b: 'Kept apart in round one:' }, ` ${apartText(opts.apart, seeded)} (the group of each player, in list order)`]] : [];
+        const apartLine = (opts, seeded) => apartOf(opts) ? [[{ b: 'Kept apart in round one:' }, ` ${apartText(apartOf(opts), seeded)} (the group of each player, in list order)`]] : [];
 
         function listPostDoc(ts, seeded, unseeded, hash, policyFingerprint, opts) {
             const blocks = [
@@ -3894,7 +3902,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             if (seeded.length) blocks.push({ lines: [[{ b: 'Seeded players (in seed order)' }]] }, { list: 'ol', items: seeded.map(n => [n]) });
             if (unseeded.length) blocks.push({ lines: [[{ b: 'Unseeded players' }]] }, { list: 'ul', items: unseeded.map(n => [n]) });
             blocks.push({ quote: true, lines: [['SHA-256 fingerprint of this list: ', { code: hash }], ['Draw policy fingerprint: ', { code: policyFingerprint }]] });
-            blocks.push({ quote: true, lines: [['The draw policy is committed with this fingerprint. ' + (isRR(opts) ? 'Changing the format, the number of groups, the maximum group size' : 'Changing bracket padding, the maximum bye percentage' + (versionOf(opts) === 3 ? ', the groups kept apart' : '')) + ' or the First-Come-First-Serve percentage changes the policy fingerprint. Publish a new commitment if any setting must change.']] });
+            blocks.push({ quote: true, lines: [['The draw policy is committed with this fingerprint. ' + (isRR(opts) ? 'Changing the format, the number of groups, the maximum group size' : 'Changing bracket padding, the maximum bye percentage' + (apartOf(opts) ? ', the groups kept apart' : '')) + ' or the First-Come-First-Serve percentage changes the policy fingerprint. Publish a new commitment if any setting must change.']] });
             if (pageUrl()) blocks.push({ lines: [['Check the result at ', { a: pageUrl(), t: pageUrl() }]] });
             return blocks;
         }
@@ -3937,7 +3945,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 ...(lastDraw.substitutes?.length ? [{ quote: true, again: [{ b: 'Substitutes (priority order), continued:' }], lines: [[{ b: 'Substitutes (priority order):' }], ...lastDraw.substitutes.map((n, i) => [`${i + 1}. ${n}`]), ['Replacement procedure: if an entrant withdraws before the tournament begins, the highest-priority available substitute takes that place. Mark the substitute as used on the post; for further withdrawals, take the next unused one.']] }] : [])
             ];
             if (pageUrl()) {
-                const link = verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), ...(lastDraw.version > 1 ? { v: lastDraw.version } : {}), ...(lastDraw.version === 3 ? { a: lastDraw.apart } : {}), ...(rr ? { k: 'rr', n: lastDraw.groups, m: lastDraw.groupMax } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
+                const link = verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), ...(lastDraw.version > 1 ? { v: lastDraw.version } : {}), ...(apartOf(lastDraw) ? { a: apartOf(lastDraw) } : {}), ...(rr ? { k: 'rr', n: lastDraw.groups, m: lastDraw.groupMax } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
                 // The link holds the whole draw. With many matches it would be too long for a browser or a post, so then there is none.
                 if (!rr || link.length <= MAX_LINK) blocks.push({ optional: true, lines: [[{ b: 'Verify:' }, ' ', { a: link, t: 'check this draw in the verifier' }]] });
             }
@@ -4215,11 +4223,15 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             .filter(k => found[k] !== undefined && found[k] !== '').map(k => [k, String(found[k])]));
         const differing = (a, b) => b ? Object.keys(a).filter(k => k in b && a[k] !== b[k]) : [];
 
+        // Why this page cannot check a post or link of that version, or nothing if it can
+        const versionProblem = v => v === 3 ? 'That draw is from the few hours in which version 3 existed. It is part of version 2 now, so this page cannot check it. Ask the host for new posts.'
+            : v > VERSION ? 'That post uses a newer version than this page. Get the latest page to verify it.' : '';
+
         function fillVerifyFromPost() {
             const found = parsePost(document.getElementById('ver-paste').value);
             const filled = [];
             const set = (id, v, label) => { document.getElementById(id).value = v; filled.push(label); };
-            if (found.rules > NEWEST_VERSION) { showToast('That post uses a newer version than this page. Get the latest page to verify it.', 'error'); return; }
+            if (versionProblem(found.rules)) { showToast(versionProblem(found.rules), 'error'); return; }
             if (found.version && !(Number(found.version) >= 1)) { showToast(`That post says it is version ${found.version}, which does not exist. Ask the host for the original post.`, 'error'); return; }
             invalidateVerifyResult();
             const stated = commitmentOf(found);
@@ -4228,6 +4240,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const settled = k => !!list && (list.ts !== undefined || list[k] !== undefined);
             if (found.listPost) {
                 if (found.ts) EVENT_KEYS.forEach(k => { stated[k] ??= ''; }); // no round given is part of the commitment too
+                if (found.ts && found.format === 'bracket' && !found.keepsApart) stated.apart ??= '';   // and so is keeping nobody apart
                 verifyContext.list = stated;
                 // Compare with a pairings post or link filled before this, unless this paste brings its own pairings
                 verifyContext.conflicts = found.pairings ? [] : differing(stated, verifyContext.other);
@@ -4276,7 +4289,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 if (found.fcfs === undefined && !settled('fcfs')) unread.push('First-Come-First-Serve percentage');
             }
             if (!rr && found.ts && !found.version && !settled('version')) unread.push('version');
-            if (!rr && found.version === '3' && !found.apart && !settled('apart')) unread.push('list of kept-apart groups');
+            if (!rr && found.keepsApart && !found.apart && !settled('apart')) unread.push('list of kept-apart groups');
             const unreadNote = unread.length
                 ? ` Could not read the ${unread.join(' or ')} from the post, so check ${unread.length > 1 ? 'them' : 'it'} by hand (the policy fingerprint will flag a wrong setting).`
                 : '';
@@ -4298,6 +4311,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             if (!m) return;
             try {
                 const d = JSON.parse(b64urlDecode(m[1]));
+                if (versionProblem(d.v)) { showToast(versionProblem(d.v), 'error'); return; }
                 const str = v => typeof v === 'string' ? v : '';
                 document.getElementById('ver-paste').value = '';
                 document.getElementById('ver-timestamp').value = str(d.t);
@@ -4314,9 +4328,9 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 document.getElementById('ver-bye-cap').value = d.q || 'half-minus-one';
                 document.getElementById('ver-fcfs').value = String(d.f ?? 0);
                 document.getElementById('ver-format').value = d.k === 'rr' ? 'rr' : 'bracket';
-                const version = d.k === 'rr' ? '2' : [2, 3].includes(d.v) ? String(d.v) : '1';   // links from version 1 do not say, and it had no round robins
+                const version = d.k === 'rr' ? '2' : d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
                 document.getElementById('ver-version').value = version;
-                document.getElementById('ver-apart').value = version === '3' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
+                document.getElementById('ver-apart').value = d.k !== 'rr' && version === '2' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
                 document.getElementById('ver-groups').value = String(d.n ?? 1);
                 document.getElementById('ver-group-max').value = String(d.m ?? MAX_GROUP_SIZE);
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));
@@ -4324,7 +4338,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 resetVerifyContext();
                 ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
                 verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version,
-                    ...(d.k === 'rr' ? { format: 'rr', groups: String(d.n), groupMax: String(d.m) } : { format: 'bracket', pad: d.p !== 0, byeCap: str(d.q), ...(version === '3' ? { apart: cleanApart(d.a) } : {}) }),
+                    ...(d.k === 'rr' ? { format: 'rr', groups: String(d.n), groupMax: String(d.m) } : { format: 'bracket', pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
                     fcfs: d.f === undefined ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
                 invalidateVerifyResult();
                 switchTab('verify');
@@ -4432,18 +4446,19 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const format = d.format === 'rr' ? 'rr' : 'bracket', groups = Number(d.groups ?? 1), groupMax = Number(d.groupMax ?? MAX_GROUP_SIZE);   // draws saved before round robins have none of these
             if (![groups, groupMax].every(Number.isInteger) || groups < 1 || groups > MAX_GROUPS || groupMax < 3 || groupMax > MAX_GROUP_SIZE) return null;
             if (isAnnounced(d) && (d.seeded || d.players || d.seed)) return null;
-            const event = d.event || {}, apart = d.version === 3 && format === 'bracket' ? cleanApart(text(d.apart, 1e4)) : '';
+            const event = d.event || {}, version = format === 'rr' || [2, 3].includes(d.version) ? 2 : 1, apart = version === 2 && format === 'bracket' ? cleanApart(text(d.apart, 1e4)) : '';
             const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)) } : null;
             return { ...(waiting ? { waiting } : {}), id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
-                author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version: apart ? 3 : format === 'rr' || d.version === 2 ? 2 : 1, apart,
+                author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version, apart,
                 at: d.at === true, tags: d.tags !== false, seed: typeof d.seed === 'string' && /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
                 unchecked: d.unchecked === true,   // the random number came from a file, and has not been compared with drand yet
                 announced: d.announced !== false, listed: d.listed !== false, verified: d.verified === true,
                 results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, playAll: PLAY_ALL.includes(d.playAll) ? d.playAll : 0, order: cleanOrder(d.order), ranking: cleanRanking(d.ranking), diagonal: typeof d.diagonal === 'boolean' ? d.diagonal : null, log: cleanLog(d.log), deadlines: cleanDeadlines(d.deadlines),
                 from: typeof d.from === 'string' && /^[0-9a-f]{64}$/.test(d.from) ? d.from : '' };   // the group stage a bracket was made from
         }
-        const drawId = async d => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, apart: d.apart, event: d.event }, d.ts);
+        // "version" is only given to recognise a draw saved as version 3, which is part of version 2 now
+        const drawId = async (d, version = d.version) => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version, apart: d.apart, event: d.event }, d.ts);
 
         // Always read afresh: another tab may have saved something since
         function loadHistory() {
@@ -4630,7 +4645,11 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const openDraw = inOrder(async id => {
                 const d = loadHistory().find(x => x.id === id);
                 if (!d) { showToast('That draw is no longer in History.', 'error'); return; }
-                if (await drawId(d) !== d.id) { showToast('That saved draw is damaged, so it was not opened.', 'error'); return; }
+                if (await drawId(d) !== d.id) {
+                    showToast(d.apart && await drawId(d, 3) === d.id ? 'That draw was saved as version 3, which is part of version 2 now. Its posts no longer verify, so it was not opened. Start a new draw with the same players.'
+                        : 'That saved draw is damaged, so it was not opened.', 'error');
+                    return;
+                }
                 fillForm(d);
                 setPicker(Number(d.ts));
                 el('gen-community').value = d.event.community;

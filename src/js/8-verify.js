@@ -18,11 +18,15 @@
             .filter(k => found[k] !== undefined && found[k] !== '').map(k => [k, String(found[k])]));
         const differing = (a, b) => b ? Object.keys(a).filter(k => k in b && a[k] !== b[k]) : [];
 
+        // Why this page cannot check a post or link of that version, or nothing if it can
+        const versionProblem = v => v === 3 ? 'That draw is from the few hours in which version 3 existed. It is part of version 2 now, so this page cannot check it. Ask the host for new posts.'
+            : v > VERSION ? 'That post uses a newer version than this page. Get the latest page to verify it.' : '';
+
         function fillVerifyFromPost() {
             const found = parsePost(document.getElementById('ver-paste').value);
             const filled = [];
             const set = (id, v, label) => { document.getElementById(id).value = v; filled.push(label); };
-            if (found.rules > NEWEST_VERSION) { showToast('That post uses a newer version than this page. Get the latest page to verify it.', 'error'); return; }
+            if (versionProblem(found.rules)) { showToast(versionProblem(found.rules), 'error'); return; }
             if (found.version && !(Number(found.version) >= 1)) { showToast(`That post says it is version ${found.version}, which does not exist. Ask the host for the original post.`, 'error'); return; }
             invalidateVerifyResult();
             const stated = commitmentOf(found);
@@ -31,6 +35,7 @@
             const settled = k => !!list && (list.ts !== undefined || list[k] !== undefined);
             if (found.listPost) {
                 if (found.ts) EVENT_KEYS.forEach(k => { stated[k] ??= ''; }); // no round given is part of the commitment too
+                if (found.ts && found.format === 'bracket' && !found.keepsApart) stated.apart ??= '';   // and so is keeping nobody apart
                 verifyContext.list = stated;
                 // Compare with a pairings post or link filled before this, unless this paste brings its own pairings
                 verifyContext.conflicts = found.pairings ? [] : differing(stated, verifyContext.other);
@@ -79,7 +84,7 @@
                 if (found.fcfs === undefined && !settled('fcfs')) unread.push('First-Come-First-Serve percentage');
             }
             if (!rr && found.ts && !found.version && !settled('version')) unread.push('version');
-            if (!rr && found.version === '3' && !found.apart && !settled('apart')) unread.push('list of kept-apart groups');
+            if (!rr && found.keepsApart && !found.apart && !settled('apart')) unread.push('list of kept-apart groups');
             const unreadNote = unread.length
                 ? ` Could not read the ${unread.join(' or ')} from the post, so check ${unread.length > 1 ? 'them' : 'it'} by hand (the policy fingerprint will flag a wrong setting).`
                 : '';
@@ -101,6 +106,7 @@
             if (!m) return;
             try {
                 const d = JSON.parse(b64urlDecode(m[1]));
+                if (versionProblem(d.v)) { showToast(versionProblem(d.v), 'error'); return; }
                 const str = v => typeof v === 'string' ? v : '';
                 document.getElementById('ver-paste').value = '';
                 document.getElementById('ver-timestamp').value = str(d.t);
@@ -117,9 +123,9 @@
                 document.getElementById('ver-bye-cap').value = d.q || 'half-minus-one';
                 document.getElementById('ver-fcfs').value = String(d.f ?? 0);
                 document.getElementById('ver-format').value = d.k === 'rr' ? 'rr' : 'bracket';
-                const version = d.k === 'rr' ? '2' : [2, 3].includes(d.v) ? String(d.v) : '1';   // links from version 1 do not say, and it had no round robins
+                const version = d.k === 'rr' ? '2' : d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
                 document.getElementById('ver-version').value = version;
-                document.getElementById('ver-apart').value = version === '3' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
+                document.getElementById('ver-apart').value = d.k !== 'rr' && version === '2' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
                 document.getElementById('ver-groups').value = String(d.n ?? 1);
                 document.getElementById('ver-group-max').value = String(d.m ?? MAX_GROUP_SIZE);
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));
@@ -127,7 +133,7 @@
                 resetVerifyContext();
                 ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
                 verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version,
-                    ...(d.k === 'rr' ? { format: 'rr', groups: String(d.n), groupMax: String(d.m) } : { format: 'bracket', pad: d.p !== 0, byeCap: str(d.q), ...(version === '3' ? { apart: cleanApart(d.a) } : {}) }),
+                    ...(d.k === 'rr' ? { format: 'rr', groups: String(d.n), groupMax: String(d.m) } : { format: 'bracket', pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
                     fcfs: d.f === undefined ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
                 invalidateVerifyResult();
                 switchTab('verify');

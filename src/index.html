@@ -164,7 +164,7 @@ This hash decides who gets in. Bracket slots use a hash of their own, in step 8.
 
 5. List fingerprint
 SHA-256 of the following text. Lines are joined with a single newline character and there is no newline at the end:
-  version <1, 2 or 3>
+  version <1 or 2>
   community <community name>
   tournament <tournament name>
   round <round>
@@ -173,7 +173,7 @@ SHA-256 of the following text. Lines are joined with a single newline character 
   <each seeded player, in seed order>
   unseeded <number of unseeded players>
   <each unseeded player, in signup order>
-The first line is the version number from the top of the host's posts. New draws are version 2, or version 3 for a bracket that keeps players from the same group apart in round one. Version 1 was only for brackets. The three differ in step 8. Always include the community, tournament and round lines: if a post leaves one of these out, keep its line and leave nothing after the space. The author's name is not included.
+The first line is the version number from the top of the host's posts. New draws are version 2. Version 1 was only for brackets, and differs in step 8. Always include the community, tournament and round lines: if a post leaves one of these out, keep its line and leave nothing after the space. The author's name is not included.
 
 Example (community Perfect, tournament Winter Cup, round 1, timestamp 1765985580, seeded: Ash, unseeded: Alice, Bob, Cara). The text is these eleven lines:
   version 2
@@ -204,9 +204,9 @@ Example: the eleven example lines above followed by these three lines (padded, b
 The policy fingerprint is:
   e6fcbb78241630e0c87d385e2c41c4b04246341072281afb041cc98f45405d85
 
-Version 3 adds one more line:
+A bracket after a group stage can keep players from the same group apart in round one. Its posts then have a line "Kept apart in round one", and there is one more line here:
   apart=<one letter per player, without spaces>
-The letters stand for the players in list order: the seeds, then the unseeded signups. Each is the group the player comes from, A to P, or a hyphen for none. The host's posts give them after "Kept apart in round one", with spaces to make them easier to count.
+The letters stand for the players in list order: the seeds, then the unseeded signups. Each is the group the player comes from, A to P, or a hyphen for none. The posts show them with spaces to make them easier to count.
 
 Round robins have their own lines, in step 10.
 
@@ -233,7 +233,7 @@ The slots are filled like this:
   remaining slots up to B   byes: slot B is "~BYE 1", slot B - 1 is "~BYE 2", and so on
 Version 1 had no placement hash: it used the player hash from step 4 here as well.
 
-Version 3 has no placement hash either. It draws the slots with random numbers, so that no two players from the same group meet in round one:
+If the posts have a line "Kept apart in round one", there is no placement hash either. The slots are then drawn with random numbers, so that no two players from the same group meet in round one:
 
 a. The numbers are made and used as in step 11, with pick(m), from this text with k = 0, 1, 2 and so on:
   SHA-256( "kept apart|" + randomness + "|slots|" + k )
@@ -326,7 +326,7 @@ Example, with the randomness of step 4 and one group of Ash, Alice, Bob, Cara (s
   Bob vs Alice
 
 14. Where to see this in the tool
-Generate Pairings tab: both fingerprints sit under the player lists, and "Show Proof / Hash Table" lists every player's hash input and hash. Below them are the placement hashes of a bracket (in version 3, the hash for k = 0), or the first hash (k = 0) of each purpose of a round robin.
+Generate Pairings tab: both fingerprints sit under the player lists, and "Show Proof / Hash Table" lists every player's hash input and hash. Below them are the placement hashes of a bracket (the hash for k = 0 if groups are kept apart), or the first hash (k = 0) of each purpose of a round robin.
 
 Verify Pairings tab: recomputes everything from the posts and compares it with what was published.</script>
                         </div>
@@ -837,8 +837,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <div><label for="ver-group-max" class="block text-xs font-semibold mb-1">Largest group</label><select id="ver-group-max" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></select></div>
                         </div>
                         <div id="ver-version-field"><label for="ver-version" class="block text-xs font-semibold mb-1">Version (first line of the host's post)</label>
-                            <select id="ver-version" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"><option value="3">3 (players from the same group kept apart)</option><option value="2" selected>2</option><option value="1">1</option></select></div>
-                        <div id="ver-apart-field" class="hidden"><label for="ver-apart" class="block text-xs font-semibold mb-1">Kept apart in round one (the group letters from the host's post)</label>
+                            <select id="ver-version" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"><option value="2" selected>2</option><option value="1">1</option></select></div>
+                        <div id="ver-apart-field" class="hidden"><label for="ver-apart" class="block text-xs font-semibold mb-1">Kept apart in round one (group letters, if the host's post has them)</label>
                             <input id="ver-apart" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"></div>
                         <label id="ver-pad-field" class="flex items-start gap-2 cursor-pointer text-sm text-slate-700 dark:text-slate-200">
                             <input type="checkbox" id="ver-pad" checked class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0">

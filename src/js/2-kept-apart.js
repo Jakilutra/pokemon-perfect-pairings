@@ -1,11 +1,13 @@
         // ============================================================
-        // VERSION 3 BRACKETS: players who come from the same group are kept apart in round one
+        // BRACKETS AFTER A GROUP STAGE: players who come from the same group are kept apart in round one
         // ============================================================
         // "apart" holds one letter per player, seeds first and then the signups in list order: the group they come from, or "-" for none.
         // It is part of the draw policy fingerprint. Every bracket without such a first-round match is equally likely.
         const APART_TRIES = 1e6;   // the hardest group stage that this page can make needs about 55,000 on average, and usual ones about 6
         const rivals = (a, b) => a === b && a !== '-' && a !== undefined;
         const cleanApart = v => { const s = String(v ?? '').replace(/\s+/g, '').toUpperCase(); return /^[A-P-]+$/.test(s) ? s : ''; };
+        // The letters a draw is made with, or nothing if it keeps nobody apart. Version 1 and round robins never do.
+        const apartOf = opts => isRR(opts) || versionOf(opts) < 2 ? '' : cleanApart(opts.apart);
         // Written in fives, so it can be counted: "ABCD BCDAD A"
         const apartText = (apart, seeded) => [apart.slice(0, seeded), ...(apart.slice(seeded).match(/.{1,5}/g) || [])].filter(Boolean).join(' ');
 
@@ -57,11 +59,11 @@
 
         // Whether the settings on the Generate tab leave no way to keep the groups apart
         function apartProblem(opts, seeded, unseeded) {
-            if (versionOf(opts) !== 3) return '';
+            if (!apartOf(opts)) return '';
             let plan;
             try { plan = opts.pad === false ? { admitted: unseeded, bracketSize: seeded + unseeded + (seeded + unseeded) % 2 } : bracketPlan(seeded, unseeded, opts.byeCap); } catch (e) { return ''; }
             if (plan.admitted < unseeded) return 'With these settings not everyone from the groups gets in. Choose the bye limit 50% [-1].';
-            const letters = [...opts.apart], order = opts.pad === false ? generateFoldOrder(plan.bracketSize) : generateBracketOrder(plan.bracketSize);
+            const letters = [...apartOf(opts)], order = opts.pad === false ? generateFoldOrder(plan.bracketSize) : generateBracketOrder(plan.bracketSize);
             return apartWays(letters.slice(0, seeded), letters.slice(seeded), order) ? '' : 'Players from the same group cannot be kept apart in round one with this list.';
         }
 
