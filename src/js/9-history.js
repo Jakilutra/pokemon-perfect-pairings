@@ -24,17 +24,18 @@
             const format = d.format === 'rr' ? 'rr' : 'bracket', groups = Number(d.groups ?? 1), groupMax = Number(d.groupMax ?? MAX_GROUP_SIZE);   // draws saved before round robins have none of these
             if (![groups, groupMax].every(Number.isInteger) || groups < 1 || groups > MAX_GROUPS || groupMax < 3 || groupMax > MAX_GROUP_SIZE) return null;
             if (isAnnounced(d) && (d.seeded || d.players || d.seed)) return null;
-            const event = d.event || {};
-            return { id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
+            const event = d.event || {}, apart = d.version === 3 && format === 'bracket' ? cleanApart(text(d.apart, 1e4)) : '';
+            const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)) } : null;
+            return { ...(waiting ? { waiting } : {}), id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
-                author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version: format === 'rr' || d.version === 2 ? 2 : 1,
+                author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version: apart ? 3 : format === 'rr' || d.version === 2 ? 2 : 1, apart,
                 at: d.at === true, tags: d.tags !== false, seed: typeof d.seed === 'string' && /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
                 unchecked: d.unchecked === true,
                 announced: d.announced !== false, listed: d.listed !== false, verified: d.verified === true,
-                results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, order: cleanOrder(d.order),
+                results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, order: cleanOrder(d.order), ranking: cleanRanking(d.ranking), log: cleanLog(d.log),
                 from: typeof d.from === 'string' && /^[0-9a-f]{64}$/.test(d.from) ? d.from : '' };   // the group stage a bracket was made from   // the random number came from a file, and has not been compared with drand yet
         }
-        const drawId = async d => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, event: d.event }, d.ts);
+        const drawId = async d => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, apart: d.apart, event: d.event }, d.ts);
 
         // Always read afresh: another tab may have saved something since
         function loadHistory() {
@@ -79,7 +80,9 @@
             const other = document.getElementById('gen-timestamp').disabled, event = eventFrom('gen'), open = openDrawId;
             const old = draws.find(d => d.id === id);
             saveDraw(id, { ts: String(ts), seeded: '', players: '', pad: true, byeCap: 'half-minus-one', fcfs: 1, author: document.getElementById('gen-author').value,
-                event: other ? (old?.event || { community: event.community }) : event });
+                event: other ? (old?.event || { community: event.community }) : event,
+                // The players of a next stage are known already, so they are kept for when the announcement is opened again
+                waiting: !other && stageFrom ? { seeded: document.getElementById('gen-seeded').value, players: document.getElementById('gen-players').value, apart: apartLetters() } : old?.waiting });
             if (other) { openDrawId = open; renderHistory(); }
             return true;
         }
@@ -98,7 +101,7 @@
         function drawDetails(d) {
             const when = new Date(Number(d.ts) * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
             if (isAnnounced(d)) return [Number(d.ts) * 1000 > Date.now() ? 'Announced · list not posted yet' : 'Announced · time passed, no list posted', `${when} UTC`];
-            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} players${isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : ''}${Object.keys(d.results).length ? ` · ${plural(Object.keys(d.results).length, 'result')}` : ''}`, `${when} UTC`];
+            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} players${isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : ''}${Object.keys(d.results).length ? ` · ${plural(Object.keys(d.results).length, 'result')}` : ''}${d.log.length ? ` · ${plural(d.log.length, 'withdrawal')}` : ''}`, `${when} UTC`];
         }
 
         function renderHistory() {
@@ -150,7 +153,7 @@
                 if (!mine) { draws.set(d.id, d); added++; continue; }
                 known++;
                 // Results entered on another device, for a draw that has none here
-                if (!Object.keys(mine.results).length && Object.keys(d.results).length) draws.set(d.id, { ...draws.get(d.id), results: d.results, bestOf: d.bestOf, order: d.order });
+                if (!Object.keys(mine.results).length && !mine.log.length && (Object.keys(d.results).length || d.log.length)) draws.set(d.id, { ...draws.get(d.id), results: d.results, bestOf: d.bestOf, order: d.order, ranking: d.ranking, log: d.log });
                 if (!mine.seed && d.seed) draws.set(d.id, { ...draws.get(d.id), seed: d.seed, unchecked: true, updated: d.updated });
             }
             if (good.length) storeHistory([...draws.values()]);
@@ -193,6 +196,7 @@
             const unsaved = () => (el('gen-seeded').value.trim() || el('gen-players').value.trim()) && !(locked() && loadHistory().some(d => d.id === openDrawId));
             const fillForm = d => {
                 resetCommitment();
+                groupOf = null;
                 el('gen-timestamp').value = d.ts;
                 el('gen-seeded').value = d.seeded;
                 el('gen-players').value = d.players;
@@ -211,6 +215,7 @@
                 switchTab('timestamp');
                 showToast('New draw started. Your other draws are in History.', 'info');
             });
+            const stageSettings = () => { el('opt-format').value = 'bracket'; el('opt-pad').checked = true; el('opt-bye-cap').value = 'half-minus-one'; el('opt-fcfs').value = '1'; };
             const openDraw = inOrder(async id => {
                 const d = loadHistory().find(x => x.id === id);
                 if (!d) { showToast('That draw is no longer in History.', 'error'); return; }
@@ -221,15 +226,22 @@
                 el('gen-author').value = d.author;
                 if (isAnnounced(d)) {
                     restoreOptions();
+                    if (d.waiting) {
+                        el('gen-seeded').value = d.waiting.seeded; el('gen-players').value = d.waiting.players;
+                        groupOf = groupsFrom([...parsePlayers(d.waiting.seeded), ...parsePlayers(d.waiting.players)], d.waiting.apart);
+                        stageFrom = d.from;
+                        stageSettings();
+                    }
                     showSettings();
                     openDrawId = id;
                     switchTab('timestamp');
-                    showToast(`Opened "${drawTitle(d)}". Its player list has not been posted yet: add the players on the Generate tab.`, 'success');
+                    showToast(`Opened "${drawTitle(d)}". Its player list has not been posted yet: ${d.waiting ? 'the players are' : 'add the players'} on the Generate tab.`, 'success');
                     return;
                 }
                 el('opt-pad').checked = d.pad; el('opt-at').checked = d.at; el('opt-tags').checked = d.tags;
                 el('opt-bye-cap').value = d.byeCap; el('opt-fcfs').value = String(d.fcfs);
-                drawVersion = d.version;   // a list posted under version 1 is still drawn that way
+                drawVersion = d.version === 1 ? 1 : VERSION;   // a list posted under version 1 is still drawn that way
+                groupOf = groupsFrom([...parsePlayers(d.seeded), ...parsePlayers(d.players)], d.apart);
                 el('opt-format').value = d.format; el('opt-groups').value = String(d.groups); el('opt-group-max').value = String(d.groupMax);
                 showSettings();
                 openDrawId = id;
@@ -255,17 +267,18 @@
                     el('drand-round-info').textContent = `drand quicknet round #${roundFor(Number(d.ts)).round} (saved with this draw)`;
                     await runGenerate(true);
                 }
-                if (lastDraw && (d.from || Object.keys(d.results).length)) switchTab('play');   // under way, so its results are what matters
+                if (lastDraw && (d.from || Object.keys(d.results).length || d.log.length)) switchTab('play');   // under way, so its results are what matters
                 if (lastDraw || !d.seed) showToast(`Opened "${drawTitle(d)}".` + (imported || (d.seed ? '' : Number(d.ts) * 1000 > Date.now() ? ' It is still waiting for its draw time.' : ' It is ready: click Fetch drand, then Generate Pairings.')), imported ? 'error' : 'success');
             });
             openSavedDraw = openDraw;
             // Puts the players of the next stage on the Generate tab. With fixed places nothing is left to chance, so it is drawn at once.
-            startStage = inOrder(async ({ from, seeded, players, event, author, fixed }) => {
+            startStage = inOrder(async ({ from, seeded, players, event, author, fixed, groups }) => {
                 fillForm({ ts: '', seeded: seeded.join('\n'), players: players.join('\n'), event });
                 stageFrom = from;
+                groupOf = groups;
                 el('gen-community').value = event.community;
                 el('gen-author').value = author;
-                el('opt-format').value = 'bracket'; el('opt-pad').checked = true; el('opt-bye-cap').value = 'half-minus-one'; el('opt-fcfs').value = '1';
+                stageSettings();
                 setPicker();
                 if (!fixed) {
                     showSettings();

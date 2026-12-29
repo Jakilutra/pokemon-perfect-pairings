@@ -20,15 +20,16 @@
         }
 
         // Endless random numbers for one purpose: SHA-256("round robin|randomness|purpose|0"), then |1, |2 and so on, each cut into eight 32-bit numbers
-        const streamText = (randomness, purpose, block) => `round robin|${randomness}|${purpose}|${block}`;
-        function randomStream(randomness, purpose) {
+        // A bracket that keeps group rivals apart starts it with "kept apart" instead
+        const streamText = (randomness, purpose, block, kind = 'round robin') => `${kind}|${randomness}|${purpose}|${block}`;
+        function randomStream(randomness, purpose, kind) {
             let block = 0, numbers = [];
             // A whole number from 0 to m - 1, each equally likely: a number from the uneven end of the range is skipped
             return async function pick(m) {
                 const limit = Math.floor(2 ** 32 / m) * m;
                 for (;;) {
                     if (!numbers.length) {
-                        const hashes = await Promise.all(Array.from({ length: 16 }, (_, i) => sha256Hex(streamText(randomness, purpose, block + i))));
+                        const hashes = await Promise.all(Array.from({ length: 16 }, (_, i) => sha256Hex(streamText(randomness, purpose, block + i, kind))));
                         block += 16;
                         numbers = hashes.flatMap(h => h.match(/.{8}/g).map(x => parseInt(x, 16))).reverse();
                     }

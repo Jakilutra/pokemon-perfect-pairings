@@ -1679,7 +1679,7 @@ describe('event names and version', () => {
 
   test('a post from newer version is refused rather than reported as a mismatch', async () => {
     const { d } = await hosted('md');
-    const v = await H.verifierFrom([d.listPost.replace(/(Version:\*\*) 2/, '$1 3')]);
+    const v = await H.verifierFrom([d.listPost.replace(/(Version:\*\*) 2/, '$1 4')]);
     assert.match(v.$('toast').textContent, /newer version/);
   });
 });

@@ -51,6 +51,18 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       const [groups] = await Promise.all([page.waitForEvent('download'), page.click('#group-tools .picture-download')]);
       assert.ok(fs.statSync(await groups.path()).size > 1000, `${name}: groups PNG is empty`);
       await noSideScroll('round robin');
+      // The ranking list can be dragged into another order
+      await page.click('#btn-to-play');
+      await page.click('#ranking summary');
+      const grip = page.locator('[data-rule="battleDiff"] .rank-grip');
+      await page.locator('#ranking-list li').nth(1).evaluate(row => row.scrollIntoView({ block: 'center' }));
+      const from = await grip.boundingBox(), top = await page.locator('#ranking-list li').first().boundingBox();
+      assert.ok(top.y > 0 && from.y + 20 < page.viewportSize().height, `${name}: the first rows are on the screen`);
+      await page.mouse.move(from.x + 8, from.y + 12); await page.mouse.down();
+      await page.mouse.move(from.x + 8, top.y + 4, { steps: 10 }); await page.mouse.up();
+      assert.match(await page.textContent('#ranking-text'), /^Ranked by battle difference, then set points/, `${name}: dragging a ranking rule`);
+      await noSideScroll('Results of groups');
+      await page.click('#tab-generate');
       await page.click('#btn-new-commitment'); await page.click('#btn-new-commitment');
       await page.selectOption('#opt-format', 'bracket');
       await page.click('#btn-fetch-drand');
@@ -62,6 +74,11 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       const drawnLink = await page.inputValue('#plain-text-output');
       await page.click('#btn-to-play');
       await page.waitForSelector('#play-bracket svg');
+      await page.click('#wd-open');
+      await page.selectOption('#wd-in', 'other');
+      await page.fill('#wd-name', 'New Player');
+      await page.click('#wd-save');
+      assert.match(await page.textContent('#wd-log'), /New Player came in/, `${name}: withdrawal saved`);
       for (let i = 0; i < 100; i++) {
         const open = page.locator('#play-view [data-match][aria-label*="no result"]');
         if (!await open.count()) break;

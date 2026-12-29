@@ -1,7 +1,8 @@
         function getOptions() {
+            const format = document.getElementById('opt-format').value, apart = format === 'rr' ? '' : apartLetters();
             return {
-                version: drawVersion,
-                format: document.getElementById('opt-format').value,
+                version: apart ? 3 : drawVersion,
+                apart, format,
                 groups: Number(document.getElementById('opt-groups').value),
                 groupMax: Number(document.getElementById('opt-group-max').value),
                 pad: document.getElementById('opt-pad').checked,
@@ -39,17 +40,17 @@
         }
 
         // Without results only byes are known in advance: whoever has one is already in round two. Also returns where each match is, to click on.
-        function bracketPicture(pairs, opts, event, caption, results = {}) {
-            const played = bracketRounds(pairs, results), hits = [];
-            const scoreRoom = Object.keys(results).length ? 24 : 0;
+        function bracketPicture(pairs, opts, event, caption, results = {}, log = []) {
+            const played = bracketRounds(pairs, results, true, log), hits = [];
+            const scoreRoom = Object.keys(results).length || log.length ? 24 : 0;
             const size = pairs.length * 2, rounds = Math.round(Math.log2(size)), cols = rounds * 2 - 1;
             const slot = (name, rank) => ({ name: atSign(name, opts.at && 'post') + name,
                 rank: opts.tags !== false && !isBye(name) ? rank : null, bye: isBye(name) });
             const slots = new Map(pairs.flatMap(([a, b, ra, rb]) => [[a, slot(a, ra)], [b, slot(b, rb)]]));
             // The two sides of a match, with the score of each if it has a result
-            const entriesOf = m => m.sides.map((name, side) => name === null ? null : { ...slots.get(name), ...(m.result ? { won: m.result[0] === side, score: m.result.length > 1 ? String(m.result[1 + side]) : m.result[0] === side ? 'W' : 'L' } : {}) });
+            const entriesOf = m => m.ids.map((id, side) => id === null ? null : { ...slots.get(id), ...(m.sides[side] === id ? {} : slot(m.sides[side], slots.get(id).rank)), ...(m.empty ? { won: false } : m.result ? { won: m.result[0] === side, score: m.result.length > 1 ? String(m.result[1 + side]) : m.result[0] === side ? 'W' : 'L' } : {}) });
             const tagRoom = opts.tags === false ? 0 : textWidth(`[${size}]`, 10) + 8;
-            const W = Math.ceil(Math.min(240, Math.max(128, ...[...slots.values()].map(x => textWidth(x.name, 13, 600) + tagRoom + scoreRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
+            const W = Math.ceil(Math.min(240, Math.max(128, ...[...slots.values(), ...log.filter(e => e.in).map(e => slot(e.in, null))].map(x => textWidth(x.name, 13, 600) + tagRoom + scoreRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
             const half = Math.max(1, size / 4) * unit;
             const width = Math.max(460, M * 2 + cols * W + (cols - 1) * G), height = top + Math.max(half, unit * 2) + M;
             const mid = top + (height - top - M) / 2, left = (width - cols * W - (cols - 1) * G) / 2;

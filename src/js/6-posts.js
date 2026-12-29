@@ -86,7 +86,7 @@
         }
 
         // The parts of a draw that a post can state. The host writes every post, so they must not contradict each other
-        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', version: 'version', format: 'format', groups: 'number of groups', groupMax: 'maximum group size', pad: 'bracket setting', byeCap: 'bye limit',
+        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', version: 'version', apart: 'groups kept apart', format: 'format', groups: 'number of groups', groupMax: 'maximum group size', pad: 'bracket setting', byeCap: 'bye limit',
             fcfs: 'First-Come-First-Serve percentage', community: 'community', tournament: 'tournament', round: 'round' };
         const EVENT_KEYS = ['community', 'tournament', 'round'];
         const listed = items => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items.join('');
@@ -104,6 +104,7 @@
                 hash: all(/fingerprint[^\n]*?\b([0-9a-f]{64})\b/gi, sha, plain.replace(/draw policy fingerprint[^\n]*/gi, '')),
                 policyHash: all(/draw policy fingerprint[^\n]*?\b([0-9a-f]{64})\b/gi, sha),
                 version: all(/^version:\s*(\d+)$/gim, m => m[1]),
+                apart: all(/^kept apart in round one:\s*([A-P\- ]+?)\s*\(the group of each player/gim, m => cleanApart(m[1])),
                 format: all(/^(?:format:\s*(round robin)|bracket:\s*(?:not )?padded|maximum bye percentage:)/gim, m => m[1] ? 'rr' : 'bracket'),
                 groups: all(/^groups:\s*(\d+)$/gim, m => m[1]),
                 groupMax: all(/^maximum group size:\s*(\d+)$/gim, m => m[1]),
@@ -269,6 +270,8 @@
         const groupSettings = d => [[{ b: 'Format:' }, ' round robin'], [{ b: 'Groups:' }, ` ${d.groups}`], [{ b: 'Maximum group size:' }, ` ${d.groupMax}`],
             [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(d.fcfs) * 100}%`]];
 
+        const apartLine = (opts, seeded) => versionOf(opts) === 3 ? [[{ b: 'Kept apart in round one:' }, ` ${apartText(opts.apart, seeded)} (the group of each player, in list order)`]] : [];
+
         function listPostDoc(ts, seeded, unseeded, hash, policyFingerprint, opts) {
             const blocks = [
                 { h: 'Final player list' },
@@ -276,13 +279,14 @@
                 { lines: [
                     [{ b: 'Draw time:' }, ` ${new Date(ts * 1000).toUTCString()} (Unix timestamp `, { code: String(ts) }, ')'],
                     ...(isRR(opts) ? groupSettings(opts) : [[{ b: 'Bracket:' }, opts.pad === false ? ' not padded to a power of 2 (first plays last)' : ' padded to a power of 2']]),
-                    ...(isRR(opts) || opts.pad === false ? [] : [[{ b: 'Maximum bye percentage:' }, ` ${opts.byeCap === 'half-minus-one' ? '50% [-1]' : Number(opts.byeCap) * 100 + '%'}`], [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(opts.fcfs) * 100}%`]])
+                    ...(isRR(opts) || opts.pad === false ? [] : [[{ b: 'Maximum bye percentage:' }, ` ${opts.byeCap === 'half-minus-one' ? '50% [-1]' : Number(opts.byeCap) * 100 + '%'}`], [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(opts.fcfs) * 100}%`]]),
+                    ...apartLine(opts, seeded.length)
                 ] }
             ];
             if (seeded.length) blocks.push({ lines: [[{ b: 'Seeded players (in seed order)' }]] }, { list: 'ol', items: seeded.map(n => [n]) });
             if (unseeded.length) blocks.push({ lines: [[{ b: 'Unseeded players' }]] }, { list: 'ul', items: unseeded.map(n => [n]) });
             blocks.push({ quote: true, lines: [['SHA-256 fingerprint of this list: ', { code: hash }], ['Draw policy fingerprint: ', { code: policyFingerprint }]] });
-            blocks.push({ quote: true, lines: [['The draw policy is committed with this fingerprint. ' + (isRR(opts) ? 'Changing the format, the number of groups, the maximum group size' : 'Changing bracket padding, the maximum bye percentage') + ' or the First-Come-First-Serve percentage changes the policy fingerprint. Publish a new commitment if any setting must change.']] });
+            blocks.push({ quote: true, lines: [['The draw policy is committed with this fingerprint. ' + (isRR(opts) ? 'Changing the format, the number of groups, the maximum group size' : 'Changing bracket padding, the maximum bye percentage' + (versionOf(opts) === 3 ? ', the groups kept apart' : '')) + ' or the First-Come-First-Serve percentage changes the policy fingerprint. Publish a new commitment if any setting must change.']] });
             if (pageUrl()) blocks.push({ lines: [['Check the result at ', { a: pageUrl(), t: pageUrl() }]] });
             return blocks;
         }
@@ -304,6 +308,7 @@
                     [{ b: 'Check it:' }, ' ', { a: drandUrl(round), t: drandUrl(round) }],
                     [{ b: 'List fingerprint:' }, ' ', { code: lastDraw.hash }],
                     ...(rr ? groupSettings(lastDraw) : lastDraw.pad === false ? [[{ b: 'Bracket:' }, ' not padded to a power of 2 (first plays last)']] : [[{ b: 'Maximum bye percentage:' }, ` ${lastDraw.byeCap === 'half-minus-one' ? '50% [-1]' : Number(lastDraw.byeCap) * 100 + '%'}`], [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(lastDraw.fcfs) * 100}%`]]),
+                    ...apartLine(lastDraw, lastDraw.seededCount),
                     [{ b: 'Draw policy fingerprint:' }, ' ', { code: lastDraw.policyHash }]
                 ] },
                 { h: 'Draw audit summary' },
@@ -324,7 +329,7 @@
                 ...(lastDraw.substitutes?.length ? [{ quote: true, again: [{ b: 'Substitutes (priority order), continued:' }], lines: [[{ b: 'Substitutes (priority order):' }], ...lastDraw.substitutes.map((n, i) => [`${i + 1}. ${n}`]), ['Replacement procedure: if an entrant withdraws before the tournament begins, the highest-priority available substitute takes that place. Mark the substitute as used on the post; for further withdrawals, take the next unused one.']] }] : [])
             ];
             if (pageUrl()) {
-                const link = verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), ...(lastDraw.version > 1 ? { v: lastDraw.version } : {}), ...(rr ? { k: 'rr', n: lastDraw.groups, m: lastDraw.groupMax } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
+                const link = verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), ...(lastDraw.version > 1 ? { v: lastDraw.version } : {}), ...(lastDraw.version === 3 ? { a: lastDraw.apart } : {}), ...(rr ? { k: 'rr', n: lastDraw.groups, m: lastDraw.groupMax } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
                 // The link holds the whole draw. With many matches it would be too long for a browser or a post, so then there is none.
                 if (!rr || link.length <= MAX_LINK) blocks.push({ optional: true, lines: [[{ b: 'Verify:' }, ' ', { a: link, t: 'check this draw in the verifier' }]] });
             }

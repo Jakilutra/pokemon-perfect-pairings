@@ -1,0 +1,125 @@
+'use strict';
+// Version 3 brackets keep players from the same group apart in round one. All other draws stay version 2.
+const { describe, test, after, afterEach } = require('node:test');
+const assert = require('node:assert/strict');
+const H = require('./helpers');
+const { boot, page, plain, mulberry32, SEED } = H;
+after(H.closeAll);
+afterEach(() => H.closeOld(4));
+
+const names = n => Array.from({ length: n }, (_, i) => `P${i + 1}`);
+const sha = t => require('node:crypto').createHash('sha256').update(t).digest('hex');
+// A host whose players come from groups: letters for the seeds first, then the signups
+async function host(letters, seeds = 0, setup = {}) {
+  const c = await boot(), all = setup.names || names(letters.length);
+  c.window.eval(`groupOf = groupsFrom(${JSON.stringify(all)}, ${JSON.stringify(letters)})`);
+  return { c, all, d: await H.hostDraw(c, { ...setup, seeded: all.slice(0, seeds).join('\n'), players: all.slice(seeds).join('\n') }) };
+}
+
+describe('version 3 brackets', () => {
+  test('GOLDEN: a fixed draw never changes (if this fails, published brackets stop verifying)', async () => {
+    const P = page(await boot()), opts = { version: 3, apart: 'ABCDABCDABCD', fcfs: 1 };
+    const d = await P.plain('computeDeterministicPairings', SEED, ['P1', 'P2', 'P3', 'P4'], names(12).slice(4), opts);
+    assert.deepEqual(d.pairs.map(p => p.slice(0, 2).join(' v ')), GOLDEN.pairs);
+    assert.equal(await P.call('drawPolicyHash', ['P1', 'P2', 'P3', 'P4'], names(12).slice(4), opts, H.TS), GOLDEN.policy);
+  });
+
+  test('nobody meets a player from their own group in round one, and every such bracket is equally likely', async () => {
+    const P = page(await boot()), order = [1, 8, 4, 5, 2, 7, 3, 6], letters = ['A', 'B', 'A', 'B', 'A', 'B'], seen = new Map(), runs = 7200;
+    for (let i = 0; i < runs; i++) { const k = plain(await P.call('placeApart', sha('u' + i), ['A', 'B'], letters.map((letter, n) => ({ name: 'p' + n, letter })), order)).map(x => x.name).join(); seen.set(k, (seen.get(k) || 0) + 1); }
+    const ways = Number(P.call('apartWays', ['A', 'B'], letters, order));
+    assert.equal(ways, 144);
+    assert.equal(seen.size, ways, 'all of them come up');
+    const chi = [...seen.values()].reduce((s, n) => s + (n - runs / ways) ** 2 / (runs / ways), 0);
+    assert.ok(chi < 143 + 5 * Math.sqrt(2 * 143), `too uneven: ${chi}`);
+  });
+
+  test('the number of such brackets is counted exactly (compared with trying every one)', async () => {
+    const P = page(await boot()), rnd = mulberry32(33), all = a => a.length < 2 ? [a] : a.flatMap((x, i) => all([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p]));
+    for (let t = 0; t < 60; t++) {
+      const n = 2 + Math.floor(rnd() * 6), S = Math.floor(rnd() * Math.min(n, 4)), L = Array.from({ length: n }, () => 'ABC-'[Math.floor(rnd() * 4)]);
+      let B = 2; while (B < n) B *= 2;
+      const order = plain(P.call('generateBracketOrder', B));
+      const count = all([...Array(n - S).keys()].map(i => i + S)).filter(p => { const s = [...Array(S).keys(), ...p]; return !order.some((a, i) => i % 2 === 0 && a <= n && order[i + 1] <= n && L[s[a - 1]] !== '-' && L[s[a - 1]] === L[s[order[i + 1] - 1]]); }).length;
+      assert.equal(Number(P.call('countApart', L.slice(0, S), L.slice(S), order)), count, `${L.join('')} ${S}`);
+    }
+  });
+
+  test('if they cannot be kept apart, everyone still gets a place', async () => {
+    const P = page(await boot()), d = await P.plain('computeDeterministicPairings', SEED, [], names(4), { version: 3, apart: 'AAAB', fcfs: 1 });
+    assert.deepEqual(d.pairs.flatMap(p => p.slice(0, 2)).sort(), names(4));
+    await assert.rejects(P.call('computeDeterministicPairings', SEED, [], names(4), { version: 3, apart: 'AB', fcfs: 1 }), /one group letter for every player/);
+  });
+
+  test('the host is told before posting when the rule cannot be kept', async () => {
+    const c = await boot();
+    c.window.eval(`groupOf = groupsFrom(['P1','P2','P3','P4'], 'AAAB')`);
+    H.fillGenerate(c, { players: names(4).join('\n') });
+    assert.match(page(c).call('inputError', 'gen', true), /cannot be kept apart/);
+    c.window.eval(`groupOf = groupsFrom(['P1','P2','P3','P4','P5'], 'ABABC')`);
+    H.fillGenerate(c, { players: names(5).join('\n'), cap: '0' });
+    assert.match(page(c).call('inputError', 'gen', true), /not everyone from the groups gets in/);
+  });
+
+  for (const fmt of ['md', 'bb']) test(`posts say so and verify, also by link (${fmt})`, async () => {
+    const { c, all, d } = await host('ABCDBADC-', 4, { fmt });
+    assert.match(d.listPost, /Version:(?:\*\*|\[\/B\]) 3/);
+    assert.match(d.listPost, /Kept apart in round one:(?:\*\*|\[\/B\]) ABCD BADC- \(the group of each player, in list order\)/);
+    assert.match(d.resultsPost, /Kept apart in round one:/);
+    const v = await H.verifierFrom([d.listPost, d.resultsPost]), r = await H.runVerify(v);
+    assert.match(r.banner, /VERIFIED/, r.banner + r.toast);
+    assert.equal(v.$('ver-apart-field').classList.contains('hidden'), false);
+    const link = await boot({ hash: d.resultsPost.match(/#v=[A-Za-z0-9_-]+/)[0] });
+    await H.waitFor(() => H.resultVisible(link));
+    assert.match(link.$('verify-status-banner').textContent, /PAIRINGS MATCH/);
+    c.$('btn-send-to-verify').click();
+    assert.match((await H.runVerify(c)).banner, /VERIFIED/);
+    assert.match(c.$('proof-table-body').textContent, /kept apart\|[0-9a-f]{64}\|slots\|0/);
+    assert.equal(all.length, 9);
+  });
+
+  test('other letters, another version or a missing line never give a green pass', async () => {
+    const { d } = await host('ABCDBADC', 4);
+    const changed = d.listPost.replace('ABCD BADC', 'ABCD BACD'), check = async (posts, change) => (await H.runVerify(await H.verifierFrom(posts, change))).banner;
+    assert.doesNotMatch(await check([changed, d.resultsPost]), /VERIFIED/);
+    assert.match(await check([d.listPost, d.resultsPost.replace('ABCD BADC', 'ABCD BACD')]), /Posts Disagree|different groups kept apart/);
+    assert.doesNotMatch(await check([d.listPost, d.resultsPost], v => { v.$('ver-version').value = '2'; }), /VERIFIED/);
+    const v = await H.verifierFrom([d.listPost.replace(/.*Kept apart in round one.*\n/, '')]);
+    assert.match(v.$('toast').textContent, /Could not read the groups kept apart/);
+  });
+
+  test('it opens again from History, survives an export, and damaged letters are refused', async () => {
+    const { c, d } = await host('ABCDBADC', 4), saved = JSON.parse(c.window.localStorage.getItem('pp-history'));
+    assert.deepEqual([saved[0].version, saved[0].apart], [3, 'ABCDBADC']);
+    const later = await boot({ storage: { 'pp-history': JSON.stringify(saved) } });
+    later.$('btn-history').click(); later.document.querySelector('#history-list [data-action="open"]').click();
+    await H.waitFor(() => later.$('plain-text-output').value, { message: 'the saved draw' });
+    assert.equal(later.$('plain-text-output').value, c.$('plain-text-output').value);
+    assert.match(d.resultsPost, /Version/);
+    const file = apart => JSON.stringify({ app: 'pokemon-perfect-pairings', draws: [{ ...saved[0], apart }] }), empty = await boot();
+    assert.deepEqual(plain(await empty.window.eval('importHistory')(file('ABCDABCD'))), { added: 0, known: 0, bad: 1 });
+    assert.deepEqual(plain(await empty.window.eval('importHistory')(file('ABCDBADC'))), { added: 1, known: 0, bad: 0 });
+  });
+
+  test('a draw that has nobody to keep apart stays version 2, and so does a new draw afterwards', async () => {
+    const { c } = await host('ABCD', 0);
+    assert.equal(c.window.eval('lastDraw.version'), 2);
+    c.window.eval(`groupOf = groupsFrom(['P1','P2','P3','P4'], 'AABB')`);
+    assert.equal(c.window.eval('getOptions().version'), 3);
+    c.$('btn-history').click(); c.$('btn-history-new').click(); if (/again/.test(c.$('btn-history-new').textContent)) c.$('btn-history-new').click();
+    await H.waitFor(() => /New draw started/.test(H.toastText(c)));
+    H.fillGenerate(c, { players: names(4).join('\n') });
+    assert.equal(c.window.eval('getOptions().version'), 2);
+  });
+
+  test('the possible draws count only brackets that keep them apart, and still multiply to the total', async () => {
+    const P = page(await boot()), d = P.call('bracketCounts', 2, 6, { version: 3, apart: 'ABABABAB', fcfs: 1 });
+    assert.equal(String(d.total), '144');
+    assert.equal(d.steps.reduce((x, s) => x * s.ways, d.total / d.total), d.total);
+  });
+});
+
+const GOLDEN = {
+  pairs: ['P1 v ~BYE 1', 'P6 v P5', 'P4 v ~BYE 4', 'P10 v P12', 'P2 v ~BYE 2', 'P11 v P8', 'P3 v ~BYE 3', 'P7 v P9'],
+  policy: '7c9433ce487e97738b490d4547fa08d8e2e61f53361d558dc014d4da6f4fd268'
+};

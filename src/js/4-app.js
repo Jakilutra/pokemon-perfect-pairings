@@ -173,7 +173,7 @@
 
             // Output options: remembered, and applied straight away to a draw that is already on screen
             const optIds = { pad: 'opt-pad', at: 'opt-at', tags: 'opt-tags' };
-            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify(getOptions())); } catch (e) {} };
+            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify({ ...getOptions(), apart: undefined })); } catch (e) {} };
             restoreOptions = () => { try {
                 const saved = JSON.parse(localStorage.getItem('pp-options') || '{}');
                 Object.entries(optIds).forEach(([k, id]) => { if (typeof saved[k] === 'boolean') document.getElementById(id).checked = saved[k]; });
@@ -271,7 +271,7 @@
             // Player count badges
             document.getElementById('gen-seeded').addEventListener('input', updatePlayerCounts);
             for (const tab of ['opt', 'ver']) {
-                for (const id of ['pad', 'format']) document.getElementById(`${tab}-${id}`).addEventListener('change', () => showFormat(tab));
+                for (const id of ['pad', 'format', ...(tab === 'ver' ? ['version'] : [])]) document.getElementById(`${tab}-${id}`).addEventListener('change', () => showFormat(tab));
                 showFormat(tab);
             }
             document.getElementById('gen-players').addEventListener('input', updatePlayerCounts);
@@ -355,7 +355,7 @@
             // What History keeps about the draw on this tab
             const drawInputs = opts => ({ ts: genTsInput.value.trim(), event: opts.event, author: document.getElementById('gen-author').value,
                 seeded: document.getElementById('gen-seeded').value, players: document.getElementById('gen-players').value,
-                pad: opts.pad, byeCap: opts.byeCap, fcfs: opts.fcfs, at: opts.at, tags: opts.tags, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, version: versionOf(opts) });
+                pad: opts.pad, byeCap: opts.byeCap, fcfs: opts.fcfs, at: opts.at, tags: opts.tags, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, version: versionOf(opts), apart: opts.apart });
             const runGenerate = async quiet => {
                 const validationError = inputError('gen', false);
                 if (validationError) {
@@ -396,7 +396,7 @@
                     document.getElementById('results-match-count').textContent = plural(plan ? plan.matches : matches.length, 'match', 'matches');
                     document.getElementById('results-ts-display').textContent = seed;
                     lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, byeCap: opts.byeCap, fcfs: opts.fcfs,
-                        version: versionOf(opts), format: opts.format, groups: opts.groups, groupMax: opts.groupMax, plan, drawn: groups, pairs, tags: opts.tags, at: opts.at,
+                        version: versionOf(opts), apart: opts.apart, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, plan, drawn: groups, pairs, tags: opts.tags, at: opts.at,
                         seeded: document.getElementById('gen-seeded').value,
                         players: document.getElementById('gen-players').value, substitutes, proof, admittedUnseeded, bracketSize,
                         seededCount: seeded.length, admissionRecords: proof.filter(x => x.status) };
@@ -534,6 +534,7 @@
                 document.getElementById('ver-fcfs').value = String(lastDraw.fcfs ?? 0);
                 document.getElementById('ver-format').value = lastDraw.format;
                 document.getElementById('ver-version').value = String(lastDraw.version);
+                document.getElementById('ver-apart').value = lastDraw.apart ? apartText(lastDraw.apart, lastDraw.seededCount) : '';
                 document.getElementById('ver-groups').value = String(lastDraw.groups);
                 document.getElementById('ver-group-max').value = String(lastDraw.groupMax);
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));
@@ -588,7 +589,7 @@
                     return;
                 }
 
-                const verifyOpts = { version: Number(document.getElementById('ver-version').value), format: document.getElementById('ver-format').value, groups: Number(document.getElementById('ver-groups').value), groupMax: Number(document.getElementById('ver-group-max').value),
+                const verifyOpts = { version: Number(document.getElementById('ver-version').value), apart: cleanApart(document.getElementById('ver-apart').value), format: document.getElementById('ver-format').value, groups: Number(document.getElementById('ver-groups').value), groupMax: Number(document.getElementById('ver-group-max').value),
                     pad: document.getElementById('ver-pad').checked, byeCap: document.getElementById('ver-bye-cap').value, fcfs: Number(document.getElementById('ver-fcfs').value),
                     event: eventFrom('ver') };
                 const rr = isRR(verifyOpts);
@@ -650,7 +651,7 @@
                     ? `<p class="text-xs mt-2 break-all">No published draw policy fingerprint was supplied. Computed policy fingerprint: ${policyFp}</p>`
                     : policyMatches
                         ? `<p class="text-xs mt-2 break-all">✅ Draw policy fingerprint matches.<br>${policyFp}</p>`
-                        : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The ${rr ? 'group' : 'bracket, bye-limit'} and First-Come-First-Serve settings differ from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}`;
+                        : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The ${rr ? 'group' : verifyOpts.version === 3 ? 'bracket, bye-limit, kept-apart' : 'bracket, bye-limit'} and First-Come-First-Serve settings differ from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}`;
                 const banner = document.getElementById('verify-status-banner');
                 // Fingerprints only cover one set of event names, so posts that disagree never earn a green pass
                 const conflicts = [...new Set([...(parsePost(document.getElementById('ver-paste').value).conflicts || []), ...verifyContext.conflicts])];
@@ -771,7 +772,7 @@
             });
 
             document.getElementById('btn-clear-verify').addEventListener('click', () => {
-                ['ver-paste', 'ver-timestamp', 'ver-seeded', 'ver-players', 'ver-claimed', 'ver-subs', 'ver-listhash', 'ver-policyhash', 'ver-community', 'ver-tournament', 'ver-round'].forEach(id => document.getElementById(id).value = '');
+                ['ver-paste', 'ver-timestamp', 'ver-seeded', 'ver-players', 'ver-claimed', 'ver-subs', 'ver-listhash', 'ver-policyhash', 'ver-community', 'ver-tournament', 'ver-round', 'ver-apart'].forEach(id => document.getElementById(id).value = '');
                 document.getElementById('ver-pad').checked = true;
                 document.getElementById('ver-format').value = 'bracket';
                 document.getElementById('ver-version').value = String(VERSION);

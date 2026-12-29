@@ -111,7 +111,9 @@
 
             // Version 1 placed players by the hash that also decided who got in. With some places reserved for early signups and others won by a low hash,
             // the winners were then placed ahead of the early signups. Version 2 places by a second hash, so how a player got in says nothing about their slot.
-            const placement = versionOf(opts) === 1 ? null : new Map(await Promise.all(unseededPlayers.map(async name => {
+            const version = versionOf(opts), apart = version === 3 ? cleanApart(opts.apart) : '';
+            if (version === 3 && apart.length !== seededPlayers.length + unseededPlayers.length) throw new Error(`Version 3 needs one group letter for every player: ${seededPlayers.length + unseededPlayers.length}, not ${apart.length}.`);
+            const placement = version !== 2 ? null : new Map(await Promise.all(unseededPlayers.map(async name => {
                 const input = `bracket|${seed}|${name}`;
                 return [name, { name, input, hash: await sha256Hex(input) }];
             })));
@@ -132,13 +134,16 @@
                 proof.push(...unseededHashed.map(p => ({ name: p.name, input: p.input, hash: p.hash })));
             }
 
-            const orderedPlayers = [...seededPlayers, ...admitted.map(p => p.name)];
-            const totalPlayers = orderedPlayers.length;
+            const totalPlayers = seededPlayers.length + admitted.length;
             if (!pad) bracketSize = Math.max(2, totalPlayers + (totalPlayers % 2));
+            const slotOrder = pad ? generateBracketOrder(bracketSize) : generateFoldOrder(bracketSize);
+            // Version 3 starts from signup order, and draws the slots from random numbers like those of a round robin
+            if (version === 3) admitted = await placeApart(seed, [...apart.slice(0, seededPlayers.length)],
+                admitted.sort((a, b) => a.index - b.index).map(p => ({ ...p, letter: apart[seededPlayers.length + p.index] })), slotOrder);
+            const orderedPlayers = [...seededPlayers, ...admitted.map(p => p.name)];
             const padded = [...orderedPlayers];
             while (padded.length < bracketSize) padded.push(`~BYE ${bracketSize - padded.length}`);
 
-            const slotOrder = pad ? generateBracketOrder(bracketSize) : generateFoldOrder(bracketSize);
             const matches = [], pairs = [];
             for (let i = 0; i < slotOrder.length; i += 2) {
                 const p1 = padded[slotOrder[i] - 1], p2 = padded[slotOrder[i + 1] - 1];
@@ -147,6 +152,7 @@
             }
             // Shown under the proof table: the second hash of everyone who plays, in slot order
             const streams = placement ? admitted.map((p, i) => ({ ...placement.get(p.name), status: `Placed in slot ${seededPlayers.length + i + 1}` })) : [];
+            if (version === 3) { const input = streamText(seed, 'slots', 0, 'kept apart'); streams.push({ name: '(everyone who is not seeded)', input, hash: await sha256Hex(input), status: 'Random numbers: who goes in which slot' }); }
             return { matches, pairs, proof, streams, substitutes, admittedUnseeded: admitted.map(p => p.name), bracketSize };
         }
 

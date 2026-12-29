@@ -33,7 +33,7 @@ To test a different copy of the page: `PAIRINGS_HTML=/path/to/other.html npm tes
 
 ## Two kinds of tests
 
-**Contract tests** (`unit.test.js`, `spec.test.js`, `app.test.js`, `round-robin.test.js`, `version-2.test.js`, `discord-parts.test.js`, `verify-attack.test.js`, `results.test.js`) guard what players rely on: the draw, the commitment format, verification,
+**Contract tests** (`unit.test.js`, `spec.test.js`, `app.test.js`, `round-robin.test.js`, `version-2.test.js`, `version-3.test.js`, `discord-parts.test.js`, `verify-attack.test.js`, `results.test.js`) guard what players rely on: the draw, the commitment format, verification,
 safety and the privacy claims. A failure here is serious. Do not "fix" it by editing the test unless you meant to change the rules.
 
 **Appearance tests** (`appearance.test.js`) pin exact button labels, headings, section order and a few CSS classes that were chosen on purpose.
@@ -110,6 +110,10 @@ never "the draw is no longer fair".
 - `version1-posts.json` holds posts made by the page before version 2. They must keep verifying, and so must their links.
 - A list posted under version 1 and reopened from History is still drawn the version 1 way.
 
+**version-3.test.js** (brackets that keep players from the same group apart)
+- Nobody meets a group rival in round one, every such bracket is equally likely, and their number is counted exactly (checked by trying every one).
+- Posts, links, History and exports carry the groups. Other letters, another version or a missing line never give a green pass. All other draws stay version 2.
+
 **discord-parts.test.js** (long posts copied as several Discord messages)
 - Every part is within 2,000 characters (4,000 with the Nitro box ticked), and the parts pasted together verify, also with Discord's author and time lines in between.
 - A group is only divided when it does not fit in one message by itself, and then between two rounds. Lists that run over repeat their title and carry on their numbers.
@@ -127,9 +131,10 @@ never "the draw is no longer fair".
 
 **results.test.js** (entering results, standings, the next stage)
 - Random brackets of 2 to 40 players are played to the end: one winner, byes go through by themselves, and changing a winner removes exactly the later results that depended on it.
-- Standings: wins, then the matches between the players level on wins, then game difference; anyone still level is put in order by the host. The order never depends on how players are listed.
+- Standings: each of the seven ranking rules in any order of priority; anyone still level is put in order by the host. The order never depends on how players are listed.
+- Withdrawals: substitutes, walkovers, matches that no longer count, undoing, and 400 random brackets with players dropping out. Finished matches keep the name of whoever played them.
 - Results are kept with the draw in History and in exported files, survive damaged data, and never change the draw, its posts or its fingerprints.
-- From groups to a bracket, drawn or with fixed places: the right players in the right order, and the new stage verifies like any other draw.
+- From groups to a bracket, fully drawn, part-drawn or with fixed places: the right players in the right order, and the new stage verifies like any other draw.
 
 **appearance.test.js** (looks and wording; expected to change when you restyle)
 - Exact labels of the copy buttons and preview headings, the colour of the copy button, the placement of "Copy as".
@@ -166,8 +171,10 @@ Do this once on the real site, in a desktop browser and on an iPad or phone in S
 
 ## Version
 
-New posts carry "Version: 2". A copy of the page from before version 2 says it needs updating instead of reporting a mismatch.
+New posts carry "Version: 2", or "Version: 3" for a bracket that keeps group rivals apart. A copy of the page that is too old for a post says it needs updating instead of reporting a mismatch.
 
+- **Version 3** is only used for a bracket after a group stage in which players from the same group are kept apart in round one. The group of every player is in the list post and in the draw policy fingerprint.
+  The slots are filled at random, starting again whenever two rivals would meet, so every bracket that keeps them apart is equally likely.
 - **Version 2** added round robins, and gave brackets a second hash for the slots: `SHA-256("bracket|" + randomness + "|" + name)`.
 - **Version 1** was brackets only, and used one hash both to choose who gets in and to place them. At 62.5% First-Come-First-Serve with substitutes, players who got in
   by a low hash were then placed ahead of early signups. With 8 seeds and 32 signups for 24 places, early signups met a seed in round one 48% of the time and the others 9%, instead of 33% each.
@@ -193,10 +200,14 @@ Edit in `src/`, then `npm install` (once), `npm run build`, `npm test`. In the s
 
 - Results are bookkeeping by the host. They are not part of the draw, the commitment or verification, and the page says nothing about whether they are true.
 - A result is a winner, with or without a score. "Best of" only decides which scores are offered; other scores can be typed.
-- Groups are ranked by wins, then by wins in the matches between the players who are level, then by game difference over the whole group. When a step separates some of them,
-  it starts again for those still level. Any players left level after that are ordered by the host, and the table shows "=" until then.
-- The next stage takes the best 1 or more of each group. **Drawn**: group winners are seeded and the rest are drawn, by the normal version 2 rules, with a new commitment.
-  Two players of one group can meet in round one of a drawn bracket. **Fixed**: everyone is seeded by their finish and placed so that group rivals meet as late as possible, so no randomness decides anything.
+- **Ranking a group.** The host ticks the rules that apply and drags them into order: set points, head-to-head, battle difference (these three are on at first), battle points, set win ratio, battle win ratio, set difference.
+  A set is a match and a battle is one game of it. Each rule only separates players who are level on every rule above it, and those still level are compared again among themselves. Anyone left level is ordered by the host.
+  The rules are saved with the group stage and suggested for the next one. They are not part of a commitment yet.
+- **Withdrawals.** The log says who dropped out, who came in and when. A new player takes over the place with its results, and finished matches keep the old name. Without a substitute, opponents go on without playing;
+  in a group the host can also choose that none of that player's matches count. Whoever withdrew is last in the group and cannot go through. The draw itself never changes.
+- **The next stage** takes the best 1 or more of each group. Inside a tier (all winners, all runners-up) players are compared by the same rules, per set played and without head-to-head.
+  *Fully drawn*: nobody is seeded. *Part-drawn*: group winners are seeded, the rest are drawn. In both, the host can keep players from the same group apart in round one (on at first for part-drawn).
+  *Fixed*: everyone is seeded by their finish and placed so that group rivals meet as late as possible, so no randomness decides anything.
 
 ## Safari (WebKit) check
 

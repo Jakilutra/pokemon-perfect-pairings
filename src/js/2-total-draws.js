@@ -59,9 +59,11 @@
             const { admitted, bracketSize } = pad ? bracketPlan(seeded, unseeded, opts.byeCap)
                 : { admitted: unseeded, bracketSize: Math.max(2, seeded + unseeded + (seeded + unseeded) % 2) };
             const { who, waiting } = pad ? admissionCount(unseeded, admitted, opts.fcfs) : { who: 1n, waiting: 1n };
-            const entrants = seeded + admitted;
+            const entrants = seeded + admitted, order = pad ? generateBracketOrder(bracketSize) : generateFoldOrder(bracketSize);
+            const letters = versionOf(opts) === 3 ? [...opts.apart] : null;
+            if (letters && admitted < unseeded) throw new Error('It depends on who gets in');   // the groups of those who play are not known yet
+            const all = letters ? apartWays(letters.slice(0, seeded), letters.slice(seeded), order) || factorial(admitted) : factorial(admitted);   // every way to fill the slots
             const kind = slot => slot <= seeded ? `seed ${slot}` : slot <= entrants ? 'player' : 'bye';
-            const order = pad ? generateBracketOrder(bracketSize) : generateFoldOrder(bracketSize);
             // Swapping two halves that look alike gives the same bracket. "same" counts those swaps for a part of the bracket.
             const join = (a, b) => ({ shape: `(${[a.shape, b.shape].sort().join()})`, same: a.same * b.same * (a.shape === b.shape ? 2n : 1n) });
             let parts = order.map(slot => ({ shape: kind(slot), same: 1n }));
@@ -69,14 +71,14 @@
             parts = nextRound(parts);
             const alike = {};
             parts.forEach(m => { alike[m.shape] = (alike[m.shape] || 0) + 1; });
-            const matchSets = factorial(admitted) / (parts.reduce((p, m) => p * m.same, 1n) * Object.values(alike).reduce((p, n) => p * factorial(n), 1n));
+            const matchSets = all / (parts.reduce((p, m) => p * m.same, 1n) * Object.values(alike).reduce((p, n) => p * factorial(n), 1n));
             while (pad && parts.length > 1) parts = nextRound(parts);
-            const brackets = pad ? factorial(admitted) / parts[0].same : matchSets;
+            const brackets = pad ? all / parts[0].same : matchSets;
             return countSteps([
                 who > 1n && ['Who gets in', 'Which signups win the places that are not reserved.', who],
-                ['First-round matches', 'Who plays whom in round one, in any order.', matchSets, 'Combinations so far'],
+                ['First-round matches', letters ? 'Who plays whom in round one, with nobody against a player from the same group.' : 'Who plays whom in round one, in any order.', matchSets, 'Combinations so far'],
                 pad && bracketSize > 2 && ['Paths through the bracket', 'Which matches feed into which, and so who could meet later.', brackets / matchSets, 'Different brackets so far'],
-                ['Order of the slots', 'Which half, and which side of each match, everyone is written on.', factorial(admitted) / brackets],
+                ['Order of the slots', 'Which half, and which side of each match, everyone is written on.', all / brackets],
                 waiting > 1n && ['Order of the substitutes', 'Who is first in line for a free place.', waiting]
             ]);
         }

@@ -68,6 +68,12 @@
         .group-grid .self { padding: 3px; }
         .group-grid .self span { display: block; height: 100%; border-radius: 3px; background: var(--group); }
         #play-view .group-grid td, #play-view .group-grid thead th { min-width: 2.25rem; }
+        .rank-row { display: flex; align-items: center; gap: .5rem; padding: .375rem .5rem; border-radius: .75rem; border: 1px solid rgb(var(--slate-300)); background: rgb(var(--slate-50)); }
+        .dark .rank-row { border-color: rgb(var(--slate-700)); background: rgb(var(--slate-800)); }
+        .rank-row.dragging { outline: 2px solid rgb(var(--pp-red)); box-shadow: 0 6px 16px rgb(0 0 0 / .25); position: relative; z-index: 1; }
+        .rank-grip { flex: none; padding: .5rem .25rem; cursor: grab; touch-action: none; color: rgb(var(--slate-500)); }
+        .dark .rank-grip { color: rgb(var(--slate-400)); }
+        .dragging .rank-grip { cursor: grabbing; }
         .match-hit { fill: transparent; cursor: pointer; outline: none; }
         .match-hit:hover { fill: rgb(255 255 255 / .08); }
         .match-hit:focus-visible { stroke: #fff; stroke-width: 2.5; }

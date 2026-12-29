@@ -22,8 +22,8 @@
             const found = parsePost(document.getElementById('ver-paste').value);
             const filled = [];
             const set = (id, v, label) => { document.getElementById(id).value = v; filled.push(label); };
-            if (found.rules > VERSION) { showToast('That post uses a newer version than this page. Get the latest page to verify it.', 'error'); return; }
-            if (found.version && !['1', String(VERSION)].includes(found.version)) { showToast(`That post says it is version ${found.version}, which does not exist. Ask the host for the original post.`, 'error'); return; }
+            if (found.rules > NEWEST_VERSION) { showToast('That post uses a newer version than this page. Get the latest page to verify it.', 'error'); return; }
+            if (found.version && !(Number(found.version) >= 1)) { showToast(`That post says it is version ${found.version}, which does not exist. Ask the host for the original post.`, 'error'); return; }
             invalidateVerifyResult();
             const stated = commitmentOf(found);
             const list = found.listPost ? null : verifyContext.list; // a list post filled earlier
@@ -57,6 +57,7 @@
             // A part of a split post may not say what the format is, so then the one on the form stays
             if ((found.format || found.ts) && !settled('format')) document.getElementById('ver-format').value = found.format === 'rr' ? 'rr' : 'bracket';
             if (found.version && !settled('version')) document.getElementById('ver-version').value = found.version;
+            if ((found.apart || found.version) && !settled('apart')) document.getElementById('ver-apart').value = found.apart ? apartText(found.apart, (found.seeded || parsePlayers(document.getElementById('ver-seeded').value)).length) : '';
             const rr = document.getElementById('ver-format').value === 'rr';
             const inMenu = (id, v) => [...document.getElementById(id).options].some(o => o.value === v);
             if (found.groups && !settled('groups') && inMenu('ver-groups', found.groups)) set('ver-groups', found.groups, 'number of groups');
@@ -78,6 +79,7 @@
                 if (found.fcfs === undefined && !settled('fcfs')) unread.push('First-Come-First-Serve percentage');
             }
             if (!rr && found.ts && !found.version && !settled('version')) unread.push('version');
+            if (!rr && found.version === '3' && !found.apart && !settled('apart')) unread.push('groups kept apart');
             const unreadNote = unread.length
                 ? ` Could not read the ${unread.join(' or ')} from the post, so check ${unread.length > 1 ? 'them' : 'it'} by hand (the policy fingerprint will flag a wrong setting).`
                 : '';
@@ -115,8 +117,9 @@
                 document.getElementById('ver-bye-cap').value = d.q || 'half-minus-one';
                 document.getElementById('ver-fcfs').value = String(d.f ?? 0);
                 document.getElementById('ver-format').value = d.k === 'rr' ? 'rr' : 'bracket';
-                const version = d.k === 'rr' || d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
+                const version = d.k === 'rr' ? '2' : [2, 3].includes(d.v) ? String(d.v) : '1';   // links from version 1 do not say, and it had no round robins
                 document.getElementById('ver-version').value = version;
+                document.getElementById('ver-apart').value = version === '3' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
                 document.getElementById('ver-groups').value = String(d.n ?? 1);
                 document.getElementById('ver-group-max').value = String(d.m ?? MAX_GROUP_SIZE);
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));
@@ -124,7 +127,7 @@
                 resetVerifyContext();
                 ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
                 verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version,
-                    ...(d.k === 'rr' ? { format: 'rr', groups: String(d.n), groupMax: String(d.m) } : { format: 'bracket', pad: d.p !== 0, byeCap: str(d.q) }),
+                    ...(d.k === 'rr' ? { format: 'rr', groups: String(d.n), groupMax: String(d.m) } : { format: 'bracket', pad: d.p !== 0, byeCap: str(d.q), ...(version === '3' ? { apart: cleanApart(d.a) } : {}) }),
                     fcfs: d.f === undefined ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
                 invalidateVerifyResult();
                 switchTab('verify');
@@ -167,7 +170,7 @@
                 try { groupPlan(count('seeded'), count('players'), { groups: document.getElementById(`${tab}-groups`).value, groupMax: document.getElementById(`${tab}-group-max`).value }); }
                 catch (e) { return e.message; }
             }
-            if (prefix !== 'ver') return '';
+            if (prefix !== 'ver') return apartProblem(getOptions(), parsePlayers(val('seeded')).length, parsePlayers(val('players')).length);
             let maxBracket = 2;
             while (maxBracket < names.length) maxBracket *= 2;
             const validNames = new Set([

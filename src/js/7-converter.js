@@ -3,11 +3,11 @@
         // BBCode always closes its tags (a piece of a list has "[*]"). A lone "[S]" in a Discord post is somebody's clan tag.
         const isBBCode = text => /(^|[^\\])\[(?:\/(?:b|s|quote|list|code|icode|url|heading)|\*)\]/i.test(text);
         // Lines this page writes itself. They hold no player names, so a player called May or Bracket must not change them
-        const OWN_LINE = new RegExp('^(?:(?:version|community|tournament|round|draw time|randomness|format|groups|maximum group size|group sizes|rounds|matches|bracket|maximum bye percentage|first-come-first-serve percentage|drand quicknet round #\\d+'
+        const OWN_LINE = new RegExp('^(?:(?:version|community|tournament|round|draw time|randomness|format|groups|kept apart in round one|maximum group size|group sizes|rounds|matches|bracket|maximum bye percentage|first-come-first-serve percentage|drand quicknet round #\\d+'
             + '|check it|verify|list fingerprint|draw policy fingerprint|sha-256 fingerprint of this list|bracket slots|players entering|byes|seeded entrants|unseeded entrants'
             + '|first-come-first-serve admissions|sha-256 admissions|substitutes|substitutes \\(priority order\\)(?:, continued)?|replacement procedure|name conversions):'
-            + '|(?:final player list|results so far|final results|pairings|pairings announcement|draw audit summary|unseeded admission audit|(?:seeded players \\(in seed order\\)|unseeded players)(?: \\(continued\\))?|(?:player list|pairings|results), part \\d+ of \\d+)$'
-            + '|check the result at |the draw policy is committed with |the final player list \\(including |the published bye limit and |the published draw settings \\()', 'i');
+            + '|(?:final player list|results so far|final results|withdrawals|pairings|pairings announcement|draw audit summary|unseeded admission audit|(?:seeded players \\(in seed order\\)|unseeded players)(?: \\(continued\\))?|(?:player list|pairings|results), part \\d+ of \\d+)$'
+            + '|check the result at |ranked by |the draw policy is committed with |the final player list \\(including |the published bye limit and |the published draw settings \\()', 'i');
         const STATUS = / — (?:admitted|substitute)(?: \([^)]*\))?$/i;   // the end of a line in the admission audit
         // "12 May" and "May 12th" are dates, even with a player called May
         const MONTH_OR_DAY = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?)$/i;

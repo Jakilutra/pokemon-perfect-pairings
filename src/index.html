@@ -164,7 +164,7 @@ This hash decides who gets in. Bracket slots use a hash of their own, in step 8.
 
 5. List fingerprint
 SHA-256 of the following text. Lines are joined with a single newline character and there is no newline at the end:
-  version <1 or 2>
+  version <1, 2 or 3>
   community <community name>
   tournament <tournament name>
   round <round>
@@ -173,7 +173,7 @@ SHA-256 of the following text. Lines are joined with a single newline character 
   <each seeded player, in seed order>
   unseeded <number of unseeded players>
   <each unseeded player, in signup order>
-The first line is the version number from the top of the host's posts. New draws are version 2. Version 1 was only for brackets, and differs in step 8. Always include the community, tournament and round lines: if a post leaves one of these out, keep its line and leave nothing after the space. The author's name is not included.
+The first line is the version number from the top of the host's posts. New draws are version 2, or version 3 for a bracket that keeps players from the same group apart in round one. Version 1 was only for brackets. The three differ in step 8. Always include the community, tournament and round lines: if a post leaves one of these out, keep its line and leave nothing after the space. The author's name is not included.
 
 Example (community Perfect, tournament Winter Cup, round 1, timestamp 1765985580, seeded: Ash, unseeded: Alice, Bob, Cara). The text is these eleven lines:
   version 2
@@ -204,6 +204,10 @@ Example: the eleven example lines above followed by these three lines (padded, b
 The policy fingerprint is:
   e6fcbb78241630e0c87d385e2c41c4b04246341072281afb041cc98f45405d85
 
+Version 3 adds one more line:
+  apart=<one letter per player, without spaces>
+The letters stand for the players in list order: the seeds, then the unseeded signups. Each is the group the player comes from, A to P, or a hyphen for none. The host's posts give them after "Kept apart in round one", with spaces to make them easier to count.
+
 Round robins have their own lines, in step 10.
 
 7. Who plays (padded bracket)
@@ -228,6 +232,27 @@ The slots are filled like this:
   next slots                the players who got in, lowest placement hash first
   remaining slots up to B   byes: slot B is "~BYE 1", slot B - 1 is "~BYE 2", and so on
 Version 1 had no placement hash: it used the player hash from step 4 here as well.
+
+Version 3 has no placement hash either. It draws the slots with random numbers, so that no two players from the same group meet in round one:
+
+a. The numbers are made and used as in step 11, with pick(m), from this text with k = 0, 1, 2 and so on:
+  SHA-256( "kept apart|" + randomness + "|slots|" + k )
+
+b. The seeds and the byes have the same slots as above. Put the unseeded players who got in in signup order.
+
+c. Go through the first-round matches in the order of step 9, leaving out those with a bye. In each match, look at the first slot, then at the second. If the slot has no seed, it gets player pick(number of players left), counting from 0, who then leaves the list.
+
+d. If the two players of that match come from the same group, start again at b, carrying on with the next random numbers.
+
+e. When all these matches are filled, the players that are left are drawn in the same way for the slots with a bye, in the order of step 9.
+
+Every bracket that keeps the groups apart is equally likely. If there is no such bracket, or none was found in 1000000 tries, d is left out.
+
+Example, with the randomness of step 4, seeds Ann (from group A) and Bob (B), and signups Cy (A), Dee (B), Eve (A), Flo (B), Gus (A) and Hal (B). The line in step 6 is apart=ABABABAB, and the matches are:
+  Ann vs Dee
+  Gus vs Flo
+  Bob vs Cy
+  Eve vs Hal
 
 9. First-round matches
 Start with the list [1, 2]. While the list has fewer than B entries, replace every number s in it by the two numbers s and (n + 1 - s), where n is twice the current length of the list.
@@ -301,7 +326,7 @@ Example, with the randomness of step 4 and one group of Ash, Alice, Bob, Cara (s
   Bob vs Alice
 
 14. Where to see this in the tool
-Generate Pairings tab: both fingerprints sit under the player lists, and "Show Proof / Hash Table" lists every player's hash input and hash. Below them are the placement hashes of a bracket, or the first hash (k = 0) of each purpose of a round robin.
+Generate Pairings tab: both fingerprints sit under the player lists, and "Show Proof / Hash Table" lists every player's hash input and hash. Below them are the placement hashes of a bracket (in version 3, the hash for k = 0), or the first hash (k = 0) of each purpose of a round robin.
 
 Verify Pairings tab: recomputes everything from the posts and compares it with what was published.</script>
                         </div>
@@ -566,6 +591,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     </div>
                     <p id="opt-groups-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Everyone in a group plays everyone else in it once. Groups are as even as possible, and seeds are spread out: the first seeds each get a group of their own, then the next ones, and so on. Players who do not fit in the groups become substitutes, and First-Come-First-Serve decides how many places go by signup order.</p>
                     <p id="opt-bracket-note" class="sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Seeded players are always guaranteed a place. First-Come-First-Serve determines how many unseeded places are reserved in signup order; remaining places are selected by SHA-256. Bracket positions are set by a separate SHA-256 hash, so how a player got in never earns a better or worse slot. Players not selected become substitutes.</p>
+                    <p id="opt-apart-note" class="sm:col-span-2 text-xs font-semibold text-slate-700 dark:text-slate-200 break-words empty:hidden"></p>
                     </div>
                     <details id="draw-count" class="hidden pp-details">
                         <summary class="text-xs font-semibold text-slate-700 dark:text-slate-200"><span>Possible draws: <span id="draw-count-total" class="font-mono"></span></span></summary>
@@ -811,7 +837,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <div><label for="ver-group-max" class="block text-xs font-semibold mb-1">Largest group</label><select id="ver-group-max" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></select></div>
                         </div>
                         <div id="ver-version-field"><label for="ver-version" class="block text-xs font-semibold mb-1">Version (first line of the host's post)</label>
-                            <select id="ver-version" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"><option value="2">2</option><option value="1">1</option></select></div>
+                            <select id="ver-version" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"><option value="3">3 (players from the same group kept apart)</option><option value="2" selected>2</option><option value="1">1</option></select></div>
+                        <div id="ver-apart-field" class="hidden"><label for="ver-apart" class="block text-xs font-semibold mb-1">Kept apart in round one (the group letters from the host's post)</label>
+                            <input id="ver-apart" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"></div>
                         <label id="ver-pad-field" class="flex items-start gap-2 cursor-pointer text-sm text-slate-700 dark:text-slate-200">
                             <input type="checkbox" id="ver-pad" checked class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0">
                             <span><span class="font-semibold">Pad to 2<sup>n</sup> with byes</span>
@@ -905,7 +933,35 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     </div>
                     <p id="play-winner" class="hidden px-4 py-3 rounded-xl bg-[#F6C927] text-[#1b1b1f] font-title text-3xl leading-tight break-words"></p>
                     <p id="play-hint" class="text-xs text-slate-600 dark:text-slate-300"></p>
+                    <details id="ranking" class="pp-details">
+                        <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100"><span id="ranking-text"></span></summary>
+                        <div class="pt-3 max-w-xl space-y-2">
+                            <p class="text-xs text-slate-600 dark:text-slate-300">Tick what applies and drag the most important to the top. Each rule only separates players who are level on every rule above it. A set is a match, and a battle is one game of it.</p>
+                            <ol id="ranking-list" class="space-y-1.5"></ol>
+                            <p id="ranking-note" class="text-xs text-slate-600 dark:text-slate-300 empty:hidden"></p>
+                        </div>
+                    </details>
                     <div id="play-view" tabindex="0" role="region" aria-label="Matches and results" class="overflow-x-auto"></div>
+                </div>
+                <div id="withdrawals" class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 dark:text-white">Withdrawals</h2>
+                        <p class="text-sm text-slate-600 dark:text-slate-300">Who dropped out, who came in, and when. The draw itself stays as it was, so it can still be verified.</p>
+                    </div>
+                    <ol id="wd-log" class="space-y-1.5 text-sm text-slate-800 dark:text-slate-100 empty:hidden"></ol>
+                    <form id="wd-form" class="hidden space-y-4">
+                        <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+                            <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Who dropped out<select id="wd-out" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                            <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Who comes in<select id="wd-in" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                            <label id="wd-name-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Name of the new player<input id="wd-name" type="text" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                            <label id="wd-rest-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Their matches<select id="wd-rest" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="lose">Opponents win those still to be played</option><option value="void">None of them count, played or not</option></select></label>
+                            <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">When (your local time)<input id="wd-at" type="datetime-local" required class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                        </div>
+                        <p id="wd-note" class="text-xs text-slate-600 dark:text-slate-300 empty:hidden"></p>
+                        <p id="wd-problem" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden" role="alert"></p>
+                        <div class="flex flex-wrap gap-2"><button id="wd-save" class="px-4 py-2 rounded-xl text-xs font-semibold bg-pp-blue hover:bg-blue-800 text-white">Save withdrawal</button><button type="button" id="wd-cancel" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button></div>
+                    </form>
+                    <div id="wd-buttons" class="flex flex-wrap gap-2"><button type="button" id="wd-open" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50">Log a withdrawal</button><button type="button" id="wd-undo" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Undo the last one</button></div>
                 </div>
                 <div id="stage" class="hidden bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
                     <div>
@@ -914,9 +970,10 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     </div>
                     <div class="flex flex-wrap gap-x-6 gap-y-3">
                         <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Going through from each group<select id="stage-count" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
-                        <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Places in the bracket<select id="stage-mode" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="draw">Drawn: group winners seeded, the others drawn</option><option value="fixed">Fixed: no draw, group rivals kept apart</option></select></label>
+                        <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Places in the bracket<select id="stage-mode" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="full">Fully drawn: nobody is seeded</option><option value="part" selected>Part-drawn: only group winners seeded</option><option value="fixed">Fixed: no draw, everyone seeded</option></select></label>
                         <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Name of the stage<input id="stage-name" type="text" maxlength="80" value="Knockout" autocomplete="off" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
                     </div>
+                    <label id="stage-apart-field" class="flex items-center gap-2 cursor-pointer text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="stage-apart" checked class="w-4 h-4 accent-pp-blue shrink-0"> Keep players from the same group apart in round one</label>
                     <p id="stage-note" class="text-xs text-slate-600 dark:text-slate-300"></p>
                     <div id="stage-players" class="text-sm text-slate-700 dark:text-slate-200 space-y-1"></div>
                     <p id="stage-problem" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden"></p>
@@ -932,7 +989,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <button type="button" data-source-toggle="play-preview" class="text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline underline-offset-2">Show source</button>
                         </div>
                     </div>
-                    <div id="play-preview" tabindex="0" role="region" aria-label="Results post preview" data-clip="max-h-72 overflow-y-auto overscroll-contain" data-empty="Enter a result to see the post."></div>
+                    <div id="play-preview" tabindex="0" role="region" aria-label="Results post preview" data-clip="max-h-72 overflow-y-auto overscroll-contain" data-empty="Enter a result or a withdrawal to see the post."></div>
                     <div class="mt-4 flex flex-wrap items-center gap-2">
                         <button type="button" id="btn-copy-play" class="w-full sm:w-auto px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">Copy results post</button>
                         <button type="button" id="btn-clear-play" class="w-full sm:w-auto sm:ml-auto px-4 py-2 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 transition active:scale-95">Clear all results</button>

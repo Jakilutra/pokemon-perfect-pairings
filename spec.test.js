@@ -156,6 +156,56 @@ describe('the code follows the guide', () => {
   });
 });
 
+// Version 3, from step 8 (a to e), with the random numbers of step 11
+function referenceApart({ randomness, seeded, unseeded, letters }) {
+  let k = 0, numbers = [];
+  const pick = m => {
+    for (;;) {
+      if (!numbers.length) numbers = sha(`kept apart|${randomness}|slots|${k++}`).match(/.{8}/g).map(h => parseInt(h, 16));
+      const x = numbers.shift();
+      if (x < Math.floor(4294967296 / m) * m) return x % m;
+    }
+  };
+  const all = [...seeded, ...unseeded], E = all.length, group = n => letters[all.indexOf(n)];
+  let B = 2; while (B < E) B *= 2;
+  const order = slotOrder(B);
+  for (;;) {
+    const slots = Array(B + 1).fill(null), left = [...unseeded];
+    seeded.forEach((n, i) => { slots[i + 1] = n; });
+    for (let s = E + 1; s <= B; s++) slots[s] = `~BYE ${B - s + 1}`;
+    const fill = s => { if (!slots[s]) slots[s] = left.splice(pick(left.length), 1)[0]; };
+    let again = false;
+    for (let i = 0; i < B && !again; i += 2) {
+      const [a, b] = [order[i], order[i + 1]];
+      if (a > E || b > E) continue;
+      fill(a); fill(b);
+      again = group(slots[a]) !== '-' && group(slots[a]) === group(slots[b]);
+    }
+    if (again) continue;
+    for (const s of order) fill(s);
+    return Array.from({ length: B / 2 }, (_, i) => [slots[order[2 * i]], slots[order[2 * i + 1]]]);
+  }
+}
+
+describe('version 3 follows the guide', () => {
+  test('its example is right', () => {
+    const pairs = referenceApart({ randomness: '0123456789abcdef'.repeat(4), seeded: ['Ann', 'Bob'], unseeded: ['Cy', 'Dee', 'Eve', 'Flo', 'Gus', 'Hal'], letters: 'ABABABAB' });
+    assert.ok(GUIDE.includes('apart=ABABABAB, and the matches are:\n' + pairs.map(p => `  ${p.join(' vs ')}`).join('\n')));
+  });
+
+  test('an independent implementation matches the page on 150 random drawings, and so do the fingerprints', async () => {
+    const rnd = mulberry32(3003);
+    for (let i = 0; i < 150; i++) {
+      const G = 2 + Math.floor(rnd() * 7), n = G * (2 + Math.floor(rnd() * 4)), seeds = rnd() < 0.7 ? G : 0, all = Array.from({ length: n }, (_, k) => `Player ${k + 1}`);
+      const letters = all.map((_, k) => rnd() < 0.05 ? '-' : String.fromCharCode(65 + k % G)).join(''), randomness = sha(`draw ${i}`);
+      const opts = { version: 3, apart: letters, pad: true, byeCap: 'half-minus-one', fcfs: 1 }, [seeded, unseeded] = [all.slice(0, seeds), all.slice(seeds)];
+      const d = plain(await P.call('computeDeterministicPairings', randomness, seeded, unseeded, opts));
+      assert.deepEqual(d.pairs.map(p => p.slice(0, 2)), referenceApart({ randomness, seeded, unseeded, letters }), letters);
+      assert.equal(await P.call('drawPolicyHash', seeded, unseeded, opts, '1765985580'), sha(`${policyText('1765985580', seeded, unseeded, { pad: true, cap: 'half-minus-one', share: 1 }, {}, 3)}\napart=${letters}`));
+    }
+  });
+});
+
 describe('rounding has no hidden edge cases', () => {
   // The page rounds with Math.floor(x + 1e-9) as a safeguard; the guide (and the reference draw above) use a plain floor.
   // They can only differ if some supported value lands within 1e-9 below a whole number. These tests prove that never happens
