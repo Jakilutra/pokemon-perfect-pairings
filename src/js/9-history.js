@@ -85,7 +85,7 @@
             const play = !old && details.rulesHash && !isAnnounced({ id, ts: details.ts }) ? playRules(readFormat(details.rules), details) : {};
             // The next round of a bracket is played like the round before
             const before = !old && details.format === 'bracket' && details.pad === false && draws.find(d => d.id === (stageFrom || announcement?.from) && d.format === 'bracket');
-            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from, ...play, ...(before ? { bestOf: before.bestOf } : {}), ...(!old && isSwiss(details) ? swissFrom?.carry : {}), ...old, ...details, id });
+            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from, ...play, ...(before ? { bestOf: before.bestOf } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, id });
             if (!draw) return;
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;
@@ -279,7 +279,7 @@
                 el('opt-bye-cap').value = d.byeCap; el('opt-fcfs').value = String(d.fcfs);
                 drawVersion = d.version === 1 ? 1 : VERSION;   // a list posted under version 1 is still drawn that way
                 groupOf = groupsFrom([...parsePlayers(d.seeded), ...parsePlayers(d.players)], d.apart);
-                if (d.swiss) { swissFrom = d.swiss.round > 1 ? { names: parsePlayers(d.players), ...d.swiss } : null; el('opt-rounds').value = String(d.swiss.rounds); }
+                if (d.swiss) { swissFrom = d.swiss.round > 1 ? { names: parsePlayers(d.players), ...d.swiss, carry: carryOf(d) } : null; el('opt-rounds').value = String(d.swiss.rounds); }
                 el('opt-format').value = d.format; el('opt-groups').value = String(d.groups); el('opt-group-max').value = String(d.groupMax);
                 announced = { text: d.rules, hash: d.rulesHash, keep: true };
                 openDrawId = id;

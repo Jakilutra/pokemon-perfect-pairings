@@ -320,7 +320,7 @@
         }
 
         // ---- withdrawals ----
-        const withdrawalText = e => e.late ? `${e.in} came in for ${e.out}${e.note ? ` (${e.note})` : ''}` : `${e.out} dropped out, ${e.in ? `${e.in} came in` : `nobody came in${e.void ? ', and none of their matches count' : ''}`}${e.note ? ` (${e.note})` : ''}`;
+        const withdrawalText = e => e.late ? e.in === e.out ? `${e.in} came back${e.note ? ` (${e.note})` : ''}` : `${e.in} came in for ${e.out}${e.note ? ` (${e.note})` : ''}` : `${e.out} dropped out, ${e.in ? `${e.in} came in` : `nobody came in${e.void ? ', and none of their matches count' : ''}`}${e.note ? ` (${e.note})` : ''}`;
         function renderWithdrawals(state) {
             const get = id => document.getElementById(id), list = get('wd-log');
             list.replaceChildren(...state.log.map(e => {
@@ -379,7 +379,7 @@
                 e.preventDefault();
                 const state = playState(), out = get('wd-out').value, choice = get('wd-in').value, at = fromField(get('wd-at').value);
                 const name = choice === 'none' ? '' : choice === 'other' ? parsePlayers(get('wd-name').value)[0] || '' : lastDraw.substitutes[Number(choice.slice(4)) - 1];
-                const place = state.holders.find(h => h.name === out), taken = state.holders.map(h => h.name);
+                const place = state.holders.find(h => h.name === out), taken = state.holders.filter(h => h !== place || !h.gone).map(h => h.name);   // whoever left can come back to their own place
                 const problem = !place ? 'That player is no longer in the draw.'
                     // Something may have changed since the form was opened
                     : place.gone && !state.empty.includes(out) ? `The place of ${out} can no longer be filled, because later matches have been played.` : !place.gone && !state.leavers.includes(out) ? `${out} has no matches left to drop out of.`

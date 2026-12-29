@@ -187,6 +187,55 @@ describe('a whole Swiss tournament', () => {
     assert.deepEqual(set(list), before);
   });
 
+  const edit = async (c, f) => { c.$('gen-players').value = f(c.$('gen-players').value.split('\n')).join('\n'); c.$('gen-players').dispatchEvent(new c.window.Event('input')); await settle(); };
+  const setUp = async (c, round) => { c.$('btn-next-round').click(); await H.waitFor(() => c.$('gen-round').value === String(round)); await settle(); };
+  const draw = async (c, ts = H.TS) => { c.$('gen-timestamp').value = ts; c.$('gen-timestamp').dispatchEvent(new c.window.Event('input')); await settle(); await H.fetchDrand(c); const listPost = await H.copyThrough(c, 'btn-copy-listpost'); await H.generate(c); const resultsPost = await H.copyThrough(c, 'btn-copy-results'); c.$('btn-to-play').click(); return [listPost, resultsPost]; };
+  const list = c => c.$('gen-players').value.split('\n'), swissNow = c => plain(c.window.eval('getOptions().swiss')), changes = c => c.$('opt-swiss-changes').textContent;
+
+  test('a player taken off the list by hand has left: they are in the log, and do not come back in a later round or in the bracket', async () => {
+    const { c } = await start(names(8), 3); playRound(c, () => 0); await setUp(c, 2);
+    assert.equal(changes(c), '');
+    await edit(c, l => l.filter(n => n !== 'P1')); assert.match(changes(c), /Taken off the list: P1\. They count as having left/); assert.doesNotMatch(changes(c), /New/);
+    assert.match(await verify(await draw(c)), /VERIFIED/);
+    const log = stored(c).find(d => d.swiss.round === 2).log; assert.deepEqual(log.map(e => [e.id, e.out, e.in, e.void]), [['P1', 'P1', '', false]]); assert.match(c.$('wd-log').textContent, /P1 dropped out, nobody came in/);
+    assert.equal([...HIT(c).groups[0].table].at(-1).name, 'P1'); assert.equal(HIT(c).matches.length, 7, 'four matches of round 1 and three of round 2');
+    playRound(c, () => 0); await setUp(c, 3);
+    assert.deepEqual(list(c), names(8).slice(1)); assert.equal(changes(c), ''); await draw(c); playRound(c, () => 0);
+    assert.equal(stored(c).find(d => d.swiss.round === 3).log.length, 1, 'logged once');
+    assert.equal(visible(c, 'stage'), true); assert.ok(!/\bP1\b/.test(c.$('stage-players').textContent), 'and they cannot go through');
+  });
+
+  test('someone who left can come back with their points, and a new spelling keeps them when it is logged', async () => {
+    const { c } = await start(names(8), 4); playRound(c, () => 0); const winner = HIT(c).matches[0].ids[0];
+    const first = stored(c)[0].id;
+    await setUp(c, 2); await edit(c, l => l.map(n => n === winner ? 'Pikachu' : n)); assert.match(changes(c), new RegExp(`Taken off the list: ${winner}\\..*New, with 0 points: Pikachu\\..*Results tab`));
+    // What the note says: go back, log it, and set the round up again
+    await c.window.eval('openSavedDraw')(first); await H.waitFor(() => c.window.eval('!!lastDraw')); c.$('btn-to-play').click(); await settle();
+    const log = async (out, name) => { c.$('wd-open').click(); c.$('wd-out').value = out; c.$('wd-in').value = name ? 'other' : 'none'; c.$('wd-in').dispatchEvent(new c.window.Event('change')); c.$('wd-name').value = name; c.$('wd-form').dispatchEvent(new c.window.Event('submit', { cancelable: true, bubbles: true })); await settle(); assert.equal(c.$('wd-problem').textContent, ''); };
+    await log(winner, 'Pikachu'); await setUp(c, 2);
+    const at = list(c).indexOf('Pikachu'); assert.equal(list(c).length, 8); assert.equal(swissNow(c).points.split(',')[at], '2'); assert.equal(changes(c), '');
+    await edit(c, l => l.filter(n => n !== 'Pikachu')); await draw(c); playRound(c, () => 0);
+    await log('Pikachu', 'Pikachu'); assert.match(c.$('wd-log').textContent, /Pikachu came back/);
+    await setUp(c, 3); assert.equal(list(c).length, 8); assert.equal(swissNow(c).points.split(',')[list(c).indexOf('Pikachu')], '2');
+    assert.ok(swissNow(c).met.split(',').flatMap(p => p.split('-')).includes(String(list(c).indexOf('Pikachu') + 1)), 'and the opponent they had');
+  });
+
+  test('drawing a reopened round again keeps the results of the rounds before it', async () => {
+    const { c } = await start(names(8), 4); playRound(c, () => 0); await setUp(c, 2); await draw(c); playRound(c, () => 0);
+    const second = stored(c).find(d => d.swiss.round === 2), firstRound = Object.fromEntries(Object.entries(second.results).filter(([k]) => k.startsWith('A.1.')));
+    await c.window.eval('openSavedDraw')(second.id); await settle(); c.$('btn-new-commitment').click(); c.$('btn-new-commitment').click(); await settle();
+    assert.match(await verify(await draw(c, String(Number(H.TS) - 300))), /VERIFIED/);
+    const again = stored(c).find(d => d.swiss.round === 2 && d.id !== second.id); assert.equal(Object.keys(firstRound).length, 4); assert.deepEqual(again.results, firstRound); assert.equal(again.bestOf, second.bestOf);
+    assert.deepEqual(stored(c).find(d => d.id === second.id).results, second.results, 'the first draw of the round is as it was');
+    playRound(c, () => 0); assert.equal(c.$('next-round-problem').textContent, '');
+  });
+
+  test('standings lines that cannot be true are not read', async () => {
+    const P = page(await boot()), read = l => P.plain('readSwissLines', l, ['A', 'B']);
+    assert.deepEqual(await read(['A: 1.4 points, met 2', 'B: 2 points, met 1, had a bye']), { points: '1.4,2', met: '1-2', byes: '2' });
+    for (const bad of [['A: 1.45 points', 'B: 2 points'], ['A: x points', 'B: 2 points'], ['A: -1 points', 'B: 2 points'], ['A: 1 point, met 2', 'B: 2 points'], ['A: 1 point, met 1', 'B: 2 points'], ['A: 1 point, met 3', 'B: 2 points'], ['B: 1 point', 'A: 2 points'], ['A: 1 point']]) assert.equal(await read(bad), null, bad.join(' / '));
+  });
+
   test('after the last round the best go on to a bracket', async () => {
     const { c } = await start(names(6), 1); playRound(c); const s = HIT(c); assert.equal(s.over, true); assert.equal(visible(c, 'stage'), true); assert.match(c.$('stage-about').textContent, /The best players go on/); assert.equal(c.$('stage-count-label').textContent, 'Going through');
     c.window.eval('saveResults')(() => ({ order: { A: [...s.groups[0].table].map(r => r.id) } }));

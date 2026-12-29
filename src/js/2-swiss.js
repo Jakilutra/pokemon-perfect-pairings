@@ -72,6 +72,24 @@
                 met: pairsIn(swissFrom.met).map(here).filter(p => p.length === 2).map(p => p.sort((a, b) => a - b)).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(p => p.join('-')).join(','),
                 byes: here(numbersIn(swissFrom.byes)).sort((a, b) => a - b).join(','), play: { ids, players: [...taken], past: play.past } };
         }
+        // The places of players who were in an earlier round and are not in the list of this one, and have not left according to the log either
+        function swissLeavers(play, log) {
+            const here = new Set(play.ids);
+            return play.players.filter(id => !here.has(id)).map(id => ({ id, ...holder(log, id) })).filter(x => !x.gone);
+        }
+        // What the entry of a new round starts with. Whoever was taken off the list has left, so they do not come back in the round after.
+        function swissCarry({ play }) {
+            const carry = swissFrom?.carry || {}, log = cleanLog(carry.log), at = Math.floor(Date.now() / 1000);
+            return { ...carry, log: [...log, ...swissLeavers(play, log).map(x => ({ at, id: x.id, out: x.name, in: '', kept: [], void: false, late: false, note: '' }))] };
+        }
+        // The same from a saved round, for drawing it again: the results of the rounds before it
+        const carryOf = d => ({ results: Object.fromEntries(Object.entries(d.results).filter(([key]) => Number(key.split('.')[1]) < d.swiss.round)), log: d.log, deadlines: d.deadlines, bestOf: d.bestOf, playAll: d.playAll, ranking: d.ranking, diagonal: d.diagonal });
+        // What is different in the list from the round before, for the host
+        function swissChanges(names, { play }) {
+            const list = l => l.length > 5 ? `${l.slice(0, 5).join(', ')} and ${l.length - 5} more` : listed(l), played = new Set(play.past.flatMap(r => [...r.matches.flat(), r.rest])), fresh = names.filter((_, i) => !played.has(play.ids[i])), left = swissLeavers(play, cleanLog(swissFrom?.carry?.log)).map(x => x.name);
+            return [left.length && `Taken off the list: ${list(left)}. They count as having left the tournament.`, fresh.length && `New, with 0 points: ${list(fresh)}.`,
+                fresh.length && 'If that is a new spelling, a substitute or someone coming back, open the round before this one in History, log who came in on the Results tab, and set up this round again. Then the points and opponents stay with them.'].filter(Boolean).join(' ');
+        }
         // The rounds so far with the new one, in the shape of one group, so that results, standings and withdrawals work as they do for groups
         function swissGroup(s, { pairs, bye }, names) {
             const id = new Map(names.map((n, i) => [n, s.play.ids[i]]));
@@ -109,7 +127,7 @@
             const found = lines.map(l => l.match(SWISS_LINE));
             if (!found.length || found.some(m => !m) || (names && (names.length !== found.length || found.some((m, i) => m[1] !== names[i])))) return null;
             const met = found.flatMap((m, i) => (m[3] ? m[3].split(', ').map(Number) : []).map(o => [i + 1, o]));
-            if (met.some(([a, b]) => !met.some(([c, d]) => c === b && d === a))) return null;   // both have to say it
+            if (met.some(([a, b]) => a === b || !met.some(([c, d]) => c === b && d === a))) return null;   // both have to say it
             return { points: found.map(m => String(Number(m[2]))).join(','), met: met.filter(([a, b]) => a < b).map(p => p.join('-')).join(','), byes: found.flatMap((m, i) => m[4] ? [i + 1] : []).join(',') };
         }
 

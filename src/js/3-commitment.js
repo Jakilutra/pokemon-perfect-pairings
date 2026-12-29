@@ -72,6 +72,7 @@
             el.className = 'text-xs font-semibold empty:hidden ' + (bad ? 'text-red-700 dark:text-red-300' : 'text-slate-700 dark:text-slate-200');
             updateDrawCount(seeded, unseeded, opts);
             document.getElementById('opt-swiss-points').textContent = isSwiss(opts) && opts.swiss.round > 1 && !bad ? pointsText(parsePlayers(document.getElementById('gen-players').value), opts.swiss) : '';
+            document.getElementById('opt-swiss-changes').textContent = isSwiss(opts) && opts.swiss.round > 1 && !bad && !generateLocked() ? swissChanges(parsePlayers(document.getElementById('gen-players').value), opts.swiss) : '';
             const groups = {}, names = ['gen-seeded', 'gen-players'].flatMap(id => parsePlayers(document.getElementById(id).value));
             [...(opts.apart || '')].forEach((l, i) => { if (l !== '-') (groups[l] ||= []).push(names[i]); });
             document.getElementById('opt-apart-note').textContent = opts.apart ? `Players from the same group are kept apart in round one, and every bracket that does so is equally likely. ${Object.keys(groups).sort().map(l => `Group ${l}: ${groups[l].join(', ')}.`).join(' ')}` : '';

@@ -127,6 +127,7 @@ never "the draw is no longer fair".
 - **Golden round**, and a second implementation written only from step 14 of the guide that tries every way to pair everybody up, compared on 500 random rounds, also with rematches that cannot be avoided.
 - In round 1 every pairing and every bye is equally likely; later the order of the list gives nobody an advantage.
 - Whole tournaments from round 1 to the winner: nobody meets twice or has two byes, and the points, opponents and byes that are committed for the next round are right after ties, walkovers, diagonal points, a substitute and someone who leaves.
+- A list that changes between Swiss rounds: whoever is taken off it has left and is in the withdrawal log, new players start with 0 points and are pointed out, and someone can come back with their points. Drawing a reopened round again keeps the results of the earlier rounds.
 - Changed points, opponents, byes or rounds never give a green pass. Awkward names, split posts, links, History, an announced round, and the bracket afterwards.
 
 **format.test.js** (the format announcement)
