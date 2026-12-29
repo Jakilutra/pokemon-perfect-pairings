@@ -157,7 +157,9 @@ describe('the code follows the guide', () => {
 });
 
 // Version 3, from step 8 (a to e), with the random numbers of step 11
-function referenceApart({ randomness, seeded, unseeded, letters }) {
+// unseeded: everyone who signed up; playing: those of them who got in, in signup order; order: the slots from the top down, if the bracket has no byes to fill it up;
+// possible: whether the groups can be kept apart at all
+function referenceApart({ randomness, seeded, unseeded, letters, playing = unseeded, order: given, possible = true }) {
   let k = 0, numbers = [];
   const pick = m => {
     for (;;) {
@@ -166,11 +168,12 @@ function referenceApart({ randomness, seeded, unseeded, letters }) {
       if (x < Math.floor(4294967296 / m) * m) return x % m;
     }
   };
-  const all = [...seeded, ...unseeded], E = all.length, group = n => letters[all.indexOf(n)];
+  const all = [...seeded, ...unseeded], E = seeded.length + playing.length, group = n => letters[all.indexOf(n)];
   let B = 2; while (B < E) B *= 2;
-  const order = slotOrder(B);
+  if (given) B = given.length;
+  const order = given || slotOrder(B);
   for (;;) {
-    const slots = Array(B + 1).fill(null), left = [...unseeded];
+    const slots = Array(B + 1).fill(null), left = [...playing];
     seeded.forEach((n, i) => { slots[i + 1] = n; });
     for (let s = E + 1; s <= B; s++) slots[s] = `~BYE ${B - s + 1}`;
     const fill = s => { if (!slots[s]) slots[s] = left.splice(pick(left.length), 1)[0]; };
@@ -179,7 +182,7 @@ function referenceApart({ randomness, seeded, unseeded, letters }) {
       const [a, b] = [order[i], order[i + 1]];
       if (a > E || b > E) continue;
       fill(a); fill(b);
-      again = group(slots[a]) !== '-' && group(slots[a]) === group(slots[b]);
+      again = possible && group(slots[a]) !== '-' && group(slots[a]) === group(slots[b]);
     }
     if (again) continue;
     for (const s of order) fill(s);
@@ -203,6 +206,25 @@ describe('version 3 follows the guide', () => {
       assert.deepEqual(d.pairs.map(p => p.slice(0, 2)), referenceApart({ randomness, seeded, unseeded, letters }), letters);
       assert.equal(await P.call('drawPolicyHash', seeded, unseeded, opts, '1765985580'), sha(`${policyText('1765985580', seeded, unseeded, { pad: true, cap: 'half-minus-one', share: 1 }, {}, 3)}\napart=${letters}`));
     }
+  });
+});
+
+describe('version 3 in the less usual brackets', () => {
+  test('with substitutes, without byes and with groups that cannot be kept apart it follows the guide too, and the same players get in as in version 2', async () => {
+    const rnd = mulberry32(3103), seen = { substitutes: 0, unpadded: 0, impossible: 0 };
+    for (let i = 0; i < 300; i++) {
+      const n = 3 + Math.floor(rnd() * 20), seeds = Math.floor(rnd() * Math.min(n - 1, 6)), all = Array.from({ length: n }, (_, k) => `Player ${k + 1}`), pad = rnd() < 0.7;
+      const letters = all.map(() => 'ABC-'[Math.floor(rnd() * (i % 5 ? 4 : 1.3))]).join(''), randomness = sha(`other ${i}`), [seeded, unseeded] = [all.slice(0, seeds), all.slice(seeds)];
+      const opts = { version: 3, apart: letters, pad, byeCap: ['0', '0.25', 'half-minus-one'][Math.floor(rnd() * 3)], fcfs: [0, 0.5, 1][Math.floor(rnd() * 3)] };
+      let d; try { d = plain(await P.call('computeDeterministicPairings', randomness, seeded, unseeded, opts)); } catch (e) { continue; }   // no bracket with this bye limit
+      assert.deepEqual(d.substitutes, plain(await P.call('computeDeterministicPairings', randomness, seeded, unseeded, { ...opts, version: 2 })).substitutes);
+      const playing = unseeded.filter(x => !d.substitutes.includes(x)), E = seeds + playing.length, letter = x => letters[all.indexOf(x)];
+      let B = 2; while (B < E) B *= 2;
+      const order = pad ? slotOrder(B) : plain(P.call('generateFoldOrder', E + E % 2)), possible = P.call('countApart', [...letters.slice(0, seeds)], playing.map(letter), order) > 0n;
+      assert.deepEqual(d.pairs.map(p => p.slice(0, 2)), referenceApart({ randomness, seeded, unseeded, letters, playing, order, possible }), `${letters} ${JSON.stringify(opts)}`);
+      if (d.substitutes.length) seen.substitutes++; if (!pad) seen.unpadded++; if (!possible) seen.impossible++;
+    }
+    assert.ok(Object.values(seen).every(x => x > 20), JSON.stringify(seen));
   });
 });
 
