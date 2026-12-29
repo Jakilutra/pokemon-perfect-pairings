@@ -53,7 +53,7 @@
             const b = element('button', 'w-full grid items-center gap-1 px-2 py-1 rounded-lg text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition',
                 ...(prefixed ? [element('span', 'text-xs text-left text-slate-600 dark:text-slate-300', prefix || '')] : []),
                 name(0), element('span', 'px-1 text-center whitespace-nowrap ' + (played ? 'font-bold rounded bg-slate-200 dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'), m.empty ? scoreFor(DEAD, 0) : m.off ? '–' : m.result ? scoreFor(m.result, 0) : 'vs'), name(1));
-            state.wide ??= state.matches.some(x => x.empty || x.result && scoreFor(x.result, 0).length > 4);   // room for "1*W–0" in every row, or in none
+            state.wide ??= state.matches.some(x => x.empty || x.result && scoreFor(x.result, 0).length > 4);   // room for "*W1–0" in every row, or in none
             b.style.gridTemplateColumns = `${prefixed ? '2.5rem ' : ''}minmax(0,1fr) ${state.wide ? 4.75 : 3}rem minmax(0,1fr)`;
             // Spaces between the parts, for screen readers; the grid does not show them
             [...b.children].slice(1).forEach(part => part.before(' '));
@@ -163,7 +163,7 @@
             { lines: [[{ b: 'Score symbols' }]] },
             { list: 'ul', items: [[{ code: '*A' }, ' (adjudged): the host decided the match in favour of this player.'], [{ code: '*D' }, ' (dead): a tie, and no coin flip was needed for anyone to go through.'], [{ code: '*F' }, ' (flip): the host decided the match by a coin flip in favour of this player.'],
                 [{ code: '*F²' }, ' (weighted flip): the same, with a 75% to 25% chance.'], [{ code: '*W' }, ' (walkover): the opponent withdrew early, by choice or because of a ban.'], [{ code: 'U' }, ' (unknown): nobody can tell how many battles this player won.']] },
-            { lines: [['The number beside a symbol is the battles won before that. A symbol on its own means none.'], ['Tied battles are in the middle: 3-1-2 means 3 won, 1 tied and 2 lost.'], ['Every match that was not completed has one * in its score.']] }
+            { lines: [['The number after a symbol is the battles that were won: *W1-0. A symbol on its own means none.'], ['Tied battles are in the middle: 3-1-2 means 3 won, 1 tied and 2 lost.'], ['Every match that was not completed has one * in its score.']] }
         ];
 
         // ---- deadlines ----

@@ -193,11 +193,11 @@
         const signed = n => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
         const incomplete = m => m.empty || !!m.result?.how;   // not played to the end, whatever the reason
 
-        // One player's part of a score: the battles won with the symbol, such as "1*W". A symbol on its own means no battles, and U that nobody knows.
+        // One player's part of a score: the battles won with the symbol, such as "*W1". A symbol on its own means no battles, and U that nobody knows.
         // There is one "*" in the score of every match that was not completed, so they can be counted. A dead match has its "*" with the player written first.
         function scorePart(result, side, first = side === 0) {
             const n = side ? result.b : result.a, mark = result.how === 'D' ? (first ? '*D' : 'D') : result.how && result.win === side ? HOW[result.how].mark : '';
-            return mark && n === 0 ? mark : `${n ?? 'U'}${mark}`;
+            return mark && n === 0 ? mark : `${mark}${n ?? 'U'}`;
         }
         // The score from the side of one player, with tied battles in the middle: "3–1–2"
         const scoreFor = (result, side, line = '–') => [scorePart(result, side, true), ...(result.t ? [result.t] : []), scorePart(result, 1 - side, false)].join(line);

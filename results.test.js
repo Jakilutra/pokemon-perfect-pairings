@@ -364,14 +364,14 @@ describe('ties, decided matches and the results markup', () => {
   test('scores: tied battles in the middle, a symbol with the player it favours, U for unknown', () => {
     assert.equal(score(full(0, 3, 2, { t: 1 })), '3-1-2');
     assert.equal(score(full(0, 3, 2, { t: 1 }), 1), '2-1-3');
-    assert.equal(score(full(1, 1, 1, { how: 'A' })), '1-1*A');
+    assert.equal(score(full(1, 1, 1, { how: 'A' })), '1-*A1');
     assert.equal(score(full(0, 0, 0, { how: 'W' })), '*W-0', 'a symbol on its own means no battles');
     assert.equal(score(full(0, 0, 0, { how: 'W' }), 1), '0-*W');
-    assert.equal(score(full(0, 1, 0, { how: 'W', t: 1 })), '1*W-1-0');
+    assert.equal(score(full(0, 1, 0, { how: 'W', t: 1 })), '*W1-1-0');
     assert.equal(score(full(0, 0, 1, { how: 'F2' })), '*F²-1');
     assert.equal(score(full(1, 0, 0, { how: 'F' })), '0-*F');
     assert.equal(score(full(null, 0, 0, { how: 'D' })), '*D-D');
-    assert.equal(score(full(null, 1, 1, { how: 'D' }), 1), '1*D-1D');
+    assert.equal(score(full(null, 1, 1, { how: 'D' }), 1), '*D1-D1');
     assert.equal(score(full(0, null, null)), 'U-U');
     assert.equal(score(full(0, 2, null)), '2-U');
   });
@@ -420,7 +420,7 @@ describe('ties, decided matches and the results markup', () => {
     c.$('wd-form').dispatchEvent(new c.window.Event('submit', { bubbles: true, cancelable: true }));
     const md = await H.copyThrough(c, 'btn-copy-play'), has = x => assert.ok(md.includes(x), `${x}\n${md}`);
     has(`- \\[1.0\\] ~~*${sides[0][0]}*~~ 1-1 __*${sides[0][1]}*__\n`);
-    has(`- \\[0.0\\] **${sides[1][0]}** 1\\*W-0 ~~${sides[1][1]}~~ (connection lost)`);
+    has(`- \\[0.0\\] **${sides[1][0]}** \\*W1-0 ~~${sides[1][1]}~~ (connection lost)`);
     has(`- \\[2.1\\] ~~${sides[2][0]}~~ 0-\\*F² **${sides[2][1]}**`);
     has(`- \\[3.1\\] **${sides[3][0]}** 3-1-2 ~~${sides[3][1]}~~`);
     has(`- __Newt__ vs ${sides[1][0]} (to be played)`);
