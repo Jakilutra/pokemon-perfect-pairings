@@ -10,7 +10,7 @@
         // The round in which two players of a group meet, as a table: meets[a][b], by their place in the group's list
         function groupGrid(g) {
             const at = new Map(g.players.map((n, i) => [n, i])), meets = g.players.map(() => []);
-            g.rounds.forEach((r, i) => r.matches.forEach(([a, b]) => { meets[at.get(a)][at.get(b)] = meets[at.get(b)][at.get(a)] = shownRound(g, i); }));
+            g.rounds.forEach((r, i) => r.matches.forEach(([a, b], k) => { meets[at.get(a)][at.get(b)] = meets[at.get(b)][at.get(a)] = shownRound(g, i, k); }));
             return meets;
         }
 

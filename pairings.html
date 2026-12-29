@@ -460,7 +460,9 @@ If there are still gaps after 20000 repeats, empty the timetable and start again
 
 Last, go through the rounds in order. List the round's matches by their lowest player number, with that player first and without the match against the extra place. Shuffle that list. Then, for each match in its new order, swap the two names if pick(2) is 1.
 
-The posts number the rounds from 1. In a group with an odd number of players they show two rounds as one: rounds 0 and 1 are "Round 1", rounds 2 and 3 are "Round 2", and so on, with the matches of the lower one first. The last round is left on its own, and only there the post says who sits out. In older posts every round is on its own and always says who sits out. Both are the same draw.
+The posts number the rounds from 1. If the number of players is odd, the posts put the rounds together, so that everybody has exactly two matches in each and nobody sits out. Take the matches of the last round in the order they came out of the shuffle. The first one belongs to "Round 1", the second to "Round 2", and so on. Its two players each sit out in one of the other rounds. "Round 1" then lists all matches of those two rounds, the lower round first, and last the match itself. With 5 players that makes 2 rounds of 5 matches.
+
+In older posts every round is on its own, also in such a group, and the post says who sits out. Both are the same draw.
 
 Example, with the randomness of step 4 and one group of Ash, Alice, Bob, Cara (seeded: Ash):
   Round 1
@@ -1764,7 +1766,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             if (total < groups * 2) throw new Error(`${groups} groups need at least ${groups * 2} players, two for each. Choose fewer groups or add players.`);
             const sizes = Array.from({ length: groups }, (_, g) => Math.floor(places / groups) + (g < places % groups ? 1 : 0));
             const roundsIn = n => n + n % 2 - 1;   // an odd group has one player sitting out each round
-            return { groups, places, sizes, roundsIn, rounds: Math.max(...sizes.map(n => n % 2 ? (n + 1) / 2 : n - 1)),   // as they are shown, see shownRounds
+            return { groups, places, sizes, roundsIn, rounds: Math.max(...sizes.map(n => n % 2 ? (n - 1) / 2 : n - 1)),   // as they are shown, see shownRounds
                  matches: sizes.reduce((sum, n) => sum + n * (n - 1) / 2, 0),
                 admitted: places - seededCount, substitutes: total - places };
         }
@@ -1863,15 +1865,20 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 admittedUnseeded: bySignup, pairs: [], bracketSize: plan.places };
         }
 
-        // In a group with an odd number of players someone sits out every round, so the rounds are shown in twos: 1 and 2 as round 1, 3 and 4 as round 2, and so on.
-        // Nobody has more than two matches in one of them. The last one stays on its own, with the player who has no match in it.
+        // In a group with an odd number of players someone sits out every drawn round. So those rounds are shown together, in such a way that everybody has exactly two matches
+        // in each: for a match of the last drawn round, take the two rounds in which its players sit out, and add the match itself. That uses every match once.
         // The draw itself, and the keys of the results, keep the single rounds.
         const inTwos = g => !g.swiss && g.players.length % 2 === 1;
-        const shownRound = (g, r) => inTwos(g) ? Math.floor(r / 2) + 1 : r + 1;   // r counts from 0
+        // Which round a match is shown in, from its drawn round and its place there (both count from 0)
+        function shownRound(g, r, i) {
+            if (!inTwos(g)) return r + 1;
+            const last = g.rounds.length - 1;
+            return (r === last ? i : g.rounds[last].matches.findIndex(m => m.includes(g.rounds[r].rest))) + 1;
+        }
         function shownRounds(g) {
             if (!inTwos(g)) return g.rounds;
-            const out = [];
-            for (let r = 0; r < g.rounds.length; r += 2) { const two = g.rounds.slice(r, r + 2); out.push(two.length === 2 ? { matches: two.flatMap(x => x.matches), rest: null } : two[0]); }
+            const out = Array.from({ length: (g.players.length - 1) / 2 }, () => ({ matches: [], rest: null }));
+            g.rounds.forEach((round, r) => round.matches.forEach((m, i) => out[shownRound(g, r, i) - 1].matches.push(m)));
             return out;
         }
 
@@ -2208,7 +2215,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 ['Groups', 'Who is grouped with whom, before the groups get their letters.', lettered / letters, 'Combinations so far'],
                 G > 1 && ['Group letters', 'Which group is A, B, C and so on.', letters],
                 ['1-factorizations', 'Which matches are played in the same round.', each(n => TIMETABLES[n + n % 2]), null, sizes[0] > EXACT_TIMETABLES],
-                ['Order of the rounds', `Which of those comes first, second and so on.${sizes.some(n => n % 2) ? ' Odd groups are drawn in single rounds and shown in twos.' : ''}`, each(n => factorial(plan.roundsIn(n))), 'Different schedules so far'],
+                ['Order of the rounds', `Which of those comes first, second and so on.${sizes.some(n => n % 2) ? ' In odd groups the rounds that are shown are made from these.' : ''}`, each(n => factorial(plan.roundsIn(n))), 'Different schedules so far'],
                 ['Order of the matches', 'How each round is listed.', inRound(factorial)],
                 ['Order of the names', 'Which player of each match is written first.', inRound(m => 2n ** BigInt(m))],
                 waiting > 1n && ['Order of the substitutes', 'Who is first in line for a free place.', waiting]
@@ -3466,7 +3473,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // The round in which two players of a group meet, as a table: meets[a][b], by their place in the group's list
         function groupGrid(g) {
             const at = new Map(g.players.map((n, i) => [n, i])), meets = g.players.map(() => []);
-            g.rounds.forEach((r, i) => r.matches.forEach(([a, b]) => { meets[at.get(a)][at.get(b)] = meets[at.get(b)][at.get(a)] = shownRound(g, i); }));
+            g.rounds.forEach((r, i) => r.matches.forEach(([a, b], k) => { meets[at.get(a)][at.get(b)] = meets[at.get(b)][at.get(a)] = shownRound(g, i, k); }));
             return meets;
         }
 
@@ -3833,7 +3840,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const key = `${g.letter}.${r + 1}.${i + 1}`, now = ids.map(n => holder(log, n, key)), off = now.some(x => x.gone?.void), given = off ? null : cleanResult(results[key]);
 const walkover = given || off ? null : walkoverIn(now, log), result = given || walkover;
             // "off": it does not count, because none of the matches of someone who withdrew do
-            return { key, round: shownRound(g, r), ids, sides: now.map(x => x.name), off, known: !off, result, walkover: !!walkover, at: result?.at || 0, side: goesOn(result) ?? -1, winner: isSide(result?.win) ? now[result.win].name : null };
+            return { key, round: shownRound(g, r, i), ids, sides: now.map(x => x.name), off, known: !off, result, walkover: !!walkover, at: result?.at || 0, side: goesOn(result) ?? -1, winner: isSide(result?.win) ? now[result.win].name : null };
         }));
 
         // ---- Ranking a group ----

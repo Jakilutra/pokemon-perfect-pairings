@@ -53,14 +53,18 @@ function referenceRoundRobin(randomness, S, U, { groups: G, groupMax, fcfs }, si
       matches = matches.filter(m => !drop.includes(m));
       matches.push([r, x, y]);
     }
-    const odd = players.length % 2;   // an odd group shows its rounds in twos
+    const drawn = [];
     for (let r = 0; r < n - 1; r++) {
-      if (!odd || r % 2 === 0 || single) out.push(`Round ${odd && !single ? r / 2 + 1 : r + 1}`);
-      const inRound = matches.filter(m => m[0] === r).map(m => [Math.min(m[1], m[2]), Math.max(m[1], m[2])]).sort((a, b) => a[0] - b[0]);
-      for (const [a, b] of shuffle(inRound.filter(m => players[m[1]] !== undefined))) out.push(pick(2) === 1 ? `${players[b]} vs ${players[a]}` : `${players[a]} vs ${players[b]}`);
-      const sits = inRound.find(m => players[m[1]] === undefined);
-      if (sits && (single || r === n - 2)) out.push(`Sits out: ${players[sits[0]]}`);
+      const inRound = matches.filter(m => m[0] === r).map(m => [Math.min(m[1], m[2]), Math.max(m[1], m[2])]).sort((a, b) => a[0] - b[0]), sits = inRound.find(m => players[m[1]] === undefined);
+      drawn.push({ r, list: shuffle(inRound.filter(m => players[m[1]] !== undefined)).map(m => pick(2) === 1 ? [m[1], m[0]] : m), sits: sits && sits[0] });
     }
+    const say = m => out.push(m.map(x => players[x]).join(' vs '));
+    if (players.length % 2 && !single) drawn.at(-1).list.forEach((m, k) => {   // the posts put the rounds of an odd group together
+      out.push(`Round ${k + 1}`);
+      drawn.slice(0, -1).filter(d => m.includes(d.sits)).sort((a, b) => a.r - b.r).forEach(d => d.list.forEach(say));
+      say(m);
+    });
+    else for (const d of drawn) { out.push(`Round ${d.r + 1}`); d.list.forEach(say); if (d.sits !== undefined) out.push(`Sits out: ${players[d.sits]}`); }
   }
   return { out, subs };
 }
@@ -68,9 +72,9 @@ function referenceRoundRobin(randomness, S, U, { groups: G, groupMax, fcfs }, si
 describe('the round robin draw', () => {
   test('GOLDEN: a fixed draw never changes (if this fails, published round robins stop verifying)', async () => {
     const r = await draw(SEED, ['Ash', 'Misty'], ['Brock', 'Gary', 'Erika', 'Koga', 'Sabrina'], RR(2, 3));
-    assert.deepEqual({ lines: r.singleLines.map(l => l.pair ? l.pair.join(' vs ') : l.players ? `${l.head} ${l.players.join(', ')}` : l.head), subs: r.substitutes }, GOLDEN, 'as it was posted before rounds were shown in twos');
-    assert.deepEqual(r.matches, ['Group A: Misty, Brock, Erika', 'Round 1', 'Erika vs Brock', 'Erika vs Misty', 'Round 2', 'Brock vs Misty', 'Sits out: Erika',
-      'Group B: Ash, Gary, Koga', 'Round 1', 'Koga vs Gary', 'Koga vs Ash', 'Round 2', 'Ash vs Gary', 'Sits out: Koga']);
+    assert.deepEqual({ lines: r.singleLines.map(l => l.pair ? l.pair.join(' vs ') : l.players ? `${l.head} ${l.players.join(', ')}` : l.head), subs: r.substitutes }, GOLDEN, 'as it was posted before the rounds of odd groups were put together');
+    assert.deepEqual(r.matches, ['Group A: Misty, Brock, Erika', 'Round 1', 'Erika vs Brock', 'Erika vs Misty', 'Brock vs Misty',
+      'Group B: Ash, Gary, Koga', 'Round 1', 'Koga vs Gary', 'Koga vs Ash', 'Ash vs Gary']);
   });
 
   test('every size from 2 to 20: each pair meets once, and nobody plays twice in a round', async () => {
@@ -292,15 +296,15 @@ describe('round robin from host to player', () => {
     assert.ok(h.$('ver-groups-fields').classList.contains('hidden'));
   });
 
-  test('odd groups show their rounds in twos: everybody meets once, nobody has more than two matches in a round, one player sits out at the very end', async () => {
+  test('odd groups: everybody meets once, everybody has exactly two matches in every round, and nobody sits out', async () => {
     const P = page(await boot());
     for (let n = 3; n <= 19; n += 2) {
       const d = await P.call('computeDeterministicPairings', SEED, [], names(n), RR(1, 20)), g = d.groups[0], shown = [...P.call('shownRounds', g)].map(x => ({ matches: [...x.matches].map(m => [...m]), rest: x.rest }));
-      assert.equal(shown.length, (n + 1) / 2); assert.equal(d.plan.rounds, (n + 1) / 2);
+      assert.equal(shown.length, (n - 1) / 2); assert.equal(d.plan.rounds, (n - 1) / 2); assert.doesNotMatch(d.matches.join(), /Sits out/);
       assert.equal(new Set(shown.flatMap(x => x.matches.map(m => [...m].sort().join()))).size, n * (n - 1) / 2);
-      shown.forEach((x, i) => {
-        const last = i === shown.length - 1, count = new Map(names(n).map(p => [p, 0])); x.matches.flat().forEach(p => count.set(p, count.get(p) + 1));
-        assert.equal(x.rest !== null, last); assert.deepEqual([...new Set(count.values())].sort(), last ? [0, 1] : [1, 2]);
+      shown.forEach(x => {
+        const count = new Map(names(n).map(p => [p, 0])); x.matches.flat().forEach(p => count.set(p, count.get(p) + 1));
+        assert.equal(x.rest, null); assert.deepEqual([...new Set(count.values())], [2]); assert.equal(x.matches.length, n);
       });
     }
     const even = await P.call('computeDeterministicPairings', SEED, [], names(8), RR(1, 20)); assert.equal(P.call('shownRounds', even.groups[0]), even.groups[0].rounds); assert.equal(even.singleLines, null);
@@ -309,7 +313,7 @@ describe('round robin from host to player', () => {
 
   test('older posts, with every round of an odd group on its own, still verify, and changes to them are still caught', async () => {
     const c = await boot(), d = await H.hostDraw(c, { format: 'rr', players: names(12).join('\n'), groups: 2, groupMax: 5, seeded: 'S' });
-    assert.equal(d.resultsPost.match(/Sits out/g).length, 2);
+    assert.doesNotMatch(d.resultsPost, /Sits out/);
     const old = referenceRoundRobin(c.window.eval('lastDraw.seed'), ['S'], names(12), { groups: 2, groupMax: 5, fcfs: c.window.eval('lastDraw.fcfs') }, true).out;
     assert.equal(old.filter(l => /^Sits out/.test(l)).length, 10);
     const check = async text => (await H.runVerify(await H.verifierFrom([d.listPost, d.resultsPost], v => { v.$('ver-claimed').value = text.join('\n'); }))).banner;
@@ -318,22 +322,22 @@ describe('round robin from host to player', () => {
     const m = old.map((l, k) => / vs /.test(l) ? k : -1).filter(k => k >= 0), moved = [...old]; [moved[m[0]], moved[m[5]]] = [moved[m[5]], moved[m[0]]]; assert.match(await check(moved), /MISMATCH/);
   });
 
-  test('results saved before, deadlines and the results post fit the rounds in twos', async () => {
+  test('results saved before, deadlines and the results post fit the rounds of an odd group', async () => {
     const c = await boot(); await H.hostDraw(c, { format: 'rr', players: names(5).join('\n') }); c.$('btn-to-play').click();
-    const s = c.window.eval('playState()'), g = s.groups[0].g; assert.deepEqual([...s.matches].map(x => [x.key, x.round]).filter(([, x], k, all) => !k || all[k - 1][1] !== x), [['A.1.1', 1], ['A.3.1', 2], ['A.5.1', 3]], 'the keys are still those of the single rounds');
-    assert.deepEqual([...c.document.querySelectorAll('#deadline-list label')].map(l => l.firstChild.textContent), ['Round 1', 'Round 2', 'Round 3']);
+    const s = c.window.eval('playState()'); assert.deepEqual([...s.matches].map(x => x.key).sort(), [1, 2, 3, 4, 5].flatMap(r => [`A.${r}.1`, `A.${r}.2`]), 'the keys are still those of the drawn rounds');
+    assert.deepEqual([1, 2].map(n => [...s.matches].filter(m => m.round === n).length), [5, 5]);
+    assert.deepEqual([...c.document.querySelectorAll('#deadline-list label')].map(l => l.firstChild.textContent), ['Round 1', 'Round 2']);
     for (const x of s.matches) c.window.eval('setResult')(x.key, { win: 0, go: null, a: 2, b: 0, t: 0, how: '', at: 0, note: '' });
-    const post = c.window.eval(`renderDoc(playDoc(playState()), 'md')`); assert.match(post, /Group A, round 3\*\*/); assert.doesNotMatch(post, /round 4\*\*/); assert.equal(post.match(/^- .*2[-–]0/gm).length, 10);
-    assert.match(c.$('play-view').textContent, /Round 3/); assert.doesNotMatch(c.$('play-view').textContent, /Round 4/); assert.equal((c.$('play-view').textContent.match(/Sits out/g) || []).length, 1); assert.ok(g);
+    const post = c.window.eval(`renderDoc(playDoc(playState()), 'md')`); assert.match(post, /Group A, round 2\*\*/); assert.doesNotMatch(post, /round 3\*\*/); assert.equal(post.match(/^- .*2[-–]0/gm).length, 10);
+    assert.match(c.$('play-view').textContent, /Round 2/); assert.doesNotMatch(c.$('play-view').textContent, /Round 3|Sits out/);
   });
 
-  test('tampering is caught: rounds, groups, who sits out, and the settings', async () => {
+  test('tampering is caught: rounds, groups, and the settings', async () => {
     const d = await H.hostDraw(await boot(), { format: 'rr', players: names(10).join('\n'), groups: 2 });
     const change = async f => (await H.runVerify(await H.verifierFrom([d.listPost, d.resultsPost], v => { v.$('ver-claimed').value = f(v.$('ver-claimed').value); }))).banner;
     assert.match(await change(t => t), /VERIFIED/);
     const swap = (t, a, b) => t.replace(a, '\u0001').replace(b, a).replace('\u0001', b);
     assert.match(await change(t => swap(t, 'Round 1\n', 'Round 2\n')), /MISMATCH/, 'two round headings swapped');
-    assert.match(await change(t => t.replace(/Sits out: (\S+)/, m => m.endsWith('P1') ? 'Sits out: P2' : 'Sits out: P1')), /MISMATCH/, 'someone else sits out');
     assert.match(await change(t => t.split('\n').slice(0, -1).join('\n')), /MISMATCH/, 'a line left out');
     assert.match(await change(t => t.replace(/^(.+) vs (.+)$/m, '$2 vs $1')), /VERIFIED/, 'which name is first does not matter');
     const v = await H.verifierFrom([d.listPost, d.resultsPost]);
@@ -415,7 +419,8 @@ describe('round robin from host to player', () => {
     const r = P.call('convertPost', d.resultsPost, ['Group', 'A', 'round', 'Bob', 'Cy'], ['G2', 'A2', 'r2', 'B2', 'C2']);
     assert.match(r.text, /\[B\]Group A:\[\/B\] G2, A2, r2, B2, C2/);
     assert.match(r.text, /\[B\]Round 1\[\/B\]/);
-    assert.match(r.text, /\[B\]Sits out:\[\/B\] (?:G2|A2|r2|B2|C2)\n/);
+    // Older posts say who sits out
+    const older = page(await boot()).call('convertPost', d.resultsPost.replace(/(\n> )(\S+ vs \S+)(?![\s\S]* vs )/, '$1$2$1**Sits out:** P1'), ['P1'], ['Zed']).text; assert.match(older, /Sits out:(?:\[\/B\])? Zed/);
     assert.match(r.text, /Format:\[\/B\] round robin/);
   });
 });

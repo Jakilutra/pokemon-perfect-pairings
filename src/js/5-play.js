@@ -181,7 +181,7 @@
             const key = `${g.letter}.${r + 1}.${i + 1}`, now = ids.map(n => holder(log, n, key)), off = now.some(x => x.gone?.void), given = off ? null : cleanResult(results[key]);
 const walkover = given || off ? null : walkoverIn(now, log), result = given || walkover;
             // "off": it does not count, because none of the matches of someone who withdrew do
-            return { key, round: shownRound(g, r), ids, sides: now.map(x => x.name), off, known: !off, result, walkover: !!walkover, at: result?.at || 0, side: goesOn(result) ?? -1, winner: isSide(result?.win) ? now[result.win].name : null };
+            return { key, round: shownRound(g, r, i), ids, sides: now.map(x => x.name), off, known: !off, result, walkover: !!walkover, at: result?.at || 0, side: goesOn(result) ?? -1, winner: isSide(result?.win) ? now[result.win].name : null };
         }));
 
         // ---- Ranking a group ----

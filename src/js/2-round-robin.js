@@ -16,7 +16,7 @@
             if (total < groups * 2) throw new Error(`${groups} groups need at least ${groups * 2} players, two for each. Choose fewer groups or add players.`);
             const sizes = Array.from({ length: groups }, (_, g) => Math.floor(places / groups) + (g < places % groups ? 1 : 0));
             const roundsIn = n => n + n % 2 - 1;   // an odd group has one player sitting out each round
-            return { groups, places, sizes, roundsIn, rounds: Math.max(...sizes.map(n => n % 2 ? (n + 1) / 2 : n - 1)),   // as they are shown, see shownRounds
+            return { groups, places, sizes, roundsIn, rounds: Math.max(...sizes.map(n => n % 2 ? (n - 1) / 2 : n - 1)),   // as they are shown, see shownRounds
                  matches: sizes.reduce((sum, n) => sum + n * (n - 1) / 2, 0),
                 admitted: places - seededCount, substitutes: total - places };
         }
@@ -115,15 +115,20 @@
                 admittedUnseeded: bySignup, pairs: [], bracketSize: plan.places };
         }
 
-        // In a group with an odd number of players someone sits out every round, so the rounds are shown in twos: 1 and 2 as round 1, 3 and 4 as round 2, and so on.
-        // Nobody has more than two matches in one of them. The last one stays on its own, with the player who has no match in it.
+        // In a group with an odd number of players someone sits out every drawn round. So those rounds are shown together, in such a way that everybody has exactly two matches
+        // in each: for a match of the last drawn round, take the two rounds in which its players sit out, and add the match itself. That uses every match once.
         // The draw itself, and the keys of the results, keep the single rounds.
         const inTwos = g => !g.swiss && g.players.length % 2 === 1;
-        const shownRound = (g, r) => inTwos(g) ? Math.floor(r / 2) + 1 : r + 1;   // r counts from 0
+        // Which round a match is shown in, from its drawn round and its place there (both count from 0)
+        function shownRound(g, r, i) {
+            if (!inTwos(g)) return r + 1;
+            const last = g.rounds.length - 1;
+            return (r === last ? i : g.rounds[last].matches.findIndex(m => m.includes(g.rounds[r].rest))) + 1;
+        }
         function shownRounds(g) {
             if (!inTwos(g)) return g.rounds;
-            const out = [];
-            for (let r = 0; r < g.rounds.length; r += 2) { const two = g.rounds.slice(r, r + 2); out.push(two.length === 2 ? { matches: two.flatMap(x => x.matches), rest: null } : two[0]); }
+            const out = Array.from({ length: (g.players.length - 1) / 2 }, () => ({ matches: [], rest: null }));
+            g.rounds.forEach((round, r) => round.matches.forEach((m, i) => out[shownRound(g, r, i) - 1].matches.push(m)));
             return out;
         }
 
