@@ -173,7 +173,7 @@
 
             // Output options: remembered, and applied straight away to a draw that is already on screen
             const optIds = { pad: 'opt-pad', reset: 'opt-reset', at: 'opt-at', tags: 'opt-tags' };
-            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify({ ...getOptions(), pad: document.getElementById('opt-pad').checked, apart: undefined, rules: undefined, rulesHash: undefined })); } catch (e) {} };
+            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify({ ...getOptions(), pad: document.getElementById('opt-pad').checked, apart: undefined, rules: undefined, rulesHash: undefined, swiss: undefined, rounds: Number(document.getElementById('opt-rounds').value) })); } catch (e) {} };
             restoreOptions = () => { try {
                 const saved = JSON.parse(localStorage.getItem('pp-options') || '{}');
                 Object.entries(optIds).forEach(([k, id]) => { if (typeof saved[k] === 'boolean') document.getElementById(id).checked = saved[k]; });
@@ -187,11 +187,13 @@
                 restoreSelect('opt-format', saved.format);
                 restoreSelect('opt-groups', saved.groups);
                 restoreSelect('opt-group-max', saved.groupMax);
+                restoreSelect('opt-rounds', saved.rounds);
             } catch (e) {} };
             for (const tab of ['opt', 'ver']) {
                 for (let n = 1; n <= MAX_GROUPS; n++) document.getElementById(`${tab}-groups`).add(new Option(String(n), n));
                 for (let n = 3; n <= MAX_GROUP_SIZE; n++) document.getElementById(`${tab}-group-max`).add(new Option(String(n), n, n === MAX_GROUP_SIZE, n === MAX_GROUP_SIZE));
             }
+            for (let n = 1; n <= MAX_SWISS_ROUNDS; n++) document.getElementById('opt-rounds').add(new Option(String(n), n, n === 5, n === 5));
             restoreOptions();
             const onOptionChange = () => {
                 saveOptions();
@@ -202,7 +204,7 @@
                     regenQuiet = false;
                 }
             };
-            [...Object.values(optIds), 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max'].forEach(id => document.getElementById(id).addEventListener('change', onOptionChange));
+            [...Object.values(optIds), 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max', 'opt-rounds'].forEach(id => document.getElementById(id).addEventListener('change', onOptionChange));
             // Do not restore a lock without restoring the exact committed inputs too.
             setPolicyLock(false);
             document.getElementById('btn-new-commitment').addEventListener('click', startNewCommitment);
@@ -355,7 +357,7 @@
             // What History keeps about the draw on this tab
             const drawInputs = opts => ({ ts: genTsInput.value.trim(), event: opts.event, author: document.getElementById('gen-author').value,
                 seeded: document.getElementById('gen-seeded').value, players: document.getElementById('gen-players').value,
-                pad: opts.pad, reset: opts.reset, byeCap: opts.byeCap, fcfs: opts.fcfs, at: opts.at, tags: opts.tags, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash });
+                pad: opts.pad, reset: opts.reset, byeCap: opts.byeCap, fcfs: opts.fcfs, at: opts.at, tags: opts.tags, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, swiss: opts.swiss });
             const runGenerate = async quiet => {
                 const validationError = inputError('gen', false);
                 if (validationError) {
@@ -378,7 +380,7 @@
                 setPolicyLock(true);
                 const event = eventFrom('gen');
                 try {
-                    const { matches, pairs, proof, substitutes, admittedUnseeded, bracketSize, groups, plan, streams = [] } = await computeDeterministicPairings(seed, seeded, unseeded, opts);
+                    const { matches, pairs, proof, substitutes, admittedUnseeded, bracketSize, groups, plan, streams = [], bye, rematches } = await computeDeterministicPairings(seed, seeded, unseeded, opts);
                     const tsVal = genTsInput.value.trim();
                     const fingerprint = await listHash(seeded, unseeded, tsVal, event, versionOf(opts));
                     const policyFingerprint = await drawPolicyHash(seeded, unseeded, { ...opts, event }, tsVal);
@@ -386,17 +388,17 @@
                     document.getElementById('plain-text-output').value = groups
                         ? groups.map(g => groupLines(g).map(l => rrLine(l, true, opts.at && 'post')).join('\n')).join('\n\n') : matches.join('\n');
                     showGroups(groups || []);
-                    showBoxes(pairs, opts);
+                    showBoxes(pairs, { ...opts, bye, rematches });
                     ['pair-boxes', 'pair-note'].forEach(id => document.getElementById(id).classList.toggle('hidden', !!groups));
                     ['group-view', 'group-tools'].forEach(id => document.getElementById(id).classList.toggle('hidden', !groups));
                     const subWrap = document.getElementById('substitute-output');
                     const subList = document.getElementById('substitute-list');
                     subList.replaceChildren(...substitutes.map(name => { const li = document.createElement('li'); li.textContent = name; return li; }));
                     subWrap.classList.toggle('hidden', substitutes.length === 0);
-                    document.getElementById('results-match-count').textContent = plural(plan ? plan.matches : matches.length, 'match', 'matches');
+                    document.getElementById('results-match-count').textContent = plural(plan ? plan.matches : pairs.length, 'match', 'matches');
                     document.getElementById('results-ts-display').textContent = seed;
                     lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, reset: opts.reset, byeCap: opts.byeCap, fcfs: opts.fcfs,
-                        version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, plan, drawn: groups, pairs, tags: opts.tags, at: opts.at,
+                        version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, swiss: opts.swiss, bye, plan, drawn: isSwiss(opts) ? [swissGroup(opts.swiss, { pairs, bye }, unseeded)] : groups, pairs, tags: opts.tags, at: opts.at,
                         seeded: document.getElementById('gen-seeded').value,
                         players: document.getElementById('gen-players').value, substitutes, proof, admittedUnseeded, bracketSize,
                         seededCount: seeded.length, admissionRecords: proof.filter(x => x.status) };
@@ -548,6 +550,7 @@
                 document.getElementById('ver-apart').value = lastDraw.apart ? apartText(lastDraw.apart, lastDraw.seededCount) : '';
                 document.getElementById('ver-rules').value = lastDraw.rulesHash;
                 if (lastDraw.rulesHash) verifyContext.format = { text: lastDraw.rules, stated: lastDraw.rulesHash };
+                setSwissFields(lastDraw.swiss);
                 document.getElementById('ver-groups').value = String(lastDraw.groups);
                 document.getElementById('ver-group-max').value = String(lastDraw.groupMax);
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));
@@ -604,21 +607,21 @@
 
                 const verifyOpts = { version: Number(document.getElementById('ver-version').value), apart: cleanApart(document.getElementById('ver-apart').value), format: document.getElementById('ver-format').value, groups: Number(document.getElementById('ver-groups').value), groupMax: Number(document.getElementById('ver-group-max').value),
                     pad: document.getElementById('ver-format').value === 'double' || document.getElementById('ver-pad').checked, reset: document.getElementById('ver-reset').checked, byeCap: document.getElementById('ver-bye-cap').value, fcfs: Number(document.getElementById('ver-fcfs').value),
-                    rulesHash: document.getElementById('ver-rules').value.trim().toLowerCase(), event: eventFrom('ver') };
-                const rr = isRR(verifyOpts);
-                if (!rr && versionOf(verifyOpts) > 1 && !verifyOpts.apart && document.getElementById('ver-apart').value.trim()) { showToast('The kept-apart groups can only hold the letters A to P and hyphens. Copy them from the host\'s post.', 'error'); return; }
+                    swiss: swissFields(), rulesHash: document.getElementById('ver-rules').value.trim().toLowerCase(), event: eventFrom('ver') };
+                const rr = isRR(verifyOpts), swiss = isSwiss(verifyOpts);
+                if (!rr && !swiss && versionOf(verifyOpts) > 1 && !verifyOpts.apart && document.getElementById('ver-apart').value.trim()) { showToast('The kept-apart groups can only hold the letters A to P and hyphens. Copy them from the host\'s post.', 'error'); return; }
                 let matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, plan;
                 try { ({ matches, pairs, substitutes, proof, admittedUnseeded, bracketSize, lines, plan } = await computeDeterministicPairings(seed, seeded, unseeded, verifyOpts)); }
                 catch (err) { showToast(err.message, 'error'); return; }
                 const computedText = matches.join('\n');
                 const claimedText = claimedLines.join('\n');
                 // Seed numbers, round brackets and @ are optional in the host's lines, but seed numbers must be right if present
-                const variants = rr ? lines.map(rrVariants) : pairs.map(([p1, p2, r1, r2]) => {
+                const variants = rr || swiss ? lines.map(rrVariants) : pairs.map(([p1, p2, r1, r2]) => {
                     const out = [];
                     for (const t of [true, false]) for (const w of [true, false]) for (const a of [true, 'post', false]) out.push(canon(formatMatch(p1, p2, r1, r2, t, w, a)));
                     return out;
                 });
-                const swappedVariants = rr ? variants : pairs.map(([p1, p2, r1, r2]) => {
+                const swappedVariants = rr || swiss ? variants : pairs.map(([p1, p2, r1, r2]) => {
                     const out = [];
                     for (const t of [true, false]) for (const w of [true, false]) for (const a of [true, 'post', false]) out.push(canon(formatMatch(p2, p1, r2, r1, t, w, a)));
                     return out;
@@ -666,7 +669,7 @@
                     ? `<p class="text-xs mt-2 break-all">No published draw policy fingerprint was supplied. Computed policy fingerprint: ${policyFp}</p>`
                     : policyMatches
                         ? `<p class="text-xs mt-2 break-all">✅ Draw policy fingerprint matches.<br>${policyFp}</p>`
-                        : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The ${rr ? 'group' : apartOf(verifyOpts) ? 'bracket, bye-limit, kept-apart' : 'bracket, bye-limit'} and First-Come-First-Serve settings differ from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}${format.note}`;
+                        : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The ${swiss ? 'round, points, opponents' : rr ? 'group' : apartOf(verifyOpts) ? 'bracket, bye-limit, kept-apart' : 'bracket, bye-limit'}${swiss ? ' or byes' : ' and First-Come-First-Serve settings'} differ from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}${format.note}`;
                 const banner = document.getElementById('verify-status-banner');
                 // Fingerprints only cover one set of event names, so posts that disagree never earn a green pass
                 const conflicts = [...new Set([...(parsePost(document.getElementById('ver-paste').value).conflicts || []), ...verifyContext.conflicts])];
@@ -709,7 +712,7 @@
                         ${sealSvg()}
                         <div class="min-w-0">
                             <h3 class="font-title font-normal text-4xl sm:text-5xl leading-none text-emerald-800 dark:text-emerald-200">VERIFIED <span class="sr-only">— </span><span class="block font-sans font-bold text-base mt-1">Exact Match!</span></h3>
-                            <p class="text-xs sm:text-sm mt-1">The pairings, player-list fingerprint and draw-policy fingerprint all match. ${rr ? 'The number of groups, the largest group size' : `The selected bracket, bye limit${apartOf(verifyOpts) ? ', groups kept apart' : ''}`} and First-Come-First-Serve policy are committed.</p>
+                            <p class="text-xs sm:text-sm mt-1">The pairings, player-list fingerprint and draw-policy fingerprint all match. ${swiss ? 'The round is committed, with the points, opponents and byes it was paired from. Compare those with the results of the earlier rounds.' : `${rr ? 'The number of groups, the largest group size' : `The selected bracket, bye limit${apartOf(verifyOpts) ? ', groups kept apart' : ''}`} and First-Come-First-Serve policy are committed.`}</p>
                             ${roundNote}${fpNote}
                         </div>
                     `;
@@ -733,7 +736,7 @@
                         ? 'The pairings reproduce from drand, but neither the supplied list fingerprint nor the draw policy fingerprint matches this timestamp, player list, and settings.'
                         : fingerprintMismatch
                             ? 'The pairings reproduce from drand, but the supplied list fingerprint does not match this timestamp and player list.'
-                            : `The pairings reproduce from drand, but the supplied draw policy fingerprint does not match the timestamp, player list, and selected ${rr ? 'groups' : `bracket padding, bye limit${apartOf(verifyOpts) ? ', groups kept apart' : ''}`} and First-Come-First-Serve settings.`;
+                            : `The pairings reproduce from drand, but the supplied draw policy fingerprint does not match the timestamp, player list, and selected ${swiss ? 'round, points, opponents and byes' : rr ? 'groups' : `bracket padding, bye limit${apartOf(verifyOpts) ? ', groups kept apart' : ''}`}${swiss ? '' : ' and First-Come-First-Serve settings'}.`;
                     banner.className = 'p-5 rounded-2xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-4';
                     banner.innerHTML = `
                         <div class="text-2xl leading-none">⚠️</div>
@@ -756,7 +759,7 @@
                 }
 
                 const admittedRows = proof.filter(x => x.status && x.status.startsWith('Admitted'));
-                const auditText = `\n\nDRAW AUDIT SUMMARY\n${rr ? `Group sizes: ${groupSizesText(plan.sizes)}\nPlayers entering: ${plan.places}\nRounds: ${plan.rounds}\nMatches: ${plan.matches}` : `Bracket slots: ${bracketSize}\nPlayers entering: ${seeded.length + admittedUnseeded.length}\nByes: ${bracketSize - seeded.length - admittedUnseeded.length}`}\nSeeded entrants: ${seeded.length}\nUnseeded entrants: ${admittedUnseeded.length}\nFirst-Come-First-Serve admissions: ${!rr && verifyOpts.pad === false ? 'N/A' : admittedRows.filter(x => x.status === 'Admitted (First-Come-First-Serve)').length}\nSHA-256 admissions: ${!rr && verifyOpts.pad === false ? 'N/A' : admittedRows.filter(x => x.status === 'Admitted (SHA-256)').length}\nSubstitutes: ${substitutes.length}`;
+                const auditText = swiss ? '' : `\n\nDRAW AUDIT SUMMARY\n${rr ? `Group sizes: ${groupSizesText(plan.sizes)}\nPlayers entering: ${plan.places}\nRounds: ${plan.rounds}\nMatches: ${plan.matches}` : `Bracket slots: ${bracketSize}\nPlayers entering: ${seeded.length + admittedUnseeded.length}\nByes: ${bracketSize - seeded.length - admittedUnseeded.length}`}\nSeeded entrants: ${seeded.length}\nUnseeded entrants: ${admittedUnseeded.length}\nFirst-Come-First-Serve admissions: ${!rr && verifyOpts.pad === false ? 'N/A' : admittedRows.filter(x => x.status === 'Admitted (First-Come-First-Serve)').length}\nSHA-256 admissions: ${!rr && verifyOpts.pad === false ? 'N/A' : admittedRows.filter(x => x.status === 'Admitted (SHA-256)').length}\nSubstitutes: ${substitutes.length}`;
                 const admissionText = proof.some(x => x.status) ? `\n\nUNSEEDED ADMISSION AUDIT\n${proof.filter(x => x.status).map(x => `${x.name} — ${x.status}`).join('\n')}` : '';
                 const substituteText = substitutes.length ? `\n\nSubstitutes (priority order):\n${substitutes.map((n, i) => `${i + 1}. ${n}`).join('\n')}\nReplacement procedure: before the tournament begins, the highest-priority available substitute replaces a withdrawing entrant. Mark the substitute as used on the post.` : '';
                 document.getElementById('verify-computed-out').textContent = computedText + auditText + admissionText + substituteText;
@@ -794,6 +797,7 @@
                 document.getElementById('ver-version').value = String(VERSION);
                 document.getElementById('ver-groups').value = '1';
                 document.getElementById('ver-group-max').value = String(MAX_GROUP_SIZE);
+                setSwissFields();
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));   // re-shows the bye limit / First-Come-First-Serve rows
                 document.getElementById('ver-bye-cap').selectedIndex = 0;                 // first option is the default in both
                 document.getElementById('ver-fcfs').selectedIndex = 0;

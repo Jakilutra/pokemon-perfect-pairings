@@ -301,8 +301,8 @@ describe('ranking rules chosen by the host', () => {
     assert.ok(plain(P.call('standings', g, r, [], none)).table.every(x => x.level && x.pos === 1));
     for (const bad of [null, 'x', {}, [], [{ id: '__proto__', on: true }], [{ id: 'constructor', on: true }]]) assert.equal(P.call('cleanRanking', bad), null);
     const fixed = plain(P.call('cleanRanking', [{ id: 'setDiff', on: true }, { id: 'setDiff', on: false }, { id: 'nope', on: true }, null, { id: 'battleDiff', on: 'yes' }]));
-    assert.equal(fixed.length, 7);
-    assert.equal(new Set(fixed.map(x => x.id)).size, 7);
+    assert.equal(fixed.length, 8);
+    assert.equal(new Set(fixed.map(x => x.id)).size, 8);
     assert.deepEqual(fixed.filter(x => x.on).map(x => x.id), ['setDiff']);
   });
 
@@ -436,7 +436,7 @@ describe('ties, decided matches and the results markup', () => {
   });
 
   test('a separate scorer ranks 1,500 random groups the same, whatever the rules, outcomes and order of the list', () => {
-    const rnd = mulberry32(6006), int = n => Math.floor(rnd() * n), ids = Object.keys(P.get('RANKINGS')), above = (a, b) => b[0] * a[1] - a[0] * b[1];   // fractions, so nothing is rounded
+    const rnd = mulberry32(6006), int = n => Math.floor(rnd() * n), ids = Object.keys(P.get('RANKINGS')).filter(id => id !== 'opponents'), above = (a, b) => b[0] * a[1] - a[0] * b[1];   // fractions, so nothing is rounded
     for (let i = 0; i < 1500; i++) {
       const players = names(3 + int(5)), pairs = players.flatMap((x, k) => players.slice(k + 1).map(y => [x, y])), bestOf = [1, 3, 5][int(3)], need = (bestOf + 1) / 2, diagonal = rnd() < 0.5, results = {}, T = {}, met = {};
       for (const p of players) T[p] = { set: 0, battle: 0, played: 0, won: 0, tied: 0, up: 0, level: 0, down: 0 };

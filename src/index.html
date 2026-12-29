@@ -43,7 +43,7 @@
                 </div>
                 <div>
                     <h1 class="font-title font-normal text-2xl sm:text-3xl leading-none text-slate-900 dark:text-white">Pokémon Perfect Pairings</h1>
-                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Friendly, Provably Fair Brackets and Round Robins (SHA-256 + drand)</p>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Friendly, Provably Fair Brackets, Round Robins and Swiss (SHA-256 + drand)</p>
                 </div>
             </div>
             <div class="flex items-center gap-2 self-start sm:self-auto">
@@ -104,11 +104,11 @@
                         <div class="mt-3">
                             <ol class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 list-decimal list-inside">
                                 <li><strong class="text-slate-800 dark:text-slate-100">Announcement tab: pick the draw time.</strong> Choose a date and time at least 24 hours ahead (UTC), click <strong class="text-slate-800 dark:text-slate-100">Copy announcement</strong> and post it before signups close. This fixes the moment the random number will come from. Tick "Announce the format too" to post the rules with it: the groups, the length of a set, how players are ranked, and rules of your own.</li>
-                                <li><strong class="text-slate-800 dark:text-slate-100">Generate Pairings tab: publish the final list.</strong> When signups close, enter the seeded players (in seed order) and the unseeded players (in signup order, first signup at the top), then choose the format: a bracket or double elimination with its bye limit, or a round robin with its groups. Set the First-Come-First-Serve percentage. Click <strong class="text-slate-800 dark:text-slate-100">Copy player list post</strong> and publish it before the draw time. That is your commitment, and the form locks so the list and the rules can't quietly change.</li>
+                                <li><strong class="text-slate-800 dark:text-slate-100">Generate Pairings tab: publish the final list.</strong> When signups close, enter the seeded players (in seed order) and the unseeded players (in signup order, first signup at the top), then choose the format: a bracket or double elimination with its bye limit, a round robin with its groups, or Swiss with its number of rounds. Set the First-Come-First-Serve percentage. Click <strong class="text-slate-800 dark:text-slate-100">Copy player list post</strong> and publish it before the draw time. That is your commitment, and the form locks so the list and the rules can't quietly change.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">At the draw time: Fetch drand, then Generate.</strong> Once the time has passed, click <strong class="text-slate-800 dark:text-slate-100">Fetch drand</strong> to get the random number (it asks three public drand servers and only accepts matching answers), then <strong class="text-slate-800 dark:text-slate-100">Generate Pairings</strong>. Click <strong class="text-slate-800 dark:text-slate-100">Copy pairings post</strong> and publish it.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">Verify Pairings tab: anyone can check.</strong> Paste the player list post published before the draw time, along with the pairings post, click <strong class="text-slate-800 dark:text-slate-100">Fill fields from post</strong>, then <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed. A pairings post or verify link on its own never earns it, because the host writes those after the draw.</li>
                             </ol>
-                            <p class="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Hosts: each draw is saved under History, at the top left of the page, when you copy its announcement or list post, or generate it. You can close the page and open the draw again later, even before its draw time. During the tournament, enter the scores on the Results tab: it fills in the bracket, ranks the groups, and can make a bracket from the group winners. If a post is too long for one Discord message, buttons to copy it in parts appear under it. When checking a draw, paste all of its parts together.</p>
+                            <p class="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Hosts: each draw is saved under History, at the top left of the page, when you copy its announcement or list post, or generate it. You can close the page and open the draw again later, even before its draw time. During the tournament, enter the scores on the Results tab: it fills in the bracket, ranks the groups, can make a bracket from the group winners, and sets up the next round of a Swiss tournament. If a post is too long for one Discord message, buttons to copy it in parts appear under it. When checking a draw, paste all of its parts together.</p>
                         </div>
                     </details>
                     <details id="guide-inside" class="pp-details rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
@@ -371,10 +371,39 @@ Example, with the randomness of step 4 and one group of Ash, Alice, Bob, Cara (s
   Cara vs Ash
   Bob vs Alice
 
-14. Where to see this in the tool
+14. Swiss
+A Swiss tournament is drawn one round at a time, and every round has its own posts. Everyone in the list plays. The players are numbered 1, 2, 3 and so on in the order of the list.
+
+The list fingerprint is the one in step 5. The draw-policy fingerprint is the SHA-256 of that same text followed by these lines, and the line rules= of step 6 if there is a format fingerprint:
+  format=swiss
+  rounds=<how many rounds the tournament has>
+  round=<the number of this round>
+  points=<points before this round, such as 4,2,2,0>
+  met=<who already met, such as 1-5,2-7>
+  byes=<who had a bye, such as 3>
+
+The points are in list order. For met, the lower number of each two comes first, and they are sorted by the first number and then the second. For byes the numbers go up. There are commas in between and no spaces.
+
+In round 1 nothing follows the last three "=" signs. In the posts, points, met and byes are in the lines under "Standings before this round".
+
+Points are set points: 2 for a win or a bye, 1 for a tie.
+
+The bye. If the number of players is odd, take the players who have not had a bye (or everybody, if all have), and of those the ones with the fewest points. For each, with number i, work out
+  SHA-256( "swiss|" + randomness + "|bye|" + i )
+The one with the lowest hash has the bye and does not play in this round.
+
+The pairs. Every two players i and j who play (i lower than j) get a number: the first 16 characters of this hash, read as a hexadecimal number.
+  SHA-256( "swiss|" + randomness + "|" + i + "|" + j )
+Of all ways to pair up everybody, the round is the one with the fewest pairs who have already met. If there are several, the one where the squared differences in points, added up over the pairs, are lowest. If there are still several, the one where the numbers of the pairs, added up, are lowest.
+
+With a few players all ways can be tried. With more, use a program for minimum weight perfect matching. A pair weighs its number, plus its squared difference in points times a very large constant, plus, if they have met, a constant larger than everything else together.
+
+The pairs are listed by the higher points of the two, most first, then by the lower points, most first, then by the lower player number. In each pair the player with the lower number is written first. The bye comes last.
+
+15. Where to see this in the tool
 Announcement tab: the format fingerprint is at the end of the format announcement.
 
-Generate Pairings tab: both fingerprints sit under the player lists, and "Show Proof / Hash Table" lists every player's hash input and hash. Below them are the placement hashes of a bracket (the hash for k = 0 if groups are kept apart), or the first hash (k = 0) of each purpose of a round robin.
+Generate Pairings tab: both fingerprints sit under the player lists, and "Show Proof / Hash Table" lists every player's hash input and hash. Below them are the placement hashes of a bracket (the hash for k = 0 if groups are kept apart), or the first hash (k = 0) of each purpose of a round robin, or the hash of every pair of a Swiss round.
 
 Verify Pairings tab: recomputes everything from the posts and compares it with what was published.</script>
                         </div>
@@ -481,13 +510,14 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Tournament<input id="ann-tournament" type="text" maxlength="80" autocorrect="off" spellcheck="false" placeholder="e.g. Winter Cup" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
                         </div>
                         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                            <label id="ann-format-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Format<select id="ann-format" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="bracket">Bracket</option><option value="double">Double elimination</option><option value="rr">Round robin</option></select></label>
+                            <label id="ann-format-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Format<select id="ann-format" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="bracket">Bracket</option><option value="double">Double elimination</option><option value="rr">Round robin</option><option value="swiss">Swiss</option></select></label>
+                            <label id="ann-rounds-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Rounds<select id="ann-rounds" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
                             <label id="ann-groups-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Groups<select id="ann-groups" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
                             <label id="ann-group-max-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Largest group<select id="ann-group-max" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
                             <label id="ann-bye-cap-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Maximum bye percentage<select id="ann-bye-cap" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
                             <label id="ann-fcfs-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">First-Come-First-Serve percentage<select id="ann-fcfs" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
                             <label id="ann-sets-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Length of a set<select id="ann-sets" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
-                            <label id="ann-next-kind-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">After the groups<select id="ann-next-kind" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="">Nothing, the groups decide</option></select></label>
+                            <label id="ann-next-kind-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Afterwards<select id="ann-next-kind" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="">Nothing, the table decides</option></select></label>
                         </div>
                         <label id="ann-pad-field" class="flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="ann-pad" checked class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span><span class="block font-semibold">Pad to 2<sup>n</sup> with byes</span></span></label>
                         <label id="ann-reset-field" class="flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="ann-reset" checked class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span><span class="block font-semibold">A second set in the grand final if the player from the losers bracket wins the first</span></span></label>
@@ -500,9 +530,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             </div>
                         </details>
                         <div id="ann-next" class="hidden space-y-3">
-                            <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">The bracket after the groups</p>
+                            <p class="text-sm font-semibold text-slate-800 dark:text-slate-100" id="ann-next-title">The bracket after the groups</p>
                             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                                <label id="ann-through-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Going through from each group<select id="ann-through" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                                <label id="ann-through-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0"><span id="ann-through-label">Going through from each group</span><select id="ann-through" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
                                 <label id="ann-mode-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Places in the bracket<select id="ann-mode" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
                                 <label id="ann-next-sets-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Length of a set in the bracket<select id="ann-next-sets" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
                             </div>
@@ -655,9 +685,10 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <div>
                             <label for="opt-format" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Format</label>
                             <select id="opt-format" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100">
-                                <option value="bracket">Bracket</option><option value="double">Double elimination</option><option value="rr">Round robin</option>
+                                <option value="bracket">Bracket</option><option value="double">Double elimination</option><option value="rr">Round robin</option><option value="swiss">Swiss</option>
                             </select>
                         </div>
+                        <div id="opt-swiss-fields" class="hidden"><label for="opt-rounds" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Rounds in the whole tournament</label><select id="opt-rounds" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></div>
                         <div id="opt-groups-fields" class="hidden grid grid-cols-2 gap-3">
                             <div>
                                 <label for="opt-groups" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Groups</label>
@@ -678,13 +709,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <option value="half-minus-one">50% [-1]</option><option value="0.25">25% [Smogon (New)]</option><option value="0.10">10% [Smogon (Old)]</option><option value="0">0%</option>
                         </select>
                     </div>
-                    <div>
+                    <div id="opt-fcfs-field">
                         <label for="opt-fcfs" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">First-Come-First-Serve percentage</label>
                         <select id="opt-fcfs" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100">
                             <option value="1">100%</option><option value="0.625">62.5% [Smogon]</option><option value="0">0%</option>
                         </select>
                     </div>
                     <p id="opt-groups-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Everyone in a group plays everyone else in it once. Groups are as even as possible, and seeds are spread out: the first seeds each get a group of their own, then the next ones, and so on. Players who do not fit in the groups become substitutes, and First-Come-First-Serve decides how many places go by signup order.</p>
+                    <p id="opt-swiss-points" class="sm:col-span-2 text-xs font-semibold text-slate-700 dark:text-slate-200 break-words empty:hidden"></p>
+                    <p id="opt-swiss-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Swiss is drawn one round at a time, each with a draw time of its own. Players meet others with the same points, drawn at random, and nobody meets the same opponent twice if it can be avoided. With an odd number, someone with the fewest points who has not had one yet gets a bye, which counts as a win. Everyone in the list plays, and there are no seeds.</p>
                     <p id="opt-double-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Players are out after their second loss. This draw settles the whole tournament: whoever loses in the winners bracket drops into a fixed place in the losers bracket, chosen so that players who already met seldom meet again before the grand final, and late if they do.</p>
                     <p id="opt-bracket-note" class="sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Seeded players are always guaranteed a place. First-Come-First-Serve determines how many unseeded places are reserved in signup order; remaining places are selected by SHA-256. Bracket positions are set by a separate SHA-256 hash, so how a player got in never earns a better or worse slot. Players not selected become substitutes.</p>
                     <p id="opt-apart-note" class="sm:col-span-2 text-xs font-semibold text-slate-700 dark:text-slate-200 break-words empty:hidden"></p>
@@ -934,7 +967,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         </div>
                         <p class="text-xs text-slate-500 dark:text-slate-400">Not sure how these fingerprints are made? <button type="button" data-open-guide class="font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2">How every hash is calculated</button></p>
                         <div><label for="ver-format" class="block text-xs font-semibold mb-1">Format</label>
-                            <select id="ver-format" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"><option value="bracket">Bracket</option><option value="double">Double elimination</option><option value="rr">Round robin</option></select></div>
+                            <select id="ver-format" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"><option value="bracket">Bracket</option><option value="double">Double elimination</option><option value="rr">Round robin</option><option value="swiss">Swiss</option></select></div>
                         <div id="ver-groups-fields" class="hidden grid grid-cols-2 gap-2">
                             <div><label for="ver-groups" class="block text-xs font-semibold mb-1">Groups</label><select id="ver-groups" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></select></div>
                             <div><label for="ver-group-max" class="block text-xs font-semibold mb-1">Largest group</label><select id="ver-group-max" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></select></div>
@@ -943,6 +976,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <select id="ver-version" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"><option value="2" selected>2</option><option value="1">1</option></select></div>
                         <div id="ver-apart-field" class="hidden"><label for="ver-apart" class="block text-xs font-semibold mb-1">Kept apart in round one (group letters, if the host's post has them)</label>
                             <input id="ver-apart" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"></div>
+                        <div id="ver-swiss-fields" class="hidden space-y-2"><div class="grid grid-cols-2 gap-2"><div><label for="ver-swiss-round" class="block text-xs font-semibold mb-1">Round</label><input id="ver-swiss-round" type="text" autocomplete="off" spellcheck="false" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"></div><div><label for="ver-swiss-rounds" class="block text-xs font-semibold mb-1">Of how many</label><input id="ver-swiss-rounds" type="text" autocomplete="off" spellcheck="false" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"></div></div><div><label for="ver-swiss-points" class="block text-xs font-semibold mb-1">Points before it, in list order</label><input id="ver-swiss-points" type="text" autocomplete="off" spellcheck="false" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"></div><div><label for="ver-swiss-met" class="block text-xs font-semibold mb-1">Who already met (such as 1-5, 2-7)</label><input id="ver-swiss-met" type="text" autocomplete="off" spellcheck="false" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"></div><div><label for="ver-swiss-byes" class="block text-xs font-semibold mb-1">Who had a bye</label><input id="ver-swiss-byes" type="text" autocomplete="off" spellcheck="false" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"></div></div>
                         <label id="ver-reset-field" class="hidden flex items-start gap-2 cursor-pointer text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" id="ver-reset" checked class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span class="font-semibold">A second set in the grand final if the player from the losers bracket wins the first</span></label>
                         <label id="ver-pad-field" class="flex items-start gap-2 cursor-pointer text-sm text-slate-700 dark:text-slate-200">
                             <input type="checkbox" id="ver-pad" checked class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0">
@@ -952,7 +986,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <div id="ver-pad-policy" class="space-y-2 pl-1">
                             <div id="ver-bye-cap-field"><label for="ver-bye-cap" class="block text-xs font-semibold mb-1">Maximum bye percentage</label>
                                 <select id="ver-bye-cap" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"><option value="half-minus-one">50% [-1]</option><option value="0.25">25% [Smogon (New)]</option><option value="0.10">10% [Smogon (Old)]</option><option value="0">0%</option></select></div>
-                            <div><label for="ver-fcfs" class="block text-xs font-semibold mb-1">First-Come-First-Serve percentage</label>
+                            <div id="ver-fcfs-field"><label for="ver-fcfs" class="block text-xs font-semibold mb-1">First-Come-First-Serve percentage</label>
                                 <select id="ver-fcfs" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"><option value="1">100%</option><option value="0.625">62.5% [Smogon]</option><option value="0">0%</option></select></div>
                             <p class="text-xs text-slate-500 dark:text-slate-400">Use the same settings as the host's draw.</p>
                         </div>
@@ -1077,13 +1111,22 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     </form>
                     <div id="wd-buttons" class="flex flex-wrap gap-2"><button type="button" id="wd-open" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50">Log a withdrawal</button><button type="button" id="wd-undo" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Undo the last one</button></div>
                 </div>
+                <div id="next-round" class="hidden bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+                    <div>
+                        <h2 id="next-round-title" class="text-base font-bold text-slate-900 dark:text-white">Next round</h2>
+                        <p class="text-sm text-slate-600 dark:text-slate-300">Set it up when all results are in. You then announce its draw time, post the player list with the points so far, and draw it, as for this round.</p>
+                    </div>
+                    <p id="next-round-note" class="text-sm text-slate-700 dark:text-slate-200 break-words empty:hidden"></p>
+                    <p id="next-round-problem" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden"></p>
+                    <button type="button" id="btn-next-round" class="px-5 py-2.5 bg-pp-red hover:bg-pp-redDark text-white text-sm font-semibold rounded-xl shadow-sm transition active:scale-95 disabled:opacity-50 disabled:pointer-events-none">Set up the next round</button>
+                </div>
                 <div id="stage" class="hidden bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
                     <div>
                         <h2 class="text-base font-bold text-slate-900 dark:text-white">Next stage: a bracket</h2>
-                        <p class="text-sm text-slate-600 dark:text-slate-300">The best players of each group go on to a bracket. The groups stay in History as they are.</p>
+                        <p id="stage-about" class="text-sm text-slate-600 dark:text-slate-300">The best players of each group go on to a bracket. The groups stay in History as they are.</p>
                     </div>
                     <div class="flex flex-wrap gap-x-6 gap-y-3">
-                        <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Going through from each group<select id="stage-count" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                        <label class="text-xs font-semibold text-slate-700 dark:text-slate-200"><span id="stage-count-label">Going through from each group</span><select id="stage-count" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
                         <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Kind of bracket<select id="stage-kind" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="bracket">Single elimination</option><option value="double">Double elimination</option><option value="double1">Double elimination, one grand final set</option></select></label>
                         <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Places in the bracket<select id="stage-mode" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="full">Fully drawn: nobody is seeded</option><option value="part" selected>Part-drawn: only group winners seeded</option><option value="fixed">Fixed: no draw, everyone seeded</option></select></label>
                         <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Name of the stage<input id="stage-name" type="text" maxlength="80" value="Knockout" autocomplete="off" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>

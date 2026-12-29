@@ -102,6 +102,7 @@
         }
 
         async function computeDeterministicPairings(seed, seededPlayers, unseededPlayers, opts = {}) {
+            if (isSwiss(opts)) return computeSwiss(seed, seededPlayers, unseededPlayers, opts);
             if (isRR(opts)) return computeRoundRobin(seed, seededPlayers, unseededPlayers, opts);
             const pad = opts.pad !== false || isDouble(opts), at = !!opts.at, tags = opts.tags !== false;
             const proof = [];

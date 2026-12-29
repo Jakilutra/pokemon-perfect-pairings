@@ -122,8 +122,8 @@
         const rrName = (name, wrap, at) => { const n = atSign(name, at) + name; return wrap && needsWrap(name) ? `(${n})` : n; };
         const rrLine = (l, wrap = true, at = false) => l.pair ? l.pair.map(n => rrName(n, wrap, at)).join(' vs ')
             : l.players ? `${l.head} ${l.players.map(n => rrName(n, wrap, at)).join(', ')}` : l.head;
-        // The lines above that are not matches
-        const RR_LABEL = /^(?:Group [A-P](?::(?= )|, round \d+$)|Round \d+$|Sits out:(?= ))/;
+        // The lines above that are not matches, and the bye of a Swiss round
+        const RR_LABEL = /^(?:Group [A-P](?::(?= )|, round \d+$)|Round \d+$|Sits out:(?= )|Bye:(?= ))/;
         // Any way a host may write a line: with or without "@" and round brackets, and either player first
         const rrVariants = l => l.before ? [l.head, l.before] : (l.pair ? [l, { pair: [...l.pair].reverse() }] : [l]).flatMap(x =>
             [true, false].flatMap(w => [true, 'post', false].map(a => canon(rrLine(x, w, a)))));

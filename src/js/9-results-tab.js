@@ -4,7 +4,7 @@
         // ============================================================
         const lastSavedDraw = () => loadHistory().find(d => d.id === lastDraw?.policyHash);
         const element = (tag, cls, ...content) => { const el = document.createElement(tag); if (cls) el.className = cls; el.append(...content); return el; };
-        const matchTitle = (state, m) => state.groups ? `Group ${m.key[0]}, round ${m.round}` : m.title;
+        const matchTitle = (state, m) => state.swiss ? `Round ${m.round}` : state.groups ? `Group ${m.key[0]}, round ${m.round}` : m.title;
 
         // The menu with the lengths of a set. In groups a set can also be a fixed number of battles.
         function setOptions(groups) {
@@ -18,7 +18,7 @@
             get('play-empty').classList.toggle('hidden', !!state);
             get('play-body').classList.toggle('hidden', !state);
             if (!state) return;
-            get('play-title').textContent = eventTitle(lastDraw.event, state.groups ? 'Groups' : 'Bracket');
+            get('play-title').textContent = eventTitle(lastDraw.event, state.swiss ? 'Swiss' : state.groups ? 'Groups' : 'Bracket');
             const broken = (state.all || state.matches).filter(incomplete).length;
             get('play-count').textContent = `${state.played} of ${plural(state.total, 'match', 'matches')} played${broken ? `, ${broken} not completed` : ''}`;
             const length = get('play-best-of'), kind = state.groups ? 'groups' : 'bracket';
@@ -30,7 +30,8 @@
             get('play-picture').classList.toggle('hidden', !state.groups && !state.knockout);
             get('play-winner').classList.toggle('hidden', !state.winner);
             get('play-winner').textContent = state.winner ? `Winner: ${state.winner}` : '';
-            get('play-hint').textContent = 'Click a match to enter its result.' + (state.groups ? ' In the table, R1, R2 and so on mean still to be played, in that round.' : '');
+            const later = state.swiss && loadHistory().find(d => isSwiss(d) && d.from === state.entry?.id);
+            get('play-hint').textContent = 'Click a match to enter its result.' + (later ? ` Round ${later.swiss.round} has been set up from these results. Correct a result there: it does not change here, or the other way round.` : state.swiss ? ' In the table, #3 means the opponent who is third in it.' : state.groups ? ' In the table, R1, R2 and so on mean still to be played, in that round.' : '');
             const format = readFormat(lastDraw.rules), changes = playChanges(format, lastDraw, state);
             formatBox('play-format', changes.length > 0, !lastDraw.rulesHash || !Object.keys(playRules(format, lastDraw)).length ? '' : changes.length ? `Different from the format you announced. ${changes.join('. ')}. The results post will say so.` : `${state.groups ? 'Played and ranked' : 'Played'} by the format you announced.`);
             get('btn-play-format').classList.toggle('hidden', !changes.length);
@@ -40,10 +41,10 @@
             renderPlayLinks(state);
             const view = get('play-view'), left = view.scrollLeft;
             view.style.cssText = '';
-            view.replaceChildren(...(state.groups ? groupCards(state) : state.knockout ? [clickableBracket(state)] : [element('div', 'max-w-xl space-y-1', ...state.matches.map(m => matchRow(m, state)))]));
+            view.replaceChildren(...(state.swiss ? [swissCard(state)] : state.groups ? groupCards(state) : state.knockout ? [clickableBracket(state)] : [element('div', 'max-w-xl space-y-1', ...state.matches.map(m => matchRow(m, state)))]));
             view.classList.toggle('grid', !!state.groups);
             view.classList.toggle('gap-4', !!state.groups);
-            if (state.groups) view.style.gridTemplateColumns = `repeat(auto-fill, minmax(min(100%, ${Math.max(...state.groups.map(x => x.table.length)) <= 5 && rankingColumns(state.ranking).length <= 2 ? 26 : 60}rem), 1fr))`;
+            if (state.groups) view.style.gridTemplateColumns = state.swiss ? 'minmax(0, 1fr)' : `repeat(auto-fill, minmax(min(100%, ${Math.max(...state.groups.map(x => x.table.length)) <= 5 && rankingColumns(state.ranking).length <= 2 ? 26 : 60}rem), 1fr))`;
             view.scrollLeft = left;
             renderStage(state);
             setPreview('play-preview', state.played || state.log.length ? playDoc(state) : null);
@@ -54,7 +55,7 @@
             const draws = loadHistory(), box = document.getElementById('play-links');
             const link = (text, d) => { const b = element('button', 'font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2 mr-4', text); b.type = 'button'; b.addEventListener('click', () => openSavedDraw(d.id)); return b; };
             const parent = state.entry?.from && draws.find(d => d.id === state.entry.from), children = draws.filter(d => state.entry && d.from === state.entry.id);
-            box.replaceChildren(...(parent ? [link('Back to the groups', parent)] : []), ...children.map(d => link(`Open the bracket: ${drawTitle(d)}`, d)));
+            box.replaceChildren(...(parent ? [link(isSwiss(parent) ? isSwiss(lastDraw) ? `Back to round ${parent.swiss.round}` : 'Back to the Swiss rounds' : 'Back to the groups', parent)] : []), ...children.map(d => link(isSwiss(d) || d.waiting?.kind === 'swiss' ? `Open round ${(d.swiss || d.waiting.swiss).round}` : `Open the bracket: ${drawTitle(d)}`, d)));
         }
 
         const markClasses = { b: 'font-bold', i: 'italic', u: 'underline underline-offset-2', s: 'line-through' };
@@ -111,6 +112,31 @@
             });
         }
 
+        // Swiss: one table for everyone with a box per round, and the matches with the newest round first
+        function swissCard(state) {
+            const ranked = state.groups[0], { g, table, matches } = ranked, ties = hasTies(ranked), rows = swissRows(g, ranked), columns = rankingColumns(state.ranking).map(id => RANKINGS[id]), [fill, ink] = groupColour('A');
+            const card = element('section', 'min-w-0 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800'), head = element('h3', 'px-4 py-1.5 font-title font-normal text-2xl leading-tight', `Round ${state.swiss.round} of ${state.swiss.rounds}`);
+            Object.assign(head.style, { background: fill, color: ink });
+            const col = (text, label) => { const th = element('th', 'font-normal px-2 whitespace-nowrap', text); th.scope = 'col'; if (label) th.setAttribute('aria-label', label); return th; };
+            const grid = element('table', 'group-grid', element('caption', 'sr-only', 'Standings, with the score of every round'),
+                element('thead', '', element('tr', 'text-slate-600 dark:text-slate-300', element('td', ''), ...g.rounds.map((_, i) => col(`R${i + 1}`, `Round ${i + 1}`)), col(ties ? 'W–T–L' : 'W–L', ties ? 'Won, tied and lost' : 'Won and lost'), ...columns.map(c => col(c.short, c.name)))),
+                element('tbody', '', ...rows.map(r => {
+                    const th = element('th', '', element('span', 'inline-block w-7 font-normal text-slate-600 dark:text-slate-300', r.gone ? '–' : `${r.pos}${r.level && ranked.played ? '=' : ''}`), r.gone ? element('s', 'font-normal text-slate-600 dark:text-slate-300', r.name) : r.name, ...(r.gone ? [element('span', 'sr-only', ' (withdrew)')] : []));
+                    th.scope = 'row';
+                    return element('tr', '', th, ...r.cells.map(c => element('td', c.state || 'open', c.text)), element('td', 'px-2 font-bold whitespace-nowrap', recordText(r, ties)), ...columns.map(c => element('td', 'px-2', c.show(c.value(r)))));
+                })));
+            nameColumn(grid, rows.map(r => r.name));
+            const rounds = element('div', 'space-y-4'), scroll = element('div', 'overflow-x-auto', grid), holds = id => holder(state.log, id).name;
+            rounds.append(...g.rounds.map((r, i) => {
+                const list = element('div', 'grid gap-x-6 gap-y-1', ...matches.filter(m => m.round === i + 1).map(m => matchRow(m, state)));
+                list.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 20rem), 1fr))';
+                return element('div', 'min-w-0', element('h4', 'px-2 pb-1 text-xs font-bold text-slate-600 dark:text-slate-300', `Round ${i + 1}`), list, ...(r.rest === null ? [] : [element('div', 'px-2 pt-1 text-xs text-slate-600 dark:text-slate-300 break-words', `Bye: ${holds(r.rest)}`)]));
+            }).reverse());
+            scroll.tabIndex = 0; scroll.setAttribute('role', 'region'); scroll.setAttribute('aria-label', 'Standings');
+            card.append(head, element('div', 'p-3 space-y-4', scroll, ...(state.complete ? levelBoxes(g, table) : []), rounds));
+            return card;
+        }
+
         // Players who are level on everything once a group is finished: the host says who goes ahead, for example after a decider
         function levelBoxes(g, table) {
             const sets = new Map();
@@ -159,8 +185,12 @@
                 blocks.push({ lines: [[rankingText(state.ranking, state.diagonal)]] });
                 const extra = r => { const parts = rankingColumns(state.ranking).map(id => `${RANKINGS[id].short} ${RANKINGS[id].show(RANKINGS[id].value(r))}`); return parts.length ? ` (${parts.join(', ')})` : ''; };
                 for (const { g, table, matches } of state.groups) {
-                    blocks.push({ lines: [[{ b: `Group ${g.letter}, standings` }]] }, { list: 'ol', items: table.map(r => [`${r.name}: ${recordText(r, ties)}${extra(r)}${r.gone ? ', withdrew' : r.level ? ', level' : ''}`]) });
-                    g.rounds.forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && !m.off)));
+                    blocks.push({ lines: [[{ b: g.swiss ? `Standings after round ${g.rounds.length} of ${g.total}` : `Group ${g.letter}, standings` }]] }, { list: 'ol', items: table.map(r => [`${r.name}: ${recordText(r, ties)}${extra(r)}${r.gone ? ', withdrew' : r.level ? ', level' : ''}`]) });
+                    // A Swiss post has the newest round. The others were posted before.
+                    if (g.swiss) {
+                        const n = g.rounds.length, { rest } = g.rounds[n - 1], bye = rest === null ? [] : [[{ t: holder(state.log, rest).name, b: 1 }, ' has the bye']];
+                        blocks.push({ lines: [[{ b: `Round ${n}` }]] }, { list: 'ul', items: [...matches.filter(m => m.round === n && !m.off).map(line), ...bye] });
+                    } else g.rounds.forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && !m.off)));
                 }
             } else state.rounds.forEach(matches => part(matches[0].title, matches.filter(m => m.known)));
             if (state.log.length) blocks.push({ lines: [[{ b: 'Withdrawals' }]] }, { list: 'ul', items: state.log.map(e => [`${utcText(e.at)}: ${withdrawalText(e)}`]) });
@@ -205,10 +235,12 @@
 
         // ---- how a group is ranked ----
         // New group stages start with the rules used last
-        function usualRanking() { try { return cleanRanking(JSON.parse(localStorage.getItem('pp-ranking'))) || DEFAULT_RANKING; } catch (e) { return DEFAULT_RANKING; } }
+        const rankingKey = swiss => swiss ? 'pp-ranking-swiss' : 'pp-ranking';
+        function usualRanking(swiss = false) { const usual = swiss ? SWISS_RANKING : DEFAULT_RANKING; try { return cleanRanking(JSON.parse(localStorage.getItem(rankingKey(swiss)))) || usual; } catch (e) { return usual; } }
         const usualDiagonal = () => { try { return localStorage.getItem('pp-diagonal') === '1'; } catch (e) { return false; } };
         // The rules as rows with a tick box, a grip to drag and arrows. Used here and on the Announcement tab.
-        function rankingRows(ranking) {
+        function rankingRows(ranking, swiss = false) {
+            ranking = ranking.filter(r => swiss || !RANKINGS[r.id].swiss);
             const small = 'shrink-0 w-8 h-8 rounded-lg text-sm font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40';
             return ranking.map(({ id, on }, i, all) => {
                 const rule = RANKINGS[id], row = element('li', 'rank-row'), box = element('input', 'w-4 h-4 accent-pp-blue shrink-0');
@@ -226,7 +258,7 @@
             get('ranking').classList.toggle('hidden', !state.groups);
             if (!state.groups) return;
             get('ranking-text').textContent = rankingText(state.ranking, state.diagonal);
-            get('ranking-list').replaceChildren(...rankingRows(state.ranking));
+            get('ranking-list').replaceChildren(...rankingRows(state.ranking, !!state.swiss));
             get('ranking-diagonal').checked = state.diagonal;
             const on = activeRules(state.ranking), bare = state.matches.filter(m => m.result && (m.result.a === null || m.result.b === null)).length;
             get('ranking-note').textContent = [!on.length && 'With nothing ticked everyone is level, and you choose the order when a group is finished.',
@@ -235,7 +267,7 @@
         // The order chosen by hand for level players belonged to the old rules, so it goes
         function saveRanking(ranking) {
             if (!saveResults(() => ({ ranking, order: {} }))) return;
-            try { localStorage.setItem('pp-ranking', JSON.stringify(ranking)); } catch (e) { /* storage blocked */ }
+            try { localStorage.setItem(rankingKey(!!lastDraw.drawn?.[0].swiss), JSON.stringify(ranking)); } catch (e) { /* storage blocked */ }
         }
         function setupRanking() {
             document.getElementById('ranking-diagonal').addEventListener('change', e => {
@@ -322,9 +354,9 @@
             const fields = () => {
                 const choice = get('wd-in').value, state = playState();
                 get('wd-name-field').classList.toggle('hidden', choice !== 'other');
-                get('wd-rest-field').classList.toggle('hidden', choice !== 'none' || !state?.groups);
+                get('wd-rest-field').classList.toggle('hidden', choice !== 'none' || !state?.groups || !!state.swiss);
                 get('wd-note').textContent = choice !== 'none' ? 'The new player takes over the place, with the results already in it. Matches already played keep the old name.'
-                    : state?.groups ? 'Someone who withdraws goes to the bottom of the group and cannot go through.' : 'Their opponent goes on without playing.';
+                    : state?.swiss ? 'Their opponent in this round wins without playing, and they are left out of the next rounds.' : state?.groups ? 'Someone who withdraws goes to the bottom of the group and cannot go through.' : 'Their opponent goes on without playing.';
                 get('wd-problem').textContent = '';
             };
             get('wd-open').addEventListener('click', () => {
@@ -357,7 +389,7 @@
                 get('wd-problem').textContent = problem;
                 if (problem) return;
                 const kept = name ? state.matches.filter(m => m.ids.includes(place.id) && m.result && !m.walkover).map(m => m.key) : [];
-                const entry = { at, id: place.id, out, in: name, kept, void: !name && !!state.groups && get('wd-rest').value === 'void', late: !!place.gone, note: cleanLabel(get('wd-reason').value) };
+                const entry = { at, id: place.id, out, in: name, kept, void: !name && !!state.groups && !state.swiss && get('wd-rest').value === 'void', late: !!place.gone, note: cleanLabel(get('wd-reason').value) };
                 if (!saveResults(d => ({ log: [...d.log, entry] }))) return;
                 closeWithdrawal();
                 get('wd-open').focus();
@@ -389,13 +421,25 @@
         }
         function renderStage(state) {
             const get = id => document.getElementById(id);
-            get('stage').classList.toggle('hidden', !state?.groups);
+            get('stage').classList.toggle('hidden', !state?.groups || !state.over);
+            get('next-round').classList.toggle('hidden', !state?.swiss || state.over);
+            if (state?.swiss && !state.over) {
+                const next = nextSwissRound(state);
+                get('next-round-title').textContent = `Next: round ${next.round} of ${next.rounds}`;
+                get('next-round-note').textContent = next.problem ? '' : `${plural(next.names.length, 'player')} go on. ${pointsText(next.names, next)}`;
+                get('next-round-problem').textContent = next.problem;
+                get('btn-next-round').textContent = `Set up round ${next.round}`;
+                get('btn-next-round').disabled = !!next.problem;
+                return;
+            }
             if (!state?.groups) return;
+            get('stage-about').textContent = state.swiss ? 'The best players go on to a bracket. The Swiss rounds stay in History as they are.' : 'The best players of each group go on to a bracket. The groups stay in History as they are.';
+            get('stage-count-label').textContent = state.swiss ? 'Going through' : 'Going through from each group';
             // It starts with what was announced for this bracket
             const format = readFormat(state.entry?.rules), isNew = get('stage').dataset.draw !== lastDraw.policyHash;
             get('stage').dataset.draw = lastDraw.policyHash;
             if (isNew && format?.next) { get('stage-kind').value = format.next; get('stage-mode').value = format.mode; get('stage-apart').checked = format.apart; }
-            const smallest = Math.min(...state.groups.map(x => x.table.filter(r => !r.gone).length)), least = state.groups.length === 1 ? 2 : 1, select = get('stage-count'), was = isNew && format?.next ? format.through : Number(select.value);
+            const smallest = Math.min(256, ...state.groups.map(x => x.table.filter(r => !r.gone).length)), least = state.groups.length === 1 ? 2 : 1, select = get('stage-count'), was = isNew && format?.next ? format.through : Number(select.value);
             select.replaceChildren(...Array.from({ length: Math.max(1, smallest - least + 1) }, (_, i) => new Option(String(i + least), String(i + least))));
             select.value = String(was >= least && was <= smallest ? was : Math.min(smallest, state.groups.length === 1 ? 4 : 2));
             const { mode, fixed, tiers, seeds, drawn, problem, canPart, apart } = stagePlan(state), players = tiers.flat().length, size = 2 ** Math.ceil(Math.log2(players)), byes = size - players;
@@ -574,6 +618,12 @@
             // Rivals are kept apart unless the draw is to be entirely open
             get('stage-mode').addEventListener('change', e => { get('stage-apart').checked = e.target.value !== 'full'; });
             ['stage-count', 'stage-kind', 'stage-mode', 'stage-apart'].forEach(id => get(id).addEventListener('change', () => renderStage(playState())));
+            get('btn-next-round').addEventListener('click', () => {
+                const state = playState(), next = state?.swiss && !state.over && state.entry && nextSwissRound(state);
+                if (!next || next.problem) return;
+                startStage({ from: state.entry.id, kind: 'swiss', swiss: next, rules: state.entry.rules, rulesHash: state.entry.rulesHash, seeded: [], players: next.names, author: state.entry.author,
+                    event: { ...lastDraw.event, round: String(next.round) } });
+            });
             get('btn-stage').addEventListener('click', () => {
                 const state = playState(), plan = state?.groups && state.entry && stagePlan(state);
                 if (!plan || plan.problem) return;

@@ -16,11 +16,24 @@
 
         // The lines of a group's table: without standings in the order of the list with the rounds, otherwise ranked, with the scores
         function groupRows(g, ranked) {
+            if (g.swiss) return swissRows(g, ranked);
             const meets = groupGrid(g), at = new Map(g.players.map((n, i) => [n, i]));
             if (!ranked) return g.players.map((name, a) => ({ name, pos: a + 1, cells: g.players.map((_, b) => ({ text: a === b ? '' : String(meets[a][b]) })) }));
             const results = new Map(ranked.matches.filter(m => m.result || m.off).flatMap(m => m.ids.map((id, side) => [`${at.get(id)}|${at.get(m.ids[1 - side])}`, m.off ? { text: '–' } : { text: scoreFor(m.result, side), state: m.result.win === null ? 'tied' : m.result.win === side ? 'won' : 'lost' }])));
             return ranked.table.map(row => ({ ...row, cells: ranked.table.map(other => row === other ? { text: '' }
                 : results.get(`${at.get(row.id)}|${at.get(other.id)}`) || { text: `R${meets[at.get(row.id)][at.get(other.id)]}` }) }));
+        }
+
+        // The same for Swiss, with one box per round: the score, and the opponent by their place in this table
+        function swissRows(g, ranked) {
+            const place = new Map(ranked.table.map((r, i) => [r.id, i + 1]));
+            const matches = new Map(ranked.matches.flatMap(m => m.ids.map((id, side) => [`${m.round}|${id}`, { m, side }])));
+            return ranked.table.map(row => ({ ...row, cells: g.rounds.map((r, i) => {
+                const { m, side } = matches.get(`${i + 1}|${row.id}`) || {};
+                if (!m) return r.rest === row.id ? { text: 'bye', state: 'won' } : { text: '' };
+                const other = ` #${place.get(m.ids[1 - side])}`;
+                return m.off ? { text: '–' } : m.result ? { text: scoreFor(m.result, side) + other, state: m.result.win === null ? 'tied' : m.result.win === side ? 'won' : 'lost' } : { text: `vs${other}` };
+            }) }));
         }
 
         const SVG_NS = 'http://www.w3.org/2000/svg', TITLE_FONT = "'Jersey 15', system-ui, sans-serif";
@@ -71,39 +84,40 @@
         // How wide the column of names wants to be, for the tables on the page
         const nameColumn = (grid, names) => grid.style.setProperty('--name', `${Math.ceil(Math.max(...names.map(n => textWidth(n, 13, 600)))) + 52}px`);
         const hasTies = ranked => ranked.table.some(r => r.tied);
-        const recordText = (r, ties) => ties ? `${r.won}–${r.tied}–${r.lost}` : `${r.won}–${r.lost}`;   // ties in the middle, as in a score
+        const recordText = (r, ties) => ties ? `${r.won + (r.byes || 0)}–${r.tied}–${r.lost}` : `${r.won + (r.byes || 0)}–${r.lost}`;   // ties in the middle, as in a score
 
         // Every group with its grid, laid out as close to a wide screen's shape as the number of groups allows
         // With results (one entry of standings() per group) the players are in order, and the boxes hold the scores.
         function groupsPicture(groups, event, caption, tables = null, ranking = DEFAULT_RANKING, diagonal = false) {
             const columns = tables ? rankingColumns(ranking).map(id => ({ id, ...RANKINGS[id] })) : [], widthOf = c => Math.max(40, Math.ceil(textWidth(c.short, 12)) + 14);
-            const most = Math.max(...groups.map(g => g.players.length)), lines = groups.map((g, k) => groupRows(g, tables?.[k])), S = tables ? Math.max(32, Math.ceil(Math.max(...lines.flat().flatMap(r => r.cells.map(c => textWidth(c.text, 12, 600))))) + 8) : 26, R = tables ? 32 : 26, M = 16, GAP = 14;
-            const room = Math.ceil(Math.min(190, Math.max(64, ...(tables ? tables.flatMap(t => t.table.map(r => r.name)) : groups.flatMap(g => g.players)).map(n => textWidth(n, 14, 600))))), nameW = room + 14, recordW = tables && tables.some(hasTies) ? 58 : 40, extra = tables ? 8 + recordW + columns.reduce((n, c) => n + widthOf(c), 0) : 0, W = Math.max(150, 30 + nameW + most * S + 10 + extra), H = 34 + R + most * R + 10;
+            const swiss = !!groups[0].swiss, lines = groups.map((g, k) => groupRows(g, tables?.[k])), most = swiss ? groups[0].rounds.length : Math.max(...groups.map(g => g.players.length)), tallest = Math.max(...lines.map(l => l.length)), S = tables ? Math.max(32, Math.ceil(Math.max(...lines.flat().flatMap(r => r.cells.map(c => textWidth(c.text, 12, 600))))) + 8) : 26, R = tables ? 32 : 26, M = 16, GAP = 14;
+            const room = Math.ceil(Math.min(190, Math.max(64, ...(tables ? tables.flatMap(t => t.table.map(r => r.name)) : groups.flatMap(g => g.players)).map(n => textWidth(n, 14, 600))))), nameW = room + 14, recordW = tables && tables.some(hasTies) ? 58 : 40, extra = tables ? 8 + recordW + columns.reduce((n, c) => n + widthOf(c), 0) : 0, W = Math.max(150, 30 + nameW + most * S + 10 + extra), H = 34 + R + tallest * R + 10;
             // Rows that are not full look unfinished, so they count against a layout
             const shape = c => { const r = Math.ceil(groups.length / c); return Math.abs(Math.log((c * (W + GAP)) / (r * (H + GAP) + 90) / 1.5)) + (r * c - groups.length) / groups.length; };
             let cols = 1;
             for (let c = 2; c <= groups.length; c++) if (shape(c) < shape(cols)) cols = c;
             const rows = Math.ceil(groups.length / cols), width = Math.max(460, M * 2 + cols * W + (cols - 1) * GAP);
             const left = (width - cols * W - (cols - 1) * GAP) / 2, head = 62 + caption.length * 15;
-            const foot = wrapText(tables ? `${rankingText(ranking, diagonal)} Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round.${columns.map(c => ` ${c.short}: ${c.name.toLowerCase()}.`).join('')}`
+            const foot = wrapText(tables ? `${rankingText(ranking, diagonal)} ${swiss ? 'Each box is a round: the score of the player on that line, and the opponent\'s place in this table.' : 'Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round.'}${columns.map(c => ` ${c.short}: ${c.name.toLowerCase()}.`).join('')}`
                 : 'The number in a box is the round in which those two players meet.', width - M * 2, 11);
-            const { svg, add } = startPicture(width, head + rows * H + (rows - 1) * GAP + M + 4 + foot.length * 14, `Groups and rounds of ${plural(groups.length, 'group')}`, eventTitle(event, 'Groups'), caption);
+            const { svg, add } = startPicture(width, head + rows * H + (rows - 1) * GAP + M + 4 + foot.length * 14, `Groups and rounds of ${plural(groups.length, 'group')}`, eventTitle(event, swiss ? 'Swiss' : 'Groups'), caption);
             groups.forEach((g, k) => {
                 const x = left + k % cols * (W + GAP), y = head + Math.floor(k / cols) * (H + GAP), [fill, ink] = groupColour(g.letter), rows = lines[k];
                 add('rect', { x, y, width: W, height: H, rx: 8, fill: '#1e293b' });
                 add('path', { d: `M${x} ${y + 30}V${y + 8}a8 8 0 0 1 8 -8H${x + W - 8}a8 8 0 0 1 8 8V${y + 30}Z`, fill });
-                add('text', { x: x + 12, y: y + 23, 'font-size': 24, 'font-family': TITLE_FONT, fill: ink }, `Group ${g.letter}`);
+                add('text', { x: x + 12, y: y + 23, 'font-size': 24, 'font-family': TITLE_FONT, fill: ink }, g.swiss ? `Standings, round ${g.rounds.length} of ${g.total}` : `Group ${g.letter}`);
                 const gx = x + 30 + nameW, gy = y + 34 + R, dim = { fill: '#94a3b8' }, ties = recordW > 40;   // boxes are S wide and R high
                 const cell = (cx, cy, t, more, w = S) => add('text', { x: cx + w / 2, y: cy + R / 2 + 4, 'font-size': 12, 'text-anchor': 'middle', fill: '#cbd5e1', ...more }, t);
                 const colour = { won: '#86efac', lost: '#fca5a5', tied: '#fde68a' };
                 rows.forEach((row, a) => {
                     const top = gy + a * R;
                     if (a % 2 === 0) add('rect', { x: x + 6, y: top, width: W - 12, height: R, fill: '#27364d' });
-                    cell(gx + a * S, gy - R, a + 1, dim);
+                    if (!swiss) cell(gx + a * S, gy - R, a + 1, dim);
                     cell(x + 4, top, row.gone ? '–' : row.pos, dim, 32);
                     add('text', { x: x + 32, y: top + R / 2 + 5, 'font-size': 14, 'font-weight': 600, ...(row.gone ? { ...dim, 'text-decoration': 'line-through' } : { fill: '#f1f5f9' }) }, shorten(row.name, room, 14, 600));
                     row.cells.forEach((box, b) => {
-                        if (a === b) add('rect', { x: gx + a * S + 2, y: top + 2, width: S - 4, height: R - 4, rx: 3, fill });
+                        if (swiss && a === 0) cell(gx + b * S, gy - R, `R${b + 1}`, dim);
+                        if (!swiss && a === b) add('rect', { x: gx + a * S + 2, y: top + 2, width: S - 4, height: R - 4, rx: 3, fill });
                         else cell(gx + b * S, top, box.text, box.state ? { fill: colour[box.state], 'font-weight': 600 } : tables ? { ...dim, 'font-size': 11 } : {});
                     });
                     if (!tables) return;

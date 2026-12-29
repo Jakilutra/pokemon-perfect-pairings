@@ -92,10 +92,19 @@
             return `≈ ${lead} × 10^${power}`;
         }
 
+        // Only for round 1. Later it depends on the points and on who already met.
+        function swissCounts(seeded, count, opts) {
+            if (seeded || opts.swiss.round > 1 || swissProblem(opts.swiss, count)) return null;
+            let pairings = 1n;
+            for (let n = count - count % 2 - 1; n > 1; n -= 2) pairings *= BigInt(n);
+            const steps = [...(count % 2 ? [{ name: 'Who has the bye', note: 'One of all players.', ways: BigInt(count) }] : []), { name: 'Who meets whom', note: 'Every way to pair up the others.', ways: pairings }];
+            return { steps, total: steps.reduce((x, s) => x * s.ways, 1n) };
+        }
+
         function updateDrawCount(seeded, unseeded, opts) {
             const box = document.getElementById('draw-count');
             let counts = null;
-            try { if (seeded + unseeded >= 2) counts = (isRR(opts) ? roundRobinCounts : bracketCounts)(seeded, unseeded, opts); } catch (e) { /* these settings do not fit, which the form says elsewhere */ }
+            try { if (seeded + unseeded >= 2) counts = (isSwiss(opts) ? swissCounts : isRR(opts) ? roundRobinCounts : bracketCounts)(seeded, unseeded, opts); } catch (e) { /* these settings do not fit, which the form says elsewhere */ }
             box.classList.toggle('hidden', !counts);
             if (!counts) return;
             const make = (tag, cls, ...content) => { const el = document.createElement(tag); el.className = cls; el.append(...content); return el; };
@@ -112,7 +121,7 @@
                 // The running total, where it has a name of its own
                 ...(s.milestone ? [make('dd', 'col-span-2 text-xs text-right text-slate-600 dark:text-slate-300', `${s.milestone}: `, number(s.total, s.estimated))] : [])
             ]), label('Permutations', 'All the numbers above multiplied together.', line), make('dd', value + line, bigText(total, estimated).startsWith('≈') ? '' : '= ', number(total, estimated)));
-            document.getElementById('draw-count-note').textContent = isRR(opts)
+            document.getElementById('draw-count-note').textContent = isSwiss(opts) ? 'All of these are equally likely.' : isRR(opts)
                 ? 'Any of these can come up, and nobody is favoured: all players in a group are treated alike when its schedule is drawn.'
                     + (Math.max(...groupPlan(seeded, unseeded, opts).sizes) > 6 ? ' In groups of 7 or more, some patterns of timetable are more likely than others.' : '')
                     + (estimated ? ' Nobody knows the exact number of 1-factorizations for 15 or more players, so these use estimates.' : '')

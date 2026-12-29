@@ -24,7 +24,7 @@
         // A version 2 bracket after a group stage can also keep players from the same group apart in round one (see apartOf).
         const VERSION = 2;
         let drawVersion = VERSION;   // of the draw on the Generate tab
-        const versionOf = opts => isRR(opts) || isDouble(opts) ? 2 : opts?.version ?? 1;
+        const versionOf = opts => isRanked(opts) || isDouble(opts) ? 2 : opts?.version ?? 1;
         function canonicalList(seeded, unseeded, ts = '', event = {}, version = 1) {
             const header = [`version ${version}`, `community ${event.community ?? ''}`, `tournament ${event.tournament ?? ''}`, `round ${event.round ?? ''}`];
             return [...header, `ts ${String(ts).trim()}`, `seeded ${seeded.length}`, ...seeded, `unseeded ${unseeded.length}`, ...unseeded].join('\n');
@@ -32,6 +32,7 @@
         const listHash = (seeded, unseeded, ts = '', event = {}, version = 1) => sha256Hex(canonicalList(seeded, unseeded, ts, event, version));
         function canonicalPolicy(seeded, unseeded, opts, ts = '') {
             const rules = opts.rulesHash ? [`rules=${opts.rulesHash}`] : [];   // the fingerprint of the announced format, if there is one
+            if (isSwiss(opts)) { const s = opts.swiss; return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=swiss', `rounds=${s.rounds}`, `round=${s.round}`, `points=${s.points}`, `met=${s.met}`, `byes=${s.byes}`, ...rules].join('\n'); }
             if (isRR(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=round-robin', `groups=${opts.groups}`, `groupMax=${opts.groupMax}`, `fcfs=${Number(opts.fcfs ?? 0)}`, ...rules].join('\n');
             return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : []), ...(isDouble(opts) ? ['elimination=double', `secondSet=${opts.reset === false ? 0 : 1}`] : []), ...rules].join('\n');
         }
@@ -39,21 +40,28 @@
 
         // Shows the settings that belong to the chosen format, on a tab ('opt' for Generate, 'ver' for Verify)
         function showFormat(tab) {
-            const format = document.getElementById(`${tab}-format`).value, rr = format === 'rr', two = format === 'double', pad = two || document.getElementById(`${tab}-pad`).checked;
+            const format = document.getElementById(`${tab}-format`).value, rr = format === 'rr', two = format === 'double', swiss = format === 'swiss', pad = two || document.getElementById(`${tab}-pad`).checked;
             const show = (id, on) => document.getElementById(id).classList.toggle('hidden', !on);
             show(`${tab}-groups-fields`, rr);
-            show(`${tab}-pad-field`, !rr && !two);
+            show(`${tab}-swiss-fields`, swiss);
+            show(`${tab}-pad-field`, !rr && !two && !swiss);
             show(`${tab}-reset-field`, two);
-            show(`${tab}-bye-cap-field`, !rr);
-            if (tab === 'ver') { show('ver-version-field', !rr && !two); show('ver-apart-field', two || !rr && document.getElementById('ver-version').value === '2'); }
-            show(tab === 'opt' ? 'pad-policy-selects' : 'ver-pad-policy', rr || pad);
-            if (tab === 'opt') { show('opt-tags-field', !rr); show('opt-bracket-note', !rr); show('opt-double-note', two); show('opt-groups-note', rr); }
+            show(`${tab}-bye-cap-field`, !rr && !swiss);
+            show(`${tab}-fcfs-field`, !swiss);
+            if (tab === 'ver') { show('ver-version-field', !rr && !two && !swiss); show('ver-apart-field', two || !rr && !swiss && document.getElementById('ver-version').value === '2'); }
+            show(tab === 'opt' ? 'pad-policy-selects' : 'ver-pad-policy', rr || pad || swiss);
+            if (tab === 'opt') { show('opt-tags-field', !rr && !swiss); show('opt-bracket-note', !rr && !swiss); show('opt-swiss-note', swiss); show('opt-double-note', two); show('opt-groups-note', rr); }
         }
 
         // What the chosen settings mean for the players on the form: group sizes, rounds, matches, and how many draws are possible
         function showPlan(seeded, unseeded) {
             const opts = getOptions(), el = document.getElementById('group-plan');
             let text = '', bad = false;
+            if (isSwiss(opts) && seeded + unseeded) {
+                const n = seeded + unseeded, s = opts.swiss, problem = seeded ? 'Swiss has no seeds. Put everyone in the list of unseeded players.' : swissProblem(s, n), wanted = swissRounds(n);
+                text = problem || [`Round ${s.round} of ${s.rounds}`, plural(Math.floor(n / 2), 'match', 'matches'), n % 2 ? 'one bye' : 'everyone plays'].join(' · ') + (s.round === 1 && s.rounds !== wanted ? `. For ${n} players ${plural(wanted, 'round')} ${wanted === 1 ? 'is' : 'are'} usual: at most one of them can win every match then.` : '');
+                bad = !!problem;
+            }
             if (isRR(opts) && seeded + unseeded) {
                 try {
                     const p = groupPlan(seeded, unseeded, opts);
@@ -63,6 +71,7 @@
             el.textContent = text;
             el.className = 'text-xs font-semibold empty:hidden ' + (bad ? 'text-red-700 dark:text-red-300' : 'text-slate-700 dark:text-slate-200');
             updateDrawCount(seeded, unseeded, opts);
+            document.getElementById('opt-swiss-points').textContent = isSwiss(opts) && opts.swiss.round > 1 && !bad ? pointsText(parsePlayers(document.getElementById('gen-players').value), opts.swiss) : '';
             const groups = {}, names = ['gen-seeded', 'gen-players'].flatMap(id => parsePlayers(document.getElementById(id).value));
             [...(opts.apart || '')].forEach((l, i) => { if (l !== '-') (groups[l] ||= []).push(names[i]); });
             document.getElementById('opt-apart-note').textContent = opts.apart ? `Players from the same group are kept apart in round one, and every bracket that does so is equally likely. ${Object.keys(groups).sort().map(l => `Group ${l}: ${groups[l].join(', ')}.`).join(' ')}` : '';
@@ -171,7 +180,7 @@
         // Once a draw is generated or its commitment is copied, lock every input that can change the committed draw.
         // Presentation-only options (such as @ prefixes and seed-number labels) remain editable.
         function setPolicyLock(locked) {
-            ['gen-timestamp', 'gen-seeded', 'gen-players', 'opt-pad', 'opt-reset', 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max',
+            ['gen-timestamp', 'gen-seeded', 'gen-players', 'opt-pad', 'opt-reset', 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max', 'opt-rounds',
              'btn-current-time', 'btn-load-sample', 'gen-community', 'gen-tournament', 'gen-round'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.disabled = locked;

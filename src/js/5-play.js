@@ -48,7 +48,7 @@
         function cleanOrder(raw) {
             const out = {};
             if (raw && typeof raw === 'object') for (const [letter, names] of Object.entries(raw))
-                if (/^[A-P]$/.test(letter) && Array.isArray(names) && names.length <= MAX_GROUP_SIZE && names.every(n => typeof n === 'string')) out[letter] = [...names];
+                if (/^[A-P]$/.test(letter) && Array.isArray(names) && names.length <= 5000 && names.every(n => typeof n === 'string')) out[letter] = [...names];
             return out;
         }
 
@@ -191,16 +191,19 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         // Points are added up in tenths, so that equal totals are exactly equal. "cut" is what the diagonal takes off.
         const DIAGONAL = 0.7;
         const RANKINGS = {
-            setPoints: { name: 'Set points', note: '2 for a set won, 1 for a tie.', value: x => (20 * x.won + 10 * x.tied - (x.setCut || 0)) / 10, short: 'SP', show: String, perSet: true },
+            setPoints: { name: 'Set points', note: '2 for a set won, 1 for a tie.', value: x => (20 * (x.won + (x.byes || 0)) + 10 * x.tied - (x.setCut || 0)) / 10, short: 'SP', show: String, perSet: true },
             battlePoints: { name: 'Battle points', note: '2 for a battle won, 1 for a tie. After a walkover or an adjudged win, the missing battles count as won.', value: x => (20 * (x.battlesWon + x.battlesGiven) + 10 * x.battlesTied - (x.battleCut || 0)) / 10, short: 'BP', show: String, perSet: true },
             headToHead: { name: 'Head-to-head', note: 'Set points from the matches between players who are still level.' },
             setRatio: { name: 'Set win ratio', note: 'Sets won out of sets played. A tie counts as half.', value: x => x.played ? (x.won + x.tied / 2) / x.played : 0, short: 'Set %', show: n => percent(n) },
             battleRatio: { name: 'Battle win ratio', note: 'Battles won out of battles played. A tie counts as half.', value: x => { const all = x.battlesWon + x.battlesTied + x.battlesLost; return all ? (x.battlesWon + x.battlesTied / 2) / all : 0; }, short: 'Battle %', show: n => percent(n) },
             battleDiff: { name: 'Battle difference', note: 'Battles won minus battles lost.', value: x => x.battlesWon - x.battlesLost, short: 'Diff', show: n => signed(n), perSet: true },
-            setDiff: { name: 'Set difference', note: 'Sets won minus sets lost.', value: x => x.won - x.lost, short: 'Set diff', show: n => signed(n), perSet: true }
+            setDiff: { name: 'Set difference', note: 'Sets won minus sets lost.', value: x => x.won - x.lost, short: 'Set diff', show: n => signed(n), perSet: true },
+            // Only for Swiss, where not everyone meets the same players
+            opponents: { name: 'Opponents\' points', note: 'The set points of everyone this player has met, added up. A bye adds nothing.', value: x => x.opponents || 0, short: 'Opp', show: String, swiss: true }
         };
         const percent = n => `${Math.round(n * 1000) / 10}%`;
-        const DEFAULT_RANKING = Object.keys(RANKINGS).map(id => ({ id, on: id !== 'setDiff' }));
+        const DEFAULT_RANKING = Object.keys(RANKINGS).map(id => ({ id, on: !['setDiff', 'opponents'].includes(id) }));
+        const SWISS_RANKING = ['setPoints', 'opponents', 'battlePoints', 'headToHead', 'battleRatio', 'battleDiff', 'setRatio', 'setDiff'].map(id => ({ id, on: !['setRatio', 'setDiff'].includes(id) }));
         // Group stages that were under way before the rules could be chosen were ranked like this
         const FIRST_RANKING = ['setPoints', 'headToHead', 'battleDiff', 'battlePoints', 'setRatio', 'battleRatio', 'setDiff'].map((id, i) => ({ id, on: i < 3 }));
         // Every rule exactly once, whatever was stored. null: nothing usable.
@@ -217,18 +220,24 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         // Goes down the list of rules. Whenever one separates some players, those still level are compared again from the top among themselves.
         function standings(g, results = {}, order = [], ranking = DEFAULT_RANKING, log = [], bestOf = 3, diagonal = false, playAll = 0) {
             const matches = groupMatches(g, results, log), rules = activeRules(ranking);
-            const rows = new Map(g.players.map(id => [id, { id, ...holder(log, id), played: 0, won: 0, tied: 0, lost: 0, battlesWon: 0, battlesTied: 0, battlesLost: 0, battlesGiven: 0, setCut: 0, battleCut: 0, from: new Map() }]));
+            const rows = new Map(g.players.map(id => [id, { id, ...holder(log, id), played: 0, won: 0, tied: 0, lost: 0, battlesWon: 0, battlesTied: 0, battlesLost: 0, battlesGiven: 0, setCut: 0, battleCut: 0, byes: 0, from: new Map() }]));
             for (const { ids, result } of matches) if (result) ids.forEach((id, side) => {
                 const x = rows.get(id), [own, other] = side ? [result.b ?? 0, result.a ?? 0] : [result.a ?? 0, result.b ?? 0], won = result.win === side, tied = result.win === null;
                 x.played++; x[won ? 'won' : tied ? 'tied' : 'lost']++;
                 x.battlesWon += own; x.battlesTied += result.t; x.battlesLost += other;
                 const awarded = won && (result.how === 'W' || result.how === 'A'), given = awarded ? missingBattles(own, own + other + result.t, bestOf, playAll) : 0, cut = awarded && diagonal ? Math.round(20 * (1 - DIAGONAL)) : 0;
                 x.battlesGiven += given; x.setCut += cut; x.battleCut += given * cut;
-                x.from.set(ids[1 - side], (won ? 20 : tied ? 10 : 0) - cut);
+                x.from.set(ids[1 - side], (x.from.get(ids[1 - side]) || 0) + (won ? 20 : tied ? 10 : 0) - cut);
             });
+            if (g.swiss) {
+                // A bye counts as a set won, with the battles that takes
+                for (const { rest } of g.rounds) if (rest !== null) { const x = rows.get(rest); x.byes++; x.battlesGiven += missingBattles(0, 0, bestOf, playAll); }
+                for (const { ids, result } of matches) if (result) ids.forEach((id, side) => { const x = rows.get(id); x.opponents = Math.round(((x.opponents || 0) + RANKINGS.setPoints.value(rows.get(ids[1 - side]))) * 10) / 10; });
+            }
             const separate = list => {
                 if (list.length < 2) return list.length ? [list] : [];
                 for (const rule of rules) {
+                    if (rule === 'headToHead' && g.swiss && !list.every(x => list.every(y => x === y || x.from.has(y.id)))) continue;   // only if they have all met each other
                     const sets = new Map();
                     list.forEach(x => { const v = rule === 'headToHead' ? list.reduce((n, y) => n + (x.from.get(y.id) || 0), 0) : RANKINGS[rule].value(x); sets.set(v, [...(sets.get(v) || []), x]); });
                     if (sets.size > 1) return [...sets].sort((a, b) => b[0] - a[0]).flatMap(s => separate(s[1]));
@@ -253,11 +262,12 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             if (!lastDraw) return null;
             const results = entry?.results || {}, order = entry?.order || {}, bestOf = entry?.bestOf || 3, playAll = lastDraw.drawn && entry?.playAll || 0, log = entry?.log || [], deadlines = entry?.deadlines || {};
             const diagonal = entry?.diagonal ?? (!Object.keys(results).length && usualDiagonal());
-            const ranking = entry?.ranking || (Object.keys(results).length ? FIRST_RANKING : usualRanking());
+            const swiss = lastDraw.drawn?.[0].swiss ? { round: lastDraw.drawn[0].rounds.length, rounds: lastDraw.drawn[0].total } : null, over = !swiss || swiss.round >= swiss.rounds;   // over: no round is still to be drawn
+            const ranking = entry?.ranking || (Object.keys(results).length && !swiss ? FIRST_RANKING : usualRanking(!!swiss));
             if (lastDraw.drawn) {
                 const groups = lastDraw.drawn.map(g => ({ g, ...standings(g, results, order[g.letter], ranking, log, bestOf, diagonal, playAll) })), total = groups.reduce((n, x) => n + x.total, 0), played = groups.reduce((n, x) => n + x.played, 0);
-                const top = groups.length === 1 && groups[0].complete && !groups[0].table[0].level && !groups[0].table[0].gone ? groups[0].table[0].name : null;
-                return { entry, results, order, bestOf, playAll, log, ranking, diagonal, deadlines, groups, matches: groups.flatMap(x => x.matches), prefixes: completionPrefixes(groups.flatMap(x => x.matches), deadlines), total, played, complete: played === total, winner: top,
+                const top = groups.length === 1 && over && groups[0].complete && !groups[0].table[0].level && !groups[0].table[0].gone ? groups[0].table[0].name : null;
+                return { entry, swiss, over, results, order, bestOf, playAll, log, ranking, diagonal, deadlines, groups, matches: groups.flatMap(x => x.matches), prefixes: completionPrefixes(groups.flatMap(x => x.matches), deadlines), total, played, complete: played === total && over, winner: top,
                     holders: groups.flatMap(x => x.table), empty: groups.flatMap(x => x.table).filter(x => x.gone).map(x => x.name), leavers: groups.flatMap(x => x.table).filter(x => !x.gone).map(x => x.name) };
             }
             const knockout = bracketKind(lastDraw), rounds = bracketRounds(lastDraw.pairs, results, knockout, log), all = rounds.flat(), matches = all.filter(m => !m.bye && !m.skip), played = matches.filter(m => m.result).length;

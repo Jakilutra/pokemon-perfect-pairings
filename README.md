@@ -33,7 +33,7 @@ To test a different copy of the page: `PAIRINGS_HTML=/path/to/other.html npm tes
 
 ## Two kinds of tests
 
-**Contract tests** (`unit.test.js`, `spec.test.js`, `app.test.js`, `round-robin.test.js`, `version-2.test.js`, `kept-apart.test.js`, `double.test.js`, `format.test.js`, `discord-parts.test.js`, `verify-attack.test.js`, `results.test.js`) guard what players rely on: the draw, the commitment format, verification,
+**Contract tests** (`unit.test.js`, `spec.test.js`, `app.test.js`, `round-robin.test.js`, `version-2.test.js`, `kept-apart.test.js`, `double.test.js`, `swiss.test.js`, `format.test.js`, `discord-parts.test.js`, `verify-attack.test.js`, `results.test.js`) guard what players rely on: the draw, the commitment format, verification,
 safety and the privacy claims. A failure here is serious. Do not "fix" it by editing the test unless you meant to change the rules.
 
 **Appearance tests** (`appearance.test.js`) pin exact button labels, headings, section order and a few CSS classes that were chosen on purpose.
@@ -119,6 +119,12 @@ never "the draw is no longer fair".
 - **Golden table** of where losers drop in, and proof that rematches before the grand final are much rarer than with simple patterns.
 - Changing results and withdrawals never leave a result with other players. Posts, links, History, the picture, and tampering with the format or the grand final.
 
+**swiss.test.js** (Swiss rounds)
+- **Golden round**, and a second implementation written only from step 14 of the guide that tries every way to pair everybody up, compared on 500 random rounds, also with rematches that cannot be avoided.
+- In round 1 every pairing and every bye is equally likely; later the order of the list gives nobody an advantage.
+- Whole tournaments from round 1 to the winner: nobody meets twice or has two byes, and the points, opponents and byes that are committed for the next round are right after ties, walkovers, diagonal points, a substitute and someone who leaves.
+- Changed points, opponents, byes or rounds never give a green pass. Awkward names, split posts, links, History, an announced round, and the bracket afterwards.
+
 **format.test.js** (the format announcement)
 - **Golden text and fingerprint.** Every combination of settings can be read back from its text, and the post gives the same text when pasted as Markdown, BBCode or from the screen, in parts, and between other posts.
 - Host to player: the list post commits it, all posts together verify, and an edited, swapped or uncommitted format is reported. Without a format, posts and draw policies are exactly as before.
@@ -188,6 +194,7 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
   A bracket after a group stage can also keep players from the same group apart in round one. The group of every player is then in the list post and in the draw policy fingerprint.
   Its slots are filled at random, starting again whenever two rivals would meet, so every bracket that keeps them apart is equally likely.
   Double elimination is drawn like any padded bracket. Its draw policy has two more lines, `elimination=double` and `secondSet=1` (or 0), so other draws did not change.
+  Swiss is drawn one round at a time. The list post gives the points, opponents and byes that the round is paired from, and the draw policy has them too, so other formats did not change.
   A host can also announce the format while signups are open: the settings, the length of a set, the ranking and rules of their own, with a SHA-256 fingerprint of that text.
   Draws that belong to it have one more line in the draw policy, `rules=<format fingerprint>`. Other draws do not have the line, so nothing changed for them.
 - **Version 1** was brackets only, and used one hash both to choose who gets in and to place them. At 62.5% First-Come-First-Serve with substitutes, players who got in

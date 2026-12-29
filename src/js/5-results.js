@@ -1,11 +1,12 @@
         function getOptions() {
-            const format = document.getElementById('opt-format').value, apart = format === 'rr' ? '' : apartLetters();
+            const format = document.getElementById('opt-format').value, apart = ['rr', 'swiss'].includes(format) ? '' : apartLetters(),
+                swiss = format === 'swiss' ? swissOptions(parsePlayers(document.getElementById('gen-players').value), Number(document.getElementById('opt-rounds').value)) : undefined;
             return {
-                version: apart || format === 'double' ? VERSION : drawVersion,
+                version: apart || ['double', 'swiss'].includes(format) ? VERSION : drawVersion, swiss,
                 apart, format, rules: announced.text, rulesHash: announced.hash,
                 groups: Number(document.getElementById('opt-groups').value),
                 groupMax: Number(document.getElementById('opt-group-max').value),
-                pad: format === 'double' || document.getElementById('opt-pad').checked,
+                pad: ['double', 'swiss'].includes(format) || document.getElementById('opt-pad').checked,
                 reset: document.getElementById('opt-reset').checked,   // double elimination: a second set in the grand final if the player from the losers bracket wins the first
                 byeCap: document.getElementById('opt-bye-cap').value,
                 fcfs: Number(document.getElementById('opt-fcfs').value),
@@ -35,7 +36,7 @@
         // Two halves meeting at the final. Drawn with its own dark colours so it looks the same on screen and as a PNG.
         function renderBracket(pairs, opts, event = {}, caption = []) {
             const view = document.getElementById('bracket-view');
-            const show = !isRR(opts) && opts.pad !== false && pairs.length > 0;
+            const show = !isRanked(opts) && opts.pad !== false && pairs.length > 0;
             document.getElementById('bracket-section').classList.toggle('hidden', !show);
             view.replaceChildren(...(show ? [bracketPicture(pairs, opts, event, caption).svg] : []));
         }
@@ -140,7 +141,7 @@
         }
 
         function showBoxes(pairs, opts = {}) {
-            const tags = opts.tags !== false, pad = opts.pad !== false;
+            const tags = opts.tags !== false && !isSwiss(opts), pad = opts.pad !== false;
             const wrap = document.getElementById('pair-boxes');
             wrap.replaceChildren(...pairs.map(([p1, p2, r1, r2], idx) => {
                 const row = document.createElement('div');
@@ -173,7 +174,7 @@
                 });
                 return row;
             }));
-            document.getElementById('pair-note').textContent = 'Row numbers are matches. ' + (tags ? '[n] is the slot in the seed order, where [1] is the top seed. ' : '') +
+            document.getElementById('pair-note').textContent = isSwiss(opts) ? `Listed from the most points down.${opts.bye ? ` ${opts.bye} has the bye, which counts as a win.` : ''}${opts.rematches ? ` ${plural(opts.rematches, 'rematch', 'rematches')} could not be avoided.` : ''} Enter the results on the Results tab, and set up the next round from there.` : 'Row numbers are matches. ' + (tags ? '[n] is the slot in the seed order, where [1] is the top seed. ' : '') +
                 (pad ? `Winners of rows 1 and 2 meet, then rows 3 and 4, and so on.${isDouble(opts) ? ' Whoever loses goes on in the losers bracket, and is out after losing there.' : ''}`
                      : 'Players are paired first against last, second against second-last, and so on. There is no bracket beyond this round.');
         }

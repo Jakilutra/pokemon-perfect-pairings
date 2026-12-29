@@ -7,7 +7,7 @@
         const NO_FORMAT = { text: '', hash: '', keep: false };
         let announced = NO_FORMAT;     // the format that the draw on the Generate tab belongs to. keep: it does not depend on finding its announcement again
         let droppedFormat = null;      // the one that the host chose to leave out
-        const FIRST = { bracket: 'bracket', double: 'double elimination', rr: 'round robin' };
+        const FIRST = { bracket: 'bracket', double: 'double elimination', rr: 'round robin', swiss: 'Swiss' };
         // What comes after the groups. double1: double elimination with one set in the grand final
         const NEXT = { '': '', bracket: ', then a bracket', double: ', then double elimination', double1: ', then double elimination' };
         const nextKind = draw => !isDouble(draw) ? 'bracket' : draw.reset === false ? 'double1' : 'double';
@@ -19,14 +19,14 @@
 
         // Every rule as [label, value]. groups: 0 means that signups decide it
         function formatRules(f) {
-            const rr = f.format === 'rr', two = f.format === 'double', next = rr ? f.next : '', names = activeRules(f.ranking).map(id => RANKINGS[id].name.toLowerCase());
+            const swiss = f.format === 'swiss', rr = isRanked(f), two = f.format === 'double', next = rr ? f.next : '', names = activeRules(f.ranking).filter(id => swiss || !RANKINGS[id].swiss).map(id => RANKINGS[id].name.toLowerCase());
             return [['Format', FIRST[f.format] + NEXT[next]], ...(two ? [['Grand final', deciderText(f.reset)]] : []),
-                ...(rr ? [['Groups', f.groups ? String(f.groups) : UNDECIDED], ['Maximum group size', String(f.groupMax)]]
+                ...(swiss ? [['Rounds', f.rounds ? String(f.rounds) : UNDECIDED]] : rr ? [['Groups', f.groups ? String(f.groups) : UNDECIDED], ['Maximum group size', String(f.groupMax)]]
                     : two ? [['Maximum bye percentage', byeText(f.byeCap)]] : [['Bracket', f.pad ? 'padded to a power of 2' : 'not padded to a power of 2 (first plays last)'], ...(f.pad ? [['Maximum bye percentage', byeText(f.byeCap)]] : [])]),
-                ...(rr || two || f.pad ? [['First-Come-First-Serve percentage', `${f.fcfs * 100}%`]] : []),
+                ...(!swiss && (rr || two || f.pad) ? [['First-Come-First-Serve percentage', `${f.fcfs * 100}%`]] : []),
                 ['Sets', rr ? setLength(f) : firstTo(f.bestOf)],
                 ...(rr ? [['Ranking', names.length ? names.join(', then ') : BY_HOST], ['Walkovers and adjudged wins', POINTS[!!f.diagonal]]] : []),
-                ...(next ? [['Going through from each group', String(f.through)], ['Places in the bracket', PLACES[f.mode] + (f.mode !== 'fixed' && f.through > 1 ? APART[!!f.apart] : '')],
+                ...(next ? [[swiss ? 'Going through' : 'Going through from each group', String(f.through)], ['Places in the bracket', PLACES[f.mode] + (!swiss && f.mode !== 'fixed' && f.through > 1 ? APART[!!f.apart] : '')],
                     ...(next === 'bracket' ? [] : [['Grand final', deciderText(next === 'double')]]), ['Sets in the bracket', firstTo(f.nextBestOf)]] : [])];
         }
         // Rules in the host's own words, one per line. Bullets are left out, because the post adds its own, and web addresses are written the way they can be posted.
@@ -48,44 +48,44 @@
             const kind = said.get('Format') ?? '', first = Object.keys(FIRST).find(k => kind === FIRST[k] || kind.startsWith(`${FIRST[k]},`)), reset = said.get('Grand final') !== deciderText(false);
             const next = which(['', 'bracket', reset ? 'double' : 'double1'], kind.slice(FIRST[first]?.length), n => NEXT[n]) ?? '';
             const names = said.get('Ranking') ?? BY_HOST, places = said.get('Places in the bracket') ?? PLACES.part;
-            const f = { format: first, next, reset, pad: !/^not /.test(said.get('Bracket') ?? ''), byeCap: which(BYE_CAPS, said.get('Maximum bye percentage'), byeText) ?? BYE_CAPS[0],
+            const f = { format: first, next, reset, rounds: said.get('Rounds') === UNDECIDED ? 0 : Number(said.get('Rounds') ?? 5), pad: !/^not /.test(said.get('Bracket') ?? ''), byeCap: which(BYE_CAPS, said.get('Maximum bye percentage'), byeText) ?? BYE_CAPS[0],
                 groups: said.get('Groups') === UNDECIDED ? 0 : Number(said.get('Groups') ?? 1), groupMax: Number(said.get('Maximum group size') ?? MAX_GROUP_SIZE), fcfs: parseFloat(said.get('First-Come-First-Serve percentage') ?? '100') / 100,
                 bestOf: which(BEST_OF, said.get('Sets'), firstTo) ?? 3, playAll: which(PLAY_ALL, said.get('Sets'), n => setLength({ playAll: n })) ?? 0,
                 ranking: cleanRanking(names.split(', then ').map(n => ({ id: Object.keys(RANKINGS).find(id => RANKINGS[id].name.toLowerCase() === n), on: true }))) ?? DEFAULT_RANKING.map(r => ({ ...r, on: false })),
-                diagonal: said.get('Walkovers and adjudged wins') === POINTS.true, through: Number(said.get('Going through from each group') ?? 2), mode: Object.keys(PLACES).find(k => places.startsWith(PLACES[k])) ?? 'part',
+                diagonal: said.get('Walkovers and adjudged wins') === POINTS.true, through: Number(said.get('Going through from each group') ?? said.get('Going through') ?? 2), mode: Object.keys(PLACES).find(k => places.startsWith(PLACES[k])) ?? 'part',
                 apart: !places.endsWith(APART.false), nextBestOf: which(BEST_OF, said.get('Sets in the bracket'), firstTo) ?? 3, other };
-            if (!f.format || !Number.isInteger(f.groups) || f.groups < 0 || f.groups > MAX_GROUPS || !Number.isInteger(f.groupMax) || f.groupMax < 3 || f.groupMax > MAX_GROUP_SIZE || !Number.isInteger(f.through) || f.through < 1 || f.through > MAX_GROUP_SIZE) return null;
+            if (!f.format || !Number.isInteger(f.groups) || f.groups < 0 || f.groups > MAX_GROUPS || !Number.isInteger(f.groupMax) || f.groupMax < 3 || f.groupMax > MAX_GROUP_SIZE || !Number.isInteger(f.through) || f.through < 1 || f.through > MAX_SWISS_PLAYERS || !Number.isInteger(f.rounds) || f.rounds < 0 || f.rounds > MAX_SWISS_ROUNDS) return null;
             return formatText(f, { community: said.get('Community'), tournament: said.get('Tournament') }) === text ? f : null;
         }
 
         // ---- what a draw does differently ----
         // The bracket after the groups is a draw of its own, under the format announced for the groups
-        const isNextStage = (f, draw) => f.format === 'rr' && !!f.next && !isRR(draw);
+        const isNextStage = (f, draw) => isRanked(f) && !!f.next && !isRanked(draw);
         function changedRules(f, now, labels) {
             const [was, is] = [f, now].map(x => new Map(formatRules(x)));
             const kind = ['Format', 'Bracket'].find(k => was.get(k) !== is.get(k));
             if (kind) labels = labels.filter(k => k === kind);   // the rest follows from it
-            return labels.filter(k => was.get(k) !== is.get(k) && !(k === 'Groups' && !f.groups)).map(k => `${k}: ${is.get(k) ?? 'none'} (announced: ${was.get(k) ?? 'none'})`);
+            return labels.filter(k => was.get(k) !== is.get(k) && !(k === 'Groups' && !f.groups) && !(k === 'Rounds' && !f.rounds)).map(k => `${k}: ${is.get(k) ?? 'none'} (announced: ${was.get(k) ?? 'none'})`);
         }
         function drawChanges(f, draw) {
             if (!f) return [];
             if (isNextStage(f, draw)) return changedRules(f, { ...f, next: nextKind(draw) }, ['Format', 'Grand final']);
-            return changedRules(f, { ...f, format: isRR(draw) ? 'rr' : isDouble(draw) ? 'double' : 'bracket', next: isRR(draw) ? f.next : '', reset: draw.reset !== false, pad: draw.pad !== false, byeCap: draw.byeCap, groups: Number(draw.groups), groupMax: Number(draw.groupMax), fcfs: Number(draw.fcfs) },
-                ['Format', 'Grand final', 'Groups', 'Maximum group size', 'Bracket', 'Maximum bye percentage', 'First-Come-First-Serve percentage']);
+            return changedRules(f, { ...f, format: draw.format || 'bracket', next: isRanked(draw) ? f.next : '', rounds: draw.swiss?.rounds ?? f.rounds, reset: draw.reset !== false, pad: draw.pad !== false, byeCap: draw.byeCap, groups: Number(draw.groups), groupMax: Number(draw.groupMax), fcfs: Number(draw.fcfs) },
+                ['Format', 'Grand final', 'Rounds', 'Groups', 'Maximum group size', 'Bracket', 'Maximum bye percentage', 'First-Come-First-Serve percentage']);
         }
         // How the matches of a draw are to be played and ranked under a format. Nothing if it is another kind of draw than announced.
         function playRules(f, draw) {
             if (!f) return {};
             if (isNextStage(f, draw)) return { bestOf: f.nextBestOf, playAll: 0 };
-            if (isRR(draw) !== (f.format === 'rr')) return {};
-            return isRR(draw) ? { bestOf: f.bestOf, playAll: f.playAll, ranking: f.ranking, diagonal: f.diagonal } : { bestOf: f.bestOf, playAll: 0 };
+            if (isRanked(draw) ? draw.format !== f.format : isRanked(f)) return {};
+            return isRanked(draw) ? { bestOf: f.bestOf, playAll: f.playAll, ranking: f.ranking, diagonal: f.diagonal } : { bestOf: f.bestOf, playAll: 0 };
         }
         function playChanges(f, draw, state) {
             if (!f || !Object.keys(playRules(f, draw)).length) return [];
             if (isNextStage(f, draw)) return changedRules(f, { ...f, nextBestOf: state.bestOf }, ['Sets in the bracket']);
-            return changedRules(f, { ...f, bestOf: state.bestOf, playAll: state.playAll, ...(isRR(draw) ? { ranking: state.ranking, diagonal: state.diagonal } : {}) }, ['Sets', 'Ranking', 'Walkovers and adjudged wins']);
+            return changedRules(f, { ...f, bestOf: state.bestOf, playAll: state.playAll, ...(isRanked(draw) ? { ranking: state.ranking, diagonal: state.diagonal } : {}) }, ['Sets', 'Ranking', 'Walkovers and adjudged wins']);
         }
-        const stageChanges = (f, now) => f?.next ? changedRules(f, { ...f, ...now }, ['Format', 'Going through from each group', 'Places in the bracket', 'Grand final']) : [];
+        const stageChanges = (f, now) => f?.next ? changedRules(f, { ...f, ...now }, ['Format', 'Going through', 'Going through from each group', 'Places in the bracket', 'Grand final']) : [];
 
         // ---- the post ----
         const withLinks = text => { const out = []; let at = 0; for (const m of text.matchAll(WEB)) { out.push(text.slice(at, m.index), { a: m[0], t: m[0] }); at = m.index + m[0].length; } return [...out, text.slice(at)].filter(Boolean); };
@@ -104,7 +104,7 @@
 
         // Takes a format announcement out of pasted lines. Its own fingerprint is only what the post says; whoever checks it has to hash the text.
         const FORMAT_LINE = /^format fingerprint:[\s`]*([0-9a-f]{64})\b/i, FORMAT_PART = /^format announcement, part \d+ of \d+$/i;
-        const FORMAT_LABELS = /^(?:community|tournament|format|grand final|groups|maximum group size|bracket|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through from each group|places in the bracket|sets in the bracket): /i;
+        const FORMAT_LABELS = /^(?:community|tournament|format|grand final|rounds|groups|maximum group size|bracket|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through|going through from each group|places in the bracket|sets in the bracket): /i;
         function takeFormat(lines) {
             const start = lines.findIndex(l => !l.quote && /^format announcement$/i.test(l.text));
             if (start < 0) return { lines };
@@ -155,6 +155,7 @@
             const el = id => document.getElementById(id);
             el('opt-format').value = f.format;
             if (f.format === 'double') { el('opt-reset').checked = f.reset; el('opt-bye-cap').value = f.byeCap; }
+            else if (f.format === 'swiss') { if (f.rounds) el('opt-rounds').value = String(f.rounds); }
             else if (f.format === 'bracket') { el('opt-pad').checked = f.pad; el('opt-bye-cap').value = f.byeCap; }
             else { if (f.groups) el('opt-groups').value = String(f.groups); el('opt-group-max').value = String(f.groupMax); }
             el('opt-fcfs').value = String(f.fcfs);
@@ -171,13 +172,14 @@
         }
 
         // ---- the form on the Announcement tab ----
+        let formSwiss = false;   // whether formRanking is one for Swiss
         let formRanking = DEFAULT_RANKING, shownFormat = { text: '', hash: '' };
         const formOn = () => document.getElementById('ann-on').checked;
         const formNames = () => ({ community: cleanLabel(document.getElementById('ann-community').value), tournament: cleanLabel(document.getElementById('ann-tournament').value) });
         function readForm() {
             const v = id => document.getElementById(`ann-${id}`).value, on = id => document.getElementById(`ann-${id}`).checked, sets = v('sets');
-            return { format: v('format'), next: v('format') === 'rr' ? v('next-kind') : '', reset: on('reset'), pad: on('pad'), byeCap: v('bye-cap'), groups: Number(v('groups')), groupMax: Number(v('group-max')), fcfs: Number(v('fcfs')),
-                bestOf: sets.startsWith('all ') ? 3 : Number(sets), playAll: v('format') === 'rr' && sets.startsWith('all ') ? Number(sets.slice(4)) : 0, ranking: formRanking, diagonal: on('diagonal'),
+            return { format: v('format'), next: isRanked({ format: v('format') }) ? v('next-kind') : '', rounds: Number(v('rounds')), reset: on('reset'), pad: on('pad'), byeCap: v('bye-cap'), groups: Number(v('groups')), groupMax: Number(v('group-max')), fcfs: Number(v('fcfs')),
+                bestOf: sets.startsWith('all ') ? 3 : Number(sets), playAll: isRanked({ format: v('format') }) && sets.startsWith('all ') ? Number(sets.slice(4)) : 0, ranking: formRanking, diagonal: on('diagonal'),
                 through: Number(v('through')), mode: v('mode'), apart: on('apart'), nextBestOf: Number(v('next-sets')), other: ownRules(v('other')) };
         }
         function fillFormatForm(f, on) {
@@ -186,22 +188,24 @@
             if (f) {
                 if (f.format === 'rr+') f = { ...f, format: 'rr', next: 'bracket' };   // how the first version kept it
                 choose('format', f.format); choose('next-kind', f.next); showFormFields();
-                for (const [id, value] of [['bye-cap', f.byeCap], ['groups', f.groups], ['group-max', f.groupMax], ['fcfs', f.fcfs], ['sets', f.playAll ? `all ${f.playAll}` : f.bestOf], ['through', f.through], ['mode', f.mode], ['next-sets', f.nextBestOf]]) choose(id, value);
+                for (const [id, value] of [['bye-cap', f.byeCap], ['groups', f.groups], ['rounds', f.rounds], ['group-max', f.groupMax], ['fcfs', f.fcfs], ['sets', f.playAll ? `all ${f.playAll}` : f.bestOf], ['through', f.through], ['mode', f.mode], ['next-sets', f.nextBestOf]]) choose(id, value);
                 for (const id of ['pad', 'reset', 'diagonal', 'apart']) if (typeof f[id] === 'boolean') el(id).checked = f[id];
-                formRanking = cleanRanking(f.ranking) || usualRanking();
+                formRanking = cleanRanking(f.ranking) || usualRanking(f.format === 'swiss');
                 if (Array.isArray(f.other)) el('other').value = f.other.filter(l => typeof l === 'string').join('\n');
             }
             el('on').checked = on;
-            el('ranking').replaceChildren(...rankingRows(formRanking));
+            formSwiss = el('format').value === 'swiss';
+            el('ranking').replaceChildren(...rankingRows(formRanking, el('format').value === 'swiss'));
             showFormFields();
         }
         function showFormFields() {
-            const el = id => document.getElementById(`ann-${id}`), show = (id, on) => el(id).classList.toggle('hidden', !on), format = el('format').value, rr = format === 'rr', two = format === 'double', next = rr && el('next-kind').value, sets = el('sets');
+            const el = id => document.getElementById(`ann-${id}`), show = (id, on) => el(id).classList.toggle('hidden', !on), format = el('format').value, swiss = format === 'swiss', rr = isRanked({ format }), two = format === 'double', next = rr && el('next-kind').value, sets = el('sets');
             show('fields', formOn());
-            show('groups-field', rr); show('group-max-field', rr); show('ranking-field', rr);
+            show('rounds-field', swiss); show('groups-field', rr && !swiss); show('group-max-field', rr && !swiss); show('ranking-field', rr);
             show('next-kind-field', rr); show('reset-field', two);
-            show('pad-field', format === 'bracket'); show('bye-cap-field', two || !rr && el('pad').checked); show('fcfs-field', rr || two || el('pad').checked);
-            show('next', !!next); show('apart-field', el('mode').value !== 'fixed' && Number(el('through').value) > 1);
+            show('pad-field', format === 'bracket'); show('bye-cap-field', two || !rr && el('pad').checked); show('fcfs-field', !swiss && (rr || two || el('pad').checked));
+            el('through-label').textContent = swiss ? 'Going through' : 'Going through from each group'; el('next-title').textContent = swiss ? 'The bracket after the Swiss rounds' : 'The bracket after the groups';
+            show('next', !!next); show('apart-field', !swiss && el('mode').value !== 'fixed' && Number(el('through').value) > 1);
             if (sets.dataset.kind !== String(rr)) {
                 const was = sets.value;
                 sets.replaceChildren(...setOptions(rr));
@@ -239,7 +243,8 @@
             const el = id => document.getElementById(id), add = (id, options) => el(id).replaceChildren(...options);
             add('ann-groups', [new Option('Decided when signups close', '0'), ...Array.from({ length: MAX_GROUPS }, (_, i) => new Option(String(i + 1), String(i + 1)))]);
             add('ann-group-max', Array.from({ length: MAX_GROUP_SIZE - 2 }, (_, i) => new Option(String(i + 3), String(i + 3))));
-            add('ann-through', Array.from({ length: MAX_GROUP_SIZE }, (_, i) => new Option(String(i + 1), String(i + 1))));
+            add('ann-rounds', [new Option('Decided when signups close', '0'), ...Array.from({ length: MAX_SWISS_ROUNDS }, (_, i) => new Option(String(i + 1), String(i + 1)))]);
+            add('ann-through', Array.from({ length: 64 }, (_, i) => new Option(String(i + 1), String(i + 1))));
             add('ann-next-sets', BEST_OF.map(n => new Option(firstTo(n), String(n))));
             for (const [to, from] of [['ann-bye-cap', 'opt-bye-cap'], ['ann-fcfs', 'opt-fcfs'], ['ann-mode', 'stage-mode']]) add(to, [...el(from).options].map(o => new Option(o.textContent, o.value, o.defaultSelected)));
             el('ann-next-kind').append(...[...el('stage-kind').options].map(o => new Option(o.textContent, o.value)));
@@ -247,15 +252,17 @@
             try { saved = JSON.parse(localStorage.getItem('pp-format') || '{}') || {}; } catch (e) { /* storage blocked */ }
             const opts = getOptions();
             el('ann-through').value = '2'; el('ann-next-sets').value = '3'; el('ann-mode').value = 'part';
-            fillFormatForm({ ...opts, groups: 0, bestOf: 3, ranking: usualRanking(), diagonal: usualDiagonal(), ...(saved.settings && typeof saved.settings === 'object' ? saved.settings : {}) }, saved.on === true);
+            fillFormatForm({ ...opts, groups: 0, rounds: 0, bestOf: 3, ranking: usualRanking(isSwiss(opts)), diagonal: usualDiagonal(), ...(saved.settings && typeof saved.settings === 'object' ? saved.settings : {}) }, saved.on === true);
             const changed = () => {
                 showFormFields();
                 try { localStorage.setItem('pp-format', JSON.stringify({ on: formOn(), settings: { ...readForm(), other: el('ann-other').value.split('\n') } })); } catch (e) { /* storage blocked */ }
                 renderAnnouncement();
             };
-            bindRankingList(el('ann-ranking'), rows => { formRanking = cleanRanking(rows); el('ann-ranking').replaceChildren(...rankingRows(formRanking)); changed(); });
+            bindRankingList(el('ann-ranking'), rows => { formRanking = cleanRanking(rows); el('ann-ranking').replaceChildren(...rankingRows(formRanking, el('ann-format').value === 'swiss')); changed(); });
             el('ann-form').addEventListener('change', e => {
                 if (e.target.closest('#ann-ranking')) return;
+                // Swiss is ranked in its own way
+                if (e.target.id === 'ann-format' && (e.target.value === 'swiss') !== formSwiss) { formSwiss = !formSwiss; formRanking = usualRanking(formSwiss); el('ann-ranking').replaceChildren(...rankingRows(formRanking, formSwiss)); }
                 if (e.target.id === 'ann-mode') el('ann-apart').checked = e.target.value !== 'full';
                 changed();
             });
