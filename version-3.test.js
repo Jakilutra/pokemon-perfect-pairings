@@ -82,10 +82,32 @@ describe('version 3 brackets', () => {
     const { d } = await host('ABCDBADC', 4);
     const changed = d.listPost.replace('ABCD BADC', 'ABCD BACD'), check = async (posts, change) => (await H.runVerify(await H.verifierFrom(posts, change))).banner;
     assert.doesNotMatch(await check([changed, d.resultsPost]), /VERIFIED/);
-    assert.match(await check([d.listPost, d.resultsPost.replace('ABCD BADC', 'ABCD BACD')]), /Posts Disagree|different groups kept apart/);
+    assert.match(await check([d.listPost, d.resultsPost.replace('ABCD BADC', 'ABCD BACD')]), /Posts Disagree|different list of kept-apart groups/);
     assert.doesNotMatch(await check([d.listPost, d.resultsPost], v => { v.$('ver-version').value = '2'; }), /VERIFIED/);
     const v = await H.verifierFrom([d.listPost.replace(/.*Kept apart in round one.*\n/, '')]);
-    assert.match(v.$('toast').textContent, /Could not read the groups kept apart/);
+    assert.match(v.$('toast').textContent, /Could not read the list of kept-apart groups/);
+  });
+
+  test('a host who posts one set of groups and draws with another is caught, however the posts are combined', async () => {
+    const a = await host('ABCDBADC', 4), b = await host('ABCDDCBA', 4), hashes = a.d.listPost.match(/\b[0-9a-f]{64}\b/g);
+    // Both posts
+    assert.match((await H.runVerify(await H.verifierFrom([a.d.listPost, b.d.resultsPost]))).banner, /MISMATCH/);
+    // Only the second draw's posts, with the fingerprints of the first list post typed in: the pairings reproduce, the settings were not what was promised
+    const v = await H.verifierFrom([b.d.listPost, b.d.resultsPost], x => { x.$('ver-listhash').value = hashes[0]; x.$('ver-policyhash').value = hashes[1]; }), r = await H.runVerify(v);
+    assert.match(r.banner, /PAIRINGS MATCH — .*Do(?:es)? Not Match/);
+    assert.match(r.banner, /groups kept apart/);
+    assert.doesNotMatch(r.banner, /VERIFIED/);
+  });
+
+  test('the letters are only spaced once the number of seeds is known, and read the same in any order', async () => {
+    const { d } = await host('ABCDDCBA', 4), only = await H.verifierFrom([d.resultsPost]);
+    assert.equal(only.$('ver-apart').value, 'ABCDDCBA');
+    const settings = d.listPost.split('\n').filter(l => /Version|Kept apart/.test(l)).join('\n');
+    for (const posts of [[d.resultsPost, d.listPost], [d.listPost, d.resultsPost], [settings, d.listPost, d.resultsPost]]) {
+      const v = await H.verifierFrom(posts);
+      assert.equal(v.$('ver-apart').value, 'ABCD DCBA');
+      assert.match((await H.runVerify(v)).banner, /VERIFIED/);
+    }
   });
 
   test('it opens again from History, survives an export, and damaged letters are refused', async () => {

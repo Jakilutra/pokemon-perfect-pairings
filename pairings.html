@@ -2801,7 +2801,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         ${sealSvg()}
                         <div class="min-w-0">
                             <h3 class="font-title font-normal text-4xl sm:text-5xl leading-none text-emerald-800 dark:text-emerald-200">VERIFIED <span class="sr-only">— </span><span class="block font-sans font-bold text-base mt-1">Exact Match!</span></h3>
-                            <p class="text-xs sm:text-sm mt-1">The pairings, player-list fingerprint and draw-policy fingerprint all match. ${rr ? 'The number of groups, the largest group size' : 'The selected bracket, bye limit'} and First-Come-First-Serve policy are committed.</p>
+                            <p class="text-xs sm:text-sm mt-1">The pairings, player-list fingerprint and draw-policy fingerprint all match. ${rr ? 'The number of groups, the largest group size' : `The selected bracket, bye limit${verifyOpts.version === 3 ? ', groups kept apart' : ''}`} and First-Come-First-Serve policy are committed.</p>
                             ${roundNote}${fpNote}
                         </div>
                     `;
@@ -2825,7 +2825,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         ? 'The pairings reproduce from drand, but neither the supplied list fingerprint nor the draw policy fingerprint matches this timestamp, player list, and settings.'
                         : fingerprintMismatch
                             ? 'The pairings reproduce from drand, but the supplied list fingerprint does not match this timestamp and player list.'
-                            : `The pairings reproduce from drand, but the supplied draw policy fingerprint does not match the timestamp, player list, and selected ${rr ? 'groups' : 'bracket padding, bye limit'} and First-Come-First-Serve settings.`;
+                            : `The pairings reproduce from drand, but the supplied draw policy fingerprint does not match the timestamp, player list, and selected ${rr ? 'groups' : `bracket padding, bye limit${verifyOpts.version === 3 ? ', groups kept apart' : ''}`} and First-Come-First-Serve settings.`;
                     banner.className = 'p-5 rounded-2xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-4';
                     banner.innerHTML = `
                         <div class="text-2xl leading-none">⚠️</div>
@@ -3668,7 +3668,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         }
 
         // The parts of a draw that a post can state. The host writes every post, so they must not contradict each other
-        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', version: 'version', apart: 'groups kept apart', format: 'format', groups: 'number of groups', groupMax: 'maximum group size', pad: 'bracket setting', byeCap: 'bye limit',
+        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', version: 'version', apart: 'list of kept-apart groups', format: 'format', groups: 'number of groups', groupMax: 'maximum group size', pad: 'bracket setting', byeCap: 'bye limit',
             fcfs: 'First-Come-First-Serve percentage', community: 'community', tournament: 'tournament', round: 'round' };
         const EVENT_KEYS = ['community', 'tournament', 'round'];
         const listed = items => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items.join('');
@@ -4220,7 +4220,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             // A part of a split post may not say what the format is, so then the one on the form stays
             if ((found.format || found.ts) && !settled('format')) document.getElementById('ver-format').value = found.format === 'rr' ? 'rr' : 'bracket';
             if (found.version && !settled('version')) document.getElementById('ver-version').value = found.version;
-            if ((found.apart || found.version) && !settled('apart')) document.getElementById('ver-apart').value = found.apart ? apartText(found.apart, (found.seeded || parsePlayers(document.getElementById('ver-seeded').value)).length) : '';
+            if ((found.apart || found.version) && !settled('apart')) document.getElementById('ver-apart').value = !found.apart ? '' : found.seeded ? apartText(found.apart, found.seeded.length) : found.apart;   // no spaces while the number of seeds is not known
             const rr = document.getElementById('ver-format').value === 'rr';
             const inMenu = (id, v) => [...document.getElementById(id).options].some(o => o.value === v);
             if (found.groups && !settled('groups') && inMenu('ver-groups', found.groups)) set('ver-groups', found.groups, 'number of groups');
@@ -4242,7 +4242,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 if (found.fcfs === undefined && !settled('fcfs')) unread.push('First-Come-First-Serve percentage');
             }
             if (!rr && found.ts && !found.version && !settled('version')) unread.push('version');
-            if (!rr && found.version === '3' && !found.apart && !settled('apart')) unread.push('groups kept apart');
+            if (!rr && found.version === '3' && !found.apart && !settled('apart')) unread.push('list of kept-apart groups');
             const unreadNote = unread.length
                 ? ` Could not read the ${unread.join(' or ')} from the post, so check ${unread.length > 1 ? 'them' : 'it'} by hand (the policy fingerprint will flag a wrong setting).`
                 : '';

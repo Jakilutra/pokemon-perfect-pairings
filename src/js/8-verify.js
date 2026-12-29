@@ -57,7 +57,7 @@
             // A part of a split post may not say what the format is, so then the one on the form stays
             if ((found.format || found.ts) && !settled('format')) document.getElementById('ver-format').value = found.format === 'rr' ? 'rr' : 'bracket';
             if (found.version && !settled('version')) document.getElementById('ver-version').value = found.version;
-            if ((found.apart || found.version) && !settled('apart')) document.getElementById('ver-apart').value = found.apart ? apartText(found.apart, (found.seeded || parsePlayers(document.getElementById('ver-seeded').value)).length) : '';
+            if ((found.apart || found.version) && !settled('apart')) document.getElementById('ver-apart').value = !found.apart ? '' : found.seeded ? apartText(found.apart, found.seeded.length) : found.apart;   // no spaces while the number of seeds is not known
             const rr = document.getElementById('ver-format').value === 'rr';
             const inMenu = (id, v) => [...document.getElementById(id).options].some(o => o.value === v);
             if (found.groups && !settled('groups') && inMenu('ver-groups', found.groups)) set('ver-groups', found.groups, 'number of groups');
@@ -79,7 +79,7 @@
                 if (found.fcfs === undefined && !settled('fcfs')) unread.push('First-Come-First-Serve percentage');
             }
             if (!rr && found.ts && !found.version && !settled('version')) unread.push('version');
-            if (!rr && found.version === '3' && !found.apart && !settled('apart')) unread.push('groups kept apart');
+            if (!rr && found.version === '3' && !found.apart && !settled('apart')) unread.push('list of kept-apart groups');
             const unreadNote = unread.length
                 ? ` Could not read the ${unread.join(' or ')} from the post, so check ${unread.length > 1 ? 'them' : 'it'} by hand (the policy fingerprint will flag a wrong setting).`
                 : '';
