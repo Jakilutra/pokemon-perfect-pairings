@@ -9,7 +9,7 @@ afterEach(() => H.closeOld(4));
 
 // Pieces of text that this page writes itself, or that mean something in Markdown, BBCode or HTML
 const BITS = ['vs', 'vs.', '[1]', '[12]', '(a)', '@', '~BYE', 'match 1: ', 'Group A: ', 'Group B, round 2', 'Round 2', 'Group A (continued)', 'Sits out: ', '- ', '1. ', '2) ', '> ', '# ', '-# ', '**', '*', '`', '_', '\\', '[B]', '[/B]',
-  '[/QUOTE]', '[*]', 'Fingerprint', 'Version: 3', 'Kept apart in round one: ABAB (the group of each player, in list order)', 'Withdrawals', 'Ranked by set points', 'Round: 1', 'Groups: 9', 'Unseeded players', 'Seeded players', 'Substitutes (priority order):', '~~', '(used)', '— Admitted (SHA-256)', 'Final player list',
+  '[/QUOTE]', '[*]', 'Fingerprint', 'Version: 2', 'Kept apart in round one: ABAB (the group of each player, in list order)', 'Withdrawals', 'Ranked by set points', 'Round: 1', 'Groups: 9', 'Unseeded players', 'Seeded players', 'Substitutes (priority order):', '~~', '(used)', '— Admitted (SHA-256)', 'Final player list',
   'Pairings', '|', ', ', '<b>', '&amp;', '日本', 'é', '🎮', 'Ann', 'x', 'Check it:', 'https://a.b/c_d', 'Pairings, part 1 of 2', 'drand quicknet round #1:', '\u200B', 'Unix timestamp 1700000000'];
 
 describe('honest and altered draws with hostile names', () => {

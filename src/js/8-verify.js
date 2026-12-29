@@ -19,8 +19,7 @@
         const differing = (a, b) => b ? Object.keys(a).filter(k => k in b && a[k] !== b[k]) : [];
 
         // Why this page cannot check a post or link of that version, or nothing if it can
-        const versionProblem = v => v === 3 ? 'That draw is from the few hours in which version 3 existed. It is part of version 2 now, so this page cannot check it. Ask the host for new posts.'
-            : v > VERSION ? 'That post uses a newer version than this page. Get the latest page to verify it.' : '';
+        const versionProblem = v => v > VERSION ? 'That post uses a newer version than this page. Get the latest page to verify it.' : '';
 
         function fillVerifyFromPost() {
             const found = parsePost(document.getElementById('ver-paste').value);

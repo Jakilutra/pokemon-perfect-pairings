@@ -21,8 +21,7 @@
             tournament: cleanLabel(document.getElementById(`${prefix}-tournament`).value), round: cleanLabel(document.getElementById(`${prefix}-round`).value) });
         // Version 2 has round robins, and brackets that are placed by a hash of their own. Version 1 brackets are only made for draws that were committed
         // before that (reopened from History) and checked for old posts. A page from before version 2 asks for an update instead of failing the check.
-        // A version 2 bracket after a group stage can also keep players from the same group apart in round one (see apartOf). For a few hours on 29 December 2026
-        // such brackets were called version 3, so that number is used up: the next version is 4.
+        // A version 2 bracket after a group stage can also keep players from the same group apart in round one (see apartOf).
         const VERSION = 2;
         let drawVersion = VERSION;   // of the draw on the Generate tab
         const versionOf = opts => isRR(opts) ? 2 : opts?.version ?? 1;

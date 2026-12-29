@@ -32,7 +32,7 @@
             const format = d.format === 'rr' ? 'rr' : 'bracket', groups = Number(d.groups ?? 1), groupMax = Number(d.groupMax ?? MAX_GROUP_SIZE);   // draws saved before round robins have none of these
             if (![groups, groupMax].every(Number.isInteger) || groups < 1 || groups > MAX_GROUPS || groupMax < 3 || groupMax > MAX_GROUP_SIZE) return null;
             if (isAnnounced(d) && (d.seeded || d.players || d.seed)) return null;
-            const event = d.event || {}, version = format === 'rr' || [2, 3].includes(d.version) ? 2 : 1, apart = version === 2 && format === 'bracket' ? cleanApart(text(d.apart, 1e4)) : '';
+            const event = d.event || {}, version = format === 'rr' || d.version === 2 ? 2 : 1, apart = version === 2 && format === 'bracket' ? cleanApart(text(d.apart, 1e4)) : '';
             const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)) } : null;
             return { ...(waiting ? { waiting } : {}), id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
@@ -43,8 +43,7 @@
                 results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, playAll: PLAY_ALL.includes(d.playAll) ? d.playAll : 0, order: cleanOrder(d.order), ranking: cleanRanking(d.ranking), diagonal: typeof d.diagonal === 'boolean' ? d.diagonal : null, log: cleanLog(d.log), deadlines: cleanDeadlines(d.deadlines),
                 from: typeof d.from === 'string' && /^[0-9a-f]{64}$/.test(d.from) ? d.from : '' };   // the group stage a bracket was made from
         }
-        // "version" is only given to recognise a draw saved as version 3, which is part of version 2 now
-        const drawId = async (d, version = d.version) => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version, apart: d.apart, event: d.event }, d.ts);
+        const drawId = async d => isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, apart: d.apart, event: d.event }, d.ts);
 
         // Always read afresh: another tab may have saved something since
         function loadHistory() {
@@ -231,11 +230,7 @@
             const openDraw = inOrder(async id => {
                 const d = loadHistory().find(x => x.id === id);
                 if (!d) { showToast('That draw is no longer in History.', 'error'); return; }
-                if (await drawId(d) !== d.id) {
-                    showToast(d.apart && await drawId(d, 3) === d.id ? 'That draw was saved as version 3, which is part of version 2 now. Its posts no longer verify, so it was not opened. Start a new draw with the same players.'
-                        : 'That saved draw is damaged, so it was not opened.', 'error');
-                    return;
-                }
+                if (await drawId(d) !== d.id) { showToast('That saved draw is damaged, so it was not opened.', 'error'); return; }
                 fillForm(d);
                 setPicker(Number(d.ts));
                 el('gen-community').value = d.event.community;

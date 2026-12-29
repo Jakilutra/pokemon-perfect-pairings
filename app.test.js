@@ -1679,7 +1679,7 @@ describe('event names and version', () => {
 
   test('a post from newer version is refused rather than reported as a mismatch', async () => {
     const { d } = await hosted('md');
-    const v = await H.verifierFrom([d.listPost.replace(/(Version:\*\*) 2/, '$1 4')]);
+    const v = await H.verifierFrom([d.listPost.replace(/(Version:\*\*) 2/, '$1 3')]);
     assert.match(v.$('toast').textContent, /newer version/);
   });
 });
@@ -2092,7 +2092,7 @@ describe('posts with awkward names and split posts', () => {
   };
 
   test('names with "vs.", "[1]", "#" and ">" verify in both formats', async () => {
-    const players = ['Red vs. Blue', '[1] Clan', '# hash', '> quote', 'Version: 3', 'Ann'].join('\n');
+    const players = ['Red vs. Blue', '[1] Clan', '# hash', '> quote', 'Version: 2', 'Ann'].join('\n');
     for (const fmt of ['md', 'bb']) {
       const c = await H.boot();
       c.$('opt-tags').checked = false;

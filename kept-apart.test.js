@@ -158,17 +158,9 @@ describe('groups kept apart in round one', () => {
     }
   });
 
-  test('version 3, which existed for a few hours, is refused with the reason', async () => {
-    const { c, d } = await host('ABCDBADC', 4), v = await boot();
-    v.$('ver-paste').value = d.listPost.replace(/(Version:\*\*) 2/, '$1 3'); v.$('btn-fill-post').click();
-    assert.match(H.toastText(v), /part of version 2 now/);
-    const hash = d.resultsPost.match(/#v=([A-Za-z0-9_-]+)/)[1], old = JSON.parse(Buffer.from(hash, 'base64url')), link = await boot({ hash: '#v=' + Buffer.from(JSON.stringify({ ...old, v: 3 })).toString('base64url') });
-    assert.match(H.toastText(link), /part of version 2 now/);
-    // A saved draw of version 3 is not opened, as its posts cannot be made again
-    const saved = JSON.parse(c.window.localStorage.getItem('pp-history'))[0], id = await page(c).call('drawId', saved, 3);
-    const later = await boot({ storage: { 'pp-history': JSON.stringify([{ ...saved, version: 3, id }]) } });
-    later.$('btn-history').click(); later.document.querySelector('#history-list [data-action="open"]').click();
-    await H.waitFor(() => /saved as version 3/.test(H.toastText(later)));
+  test('a link from a newer version is refused, like a post', async () => {
+    const { d } = await host('ABCDBADC', 4), hash = d.resultsPost.match(/#v=([A-Za-z0-9_-]+)/)[1], link = JSON.parse(Buffer.from(hash, 'base64url'));
+    assert.match(H.toastText(await boot({ hash: '#v=' + Buffer.from(JSON.stringify({ ...link, v: link.v + 1 })).toString('base64url') })), /newer version/);
   });
 
   test('the possible draws count only brackets that keep them apart, and still multiply to the total', async () => {
