@@ -6,8 +6,8 @@
         const APART_TRIES = 1e6;   // the hardest group stage that this page can make needs about 55,000 on average, and usual ones about 6
         const rivals = (a, b) => a === b && a !== '-' && a !== undefined;
         const cleanApart = v => { const s = String(v ?? '').replace(/\s+/g, '').toUpperCase(); return /^[A-P-]+$/.test(s) ? s : ''; };
-        // The letters a draw is made with, or nothing if it keeps nobody apart. Version 1, round robins, Bo3 brackets and team brackets never do.
-        const apartOf = opts => isRanked(opts) || isBo3(opts) || isTeams(opts) || versionOf(opts) < 2 ? '' : cleanApart(opts.apart);
+        // The letters a draw is made with, or nothing if it keeps nobody apart. Version 1, round robins and Bo3 brackets never do.
+        const apartOf = opts => isRanked(opts) || isBo3(opts) || versionOf(opts) < 2 ? '' : cleanApart(opts.apart);
         // Written in fives, so it can be counted: "ABCD BCDAD A"
         const apartText = (apart, seeded) => [apart.slice(0, seeded), ...(apart.slice(seeded).match(/.{1,5}/g) || [])].filter(Boolean).join(' ');
 

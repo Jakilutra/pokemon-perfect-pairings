@@ -1,9 +1,9 @@
         function getOptions() {
-            const format = document.getElementById('opt-format').value, apart = ['rr', 'swiss', 'bo3', 'teams'].includes(format) ? '' : apartLetters(),
+            const format = document.getElementById('opt-format').value, apart = ['rr', 'teamrr', 'swiss', 'bo3'].includes(format) ? '' : apartLetters(),
                 swiss = format === 'swiss' ? swissOptions(parsePlayers(document.getElementById('gen-players').value), Number(document.getElementById('opt-rounds').value)) : undefined;
             return {
                 version: apart || PADDED.includes(format) ? VERSION : drawVersion, swiss,
-                apart, format, teamSize: format === 'teams' ? teamSizeOf(['gen-seeded', 'gen-players'].flatMap(id => parsePlayers(document.getElementById(id).value))) : 0, rules: announced.text, rulesHash: announced.hash,
+                apart, format, teamSize: hasTeams({ format }) ? teamSizeOf(['gen-seeded', 'gen-players'].flatMap(id => parsePlayers(document.getElementById(id).value))) : 0, rules: announced.text, rulesHash: announced.hash,
                 groups: Number(document.getElementById('opt-groups').value),
                 groupMax: Number(document.getElementById('opt-group-max').value),
                 pad: PADDED.includes(format) || document.getElementById('opt-pad').checked,

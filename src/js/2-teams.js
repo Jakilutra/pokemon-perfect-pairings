@@ -4,13 +4,15 @@
         // ============================================================
         // The whole line is the entrant: it is what gets hashed and drawn. The players meet in the order in which they are listed: first against first, second against second.
         const isTeams = opts => opts?.format === 'teams';
-        const MIN_TEAM = 2, MAX_TEAM = 9;
+        const hasTeams = opts => isTeams(opts) || isTeamRR(opts);
+        const MIN_TEAM = 2, MAX_TEAM = 12;
         const teamName = line => isBye(line) ? line : line.split(': ')[0];
         const teamMembers = line => { const at = line.indexOf(': '); return isBye(line) || at < 1 ? [] : line.slice(at + 2).split(',').map(n => n.trim()).filter(Boolean); };
         const teamSizeOf = lines => lines.length ? teamMembers(lines[0]).length : 0;
         // Everyone who can be named in a list of teams: the teams and their players
         const teamNames = lines => lines.flatMap(l => [teamName(l), ...teamMembers(l)]);
         const teamsText = size => `every player meets one opponent, and the team that wins more matches goes through${size % 2 ? '' : '. If it is level, the winners from both teams play each other'}`;
+        const TEAM_POINTS = 'every player meets one opponent. The team that wins more matches gets 2 points, and both get 1 if it is level';
         // Why these lines are not teams, or nothing
         function teamsProblem(lines, ignoreAt = false) {
             const odd = lines.find(l => !teamMembers(l).length), size = teamSizeOf(lines);
@@ -47,6 +49,31 @@
         const teamPairs = pairs => pairs.flatMap(([a, b, ra, rb]) => { const [x, y] = [teamMembers(a), teamMembers(b)]; return [[teamName(a), teamName(b), ra, rb], ...(isBye(a) || isBye(b) ? [] : x.map((n, i) => [n, y[i], 0, 0]))]; });
         // The same lines per match between two teams
         const byTeamMatch = (lines, posted) => posted.reduce((out, [, , rank], i) => { if (rank) out.push([]); out.at(-1).push(lines[i]); return out; }, []);
+
+        // ---- Team round robin ----
+        // A group goes by the names of its teams. rosters: the whole line of every team, by its name.
+        const teamGroup = (letter, lines, rounds) => ({ letter, players: lines.map(teamName), rosters: Object.fromEntries(lines.map(l => [teamName(l), l])),
+            rounds: rounds.map(r => ({ matches: r.matches.map(m => m.map(teamName)), rest: r.rest === null ? null : teamName(r.rest) })) });
+        // The matches of the players when two teams meet
+        const teamBoards = (g, [a, b]) => { const y = teamMembers(g.rosters[b]); return teamMembers(g.rosters[a]).map((n, i) => [n, y[i]]); };
+        // Every match between two teams of a group, in the shape of a match between two players: a and b are the player matches that each team won, and t the ones that were a tie.
+        // It has a result once all of them do. boards: those matches, which are what results are kept for. given: how many each team won by a walkover or an adjudged win.
+        function teamMatches(g, results, log) {
+            const size = teamMembers(g.rosters[g.players[0]]).length;
+            return g.rounds.flatMap((round, r) => round.matches.map((ids, i) => {
+                const lines = ids.map(n => g.rosters[n]), first = i * size + 1, keyOf = n => `${g.letter}.${r + 1}.${first + n}`, now = lines.map(l => holder(log, l, keyOf(0))), names = now.map(x => teamName(x.name)), off = now.some(x => x.gone?.void);
+                const boards = teamBoards(g, ids).map((two, n) => {
+                    const key = keyOf(n), who = two.map(p => holder(log, p, key)), given = off ? null : cleanResult(results[key]), walkover = given || off ? null : walkoverIn(who, log), result = given || walkover;
+                    return { key, round: shownRound(g, r, i), title: `Group ${g.letter}, round ${shownRound(g, r, i)}: ${names.join(' vs ')}`, ids: two, sides: who.map(x => x.name), off, known: !off, result, walkover: !!walkover, at: result?.at || 0, side: goesOn(result) ?? -1, winner: isSide(result?.win) ? who[result.win].name : null };
+                });
+                const won = side => boards.filter(b => b.result?.win === side), score = [0, 1].map(s => won(s).length), done = !off && boards.every(b => b.result);
+                const m = { key: boards[0].key, round: boards[0].round, ids, sides: names, off, known: !off, walkover: false, at: 0, boards, given: [0, 1].map(s => won(s).filter(b => b.result.how === 'W' || b.result.how === 'A').length),
+                    result: done ? { win: score[0] === score[1] ? null : score[0] > score[1] ? 0 : 1, go: null, a: score[0], b: score[1], t: boards.length - score[0] - score[1], how: '', at: 0, note: '' } : null };
+                m.duel = { key: m.key, teams: lines, names, score, side: m.result ? m.result.win ?? -1 : -1, done, started: boards.some(b => b.result), gone: [] };
+                boards.forEach(b => { b.duel = m.duel; });
+                return m;
+            }));
+        }
 
         // The rounds of a team bracket. Every match between two teams is made of the matches between their players, and those are what results are kept for. Then there are two kinds of rounds:
         // all players, and after that the winners' matches for teams that are level. A level team of 4 has two winners on each side. If those are level again, the two winners of that meet, and so on.

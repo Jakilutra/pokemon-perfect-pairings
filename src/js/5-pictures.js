@@ -89,7 +89,7 @@
         // Every group with its grid, laid out as close to a wide screen's shape as the number of groups allows
         // With results (one entry of standings() per group) the players are in order, and the boxes hold the scores.
         function groupsPicture(groups, event, caption, tables = null, ranking = DEFAULT_RANKING, diagonal = false) {
-            const columns = tables ? rankingColumns(ranking).map(id => ({ id, ...RANKINGS[id] })) : [], widthOf = c => Math.max(40, Math.ceil(textWidth(c.short, 12)) + 14);
+            const teams = !!groups[0].rosters, columns = tables ? rankingColumns(ranking).map(id => ({ id, ...rankingRule(id, teams) })) : [], widthOf = c => Math.max(40, Math.ceil(textWidth(c.short, 12)) + 14);
             const swiss = !!groups[0].swiss, lines = groups.map((g, k) => groupRows(g, tables?.[k])), most = swiss ? groups[0].rounds.length : Math.max(...groups.map(g => g.players.length)), tallest = Math.max(...lines.map(l => l.length)), S = tables ? Math.max(32, Math.ceil(Math.max(...lines.flat().flatMap(r => r.cells.map(c => textWidth(c.text, 12, 600))))) + 8) : 26, R = tables ? 32 : 26, M = 16, GAP = 14;
             const room = Math.ceil(Math.min(190, Math.max(64, ...(tables ? tables.flatMap(t => t.table.map(r => r.name)) : groups.flatMap(g => g.players)).map(n => textWidth(n, 14, 600))))), nameW = room + 14, recordW = tables && tables.some(hasTies) ? 58 : 40, extra = tables ? 8 + recordW + columns.reduce((n, c) => n + widthOf(c), 0) : 0, W = Math.max(150, 30 + nameW + most * S + 10 + extra), H = 34 + R + tallest * R + 10;
             // Rows that are not full look unfinished, so they count against a layout
@@ -98,8 +98,8 @@
             for (let c = 2; c <= groups.length; c++) if (shape(c) < shape(cols)) cols = c;
             const rows = Math.ceil(groups.length / cols), width = Math.max(460, M * 2 + cols * W + (cols - 1) * GAP);
             const left = (width - cols * W - (cols - 1) * GAP) / 2, head = 62 + caption.length * 15;
-            const foot = wrapText(tables ? `${rankingText(ranking, diagonal)} ${swiss ? 'Each box is a round: the score of the player on that line, and the opponent\'s place in this table.' : 'Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round.'}${columns.map(c => ` ${c.short}: ${c.name.toLowerCase()}.`).join('')}`
-                : 'The number in a box is the round in which those two players meet.', width - M * 2, 11);
+            const foot = wrapText(tables ? `${rankingText(ranking, diagonal, teams)} ${teams ? 'Each box has the player matches that the team on that line won and lost. R1, R2 and so on: still to be played, in that round.' : swiss ? 'Each box is a round: the score of the player on that line, and the opponent\'s place in this table.' : 'Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round.'}${columns.map(c => ` ${c.short}: ${c.name.toLowerCase()}.`).join('')}`
+                : `The number in a box is the round in which those two ${teams ? 'teams' : 'players'} meet.`, width - M * 2, 11);
             const { svg, add } = startPicture(width, head + rows * H + (rows - 1) * GAP + M + 4 + foot.length * 14, `Groups and rounds of ${plural(groups.length, 'group')}`, eventTitle(event, swiss ? 'Swiss' : 'Groups'), caption);
             groups.forEach((g, k) => {
                 const x = left + k % cols * (W + GAP), y = head + Math.floor(k / cols) * (H + GAP), [fill, ink] = groupColour(g.letter), rows = lines[k];

@@ -207,7 +207,7 @@
             [...Object.values(optIds), 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max', 'opt-rounds'].forEach(id => document.getElementById(id).addEventListener('change', onOptionChange));
             // Teams can be typed or pasted with their players under them
             const tidy = () => {
-                if (generateLocked() || document.getElementById('opt-format').value !== 'teams') return;
+                if (generateLocked() || !hasTeams({ format: document.getElementById('opt-format').value })) return;
                 for (const id of ['gen-seeded', 'gen-players']) { const box = document.getElementById(id), text = tidyTeams(box.value); if (text !== box.value) { box.value = text; box.dispatchEvent(new Event('input', { bubbles: true })); } }
             };
             ['gen-seeded', 'gen-players', 'opt-format'].forEach(id => document.getElementById(id).addEventListener('change', tidy));
@@ -338,7 +338,7 @@
 
             // Load sample players
             document.getElementById('btn-load-sample').addEventListener('click', () => {
-                const sample = document.getElementById('opt-format').value === 'teams' ? { 'gen-seeded': 'Team Alpha: Alice, Bob', 'gen-players': 'Team Beta: Charlie, Diana\nTeam Gamma: Eve, Frank\nTeam Delta: Grace, Heidi' }
+                const sample = hasTeams({ format: document.getElementById('opt-format').value }) ? { 'gen-seeded': 'Team Alpha: Alice, Bob', 'gen-players': 'Team Beta: Charlie, Diana\nTeam Gamma: Eve, Frank\nTeam Delta: Grace, Heidi' }
                     : { 'gen-seeded': 'Alice\nBob', 'gen-players': 'Charlie\nDiana\nEve\nFrank\nGrace' };
                 if (Object.entries(sample).some(([id, names]) => { const v = document.getElementById(id).value.trim(); return v && v !== names; })) {
                     showToast('Clear both player boxes before loading the sample, so your own list is not lost.', 'error');
@@ -405,7 +405,7 @@
                     document.getElementById('results-match-count').textContent = plural(plan ? plan.matches : pairs.length + (second?.length || 0), 'match', 'matches');
                     document.getElementById('results-ts-display').textContent = seed;
                     lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, reset: opts.reset, byeCap: opts.byeCap, fcfs: opts.fcfs,
-                        version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, swiss: opts.swiss, bye, plan, drawn: isSwiss(opts) ? [swissGroup(opts.swiss, { pairs, bye }, unseeded)] : groups, pairs, second, posted, teamSize: isTeams(opts) ? teamSizeOf([...seeded, ...unseeded]) : 0, tags: opts.tags, at: opts.at,
+                        version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, swiss: opts.swiss, bye, plan, drawn: isSwiss(opts) ? [swissGroup(opts.swiss, { pairs, bye }, unseeded)] : groups, pairs, second, posted, teamSize: hasTeams(opts) ? teamSizeOf([...seeded, ...unseeded]) : 0, tags: opts.tags, at: opts.at,
                         seeded: document.getElementById('gen-seeded').value,
                         players: document.getElementById('gen-players').value, substitutes, proof, admittedUnseeded, bracketSize,
                         seededCount: seeded.length, admissionRecords: proof.filter(x => x.status) };
@@ -581,7 +581,7 @@
                 const ts = document.getElementById('ver-timestamp').value.trim();
                 const seeded = parsePlayers(document.getElementById('ver-seeded').value);
                 const unseeded = parsePlayers(document.getElementById('ver-players').value);
-                const claimedLines = normalizeClaimedPairings(document.getElementById('ver-claimed').value, document.getElementById('ver-format').value === 'teams' ? teamNames([...seeded, ...unseeded]) : [...seeded, ...unseeded]);
+                const claimedLines = normalizeClaimedPairings(document.getElementById('ver-claimed').value, hasTeams({ format: document.getElementById('ver-format').value }) ? teamNames([...seeded, ...unseeded]) : [...seeded, ...unseeded]);
 
                 
                 if (seeded.length + unseeded.length < 2) {

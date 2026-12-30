@@ -118,10 +118,11 @@ never "the draw is no longer fair".
 - A bracket without padding is drawn one round at a time. "Set up the next round" fills in the winners, keeps the seeds, counts the round up, and every round verifies.
 - In groups with an odd number of players everybody has exactly two matches in every round and nobody sits out. The draw is the same as before, so older posts with single rounds still verify, and saved results keep their matches.
 
-**teams.test.js** (team bracket)
-- 1200 random tournaments with teams of 2 to 9 against a second implementation that was written from the words of the guide, and 4000 random corrections, withdrawals and substitutes.
+**teams.test.js** (team bracket and team round robin)
+- 1200 random tournaments with teams of 2 to 12 against a second implementation that was written from the words of the guide, and 4000 random corrections, withdrawals and substitutes.
 - Pasted lists with the players under their team, and what is wrong with a list. Posts, parts, links, History, the Name Converter and a format announcement. Changed players or teams never get a green pass.
 - One player or a whole team is replaced, also by a substitute team, and it is undone in one step.
+- Team round robin: the draw is the one of a round robin with the lines of the teams. The table is compared with a count by hand in 60 random leagues, with ties, level teams, walkovers and diagonal points. The best teams go on to a team bracket.
 
 **bo3.test.js** (Bo3 bracket: two opponents a round, then a tiebreaker)
 - RBY World Championship 7, which was hosted by hand, comes out the same from its results: every pairing, tiebreaker and seed, in the same order.
@@ -212,6 +213,9 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
 - **Team bracket.** Every entrant is a team, written on one line: `Team Rocket: Jessie, James`. That line is what is hashed and drawn, so the players are part of the commitment, and the draw policy has the line `elimination=teams`.
   The players meet in the order of the list. The team that wins more matches goes through. Teams with an even number can be level: then the winners from both teams play each other, and again if those are level (2-2, then 1-1, then one match).
   An odd number needs no tiebreaker. The size of the teams is read from the list. Results are kept per player match, and what is left once a team is through is optional.
+- **Team round robin.** The round robin draw with the lines of the teams in place of players, and `entrants=teams` in the draw policy. The posts have the matches of the players under every match between two teams.
+  A match that the team wins gives 2 team points, and a level one 1 for both. Then come player points: the same for the matches of its players. Results are kept per player match, and all of them are played.
+  The best teams can go on to a team bracket, where teams from the same group can be kept apart in round one.
 - **Bo3 bracket.** Drawn like any padded bracket, with one more line in its draw policy: `elimination=bo3`. The posts list both sets of round one, and both are checked. In every round the seeds s, s + 1 and their usual
   opponents are a group of four. Set 1 is the usual pairing and set 2 is one seed away. Two wins go through, two losses are out, and those at 1-1 play a tiebreaker, best seed against worst. The two who are left take over the
   best two seeds of the four, and whoever needed no tiebreaker comes first. Sets 1 and 2 share a deadline and an order of finishing. It keeps no groups apart in round one.

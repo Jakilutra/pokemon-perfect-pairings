@@ -3,7 +3,8 @@
         // ROUND ROBIN: groups, and a timetable for every group, all drawn from the drand randomness
         // ============================================================
         const MAX_GROUPS = 16, MAX_GROUP_SIZE = 20;
-        const isRR = opts => opts?.format === 'rr';
+        const isRR = opts => opts?.format === 'rr' || isTeamRR(opts);
+        const isTeamRR = opts => opts?.format === 'teamrr';   // the same draw with teams in place of players, see 2-teams.js
         const isDouble = opts => opts?.format === 'double';   // a bracket with a losers bracket. It is drawn like any other bracket.
         const isBo3 = opts => opts?.format === 'bo3';         // a bracket in which everyone has two opponents a round, and a tiebreaker if they win one of the two sets. The slots are drawn like those of any other bracket.
         const PADDED = ['double', 'bo3', 'teams', 'swiss'];            // the formats that do not ask whether the bracket is padded
@@ -92,6 +93,8 @@
         }
 
         async function computeRoundRobin(randomness, seededPlayers, unseededPlayers, opts) {
+            const teams = isTeamRR(opts), problem = teams ? teamsProblem([...seededPlayers, ...unseededPlayers]) : '';
+            if (problem) throw new Error(problem);
             const plan = groupPlan(seededPlayers.length, unseededPlayers.length, opts);
             const { admitted, substitutes, proof } = admitUnseeded(await hashUnseeded(randomness, unseededPlayers), plan.admitted, opts.fcfs);
             const bySignup = admitted.sort((a, b) => a.index - b.index).map(p => p.name);
@@ -106,15 +109,16 @@
             const listOrder = [...seededPlayers, ...bySignup];
             const groups = await Promise.all(members.map(async (set, g) => {
                 const letter = groupLetter(g), players = listOrder.filter(n => set.has(n));
-                return { letter, players, rounds: await drawGroupRounds(players, randomStream(randomness, `schedule ${letter}`)) };
+                const rounds = await drawGroupRounds(players, randomStream(randomness, `schedule ${letter}`));
+                return teams ? teamGroup(letter, players, rounds) : { letter, players, rounds };
             }));
-            const lines = groups.flatMap(g => groupLines(g)), singleLines = groups.some(inTwos) ? groups.flatMap(g => groupLines(g, true)) : null;
+            const lines = groups.flatMap(g => groupLines(g)), singleLines = !teams && groups.some(inTwos) ? groups.flatMap(g => groupLines(g, true)) : null;
             const streams = await Promise.all(['groups', ...groups.map(g => `schedule ${g.letter}`)].map(async purpose => {
                 const input = streamText(randomness, purpose, 0);
                 return { name: purpose === 'groups' ? '(all groups)' : `(group ${purpose.slice(-1)})`, input, hash: await sha256Hex(input),
                     status: purpose === 'groups' ? 'Random numbers: who goes in which group' : 'Random numbers: who plays whom in which round' };
             }));
-            return { format: 'rr', plan, groups, lines, singleLines, matches: lines.map(l => rrLine(l, true, opts.at && 'post')), substitutes, streams,
+            return { format: opts.format, plan, groups, lines, singleLines, matches: lines.map(l => rrLine(l, true, opts.at && 'post')), substitutes, streams,
                 proof: [...seededPlayers.map(name => ({ name, input: '(seeded)', hash: '— (always plays)' })), ...proof],
                 admittedUnseeded: bySignup, pairs: [], bracketSize: plan.places };
         }
@@ -138,13 +142,14 @@
 
         // Every published line of a group. The headings are checked with the matches, so a line that is moved to another round or group is noticed.
         // single: with every round on its own, as they were posted before
-        const groupLines = (g, single = false) => [{ players: g.players, head: `Group ${g.letter}:` }, ...(single ? g.rounds : shownRounds(g)).flatMap((r, i) => [
+        const groupLines = (g, single = false) => [{ players: g.players, head: `Group ${g.letter}:`, teams: !!g.rosters }, ...(single ? g.rounds : shownRounds(g)).flatMap((r, i) => [
             { head: `Round ${i + 1}`, before: `Group ${g.letter}, round ${i + 1}` },   // "before": how the first round robin posts wrote it
-            ...r.matches.map(pair => ({ pair })),
-            ...(r.rest === null ? [] : [{ players: [r.rest], head: 'Sits out:' }])])];
+            ...r.matches.flatMap(pair => g.rosters ? [{ pair, teams: true }, ...teamBoards(g, pair).map(b => ({ pair: b }))] : [{ pair }]),
+            ...(r.rest === null ? [] : [{ players: [r.rest], head: 'Sits out:', teams: !!g.rosters }])])];
         const rrName = (name, wrap, at) => { const n = atSign(name, at) + name; return wrap && needsWrap(name) ? `(${n})` : n; };
-        const rrLine = (l, wrap = true, at = false) => l.pair ? l.pair.map(n => rrName(n, wrap, at)).join(' vs ')
-            : l.players ? `${l.head} ${l.players.map(n => rrName(n, wrap, at)).join(', ')}` : l.head;
+        // The names of teams never get an "@"
+        const rrLine = (l, wrap = true, at = false) => l.pair ? l.pair.map(n => rrName(n, wrap, at && !l.teams)).join(' vs ')
+            : l.players ? `${l.head} ${l.players.map(n => rrName(n, wrap, at && !l.teams)).join(', ')}` : l.head;
         // The lines above that are not matches, and the bye of a Swiss round
         const RR_LABEL = /^(?:Group [A-P](?::(?= )|, round \d+$)|Round \d+$|Sits out:(?= )|Bye:(?= ))/;
         // Any way a host may write a line: with or without "@" and round brackets, and either player first
@@ -162,6 +167,7 @@
             const most = Math.max(0, ...groups.map(g => g.players.length)), view = document.getElementById('group-view');
             // Small groups sit side by side. The rounds of a large one do.
             view.style.gridTemplateColumns = `repeat(auto-fill, minmax(min(100%, ${most <= 5 ? 17 : most <= 8 ? 24 : 60}rem), 1fr))`;
+            document.getElementById('group-who').textContent = groups[0]?.rosters ? 'teams' : 'players';
             view.replaceChildren(...groups.map(g => {
                 const [fill, ink] = groupColour(g.letter), meets = groupGrid(g);
                 const card = make('section', 'min-w-0 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800');
@@ -180,7 +186,7 @@
                 rounds.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 13rem), 1fr))';
                 rounds.append(...shownRounds(g).map((r, i) => {
                     const round = make('div', 'min-w-0 space-y-0.5', make('h5', 'text-xs font-bold text-slate-600 dark:text-slate-300', `Round ${i + 1}`));
-                    r.matches.forEach(([a, b]) => round.append(make('div', 'text-sm break-words', make('span', 'font-semibold', a), make('span', 'text-slate-600 dark:text-slate-300', ' vs '), make('span', 'font-semibold', b))));
+                    r.matches.forEach(([a, b]) => round.append(make('div', 'text-sm break-words', make('span', 'font-semibold', a), make('span', 'text-slate-600 dark:text-slate-300', ' vs '), make('span', 'font-semibold', b)), ...(g.rosters ? teamBoards(g, [a, b]).map(([x, y]) => make('div', 'pl-4 text-xs text-slate-600 dark:text-slate-300 break-words', `${x} vs ${y}`)) : [])));
                     if (r.rest !== null) round.append(make('div', 'text-xs text-slate-600 dark:text-slate-300 break-words', `Sits out: ${r.rest}`));
                     return round;
                 }));
