@@ -13,6 +13,17 @@ const pairsOf = (n, team) => { const B = 2 ** Math.max(1, Math.ceil(Math.log2(n)
 const now = tag => Number(String(tag).split('→').at(-1)), rounds = (P, pairs, r, kind) => [...P.call('bracketRounds', pairs, r, kind)].map(x => [...x]);
 const playAll = (P, pairs, kind) => { const r = {}; for (;;) { const open = rounds(P, pairs, r, kind).flat().filter(m => m.known && !m.result && !m.skip); if (!open.length) return r; r[pick(open).key] = res(R(2)); } };
 
+describe('the names of the rounds', () => {
+  test('Round 1 and Round 2 come before any other name but Final, in every bracket, its picture, its posts and its deadlines', async () => {
+    const P = page(await boot()), titles = (n, kind, team) => rounds(P, pairsOf(n, team), {}, kind).map(r => r[0].phase || r[0].title), end = ['Quarterfinals', 'Semifinals', 'Final'];
+    for (const [n, want] of [[2, ['Final']], [4, ['Round 1', 'Final']], [8, ['Round 1', 'Round 2', 'Final']], [16, ['Round 1', 'Round 2', 'Semifinals', 'Final']], [32, ['Round 1', 'Round 2', ...end]], [64, ['Round 1', 'Round 2', 'Round 3', ...end]]]) { assert.deepEqual(titles(n, true), want); assert.deepEqual(titles(n - (n > 2 ? 1 : 0), 'third'), n > 2 ? [...want, 'Third-place match'] : want); assert.deepEqual(titles(n, 'teams', true).filter(t => !/tie/.test(t)), want); assert.deepEqual(titles(n, 'bo3').filter(t => !/tie/.test(t)), want); }
+    assert.deepEqual(titles(32, 'reset').filter(t => /^Winners/.test(t)), ['Winners round 1', 'Winners round 2', 'Winners quarterfinals', 'Winners semifinals', 'Winners final']); assert.deepEqual(titles(8, 'reset').filter(t => /^Winners/.test(t)), ['Winners round 1', 'Winners round 2', 'Winners final']); assert.deepEqual(titles(32, 'double').filter(t => /^Losers/.test(t)), [1, 2, 3, 4, 5, 6, 7].map(i => `Losers round ${i}`).concat('Losers final'));
+    const c = await boot(); await H.hostDraw(c, { players: Array.from({ length: 20 }, (_, i) => `n${i}`).join('\n') }); const heads = () => [...c.document.querySelectorAll('svg text')].map(t => t.textContent).filter(t => /^(Round \d|Quarterfinals|Semifinals|Final)$/.test(t)); assert.deepEqual([...new Set(heads())].sort(), ['Final', 'Quarterfinals', 'Round 1', 'Round 2', 'Semifinals']);
+    c.$('tab-play').click(); assert.deepEqual([...c.document.querySelectorAll('#deadline-list > div > p')].map(p => p.textContent), ['Round 1', 'Round 2', ...end]); assert.match(c.window.eval(`renderDoc(document.getElementById('remind-preview')._blocks, 'md')`), /^## Reminder: Round 1\n/);
+    const t = await boot(); await H.hostDraw(t, { format: 'teams', players: Array.from({ length: 9 }, (_, i) => `T${i}: a${i}, b${i}`).join('\n') }); t.$('tab-play').click(); t.$('play-swaps').value = 'order'; t.$('play-swaps').dispatchEvent(new t.window.Event('change', { bubbles: true })); t.document.querySelector('[data-lineup]').click(); assert.match(t.$('lineup-title').textContent, /^Line-ups for round [12]: /);
+  });
+});
+
 describe('taking over seeds', () => {
   test('single elimination: in every round the seeds are the usual ones, whoever has them now', async () => {
     const P = page(await boot());

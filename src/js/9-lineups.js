@@ -19,7 +19,7 @@
             if (state.groups) return state.groups.flatMap(x => x.matches).filter(m => m.boards && !m.off).map(m => ({ key: m.key, round: m.round, where: `round ${m.round}`, sides: m.sides, duel: m.duel, boards: m.boards }));
             const lists = new Map();
             state.all.filter(m => m.part === 'M' && m.duel && !m.duel.bye && m.duel.teams.every(Boolean)).forEach(m => lists.set(m.duel, [...(lists.get(m.duel) || []), m]));
-            return [...lists].map(([duel, boards]) => { const { phase } = boards[0]; return { key: duel.key, round: boards[0].round, phase, where: `the ${phase.toLowerCase()}`, sides: duel.names, duel, boards }; });
+            return [...lists].map(([duel, boards]) => { const { phase } = boards[0]; return { key: duel.key, round: boards[0].round, phase, where: `${/^Round \d/.test(phase) ? '' : 'the '}${phase.toLowerCase()}`, sides: duel.names, duel, boards }; });
         }
         // Below a team bracket: a button for every match between two teams, the latest round first
         function lineupButtons(state) {

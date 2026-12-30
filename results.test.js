@@ -132,7 +132,7 @@ describe('the Results tab', () => {
     enter(c, '1.1', `${b} wins 2–1`);
     assert.deepEqual(untimed(stored(c)[0].results), { '1.1': result(1, 1, 2) });
     assert.ok(Math.abs(stored(c)[0].results['1.1'].at - Date.now() / 1000) < 60, 'and when');
-    assert.equal(matchOf(c, '1.1').getAttribute('aria-label'), `Semifinals: ${b} beat ${a} 2–1`);
+    assert.equal(matchOf(c, '1.1').getAttribute('aria-label'), `Round 1: ${b} beat ${a} 2–1`);
     assert.equal(c.document.activeElement, matchOf(c, '1.1'), 'focus returns to the match');
     enter(c, '1.2', `${x} wins, no score`);
     enter(c, '2.1', `${b} wins 2–0`);
@@ -545,7 +545,7 @@ describe('ties, decided matches and the results markup', () => {
     has(`- \\[2.1\\] \\[2\\] ~~${sides[2][0]}~~ 0-\\*F² **${sides[2][1]}** \\[7\\]`);
     has(`- \\[3.1\\] \\[3\\] **${sides[3][0]}** 3-1-2 ~~${sides[3][1]}~~ \\[6\\]`);
     has(`- \\[8→1\\] __Newt__ vs ${sides[1][0]} \\[4\\] (to be played)`);
-    has('**Deadline for quarterfinals:** Sun, 03 Jan 2027');
+    has('**Deadline for round 1:** Sun, 03 Jan 2027');
     has('Newt came in (banned)');
     assert.equal((md.match(/\\\*/g) || []).length, 2, 'the stars count the matches that were not completed');
     assert.match(c.$('play-count').textContent, /^4 of 7 matches processed: 3 played, 2 completed$/);

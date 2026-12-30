@@ -66,7 +66,7 @@
             const { svg, add } = startPicture(width, height, `Bracket for ${size} slots`, eventTitle(event, 'Bracket'), caption);
             // Each quarter of the bracket has a colour, so a path to the final is easy to follow
             const quarter = (side, r, i) => rounds > 2 && r < rounds - 2 ? GROUP_COLOURS[side * 2 + (i >= (size >> (r + 3)) ? 1 : 0)][0] : '#64748b';
-            const label = r => bracketRoundName(r, size >> (r + 1));
+            const label = r => bracketRoundName(r + 1, size >> (r + 1));
             const box = (x, y, entry, colour = '#475569') => {   // y is the middle of the slot
                 add('rect', { x, y: y - H / 2, width: W, height: H, rx: 4, fill: entry && !entry.bye ? '#1e293b' : '#0f172a', stroke: colour });
                 if (entry && !entry.bye) add('rect', { x, y: y - H / 2, width: 4, height: H, rx: 2, fill: colour });

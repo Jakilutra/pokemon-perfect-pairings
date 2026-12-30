@@ -161,10 +161,10 @@ describe('playing a team bracket on the page', () => {
   const log = async (c, out, choice, name = '') => { c.$('wd-open').click(); c.$('wd-out').value = [...c.$('wd-out').options].find(o => o.textContent.startsWith(out)).value; c.$('wd-out').dispatchEvent(new c.window.Event('change')); c.$('wd-in').value = choice; c.$('wd-in').dispatchEvent(new c.window.Event('change')); c.$('wd-name').value = name; c.$('wd-form').dispatchEvent(new c.window.Event('submit', { cancelable: true, bubbles: true })); await settle(); return c.$('wd-problem').textContent; };
 
   test('from the first match to the winner: scores of the teams, the winners\' matches, deadlines and the post', async () => {
-    const { c } = await play(), first = [...state(c).matches]; assert.equal(first.filter(m => m.known).length, 6, 'three matches between teams, and a bye'); assert.match(first[0].title, /^Quarterfinals: \w+ vs \w+$/);
+    const { c } = await play(), first = [...state(c).matches]; assert.equal(first.filter(m => m.known).length, 6, 'three matches between teams, and a bye'); assert.match(first[0].title, /^Round 1: \w+ vs \w+$/);
     const [a, b] = first.filter(m => m.known); set(c, a.key, result(0, { at: 5 })); assert.match(post(c), /1-0 .*\(not decided yet\)/); set(c, b.key, result(1, { at: 6 }));
     const t = [...state(c).matches].find(m => m.part === 'T'); assert.deepEqual([...t.ids], [a.ids[0], b.ids[1]]); set(c, t.key, result(1)); assert.match(post(c), /1-2 \*\*\w+\*\* \[\d\]\n/); assert.match(post(c), /Winners against each other:/);
-    assert.deepEqual([...c.document.querySelectorAll('#deadline-list > div > p')].slice(0, 3).map(l => l.firstChild.textContent), ['Quarterfinals', 'Quarterfinals, tiebreakers', 'Semifinals']);
+    assert.deepEqual([...c.document.querySelectorAll('#deadline-list > div > p')].slice(0, 3).map(l => l.firstChild.textContent), ['Round 1', 'Round 1, tiebreakers', 'Round 2']);
     finish(c); const s = state(c); assert.equal(s.complete, true); assert.ok(/^(Rocket|Aqua|Magma|Galactic|Plasma|Flare|Skull)$/.test(s.winner)); assert.equal(c.$('play-winner').textContent, `Winner: ${s.winner}`); assert.match(post(c), /\*\*Final\*\*/); assert.doesNotMatch(post(c), /to be played|not decided/);
     const texts = [...c.document.querySelectorAll('#play-bracket svg text')].map(x => x.firstChild?.textContent); assert.equal(texts.at(-1), s.winner); assert.ok(texts.includes('Rocket') && texts.includes('Jessie') && !texts.some(x => /: /.test(x)));
     set(c, a.key, result(1)); assert.match(H.toastText(c), /later result/);

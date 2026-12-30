@@ -164,10 +164,10 @@ describe('playing a Bo3 bracket on the page', () => {
     const t = by('P1', 'P16', 'T'); assert.ok(t); assert.equal(state(c).total, 31);
     let text = post(c); const line = (a, b) => text.split('\n').find(l => l.includes(a) && l.includes(b) && !/tiebreaker/.test(l));
     // 1 is at 1-1 (italic), 15 is out (struck through), 2 is through (underlined) and 16 is at 1-1
-    const second = text.split('**Round of 16, set 2**')[1].split('**Round of 16, tiebreaker**')[0].split('\n').filter(l => l.startsWith('- '));
+    const second = text.split('**Round 1, set 2**')[1].split('**Round 1, tiebreaker**')[0].split('\n').filter(l => l.startsWith('- '));
     assert.equal(line('P1 0-2', 'P16'), '- [1] P1 0-2 **P16** [16]', 'the first set only says who won');
     assert.match(second[0], /^- \[1\] \*\*\*P1\*\*\* 2-0 ~~P15~~ \[15\]$/); assert.match(second.find(l => l.includes('P2')), /^- \[2\] (?:__\*\*P2\*\*__|\*\*__P2__\*\*|<u>\*\*P2\*\*<\/u>|\*\*<u>P2<\/u>\*\*) 2-0 \*P16\* \[16\]$/);
-    assert.match(text, /\*\*Round of 16, tiebreaker\*\*\n\n- \[1\] P1 vs P16 \[16\] \(to be played\)/);
+    assert.match(text, /\*\*Round 1, tiebreaker\*\*\n\n- \[1\] P1 vs P16 \[16\] \(to be played\)/);
     set(c, t.key, result(1)); finish(c);
     s = state(c); assert.equal(s.winner, 'P2'); assert.equal(s.complete, true); text = post(c);
     assert.match(text, /\[16→2\]/); assert.match(text, /\[2→1\]/, 'whoever needed no tiebreaker comes first'); assert.match(text, /\*\*Final, set 2\*\*/); assert.doesNotMatch(text, /to be played/); assert.match(c.$('play-winner').textContent, /Winner: P2/);
@@ -177,7 +177,7 @@ describe('playing a Bo3 bracket on the page', () => {
 
   test('one deadline and one order of finishing for both sets of a round, and another for its tiebreakers', async () => {
     const { c } = await play(); const labels = [...c.document.querySelectorAll('#deadline-list > div > p')].map(l => l.firstChild.textContent);
-    assert.deepEqual(labels.slice(0, 4), ['Round of 16', 'Round of 16, tiebreakers', 'Quarterfinals', 'Quarterfinals, tiebreakers']); assert.equal(labels.length, 8);
+    assert.deepEqual(labels.slice(0, 4), ['Round 1', 'Round 1, tiebreakers', 'Round 2', 'Round 2, tiebreakers']); assert.equal(labels.length, 8);
     const first = [...state(c).matches].filter(m => m.known); assert.equal(first.length, 16);
     set(c, first[12].key, result(0, { at: 500 })); set(c, first[0].key, result(0, { at: 600 }));
     assert.deepEqual([state(c).prefixes.get(first[12].key), state(c).prefixes.get(first[0].key)], ['[0.0]', '[1.0]']);
@@ -185,8 +185,8 @@ describe('playing a Bo3 bracket on the page', () => {
 
   test('the picture: every match can be clicked once its players are known, and a tiebreaker that is not needed says so', async () => {
     const { c } = await play({ seeded: names(13).join('\n') }), hits = () => [...c.document.querySelectorAll('#play-bracket .match-hit')], texts = () => [...c.document.querySelectorAll('#play-bracket svg text')].map(t => t.firstChild?.textContent ?? '');
-    assert.equal(hits().length, 10, '16 sets, 6 of them against a bye'); assert.match(hits()[0].getAttribute('aria-label'), /Round of 16, set 1: /);
-    for (const x of ['Round of 16', 'Quarterfinals', 'Semifinals', 'Final', 'Set 1', 'Set 2', 'Tiebreaker', 'Not needed']) assert.ok(texts().includes(x), x);
+    assert.equal(hits().length, 10, '16 sets, 6 of them against a bye'); assert.match(hits()[0].getAttribute('aria-label'), /Round 1, set 1: /);
+    for (const x of ['Round 1', 'Round 2', 'Semifinals', 'Final', 'Set 1', 'Set 2', 'Tiebreaker', 'Not needed']) assert.ok(texts().includes(x), x);
     finish(c, () => R(2)); assert.ok(texts().some(x => /^\[\d+→\d+\]$/.test(x))); assert.equal(state(c).complete, true);
     const svg = c.document.querySelector('#play-bracket svg'), w = Number(svg.getAttribute('width')), h = Number(svg.getAttribute('height'));
     for (const r of svg.querySelectorAll('rect')) { const n = k => Number(r.getAttribute(k)); assert.ok(n('x') + n('width') <= w + 3 && n('y') + n('height') <= h + 1, 'inside the picture'); }

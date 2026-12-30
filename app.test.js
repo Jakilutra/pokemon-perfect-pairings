@@ -1702,7 +1702,7 @@ describe('bracket picture', () => {
     assert.equal(all.filter(t => t === '~BYE 1' || t === '~BYE 2').length, 2);
     assert.equal(all.filter(t => ['A', 'B', 'C', 'D', '<img src=x>', 'F'].includes(t)).length, 8, 'six entrants, two of them shown again in round two');
     assert.equal(c.$('bracket-view').querySelector('img'), null);
-    assert.ok(all.includes('Semifinals') && all.includes('Final'));
+    assert.ok(all.includes('Round 1') && all.includes('Round 2') && all.includes('Final'));
   });
 
   test('works for two players and is hidden for a bracket that is not padded', async () => {

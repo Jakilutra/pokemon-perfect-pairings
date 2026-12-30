@@ -91,7 +91,9 @@
         const bracketKind = draw => isBo3(draw) ? 'bo3' : isTeams(draw) ? 'teams' : isDouble(draw) ? draw.reset === false ? 'double' : 'reset' : draw.pad !== false && (draw.third ? 'third' : true);
         const THIRD_PLACE = 'Third-place match';
         const isTwoLives = kind => kind === 'double' || kind === 'reset';
-        const bracketRoundName = (r, count) => count === 1 ? 'Final' : count === 2 ? 'Semifinals' : count === 4 ? 'Quarterfinals' : `Round of ${count * 2}`;
+        // r counts from 1, and count is the number of matches in the round. The first two rounds are always called Round 1 and Round 2, unless one of them is the final.
+        // After those, the last ones are the quarterfinals and semifinals: with 16 players it is Round 1, Round 2, Semifinals, Final.
+        const bracketRoundName = (r, count) => count === 1 ? 'Final' : r <= 2 ? `Round ${r}` : count === 2 ? 'Semifinals' : count === 4 ? 'Quarterfinals' : `Round ${r}`;
 
         // Double elimination: whoever loses match i of round r of the winners bracket (i from 0) comes into the losers bracket at place i XOR n, where n is dropPlaces(size)[r].
         // n is chosen round by round, so that players who already met seldom meet again, and late. For each n it adds up, over the opponents that such a player
@@ -126,7 +128,7 @@
                 if (kind === 'third' && k > 1) add(THIRD_PLACE, 'P', [[[k - 2, 0, true], [k - 2, 1, true]]]);
                 return rounds;
             }
-            const drops = dropPlaces(size), name = count => { const n = bracketRoundName(1, count); return `Winners ${n[0].toLowerCase()}${n.slice(1)}`; };
+            const drops = dropPlaces(size), name = count => { const n = bracketRoundName(k - Math.log2(count), count); return `Winners ${n[0].toLowerCase()}${n.slice(1)}`; };
             let winners = add(name(size / 2), 'W', all(size / 2).map(() => null)), losers = -1;
             for (let r = 2; r <= k; r++) {
                 const count = size >> r, before = r === 2 ? winners : losers;

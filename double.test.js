@@ -165,10 +165,10 @@ describe('playing a double elimination on the page', () => {
     const s = c.window.eval('playState()'); assert.deepEqual([s.winner, s.total, s.played, s.complete], ['P1', 22, 22, true]);
     assert.equal(c.$('play-winner').textContent, 'Winner: P1');
     const post = c.window.eval(`renderDoc(playDoc(playState()), 'md')`);
-    for (const t of ['Winners round of 16', 'Winners quarterfinals', 'Winners semifinals', 'Winners final', 'Losers round 2', 'Losers final', 'Grand final']) assert.ok(post.includes(`**${t}**`), t);
+    for (const t of ['Winners round 1', 'Winners round 2', 'Winners semifinals', 'Winners final', 'Losers round 2', 'Losers final', 'Grand final']) assert.ok(post.includes(`**${t}**`), t);
     assert.doesNotMatch(post, /second set/);
     const section = t => post.split(`**${t}**`)[1].split('\n\n')[1] ?? post.split(`**${t}**`)[1];
-    assert.doesNotMatch(section('Winners quarterfinals'), /~~/, 'nobody is out yet'); assert.match(section('Losers final'), /~~/);
+    assert.doesNotMatch(section('Winners round 2'), /~~/, 'nobody is out yet'); assert.match(section('Losers final'), /~~/);
   });
 
   test('the second set is only played when it is needed, and a changed first set takes it away', async () => {
