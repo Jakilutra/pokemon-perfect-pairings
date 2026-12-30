@@ -6461,13 +6461,26 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             document.getElementById('ch-pending-none').classList.toggle('hidden', d.pending.length > 0 || state.over);
         }
 
+        // The battle that is being entered or corrected, and a text that says which one it is. The list can change while the form is open, here or in another tab, and then its place in the list is another battle.
+        // The form follows its battle to its new place. If it is gone, nothing takes its place.
+        function editedBattle(d) {
+            if (!challengeEdit) return null;
+            if (challengeEdit.event !== undefined) return d.events[challengeEdit.event];
+            if (challengeEdit.key !== undefined && editKey(d, d.pending[challengeEdit.pending]) !== challengeEdit.key) challengeEdit.pending = d.pending.findIndex(x => editKey(d, x) === challengeEdit.key);
+            return d.pending[challengeEdit.pending];
+        }
+        const editKey = (d, x) => x?.a === undefined ? '' : JSON.stringify([d.id, challengeEdit.event === undefined ? 'new' : challengeEdit.event, x.a, x.b]);
+        const EDIT_MOVED = 'The list of challenges changed while you were entering a result, so nothing was saved. Open that match again.';
         // The form for a result. It keeps what was typed while the rest of the page is drawn again.
         function renderChallengeForm(d, state) {
             const get = id => document.getElementById(id), form = get('ch-form');
-            const x = challengeEdit && (challengeEdit.event !== undefined ? d.events[challengeEdit.event] : d.pending[challengeEdit.pending]), key = x ? JSON.stringify([d.id, challengeEdit, x.a, x.b]) : '';
+            const x = editedBattle(d), key = x ? editKey(d, x) : '';
+            // Another battle has taken its place: it is not switched to that one, unless it was opened just now
+            if (challengeEdit?.key !== undefined && challengeEdit.key !== key) { challengeEdit = null; form.classList.add('hidden'); form.dataset.key = ''; showToast(EDIT_MOVED, 'error'); return; }
             if (!x || x.a === undefined || (challengeEdit.pending !== undefined && state.problem(x.a, x.b))) challengeEdit = null;
             form.classList.toggle('hidden', !challengeEdit);
             if (!challengeEdit) { form.dataset.key = ''; return; }
+            challengeEdit.key = key;
             if (form.dataset.key === key) return;
             form.dataset.key = key;
             const r = x.r, points = d.type === 'points', put = (id, v) => { get(id).value = v ?? ''; };
@@ -6547,7 +6560,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 saveChallenge(x => ({ pending: [...x.pending, { a, b, locked: x.auto, at: Math.floor(Date.now() / 1000) }] }));
             });
             // The buttons say which challenge they are for. If another tab changed the list meanwhile, nothing is done.
-            const same = (d, i, li) => { const x = d.pending[i]; return !!x && li.querySelector('.font-semibold')?.textContent === x.a; };
+            const same = (d, i, li) => { const x = d.pending[i]; const [a, b] = li.querySelectorAll('.font-semibold'); return !!x && a?.textContent === x.a && b?.textContent === x.b; };
             get('ch-pending').addEventListener('click', e => {
                 const b = e.target.closest('button'), d = openChallengeEntry();
                 if (!b || !d) return;
@@ -6568,8 +6581,8 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             get('ch-cancel').addEventListener('click', close);
             get('ch-form').addEventListener('submit', e => {
                 e.preventDefault();
-                const d = openChallengeEntry(), edit = challengeEdit, x = d && edit && (edit.event !== undefined ? d.events[edit.event] : d.pending[edit.pending]);
-                if (!x) { close(); return; }
+                const d = openChallengeEntry(), edit = challengeEdit, x = d && editedBattle(d);
+                if (!x || edit.key !== editKey(d, x)) { challengeEdit = null; renderChallenge(); showToast(EDIT_MOVED, 'error'); return; }
                 const a = number('ch-score-a'), b = number('ch-score-b'), how = get('ch-how').value, win = get('ch-win').value, points = d.type === 'points', p = points ? [cleanPoints(number('ch-points-a')), cleanPoints(number('ch-points-b'))] : [0, 0];
                 const r = cleanResult({ win: win === '' ? undefined : win === 'tie' ? null : Number(win), go: null, a, b, t: 0, how, at: x.r?.at || Math.floor(Date.now() / 1000), note: get('ch-note').value });
                 const by = a !== null && b !== null && !how ? a > b ? '0' : a < b ? '1' : 'tie' : null;
