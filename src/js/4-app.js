@@ -452,6 +452,7 @@
                     showToast('Pick a valid date and time first.', 'error');
                     return;
                 }
+                keepTime();
                 copyText(tpOutput.textContent);
             });
 
@@ -515,6 +516,7 @@
             });
             // part: which Discord message to copy, or nothing for the whole post
             const copyAnnouncement = async part => {
+                keepTime();
                 await renderAnnouncement();   // the fingerprint of what is on the form now
                 const ts = Number(tpOutput.textContent), blocks = document.getElementById('tp-preview')._blocks, format = formOn() ? { ...shownFormat, event: formNames() } : null;
                 if (!blocks) return;
@@ -826,8 +828,12 @@
             const tpOutput = document.getElementById('tp-output');
             for (let h = 0; h < 24; h++) tpHour.add(new Option(String(h).padStart(2, '0'), h));
             for (let m = 0; m < 60; m++) tpMinute.add(new Option(String(m).padStart(2, '0'), m));
-            // default: next full hour, at least 24 hours from now
-            function setPicker(ts = Math.ceil((Date.now() + 24 * 3600e3) / 3600e3) * 3600) {
+            // default: the next full hour, or the one after if that is less than 10 minutes away. Until it is used, it moves on while the page stays open.
+            let defaultTime = 0;
+            const SOON = 600e3, nextHour = () => Math.ceil((Date.now() + SOON) / 3600e3) * 3600, keepTime = () => { defaultTime = 0; };
+            function setPicker(ts) {
+                defaultTime = ts ? 0 : nextHour();
+                ts ||= defaultTime;
                 const at = new Date(ts * 1000);
                 tpDate.value = at.toISOString().slice(0, 10);
                 tpHour.value = String(at.getUTCHours());
@@ -835,6 +841,7 @@
                 showPicked(ts * 1000);   // the exact time, as a draw time can have seconds and the boxes cannot
             }
             function updatePicker() {
+                keepTime();
                 showPicked(Date.parse(`${tpDate.value}T${tpHour.value.padStart(2, '0')}:${tpMinute.value.padStart(2, '0')}:00Z`));
             }
             function showPicked(rawMs) {
@@ -849,6 +856,7 @@
             tpMinute.addEventListener('change', updatePicker);
             setPicker();
             document.getElementById('btn-tp-use').addEventListener('click', () => {
+                keepTime();
                 if (!/^\d+$/.test(tpOutput.textContent)) {
                     showToast('Pick a valid date and time first.', 'error');
                     return;
@@ -873,7 +881,8 @@
             });
 
             updateCountdowns();
-            setInterval(updateCountdowns, 1000);
+            setInterval(() => { if (defaultTime && tpOutput.textContent === String(defaultTime) && defaultTime * 1000 - Date.now() < SOON) setPicker(); updateCountdowns(); }, 1000);
+            document.getElementById('panel-timestamp').addEventListener('copy', keepTime);   // copied by hand
             renderProgress();
 
             // Format checks run before Generate / Verify; bad input stops here

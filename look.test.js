@@ -88,7 +88,7 @@ describe('the progress bar', () => {
     assert.match(c.$('progress-note').textContent, /Pick a draw time/);
     c.$('btn-copy-announcement').click();
     await H.waitFor(() => steps(c) === 'done next later later later');
-    assert.match(c.$('progress-clock').textContent, /^1d|^2\dh|^23h/);
+    assert.match(c.$('progress-clock').textContent, /^1h|^\d+m/);
     assert.equal(c.document.querySelector('#progress-steps [aria-current="step"]').textContent, '2List posted');
     c.$('btn-tp-use').click();
     c.$('gen-players').value = 'Ann\nBob\nCy'; c.$('gen-players').dispatchEvent(new c.window.Event('input', { bubbles: true }));

@@ -1457,10 +1457,17 @@ describe('announcement helper', () => {
     assert.equal(c.$('tp-output').textContent, '—');
     assert.deepEqual(errors, []);
   });
-  test('the default draw time is at least a day away', async () => {
-    const c = await boot();
-    const t = Number(c.$('tp-output').textContent);
-    assert.ok(t > Date.now() / 1000 + 23 * 3600, 'default draw time should be ~24h ahead');
+  test('the default draw time is the next full hour, at least 10 minutes away, and moves on until it is used', async () => {
+    const hour = Date.UTC(2030, 0, 1, 12) , shown = c => Number(c.$('tp-output').textContent) * 1000, clock = (c, ms) => c.window.eval(`Date.now = () => ${ms}`), tick = () => new Promise(r => setTimeout(r, 1100));
+    const c0 = await boot(), t = shown(c0); assert.equal(t % 3600e3, 0); assert.ok(t - Date.now() > 9 * 60e3 && t - Date.now() <= 70 * 60e3, new Date(t).toUTCString());
+    const fresh = async ms => { const c = await boot(); clock(c, ms); await tick(); c.$('btn-history-new').click(); await tick(); return c; };
+    for (const [minute, ahead] of [[0, 1], [1, 1], [49, 1], [50, 1], [51, 2], [59, 2]]) { const c = await fresh(hour + minute * 60e3); assert.equal(shown(c), hour + ahead * 3600e3, `at ${minute} past`); }
+    // Left open, it moves on
+    const c = await fresh(hour + 5 * 60e3); clock(c, hour + 52 * 60e3); await tick(); assert.equal(shown(c), hour + 2 * 3600e3);
+    // Once it was copied, used or chosen, it stays
+    for (const use of [x => x.$('btn-tp-use').click(), x => x.$('btn-copy-announcement').click(), x => x.$('btn-copy-timestamp').click(), x => setPicker(x, '2030-01-01', '13', '0')]) {
+      const x = await fresh(hour + 5 * 60e3); use(x); clock(x, hour + 52 * 60e3); await tick(); assert.equal(shown(x), hour + 3600e3, String(use));
+    }
   });
 });
 
@@ -2388,7 +2395,7 @@ describe('draw history', () => {
     assert.equal(c.$('tp-output').textContent, String(Number(H.TS) + 7), 'seconds are kept');
     c.$('btn-history-new').click();
     await idle();
-    assert.ok(Number(c.$('tp-output').textContent) > Date.now() / 1000 + 23 * 3600);
+    assert.ok(Number(c.$('tp-output').textContent) > Date.now() / 1000 + 9 * 60);
   });
 
   test('names read like "Pokémon Perfect: Winter Cup—Round 1", leaving out what is missing', async () => {

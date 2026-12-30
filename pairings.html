@@ -203,7 +203,7 @@
                         <summary class="text-xs sm:text-sm font-semibold text-pp-blue dark:text-blue-300">How to use it, step by step</summary>
                         <div class="mt-3">
                             <ol class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 list-decimal list-inside">
-                                <li><strong class="text-slate-800 dark:text-slate-100">Announcement tab: pick the draw time.</strong> Choose a date and time at least 24 hours ahead (UTC), click <strong class="text-slate-800 dark:text-slate-100">Copy announcement</strong> and post it before signups close. This fixes the moment the random number will come from. Tick "Announce the format too" to post the rules with it: the groups, the length of a set, how players are ranked, and rules of your own.</li>
+                                <li><strong class="text-slate-800 dark:text-slate-100">Announcement tab: pick the draw time.</strong> Choose a date and time (UTC) that leaves you time to post the final list first. It starts at the next full hour. Click <strong class="text-slate-800 dark:text-slate-100">Copy announcement</strong> and post it before signups close. This fixes the moment the random number will come from. Tick "Announce the format too" to post the rules with it: the groups, the length of a set, how players are ranked, and rules of your own.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">Generate Pairings tab: publish the final list.</strong> When signups close, enter the seeded players (in seed order) and the unseeded players (in signup order, first signup at the top), then choose the format: single or double elimination with its bye limit, a round robin with its groups, or Swiss with its number of rounds. Set the First-Come-First-Serve percentage. Click <strong class="text-slate-800 dark:text-slate-100">Copy player list post</strong> and publish it before the draw time. That is your commitment, and the form locks so the list and the rules can't quietly change.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">At the draw time: Fetch drand, then Generate.</strong> Once the time has passed, click <strong class="text-slate-800 dark:text-slate-100">Fetch drand</strong> to get the random number (it asks three public drand servers and only accepts matching answers), then <strong class="text-slate-800 dark:text-slate-100">Generate Pairings</strong>. Click <strong class="text-slate-800 dark:text-slate-100">Copy pairings post</strong> and publish it.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">Verify Pairings tab: anyone can check.</strong> Paste the player list post published before the draw time, along with the pairings post, click <strong class="text-slate-800 dark:text-slate-100">Fill fields from post</strong>, then <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed. A pairings post or verify link on its own never earns it, because the host writes those after the draw.</li>
@@ -567,7 +567,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
                 <div>
                     <h2 class="text-base font-bold text-slate-900 dark:text-white">Announce the draw</h2>
-                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Post this before signups close, then post the final player list (the Generate tab can copy a ready-made list post with its fingerprint). The draw uses drand randomness published at the time below, which nobody can know in advance. The time is set 24+ hours ahead; change it if needed.</p>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Post this before signups close, then post the final player list (the Generate tab can copy a ready-made list post with its fingerprint). The draw uses drand randomness published at the time below, which nobody can know in advance. The time starts at the next full hour. Change it if you need longer to post the list.</p>
                 </div>
 
                 <div class="grid grid-cols-2 sm:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 sm:gap-4 max-w-2xl">
@@ -3033,6 +3033,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     showToast('Pick a valid date and time first.', 'error');
                     return;
                 }
+                keepTime();
                 copyText(tpOutput.textContent);
             });
 
@@ -3096,6 +3097,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             });
             // part: which Discord message to copy, or nothing for the whole post
             const copyAnnouncement = async part => {
+                keepTime();
                 await renderAnnouncement();   // the fingerprint of what is on the form now
                 const ts = Number(tpOutput.textContent), blocks = document.getElementById('tp-preview')._blocks, format = formOn() ? { ...shownFormat, event: formNames() } : null;
                 if (!blocks) return;
@@ -3407,8 +3409,12 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const tpOutput = document.getElementById('tp-output');
             for (let h = 0; h < 24; h++) tpHour.add(new Option(String(h).padStart(2, '0'), h));
             for (let m = 0; m < 60; m++) tpMinute.add(new Option(String(m).padStart(2, '0'), m));
-            // default: next full hour, at least 24 hours from now
-            function setPicker(ts = Math.ceil((Date.now() + 24 * 3600e3) / 3600e3) * 3600) {
+            // default: the next full hour, or the one after if that is less than 10 minutes away. Until it is used, it moves on while the page stays open.
+            let defaultTime = 0;
+            const SOON = 600e3, nextHour = () => Math.ceil((Date.now() + SOON) / 3600e3) * 3600, keepTime = () => { defaultTime = 0; };
+            function setPicker(ts) {
+                defaultTime = ts ? 0 : nextHour();
+                ts ||= defaultTime;
                 const at = new Date(ts * 1000);
                 tpDate.value = at.toISOString().slice(0, 10);
                 tpHour.value = String(at.getUTCHours());
@@ -3416,6 +3422,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 showPicked(ts * 1000);   // the exact time, as a draw time can have seconds and the boxes cannot
             }
             function updatePicker() {
+                keepTime();
                 showPicked(Date.parse(`${tpDate.value}T${tpHour.value.padStart(2, '0')}:${tpMinute.value.padStart(2, '0')}:00Z`));
             }
             function showPicked(rawMs) {
@@ -3430,6 +3437,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             tpMinute.addEventListener('change', updatePicker);
             setPicker();
             document.getElementById('btn-tp-use').addEventListener('click', () => {
+                keepTime();
                 if (!/^\d+$/.test(tpOutput.textContent)) {
                     showToast('Pick a valid date and time first.', 'error');
                     return;
@@ -3454,7 +3462,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             });
 
             updateCountdowns();
-            setInterval(updateCountdowns, 1000);
+            setInterval(() => { if (defaultTime && tpOutput.textContent === String(defaultTime) && defaultTime * 1000 - Date.now() < SOON) setPicker(); updateCountdowns(); }, 1000);
+            document.getElementById('panel-timestamp').addEventListener('copy', keepTime);   // copied by hand
             renderProgress();
 
             // Format checks run before Generate / Verify; bad input stops here
