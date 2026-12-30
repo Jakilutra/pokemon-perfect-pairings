@@ -67,7 +67,7 @@
 
         // The part buttons under the long posts
         const PART_BOXES = { 'list-preview': { box: 'list-parts', name: 'Player list' }, 'res-preview': { box: 'res-parts', name: 'Pairings' },
-            'play-preview': { box: 'play-parts', name: 'Results' }, 'tp-preview': { box: 'ann-parts', name: 'Format announcement' }, 'ch-preview': { box: 'ch-parts', name: 'Challenge' } };
+            'play-preview': { box: 'play-parts', name: 'Results' }, 'tp-preview': { box: 'ann-parts', name: 'Format announcement' }, 'ch-preview': { box: 'ch-parts', name: 'Challenge' }, 'remind-preview': { box: 'remind-parts', name: 'Reminder' } };
         const postParts = id => splitPost(document.getElementById(id)._blocks, discordLimit(), PART_BOXES[id].name);
         function showParts(id) {
             const { box: boxId } = PART_BOXES[id], box = document.getElementById(boxId), blocks = document.getElementById(id)._blocks;

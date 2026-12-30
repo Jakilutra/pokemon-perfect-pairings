@@ -326,7 +326,7 @@ describe('round robin from host to player', () => {
     const c = await boot(); await H.hostDraw(c, { format: 'rr', players: names(5).join('\n') }); c.$('btn-to-play').click();
     const s = c.window.eval('playState()'); assert.deepEqual([...s.matches].map(x => x.key).sort(), [1, 2, 3, 4, 5].flatMap(r => [`A.${r}.1`, `A.${r}.2`]), 'the keys are still those of the drawn rounds');
     assert.deepEqual([1, 2].map(n => [...s.matches].filter(m => m.round === n).length), [5, 5]);
-    assert.deepEqual([...c.document.querySelectorAll('#deadline-list label')].map(l => l.firstChild.textContent), ['Round 1', 'Round 2']);
+    assert.deepEqual([...c.document.querySelectorAll('#deadline-list > div > p')].map(l => l.firstChild.textContent), ['Round 1', 'Round 2']);
     for (const x of s.matches) c.window.eval('setResult')(x.key, { win: 0, go: null, a: 2, b: 0, t: 0, how: '', at: 0, note: '' });
     const post = c.window.eval(`renderDoc(playDoc(playState()), 'md')`); assert.match(post, /Group A, round 2\*\*/); assert.doesNotMatch(post, /round 3\*\*/); assert.equal(post.match(/^- .*2[-–]0/gm).length, 10);
     assert.match(c.$('play-view').textContent, /Round 2/); assert.doesNotMatch(c.$('play-view').textContent, /Round 3|Sits out/);

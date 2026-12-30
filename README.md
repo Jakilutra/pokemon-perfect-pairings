@@ -121,6 +121,9 @@ never "the draw is no longer fair".
 **challenge-types.test.js** (king of the hill, gym challenge and gauntlet)
 - Every rule in small examples, and 4000 random tournaments against a second implementation of each. On the page: the settings, the queue, the next match, corrections, posts, pictures, and a gauntlet from a group stage.
 
+**reminders.test.js** (contact deadlines, warnings, reminders and the calendar file)
+- When a warning starts and ends, which matches a reminder has in every format, names that could notify a whole server, parts for Discord, and the calendar file read back by its rules.
+
 **lineups.test.js** (third place, positions and line-ups)
 - The third-place match for every bracket of 2 to 40 players, with byes, corrections and withdrawals, and that a bracket without it is what it was.
 - Labels and line-ups against a second implementation in 300 random leagues, with substitutes, withdrawals and whole teams that are replaced. On the page: swapping, substitutes, what is refused, posts, pictures, History, and the format announcement.
@@ -236,6 +239,7 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
   The best teams can go on to a team bracket, where teams from the same group can be kept apart in round one.
 - **Positions and line-ups.** The host can say what each position in a team plays, such as its tier. For both team formats the host also decides whether line-ups are fixed, can change in order from match to match, or can have substitutes from outside too.
   Both belong to the results, like withdrawals, so the draw and its fingerprints never depend on them. A line-up names places in the team, so the withdrawal log goes on applying to it (`2-teams.js`, `9-lineups.js`).
+- **Deadlines and reminders.** Every round can have a contact deadline and a battle deadline. The page warns the host from 24 hours before each of them for as long as it is open, has a post with the matches still to be played, and a calendar file with an alarm 24 hours before. It cannot send anything by itself (`9-reminders.js`).
 - **Third-place match.** In single elimination the losers of the semifinals can play for third place. It is a setting of the results too, and its match comes after the final.
 - **Bo3 bracket.** Drawn like any padded bracket, with one more line in its draw policy: `elimination=bo3`. The posts list both sets of round one, and both are checked. In every round the seeds s, s + 1 and their usual
   opponents are a group of four. Set 1 is the usual pairing and set 2 is one seed away. Two wins go through, two losses are out, and those at 1-1 play a tiebreaker, best seed against worst. The two who are left take over the

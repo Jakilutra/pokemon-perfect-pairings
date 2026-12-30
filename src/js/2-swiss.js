@@ -96,7 +96,7 @@
             return { ...carry, log: [...log, ...swissLeavers(play, log).map(x => ({ at, id: x.id, out: x.name, in: '', kept: [], void: false, late: false, note: '' }))] };
         }
         // The same from a saved round, for drawing it again: the results of the rounds before it
-        const carryOf = d => ({ results: Object.fromEntries(Object.entries(d.results).filter(([key]) => Number(key.split('.')[1]) < d.swiss.round)), log: d.log, deadlines: d.deadlines, bestOf: d.bestOf, playAll: d.playAll, ranking: d.ranking, diagonal: d.diagonal });
+        const carryOf = d => ({ results: Object.fromEntries(Object.entries(d.results).filter(([key]) => Number(key.split('.')[1]) < d.swiss.round)), log: d.log, deadlines: d.deadlines, contacts: d.contacts, bestOf: d.bestOf, playAll: d.playAll, ranking: d.ranking, diagonal: d.diagonal });
         // What is different in the list from the round before, for the host
         function swissChanges(names, { play }) {
             const list = l => l.length > 5 ? `${l.slice(0, 5).join(', ')} and ${l.length - 5} more` : listed(l), played = new Set(play.past.flatMap(r => [...r.matches.flat(), r.rest])), fresh = names.filter((_, i) => !played.has(play.ids[i])), left = swissLeavers(play, cleanLog(swissFrom?.carry?.log)).map(x => x.name);
@@ -115,7 +115,7 @@
             const met = g.rounds.flatMap(r => r.matches).map(p => p.map(id => at.get(id))).filter(p => p[0] && p[1]).map(p => p.sort((a, b) => a - b)).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(p => p.join('-'));
             return { problem, names: ids.map(id => there.get(id).name), round: g.rounds.length + 1, rounds: g.total, until: g.until || 0, points: ids.map(id => String(RANKINGS.setPoints.value(there.get(id)))).join(','), met: [...new Set(met)].join(','),
                 byes: [...new Set(g.rounds.map(r => at.get(r.rest)).filter(Boolean))].sort((a, b) => a - b).join(','), play: { ids, players: g.players, done: table.filter(r => r.fate).map(r => r.id), past: g.rounds.map(r => ({ matches: r.matches.map(p => [...p]), rest: r.rest })) },
-                carry: { results: state.results, log: state.log, deadlines: state.deadlines, bestOf: state.bestOf, playAll: state.playAll, ranking: state.ranking, diagonal: state.diagonal } };
+                carry: { results: state.results, log: state.log, deadlines: state.deadlines, contacts: state.contacts, bestOf: state.bestOf, playAll: state.playAll, ranking: state.ranking, diagonal: state.diagonal } };
         }
         // Read from storage or a file, for a list of that many players. null: not usable
         function cleanSwiss(raw, names) {

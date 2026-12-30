@@ -209,7 +209,7 @@ describe('playing a double elimination on the page', () => {
   });
 
   test('deadlines and withdrawals work in both brackets', async () => {
-    const { c } = await play(), fields = [...c.document.querySelectorAll('#deadline-list label')].map(l => l.firstChild.textContent);
+    const { c } = await play(), fields = [...c.document.querySelectorAll('#deadline-list > div > p')].map(l => l.firstChild.textContent);
     assert.ok(fields.includes('Winners final') && fields.includes('Losers round 2') && fields.includes('Grand final'));
     const m = [...c.window.eval('playState()').matches].find(x => x.known); c.window.eval('setResult')(m.key, result(0));
     assert.ok([...c.window.eval('playState()').leavers].includes(m.sides[1]), 'a player with one loss can still drop out');

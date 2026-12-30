@@ -46,6 +46,7 @@
             get('play-misfits').textContent = odd.length ? `${plural(odd.length, 'result does', 'results do')} not fit "${setLength(state)}": ${odd.slice(0, 5).map(m => `${m.sides.join(' vs ')} (${m.result.a}–${m.result.b}${m.result.t ? `, ${m.result.t} tied` : ''})`).join(', ')}${odd.length > 5 ? ` and ${odd.length - 5} more` : ''}. They still count as entered. Click a match to correct it, or change the length of the sets.` : '';
             renderRanking(state);
             renderDeadlines(state);
+            renderReminders(state);
             renderWithdrawals(state);
             renderPlayLinks(state);
             const view = get('play-view'), left = view.scrollLeft;
@@ -200,7 +201,7 @@
             const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner], ['Third place:', state.third], ['Positions:', state.labels.join(', ')], ['Line-ups:', SWAPS[state.swaps]], ['Sets:', setLength(state)]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
             if (lastDraw.rulesHash) about.push([{ b: 'Format fingerprint:' }, ' ', { code: lastDraw.rulesHash }], ...changedLine(playChanges(readFormat(lastDraw.rules), lastDraw, state)));
             if (about.length) blocks.push({ lines: about });
-            const due = roundNames(state).flatMap(([round, name]) => state.deadlines[round] ? [[{ b: `Deadline for ${name.toLowerCase()}:` }, ` ${utcText(state.deadlines[round])}`]] : []);
+            const due = roundNames(state).flatMap(([round, name]) => [...(state.contacts[round] ? [[{ b: `Contact deadline for ${name.toLowerCase()}:` }, ` ${utcText(state.contacts[round])}`]] : []), ...(state.deadlines[round] ? [[{ b: `Deadline for ${name.toLowerCase()}:` }, ` ${utcText(state.deadlines[round])}`]] : [])]);
             if (due.length) blocks.push({ lines: due });
             const part = (title, matches) => { if (matches.length) blocks.push({ lines: [[{ b: title }]] }, { list: 'ul', items: matches.map(line) }); };
             if (state.groups) {
@@ -262,16 +263,20 @@
         const halfTyped = field => !!field.validity?.badInput;   // its value is empty then, as if nothing had been typed
         const fromField = text => unixTime(Math.floor(new Date(text).getTime() / 1000));
         function renderDeadlines(state) {
-            const list = document.getElementById('deadline-list'), names = roundNames(state), set = names.filter(([r]) => state.deadlines[r]).length;
-            document.getElementById('deadline-text').textContent = set ? `Deadlines: ${set} of ${plural(names.length, 'round')} set` : 'Deadlines: none set';
+            const list = document.getElementById('deadline-list'), names = roundNames(state), set = names.filter(([r]) => state.deadlines[r]).length, contact = names.filter(([r]) => state.contacts[r]).length;
+            document.getElementById('deadline-text').textContent = set || contact ? `Deadlines: ${set} of ${plural(names.length, 'round')} set${contact ? `, ${contact} with a contact deadline` : ''}` : 'Deadlines: none set';
+            const mixed = names.filter(([r]) => state.contacts[r] && state.deadlines[r] && state.contacts[r] >= state.deadlines[r]).map(([, n]) => n);
+            document.getElementById('deadline-problem').textContent = mixed.length ? `${listed(mixed)}: the contact deadline is not before the battle deadline.` : '';
             if (list.contains(document.activeElement) && list.dataset.draw === state.entry?.id) return;   // still typing
             list.dataset.draw = state.entry?.id || '';
-            list.replaceChildren(...names.map(([round, name]) => {
-                const field = element('input', 'mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100');
-                field.type = 'datetime-local'; field.dataset.round = round;
-                if (state.deadlines[round]) field.value = toField(state.deadlines[round]);
-                return element('label', 'min-w-0 text-xs font-semibold text-slate-700 dark:text-slate-200', name, field);
-            }));
+            const field = (round, name, kind, text, at) => {
+                const input = element('input', 'mt-1 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm font-normal text-slate-800 dark:text-slate-100');
+                input.type = 'datetime-local'; input.dataset[kind] = round;
+                if (at) input.value = toField(at);
+                return element('label', 'block min-w-0 text-xs font-semibold text-slate-600 dark:text-slate-300', text, element('span', 'sr-only', `, ${name}`), input);
+            };
+            list.replaceChildren(...names.map(([round, name]) => element('div', 'min-w-0 space-y-2', element('p', 'text-sm font-bold text-slate-800 dark:text-slate-100', name),
+                field(round, name, 'contact', 'Contact by (optional)', state.contacts[round]), field(round, name, 'round', 'Play by', state.deadlines[round]))));
         }
 
         // ---- how a group is ranked ----
@@ -695,14 +700,15 @@
                 fields();
             });
             ['match-a', 'match-b'].forEach(id => get(id).addEventListener('input', fields));
+            const deadlineOf = field => field.dataset.contact ? ['contacts', field.dataset.contact] : ['deadlines', field.dataset.round];
             get('deadline-list').addEventListener('change', e => {
                 if (halfTyped(e.target)) return;
-                const at = fromField(e.target.value), round = e.target.dataset.round;
-                saveResults(d => { const deadlines = { ...d.deadlines }; if (at) deadlines[round] = at; else delete deadlines[round]; return { deadlines }; });
+                const at = fromField(e.target.value), [kind, round] = deadlineOf(e.target);
+                saveResults(d => { const now = { ...d[kind] }; if (at) now[round] = at; else delete now[round]; return { [kind]: now }; });
             });
             // Left half typed: back to what is saved
             get('deadline-list').addEventListener('focusout', e => {
-                const at = lastSavedDraw()?.deadlines[e.target.dataset.round];
+                const [kind, round] = deadlineOf(e.target), at = lastSavedDraw()?.[kind][round];
                 if (halfTyped(e.target)) e.target.value = at ? toField(at) : '';
             });
             get('play-key').innerHTML = renderDoc(keyDoc().slice(1), 'html');

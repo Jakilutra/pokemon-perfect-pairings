@@ -15,7 +15,7 @@
         const bbUrl = url => url.replace(/[\[\]]/g, encodeURIComponent);   // a bracket would end the tag
         const mdLink = (url, text) => text === url ? mdUrl(url) : `[${escMd(text)}](${mdUrl(url)})`;
 
-        // Inline parts: a string, {b}, {code}, {a: url, t: text} or {t: text, b, i, u, s}
+        // Inline parts: a string, {b}, {code}, {a: url, t: text}, {t: text, b, i, u, s} or {time: Unix time}, after which Discord shows how long that is from now
         function inlineOut(parts, fmt) {
             return parts.map((x, i) => {
                 if (typeof x === 'string') return fmt === 'html' ? escapeHtml(x) : fmt === 'md' ? escMd(x, i === 0) : x.replace(/\[(?=[A-Za-z\/*])/g, '[\u200B');
@@ -28,6 +28,7 @@
                     const t = inlineOut([x.b], fmt);
                     return fmt === 'html' ? `<strong>${t}</strong>` : fmt === 'md' ? `**${t}**` : `[B]${t}[/B]`;
                 }
+                if (x.time !== undefined) return utcText(x.time) + (fmt === 'md' ? ` (<t:${x.time}:R>)` : '');
                 if (x.code !== undefined) {
                     return fmt === 'html' ? `<code>${escapeHtml(x.code)}</code>` : fmt === 'md' ? '`' + x.code + '`' : `[ICODE]${x.code}[/ICODE]`;
                 }

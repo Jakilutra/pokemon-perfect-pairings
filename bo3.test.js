@@ -176,7 +176,7 @@ describe('playing a Bo3 bracket on the page', () => {
   });
 
   test('one deadline and one order of finishing for both sets of a round, and another for its tiebreakers', async () => {
-    const { c } = await play(); const labels = [...c.document.querySelectorAll('#deadline-list label')].map(l => l.firstChild.textContent);
+    const { c } = await play(); const labels = [...c.document.querySelectorAll('#deadline-list > div > p')].map(l => l.firstChild.textContent);
     assert.deepEqual(labels.slice(0, 4), ['Round of 16', 'Round of 16, tiebreakers', 'Quarterfinals', 'Quarterfinals, tiebreakers']); assert.equal(labels.length, 8);
     const first = [...state(c).matches].filter(m => m.known); assert.equal(first.length, 16);
     set(c, first[12].key, result(0, { at: 500 })); set(c, first[0].key, result(0, { at: 600 }));
