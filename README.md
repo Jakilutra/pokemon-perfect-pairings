@@ -118,6 +118,10 @@ never "the draw is no longer fair".
 - A bracket without padding is drawn one round at a time. "Set up the next round" fills in the winners, keeps the seeds, counts the round up, and every round verifies.
 - In groups with an odd number of players everybody has exactly two matches in every round and nobody sits out. The draw is the same as before, so older posts with single rounds still verify, and saved results keep their matches.
 
+**challenge.test.js** (open challenge)
+- Every rule of Possession in small examples, and 3000 random tournaments against a second implementation. Points with elimination, corrections and ties.
+- On the page: starting one, challenges that are accepted, declined or locked in at once, results, points that mirror each other, corrections that change what came after, withdrawals, the post, the picture, History, export and import.
+
 **teams.test.js** (team bracket and team round robin)
 - 1200 random tournaments with teams of 2 to 12 against a second implementation that was written from the words of the guide, and 4000 random corrections, withdrawals and substitutes.
 - Pasted lists with the players under their team, and what is wrong with a list. Posts, parts, links, History, the Name Converter and a format announcement. Changed players or teams never get a green pass.
@@ -210,6 +214,9 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
   A bracket after a group stage can also keep players from the same group apart in round one. The group of every player is then in the list post and in the draw policy fingerprint.
   Its slots are filled at random, starting again whenever two rivals would meet, so every bracket that keeps them apart is equally likely.
   Double elimination is drawn like any padded bracket. Its draw policy has two more lines, `elimination=double` and `secondSet=1` (or 0), so other draws did not change.
+- **Open challenge.** A format without pairings, on a tab of its own (`5-challenge.js`, `9-challenge-tab.js`). Nothing is drawn, so there is no commitment and nothing to verify. It is saved in History as a list of events, and where everyone stands is always worked out from them.
+  *Possession*: whoever loses goes under the winner with everyone they had. Those under someone battle for them, and a loss there puts them out. Whoever has all the others gets an extra life and the others go free. With two left it is a final in which the one under needs two wins.
+  *Points*: the host enters what both players gain or lose, next to the score. Whoever falls to the limit is out.
 - **Team bracket.** Every entrant is a team, written on one line: `Team Rocket: Jessie, James`. That line is what is hashed and drawn, so the players are part of the commitment, and the draw policy has the line `elimination=teams`.
   The players meet in the order of the list. The team that wins more matches goes through. Teams with an even number can be level: then the winners from both teams play each other, and again if those are level (2-2, then 1-1, then one match).
   An odd number needs no tiebreaker. The size of the teams is read from the list. Results are kept per player match, and what is left once a team is through is optional.

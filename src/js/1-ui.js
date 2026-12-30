@@ -83,6 +83,7 @@
                 verify: { btn: document.getElementById('tab-verify'), panel: document.getElementById('panel-verify') },
                 timestamp: { btn: document.getElementById('tab-timestamp'), panel: document.getElementById('panel-timestamp') },
                 play: { btn: document.getElementById('tab-play'), panel: document.getElementById('panel-play') },
+                challenge: { btn: document.getElementById('tab-challenge'), panel: document.getElementById('panel-challenge') },
                 names: { btn: document.getElementById('tab-names'), panel: document.getElementById('panel-names') },
             };
             const activeCls = ['bg-pp-blue', 'text-white', 'shadow-sm'];
@@ -106,5 +107,6 @@
             });
             renderProgress();
             renderPlay();
+            renderChallenge();
         }
 

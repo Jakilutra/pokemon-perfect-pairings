@@ -149,6 +149,7 @@
 
         // The picture of the draw on the Generate tab
         function currentPicture() {
+            if (activeTab === 'challenge') { const d = openChallengeEntry(); return d && challengePicture(d); }
             if (activeTab === 'play') return playPicture();
             if (lastDraw?.drawn) return groupsPicture(lastDraw.drawn, lastDraw.event, pictureCaption(lastDraw));
             return document.querySelector('#bracket-view svg');

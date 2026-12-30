@@ -221,6 +221,7 @@
             document.querySelectorAll('.picture-download').forEach(b => b.addEventListener('click', downloadPicture));
             setupIntro();
             setupPlay();
+            setupChallenge();
             document.getElementById('tab-names').addEventListener('click', () => switchTab('names'));
             ['tab-play', 'btn-to-play'].forEach(id => document.getElementById(id).addEventListener('click', () => switchTab('play')));
 

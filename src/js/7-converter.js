@@ -125,7 +125,7 @@
         }
 
         function refreshPreviews() {
-            ['tp-preview', 'list-preview', 'res-preview', 'play-preview'].forEach(id => renderPreview(document.getElementById(id)));
+            ['tp-preview', 'list-preview', 'res-preview', 'play-preview', 'ch-preview'].forEach(id => renderPreview(document.getElementById(id)));
             Object.keys(PART_BOXES).forEach(showParts);
         }
 

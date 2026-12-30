@@ -23,7 +23,7 @@
         function renderProgress() {
             const box = document.getElementById('progress'), { ts, title, done } = drawProgress(), last = done.lastIndexOf(true);
             // Someone who only came to check a draw or convert names has no draw of their own to follow
-            box.classList.toggle('hidden', activeTab === 'names' || ['verify', 'play'].includes(activeTab) && last < 0);
+            box.classList.toggle('hidden', ['names', 'challenge'].includes(activeTab) || ['verify', 'play'].includes(activeTab) && last < 0);
             document.getElementById('progress-title').textContent = title || (ts ? 'Your draw' : 'New draw');
             document.getElementById('progress-steps').replaceChildren(...STEPS.map(([name], i) => {
                 const state = done[i] ? 'done' : i < last ? 'missed' : i === last + 1 ? 'next' : 'later';

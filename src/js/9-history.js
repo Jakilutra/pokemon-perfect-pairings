@@ -30,6 +30,7 @@
         // One saved draw, or null if it is not usable. Everything may come from an imported file, so nothing is taken on trust.
         // The id is the draw policy fingerprint, which covers the lists, the draw time, the event names and the settings.
         function cleanDraw(d) {
+            if (isOpenChallenge(d)) return cleanChallenge(d);
             const text = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
             const time = v => Number.isSafeInteger(v) && v > 0 && v < 8e15 ? v : Date.now();
             if (!d || typeof d !== 'object' || typeof d.id !== 'string' || (!/^[0-9a-f]{64}$/.test(d.id) && !isAnnounced(d)) || typeof d.ts !== 'string' || !/^[1-9]\d*$/.test(d.ts) || timestampRangeProblem(d.ts)) return null;
@@ -53,7 +54,7 @@
                 ...cleanPlay(d),
                 from: typeof d.from === 'string' && /^[0-9a-f]{64}$/.test(d.from) ? d.from : '' };   // the group stage a bracket was made from
         }
-        const drawId = async d => d.rulesHash && await sha256Hex(d.rules) !== d.rulesHash ? '' : isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, reset: d.reset, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, apart: d.apart, rulesHash: d.rulesHash, swiss: d.swiss, event: d.event }, d.ts);
+        const drawId = async d => isOpenChallenge(d) ? d.id : d.rulesHash && await sha256Hex(d.rules) !== d.rulesHash ? '' : isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, reset: d.reset, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, apart: d.apart, rulesHash: d.rulesHash, swiss: d.swiss, event: d.event }, d.ts);
 
         // Always read afresh: another tab may have saved something since
         function loadHistory() {
@@ -130,6 +131,7 @@
             return names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '');
         }
         function drawDetails(d) {
+            if (isOpenChallenge(d)) { const s = challengeState(d), day = new Date(d.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); return [`Open challenge, ${d.type} · ${s.champion ? `${s.champion} won` : `${s.left} of ${countNames(d)} still in`}`, `Started ${day}`]; }
             const when = new Date(Number(d.ts) * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
             if (isAnnounced(d)) return [Number(d.ts) * 1000 > Date.now() ? 'Announced · list not posted yet' : 'Announced · time passed, no list posted', `${when} UTC`];
             return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} ${hasTeams(d) ? 'teams' : 'players'}${isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : isDouble(d) ? ' · double elimination' : isBo3(d) ? ' · Bo3 bracket' : isTeams(d) ? ' · team bracket' : isSwiss(d) ? ` · Swiss, round ${d.swiss.round} of ${d.swiss.rounds}` : ''}${Object.keys(d.results).length ? ` · ${plural(Object.keys(d.results).length, 'result')}` : ''}${d.log.length ? ` · ${plural(d.log.length, 'withdrawal')}` : ''}`, `${when} UTC`];
@@ -140,9 +142,9 @@
             const words = document.getElementById('history-search').value.toLowerCase().split(/\s+/).filter(Boolean);
             const shown = all.filter(d => { const text = [drawTitle(d), ...drawDetails(d), ...Object.values(d.event), d.seeded, d.players].join(' ').toLowerCase(); return words.every(w => text.includes(w)); });
             list.replaceChildren(...shown.map(d => {
-                const title = drawTitle(d), row = document.createElement('li');
+                const title = drawTitle(d), row = document.createElement('li'), current = d.id === openDrawId || d.id === challengeId;
                 row.dataset.id = d.id;
-                row.className = 'flex items-center gap-1 rounded-xl px-1 ' + (d.id === openDrawId ? 'bg-pp-blueLight dark:bg-blue-950/60' : 'hover:bg-slate-100 dark:hover:bg-slate-800');
+                row.className = 'flex items-center gap-1 rounded-xl px-1 ' + (current ? 'bg-pp-blueLight dark:bg-blue-950/60' : 'hover:bg-slate-100 dark:hover:bg-slate-800');
                 const button = (action, label, text, cls) => {
                     const b = document.createElement('button');
                     b.type = 'button'; b.dataset.action = action; b.className = cls; b.textContent = text;
@@ -150,7 +152,7 @@
                     return b;
                 };
                 const open = button('open', '', '', 'flex-1 min-w-0 text-left px-2 py-2 rounded-lg');
-                if (d.id === openDrawId) open.setAttribute('aria-current', 'true');
+                if (current) open.setAttribute('aria-current', 'true');
                 const line = (text, cls) => { const s = document.createElement('span'); s.className = 'block ' + cls; s.textContent = text; return s; };
                 open.append(line(title, 'text-sm font-semibold break-words text-slate-800 dark:text-slate-100'), ...drawDetails(d).map(t => line(t, 'text-xs text-slate-600 dark:text-slate-300')));
                 const small = 'shrink-0 px-2 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
@@ -187,6 +189,7 @@
                 const mine = draws.get(d.id);
                 if (!mine) { draws.set(d.id, d); added++; continue; }
                 known++;
+                if (isOpenChallenge(d)) { if (d.updated > mine.updated) draws.set(d.id, d); continue; }   // whichever was changed last
                 // Results entered on another device, for a draw that has none here
                 if (!Object.keys(mine.results).length && !mine.log.length && (Object.keys(d.results).length || d.log.length)) draws.set(d.id, { ...draws.get(d.id), results: d.results, bestOf: d.bestOf, playAll: d.playAll, order: d.order, ranking: d.ranking, diagonal: d.diagonal, log: d.log, deadlines: d.deadlines });
                 if (!mine.seed && d.seed) draws.set(d.id, { ...draws.get(d.id), seed: d.seed, unchecked: true, updated: d.updated });
@@ -378,9 +381,11 @@
                 else if (btn.dataset.action === 'delete') {
                     if (!confirmed(btn, 'delete' + id, 'Sure?')) return;
                     storeHistory(loadHistory().filter(x => x.id !== id));
+                    if (id === challengeId) { rememberChallenge(null); renderChallenge(); }
                     say(`Deleted "${drawTitle(d)}".`);
                     el('btn-history-new').focus();
-                } else {
+                } else if (isOpenChallenge(d)) { disarm(); setOpen(false); openChallenge(id); }
+                else {
                     if (id === openDrawId && locked()) { setPicker(Number(d.ts)); setOpen(false); switchTab('generate'); return; }
                     if (id === openDrawId && isAnnounced(d) && unsaved()) { setPicker(Number(d.ts)); setOpen(false); switchTab('timestamp'); return; }   // keeps the list being typed
                     if (unsaved() && !confirmed(btn, 'open' + id, REPLACE)) return;

@@ -108,6 +108,7 @@
                                 <li><strong class="text-slate-800 dark:text-slate-100">At the draw time: Fetch drand, then Generate.</strong> Once the time has passed, click <strong class="text-slate-800 dark:text-slate-100">Fetch drand</strong> to get the random number (it asks three public drand servers and only accepts matching answers), then <strong class="text-slate-800 dark:text-slate-100">Generate Pairings</strong>. Click <strong class="text-slate-800 dark:text-slate-100">Copy pairings post</strong> and publish it.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">Verify Pairings tab: anyone can check.</strong> Paste the player list post published before the draw time, along with the pairings post, click <strong class="text-slate-800 dark:text-slate-100">Fill fields from post</strong>, then <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed. A pairings post or verify link on its own never earns it, because the host writes those after the draw.</li>
                             </ol>
+                            <p class="mt-3"><strong class="text-slate-800 dark:text-slate-100">Challenge tab: no pairings at all.</strong> For tournaments in which players challenge whoever they like. Choose Possession (whoever loses goes under the winner) or Points (battles trade points), then log the challenges and results. Nothing is drawn, so the steps above do not apply.</p>
                             <p class="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Hosts: each draw is saved under History, at the top left of the page, when you copy its announcement or list post, or generate it. You can close the page and open the draw again later, even before its draw time. During the tournament, enter the scores on the Results tab: it fills in the bracket, ranks the groups, can make a bracket from the group winners, and sets up the next round of a Swiss tournament. If a post is too long for one Discord message, buttons to copy it in parts appear under it. When checking a draw, paste all of its parts together.</p>
                         </div>
                     </details>
@@ -459,7 +460,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         </section>
 
         <!-- Tab Switcher -->
-        <div id="tabbar" role="tablist" aria-label="Sections" class="grid grid-cols-2 [&>:last-child]:col-span-2 gap-1 md:flex p-1 bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-xl w-full md:w-fit shadow-sm">
+        <div id="tabbar" role="tablist" aria-label="Sections" class="grid grid-cols-2 gap-1 lg:flex p-1 bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-xl w-full lg:w-fit shadow-sm">
             <button id="tab-timestamp" type="button" class="flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 bg-pp-blue text-white shadow-sm flex items-center justify-center gap-2">
                 <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
@@ -481,6 +482,10 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             <button id="tab-play" type="button" class="flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 flex items-center justify-center gap-2">
                 <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4M7 4h10v5a5 5 0 01-10 0V4zm0 1H4v2a3 3 0 003 3m10-5h3v2a3 3 0 01-3 3"/></svg>
                 Results
+            </button>
+            <button id="tab-challenge" type="button" class="flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 flex items-center justify-center gap-2">
+                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+                Challenge
             </button>
             <button id="tab-names" type="button" class="flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 flex items-center justify-center gap-2">
                 <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h13m0 0l-4-4m4 4l-4 4M17 17H4m0 0l4 4m-4-4l4-4"/></svg>
@@ -720,6 +725,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <select id="opt-format" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100">
                                 <option value="bracket">Single elimination</option><option value="double">Double elimination</option><option value="bo3">Bo3 bracket</option><option value="teams">Team bracket</option><option value="rr">Round robin</option><option value="teamrr">Team round robin</option><option value="swiss">Swiss</option>
                             </select>
+                            <p class="mt-1.5 text-xs text-slate-600 dark:text-slate-300">Players choose their own opponents? <button type="button" id="btn-open-challenge" class="font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2">Use an open challenge</button></p>
                         </div>
                         <div id="opt-swiss-fields" class="hidden"><label for="opt-rounds" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Rounds in the whole tournament</label><select id="opt-rounds" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></div>
                         <div id="opt-groups-fields" class="hidden grid grid-cols-2 gap-3">
@@ -1201,6 +1207,90 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     <div data-parts-buttons class="flex flex-wrap gap-2 empty:hidden"></div>
                     <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-600 dark:text-slate-300"><input type="checkbox" class="nitro-check w-4 h-4 accent-pp-blue shrink-0"> I have Discord Nitro (4,000 characters per message)</label>
                 </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="panel-challenge" class="hidden space-y-6">
+            <form id="ch-setup" class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4" novalidate>
+                <div>
+                    <h2 class="text-base font-bold text-slate-900 dark:text-white">Open challenge</h2>
+                    <p class="text-sm text-slate-600 dark:text-slate-300">No pairings: players challenge whoever they like, and you log what happens. Nothing is drawn, so there is no draw time and nothing to verify.</p>
+                </div>
+                <div class="grid sm:grid-cols-3 gap-3">
+                    <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Community (optional)<input id="ch-community" type="text" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                    <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Tournament (optional)<input id="ch-tournament" type="text" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                    <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Host (optional)<input id="ch-author" type="text" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                </div>
+                <div class="grid md:grid-cols-2 gap-4">
+                    <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Players, one per line <span id="ch-players-count" class="font-normal"></span><textarea id="ch-players" rows="8" autocorrect="off" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ash&#10;Brock&#10;Misty" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100 font-mono"></textarea></label>
+                    <div class="space-y-3">
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Type<select id="ch-type" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="possession">Possession: whoever loses goes under the winner</option><option value="points">Points: battles trade points</option></select></label>
+                        <div id="ch-points-fields" class="hidden grid grid-cols-2 gap-3">
+                            <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Everyone starts with<input id="ch-start" type="number" step="any" inputmode="decimal" value="100" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                            <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Out at this or below<input id="ch-limit" type="number" step="any" value="0" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                        </div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Challenges lock in<select id="ch-lock" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="accept">Once they are accepted</option><option value="auto">Automatically, at once</option></select></label>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Length of a set<select id="ch-new-sets" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                    </div>
+                </div>
+                <div><h3 class="text-xs font-bold text-slate-700 dark:text-slate-200">Rules</h3><ul id="ch-setup-rules" class="mt-1 list-disc pl-5 text-xs text-slate-600 dark:text-slate-300 space-y-0.5"></ul></div>
+                <p id="ch-setup-problem" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden" role="alert"></p>
+                <button class="px-5 py-2.5 bg-pp-red hover:bg-pp-redDark text-white text-sm font-semibold rounded-xl shadow-sm transition active:scale-95">Start the challenge</button>
+            </form>
+            <div id="ch-live" class="hidden space-y-6">
+                <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+                    <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+                        <div class="min-w-0"><h2 id="ch-title" class="font-title font-normal text-3xl leading-none text-slate-900 dark:text-white break-words"></h2><p id="ch-count" class="mt-1 text-sm text-slate-600 dark:text-slate-300"></p></div>
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-2"><button type="button" class="picture-copy text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline">Copy picture</button><button type="button" class="picture-download text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline">Download PNG</button><button type="button" id="btn-ch-new" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Start another one</button></div>
+                    </div>
+                    <p id="ch-winner" class="hidden px-4 py-3 rounded-xl bg-[#F6C927] text-[#1b1b1f] font-title text-3xl leading-tight break-words"></p>
+                    <p id="ch-final" class="text-sm font-semibold text-slate-900 dark:text-white break-words empty:hidden"></p>
+                    <div id="ch-view" tabindex="0" role="region" aria-label="Where everyone stands" class="overflow-x-auto"></div>
+                    <details class="pp-details"><summary class="text-sm font-semibold text-slate-800 dark:text-slate-100">Rules and settings</summary>
+                        <div class="pt-3 space-y-3"><ul id="ch-rules" class="list-disc pl-5 text-sm text-slate-700 dark:text-slate-200 space-y-0.5"></ul>
+                        <div class="flex flex-wrap gap-x-6 gap-y-3"><label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Challenges lock in<select id="ch-auto" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="accept">Once they are accepted</option><option value="auto">Automatically, at once</option></select></label><label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Length of a set<select id="ch-sets" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label></div></div>
+                    </details>
+                </div>
+                <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+                    <div id="ch-new" class="space-y-3">
+                        <h2 class="text-base font-bold text-slate-900 dark:text-white">Challenges</h2>
+                        <form id="ch-new-form" class="flex flex-wrap items-end gap-3">
+                            <label class="flex-1 min-w-[10rem] text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Who challenges<select id="ch-a" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                            <label class="flex-1 min-w-[10rem] text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Whom<select id="ch-b" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                            <button class="px-4 py-2 rounded-xl text-xs font-semibold bg-pp-blue hover:bg-blue-800 text-white">Add challenge</button>
+                        </form>
+                        <p id="ch-new-note" class="text-xs text-slate-600 dark:text-slate-300"></p>
+                    </div>
+                    <ul id="ch-pending" class="space-y-1.5 empty:hidden"></ul>
+                    <p id="ch-pending-none" class="text-sm text-slate-600 dark:text-slate-300">No challenges are open.</p>
+                    <form id="ch-form" class="hidden p-4 rounded-xl border border-pp-blue space-y-3" novalidate>
+                        <h3 id="ch-form-title" class="text-sm font-bold text-slate-900 dark:text-white break-words"></h3>
+                        <fieldset class="space-y-1.5"><legend class="text-xs font-semibold text-slate-700 dark:text-slate-200">Score (leave empty if you do not know it)</legend>
+                            <div class="grid grid-cols-2 gap-3 max-w-md"><label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0 break-words"><span id="ch-score-a-name"></span><input id="ch-score-a" type="number" inputmode="numeric" min="0" max="99" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label><label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0 break-words"><span id="ch-score-b-name"></span><input id="ch-score-b" type="number" inputmode="numeric" min="0" max="99" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label></div></fieldset>
+                        <div class="grid sm:grid-cols-2 gap-3 max-w-xl"><label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Who won<select id="ch-win" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                            <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Decided by<select id="ch-how" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="">The battles</option><option value="W">Walkover (*W)</option><option value="A">Adjudged by the host (*A)</option><option value="F">Coin flip (*F)</option><option value="F2">Weighted coin flip, 75% to 25% (*F²)</option></select></label></div>
+                        <fieldset id="ch-points" class="hidden space-y-1.5"><legend class="text-xs font-semibold text-slate-700 dark:text-slate-200">Points won or lost, such as 10 or -10</legend>
+                            <div class="grid grid-cols-2 gap-3 max-w-md"><label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0 break-words"><span id="ch-points-a-name"></span><input id="ch-points-a" type="number" step="any" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label><label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0 break-words"><span id="ch-points-b-name"></span><input id="ch-points-b" type="number" step="any" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label></div></fieldset>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Note (optional)<input id="ch-note" type="text" maxlength="300" autocomplete="off" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                        <p id="ch-problem" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden" role="alert"></p>
+                        <div class="flex flex-wrap gap-2"><button class="px-4 py-2 rounded-xl text-xs font-semibold bg-pp-blue hover:bg-blue-800 text-white">Save result</button><button type="button" id="ch-cancel" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button></div>
+                    </form>
+                </div>
+                <div id="ch-log-card" class="hidden bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3"><div><h2 class="text-base font-bold text-slate-900 dark:text-white">What happened</h2><p class="text-sm text-slate-600 dark:text-slate-300">The newest is at the top. If you correct or remove something, everything after it is worked out again.</p></div><ol id="ch-log" class="space-y-1 text-sm text-slate-800 dark:text-slate-100"></ol></div>
+                <div id="ch-leave-card" class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-3"><div><h2 class="text-base font-bold text-slate-900 dark:text-white">Someone drops out</h2><p class="text-sm text-slate-600 dark:text-slate-300">They are out, their open challenges go, and in a possession challenge whoever is under them is free.</p></div>
+                    <form id="ch-leave" class="flex flex-wrap items-end gap-3"><label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Who<select id="ch-out" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label><label class="flex-1 min-w-[10rem] text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Reason (optional)<input id="ch-out-note" type="text" maxlength="300" autocomplete="off" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label><button class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Log it</button></form></div>
+                <div class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2"><div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Challenge post preview</div>
+                        <div class="flex items-center gap-3"><label class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">Copy as
+                            <select class="fmt-select px-2 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-pp-blue"><option value="md">Markdown</option><option value="bb">BBCode</option></select></label>
+                            <button type="button" data-source-toggle="ch-preview" class="text-xs font-semibold text-pp-blue dark:text-blue-400 hover:underline underline-offset-2">Show source</button></div></div>
+                    <div id="ch-preview" tabindex="0" role="region" aria-label="Challenge post preview" data-clip="max-h-72 overflow-y-auto overscroll-contain" data-empty="Start a challenge to see its post."></div>
+                    <button type="button" id="btn-copy-ch" class="mt-4 w-full sm:w-auto px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">Copy challenge post</button>
+                    <div id="ch-parts" class="hidden mt-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 space-y-2">
+                        <p data-parts-text class="text-xs font-semibold text-slate-700 dark:text-slate-200"></p><div data-parts-buttons class="flex flex-wrap gap-2 empty:hidden"></div>
+                        <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-600 dark:text-slate-300"><input type="checkbox" class="nitro-check w-4 h-4 accent-pp-blue shrink-0"> I have Discord Nitro (4,000 characters per message)</label>
+                    </div>
                 </div>
             </div>
         </section>
