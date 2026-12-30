@@ -205,6 +205,12 @@
                 }
             };
             [...Object.values(optIds), 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max', 'opt-rounds'].forEach(id => document.getElementById(id).addEventListener('change', onOptionChange));
+            // Teams can be typed or pasted with their players under them
+            const tidy = () => {
+                if (generateLocked() || document.getElementById('opt-format').value !== 'teams') return;
+                for (const id of ['gen-seeded', 'gen-players']) { const box = document.getElementById(id), text = tidyTeams(box.value); if (text !== box.value) { box.value = text; box.dispatchEvent(new Event('input', { bubbles: true })); } }
+            };
+            ['gen-seeded', 'gen-players', 'opt-format'].forEach(id => document.getElementById(id).addEventListener('change', tidy));
             // Do not restore a lock without restoring the exact committed inputs too.
             setPolicyLock(false);
             document.getElementById('btn-new-commitment').addEventListener('click', startNewCommitment);
@@ -332,7 +338,8 @@
 
             // Load sample players
             document.getElementById('btn-load-sample').addEventListener('click', () => {
-                const sample = { 'gen-seeded': 'Alice\nBob', 'gen-players': 'Charlie\nDiana\nEve\nFrank\nGrace' };
+                const sample = document.getElementById('opt-format').value === 'teams' ? { 'gen-seeded': 'Team Alpha: Alice, Bob', 'gen-players': 'Team Beta: Charlie, Diana\nTeam Gamma: Eve, Frank\nTeam Delta: Grace, Heidi' }
+                    : { 'gen-seeded': 'Alice\nBob', 'gen-players': 'Charlie\nDiana\nEve\nFrank\nGrace' };
                 if (Object.entries(sample).some(([id, names]) => { const v = document.getElementById(id).value.trim(); return v && v !== names; })) {
                     showToast('Clear both player boxes before loading the sample, so your own list is not lost.', 'error');
                     return;
@@ -380,15 +387,15 @@
                 setPolicyLock(true);
                 const event = eventFrom('gen');
                 try {
-                    const { matches, pairs, second, proof, substitutes, admittedUnseeded, bracketSize, groups, plan, streams = [], bye, rematches } = await computeDeterministicPairings(seed, seeded, unseeded, opts);
+                    const { matches, pairs, second, posted, proof, substitutes, admittedUnseeded, bracketSize, groups, plan, streams = [], bye, rematches } = await computeDeterministicPairings(seed, seeded, unseeded, opts);
                     const tsVal = genTsInput.value.trim();
                     const fingerprint = await listHash(seeded, unseeded, tsVal, event, versionOf(opts));
                     const policyFingerprint = await drawPolicyHash(seeded, unseeded, { ...opts, event }, tsVal);
                     // In a round robin, an empty line sets the groups apart
                     document.getElementById('plain-text-output').value = groups
-                        ? groups.map(g => groupLines(g).map(l => rrLine(l, true, opts.at && 'post')).join('\n')).join('\n\n') : second ? [matches.slice(0, pairs.length), matches.slice(pairs.length)].map(set => set.join('\n')).join('\n\n') : matches.join('\n');
+                        ? groups.map(g => groupLines(g).map(l => rrLine(l, true, opts.at && 'post')).join('\n')).join('\n\n') : second ? [matches.slice(0, pairs.length), matches.slice(pairs.length)].map(set => set.join('\n')).join('\n\n') : isTeams(opts) ? byTeamMatch(matches, posted).map(l => l.join('\n')).join('\n\n') : matches.join('\n');
                     showGroups(groups || []);
-                    showBoxes([...pairs, ...(second || [])], { ...opts, bye, rematches });
+                    showBoxes(posted || pairs, { ...opts, bye, rematches });
                     ['pair-boxes', 'pair-note'].forEach(id => document.getElementById(id).classList.toggle('hidden', !!groups));
                     ['group-view', 'group-tools'].forEach(id => document.getElementById(id).classList.toggle('hidden', !groups));
                     const subWrap = document.getElementById('substitute-output');
@@ -398,7 +405,7 @@
                     document.getElementById('results-match-count').textContent = plural(plan ? plan.matches : pairs.length + (second?.length || 0), 'match', 'matches');
                     document.getElementById('results-ts-display').textContent = seed;
                     lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, reset: opts.reset, byeCap: opts.byeCap, fcfs: opts.fcfs,
-                        version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, swiss: opts.swiss, bye, plan, drawn: isSwiss(opts) ? [swissGroup(opts.swiss, { pairs, bye }, unseeded)] : groups, pairs, second, tags: opts.tags, at: opts.at,
+                        version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, swiss: opts.swiss, bye, plan, drawn: isSwiss(opts) ? [swissGroup(opts.swiss, { pairs, bye }, unseeded)] : groups, pairs, second, posted, teamSize: isTeams(opts) ? teamSizeOf([...seeded, ...unseeded]) : 0, tags: opts.tags, at: opts.at,
                         seeded: document.getElementById('gen-seeded').value,
                         players: document.getElementById('gen-players').value, substitutes, proof, admittedUnseeded, bracketSize,
                         seededCount: seeded.length, admissionRecords: proof.filter(x => x.status) };
@@ -574,7 +581,7 @@
                 const ts = document.getElementById('ver-timestamp').value.trim();
                 const seeded = parsePlayers(document.getElementById('ver-seeded').value);
                 const unseeded = parsePlayers(document.getElementById('ver-players').value);
-                const claimedLines = normalizeClaimedPairings(document.getElementById('ver-claimed').value, [...seeded, ...unseeded]);
+                const claimedLines = normalizeClaimedPairings(document.getElementById('ver-claimed').value, document.getElementById('ver-format').value === 'teams' ? teamNames([...seeded, ...unseeded]) : [...seeded, ...unseeded]);
 
                 
                 if (seeded.length + unseeded.length < 2) {
@@ -612,12 +619,12 @@
                     swiss: swissFields(), rulesHash: document.getElementById('ver-rules').value.trim().toLowerCase(), event: eventFrom('ver') };
                 const rr = isRR(verifyOpts), swiss = isSwiss(verifyOpts);
                 if (!rr && !swiss && versionOf(verifyOpts) > 1 && !verifyOpts.apart && document.getElementById('ver-apart').value.trim()) { showToast('The kept-apart groups can only hold the letters A to P and hyphens. Copy them from the host\'s post.', 'error'); return; }
-                let matches, pairs, second, substitutes, proof, admittedUnseeded, bracketSize, lines, singleLines, plan;
-                try { ({ matches, pairs, second, substitutes, proof, admittedUnseeded, bracketSize, lines, singleLines, plan } = await computeDeterministicPairings(seed, seeded, unseeded, verifyOpts)); }
+                let matches, pairs, posted, substitutes, proof, admittedUnseeded, bracketSize, lines, singleLines, plan;
+                try { ({ matches, pairs, posted, substitutes, proof, admittedUnseeded, bracketSize, lines, singleLines, plan } = await computeDeterministicPairings(seed, seeded, unseeded, verifyOpts)); }
                 catch (err) { showToast(err.message, 'error'); return; }
                 // Round robins used to be posted with every round of an odd group on its own. That is the same draw.
                 if (singleLines?.length === claimedLines.length) { lines = singleLines; matches = lines.map(l => rrLine(l)); }
-                if (second) pairs = [...pairs, ...second];   // both sets of the first round were posted
+                pairs = posted || pairs;   // one for every line in the post
                 const computedText = matches.join('\n');
                 const claimedText = claimedLines.join('\n');
                 // Seed numbers, round brackets and @ are optional in the host's lines, but seed numbers must be right if present

@@ -44,7 +44,7 @@
             const settled = k => !!list && (list.ts !== undefined || list[k] !== undefined);
             if (found.listPost) {
                 if (found.ts) EVENT_KEYS.forEach(k => { stated[k] ??= ''; }); // no round given is part of the commitment too
-                if (found.ts && ['bracket', 'double', 'bo3'].includes(found.format) && !found.keepsApart) stated.apart ??= '';   // and so is keeping nobody apart
+                if (found.ts && ['bracket', 'double', 'bo3', 'teams'].includes(found.format) && !found.keepsApart) stated.apart ??= '';   // and so is keeping nobody apart
                 if (found.ts && !found.formatUnread) stated.formatHash ??= '';
                 verifyContext.list = stated;
                 // Compare with a pairings post or link filled before this, unless this paste brings its own pairings
@@ -72,7 +72,7 @@
             if (found.formatHash && !settled('formatHash')) document.getElementById('ver-rules').value = found.formatHash;
             else if (found.listPost && found.ts) document.getElementById('ver-rules').value = '';
             // A part of a split post may not say what the format is, so then the one on the form stays
-            if ((found.format || found.ts) && !settled('format')) document.getElementById('ver-format').value = ['rr', 'double', 'swiss', 'bo3'].includes(found.format) ? found.format : 'bracket';
+            if ((found.format || found.ts) && !settled('format')) document.getElementById('ver-format').value = ['rr', 'double', 'swiss', 'bo3', 'teams'].includes(found.format) ? found.format : 'bracket';
             if (found.swissRound && !settled('swissRound')) { const [round, rounds] = found.swissRound.split(' of '); setSwissFields({ ...swissFields(), round, rounds }); }
             if (found.listPost && found.ts && found.format === 'swiss') setSwissFields({ ...swissFields(), points: '', met: '', byes: '', ...from });
             if (found.decider && !settled('decider')) document.getElementById('ver-reset').checked = found.decider !== 'one set';
@@ -102,7 +102,7 @@
             if (swiss && (found.ts || found.hash || found.pairings) && !found.swissRound && !settled('swissRound')) unread.push('round');
             if (found.swissFrom === 'unread') unread.push('standings before this round');
             if (two && (found.ts || found.hash || found.pairings) && !found.decider && !settled('decider')) unread.push('length of the grand final');
-            if (!rr && !two && !swiss && document.getElementById('ver-format').value !== 'bo3' && found.ts && !found.version && !settled('version')) unread.push('version');
+            if (!rr && !two && !swiss && !['bo3', 'teams'].includes(document.getElementById('ver-format').value) && found.ts && !found.version && !settled('version')) unread.push('version');
             if (!rr && found.keepsApart && !found.apart && !settled('apart')) unread.push('list of kept-apart groups');
             if (found.formatUnread && !settled('formatHash')) unread.push('format fingerprint');
             const unreadNote = unread.length
@@ -158,13 +158,13 @@
                 document.getElementById('ver-pad').checked = d.p !== 0;
                 document.getElementById('ver-bye-cap').value = d.q || 'half-minus-one';
                 document.getElementById('ver-fcfs').value = String(d.f ?? 0);
-                document.getElementById('ver-format').value = ['rr', 'double', 'swiss', 'bo3'].includes(d.k) ? d.k : 'bracket';
+                document.getElementById('ver-format').value = ['rr', 'double', 'swiss', 'bo3', 'teams'].includes(d.k) ? d.k : 'bracket';
                 const w = d.k === 'swiss' && Array.isArray(d.w) ? { round: Number(d.w[0]), rounds: Number(d.w[1]), points: str(d.w[2]), met: str(d.w[3]), byes: str(d.w[4]) } : {};
                 setSwissFields(w);
                 document.getElementById('ver-reset').checked = d.e !== 1;
-                const version = ['rr', 'double', 'swiss', 'bo3'].includes(d.k) ? '2' : d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
+                const version = ['rr', 'double', 'swiss', 'bo3', 'teams'].includes(d.k) ? '2' : d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
                 document.getElementById('ver-version').value = version;
-                document.getElementById('ver-apart').value = !['rr', 'swiss', 'bo3'].includes(d.k) && version === '2' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
+                document.getElementById('ver-apart').value = !['rr', 'swiss', 'bo3', 'teams'].includes(d.k) && version === '2' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
                 document.getElementById('ver-rules').value = str(d.x);
                 document.getElementById('ver-groups').value = String(d.n ?? 1);
                 document.getElementById('ver-group-max').value = String(d.m ?? MAX_GROUP_SIZE);
@@ -173,7 +173,7 @@
                 resetVerifyContext();
                 ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
                 verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version,
-                    ...(d.k === 'swiss' ? { format: 'swiss', swissRound: `${w.round} of ${w.rounds}`, ...(w.points ? { swissFrom: JSON.stringify([w.points, w.met, w.byes]) } : {}) } : d.k === 'rr' ? { format: 'rr', groups: String(d.n), groupMax: String(d.m) } : { format: ['double', 'bo3'].includes(d.k) ? d.k : 'bracket', ...(d.k === 'double' ? { decider: d.e === 1 ? 'one set' : 'a second set' } : {}), pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
+                    ...(d.k === 'swiss' ? { format: 'swiss', swissRound: `${w.round} of ${w.rounds}`, ...(w.points ? { swissFrom: JSON.stringify([w.points, w.met, w.byes]) } : {}) } : d.k === 'rr' ? { format: 'rr', groups: String(d.n), groupMax: String(d.m) } : { format: ['double', 'bo3', 'teams'].includes(d.k) ? d.k : 'bracket', ...(d.k === 'double' ? { decider: d.e === 1 ? 'one set' : 'a second set' } : {}), pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
                     formatHash: str(d.x), fcfs: d.f === undefined ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
                 invalidateVerifyResult();
                 switchTab('verify');
@@ -205,11 +205,14 @@
             if (prefix === 'gen' && timestampRangeProblem(val('timestamp').trim())) return timestampRangeProblem(val('timestamp').trim());
             if (prefix === 'gen' && !announcing && !/^[0-9a-f]{64}$/.test(val('drand-seed').trim())) return 'The drand randomness must be 64 characters (0-9, a-f). Click Fetch drand.';
             const names = [...parsePlayers(val('seeded')), ...parsePlayers(val('players'))];
-            if (names.some(n => /^~bye( \d+)?$/i.test(n))) return 'Names like "~BYE" or "~BYE 1" are reserved for byes.';
+            const teams = document.getElementById(`${prefix === 'gen' ? 'opt' : 'ver'}-format`).value === 'teams';
+            if ((teams ? [...names, ...teamNames(names)] : names).some(n => /^~bye( \d+)?$/i.test(n))) return 'Names like "~BYE" or "~BYE 1" are reserved for byes.';
             // Only when making a post: the Verify tab has to accept whatever was published
             const ping = prefix === 'gen' && names.map(n => n.match(/@(?:everyone|here)\b/i)?.[0]).find(Boolean);
             if (ping) return `A player name contains "${ping}", which could notify your whole Discord server. Remove the @ from it.`;
-            if (names.length < 2 && prefix !== 'ver') return 'Enter at least 2 players.';
+            if (names.length < 2 && prefix !== 'ver') return `Enter at least 2 ${teams ? 'teams' : 'players'}.`;
+            const problem = teams && names.length ? teamsProblem(names, prefix === 'gen') : '';
+            if (problem) return problem;
             const tab = prefix === 'gen' ? 'opt' : 'ver', format = document.getElementById(`${tab}-format`).value, swiss = format === 'swiss', rr = format === 'rr' || swiss;
             if (swiss) {
                 if (parsePlayers(val('seeded')).length) return 'Swiss has no seeds. Put everyone in the list of unseeded players.';
@@ -225,7 +228,7 @@
             let maxBracket = 2;
             while (maxBracket < names.length) maxBracket *= 2;
             const validNames = new Set([
-                ...names.map(n => canon(n.toLowerCase())),   // the lines are compared with "vs." written as "vs"
+                ...(teams ? teamNames(names) : names).map(n => canon(n.toLowerCase())),   // the lines are compared with "vs." written as "vs"
                 ...Array.from({ length: maxBracket }, (_, i) => `~bye ${i + 1}`)
             ]);
             // The host may add an optional "@" and round brackets, but a real name can itself start with "@"
@@ -237,7 +240,7 @@
             };
             const lines = val('claimed').split(/\r?\n/);
             for (let i = 0; i < lines.length; i++) {
-                const [line] = normalizeClaimedPairings(lines[i], names);
+                const [line] = normalizeClaimedPairings(lines[i], teams ? teamNames(names) : names);
                 if (!line || (rr && RR_LABEL.test(line))) continue;
                 let ok = false;
                 // "[1]" is normally a seed number, but it can be part of a name, so try the line as it is as well
@@ -247,7 +250,7 @@
                         ok = sideOk(text.slice(0, at)) && sideOk(text.slice(at + 4));
                     }
                 }
-                if (!ok) return `Pairings line ${i + 1} should be two names from the player list with "vs" between them${rr ? swiss ? ', or the bye' : ', or a group or round heading' : ''}.`;
+                if (!ok) return `Pairings line ${i + 1} should be two names from the ${teams ? 'team' : 'player'} list with "vs" between them${rr ? swiss ? ', or the bye' : ', or a group or round heading' : ''}.`;
             }
             return '';
         }

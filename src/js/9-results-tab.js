@@ -195,6 +195,18 @@
                         blocks.push({ lines: [[{ b: `Round ${n}` }]] }, { list: 'ul', items: [...matches.filter(m => m.round === n && !m.off).map(line), ...bye] });
                     } else shownRounds(g).forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && !m.off)));
                 }
+            } else if (state.knockout === 'teams') {
+                // Every match between two teams with its score, and the matches of their players under it
+                for (const round of state.rounds.filter(list => list[0].part === 'M')) {
+                    const duels = [...new Set(round.map(m => m.duel))].filter(d => !d.bye && d.teams.every(Boolean));
+                    if (duels.length) blocks.push({ lines: [[{ b: round[0].phase }]] });
+                    for (const d of duels) {
+                        const team = side => ({ t: d.names[side], b: d.side === side, s: d.side === 1 - side, u: d.names[side] !== teamName(d.teams[side]) }), rank = side => lastDraw.tags === false ? '' : side ? ` [${d.ranks[1]}]` : `[${d.ranks[0]}] `;
+                        const own = state.all.filter(m => m.duel === d && m.known && !m.skip), ties = own.filter(m => m.part === 'T');
+                        blocks.push({ lines: [[rank(0), team(0), d.started ? ` ${d.score.join('-')} ` : ' vs ', team(1), rank(1), ...(d.side < 0 && d.started ? [' (not decided yet)'] : [])].filter(Boolean)] }, { list: 'ul', items: own.filter(m => m.part === 'M').map(line) });
+                        if (ties.length) blocks.push({ lines: [['Winners against each other:']] }, { list: 'ul', items: ties.map(line) });
+                    }
+                }
             } else state.rounds.flatMap(matches => matches[0].part === 'A' ? [matches.filter(m => m.part === 'A'), matches.filter(m => m.part === 'B')] : [matches]).forEach(matches => part(matches[0].title, matches.filter(m => m.known)));
             if (state.log.length) blocks.push({ lines: [[{ b: 'Withdrawals' }]] }, { list: 'ul', items: state.log.map(e => [`${utcText(e.at)}: ${withdrawalText(e)}`]) });
             return blocks;
@@ -323,7 +335,9 @@
         }
 
         // ---- withdrawals ----
-        const withdrawalText = e => e.late ? e.in === e.out ? `${e.in} came back${e.note ? ` (${e.note})` : ''}` : `${e.in} came in for ${e.out}${e.note ? ` (${e.note})` : ''}` : `${e.out} dropped out, ${e.in ? `${e.in} came in` : `nobody came in${e.void ? ', and none of their matches count' : ''}`}${e.note ? ` (${e.note})` : ''}`;
+        // The name in an entry: a team that came in is kept with its players
+        const loggedName = n => lastDraw?.teamSize ? teamName(n) : n;
+        const withdrawalText = entry => { const e = { ...entry, in: loggedName(entry.in), out: loggedName(entry.out) }; return e.late ? e.in === e.out ? `${e.in} came back${e.note ? ` (${e.note})` : ''}` : `${e.in} came in for ${e.out}${e.note ? ` (${e.note})` : ''}` : `${e.out} dropped out, ${e.in ? `${e.in} came in` : `nobody came in${e.void ? ', and none of their matches count' : ''}`}${e.note ? ` (${e.note})` : ''}`; };
         function renderWithdrawals(state) {
             const get = id => document.getElementById(id), list = get('wd-log');
             list.replaceChildren(...state.log.map(e => {
@@ -352,20 +366,33 @@
         const closeWithdrawal = () => { document.getElementById('wd-form').classList.add('hidden'); document.getElementById('wd-buttons').classList.remove('hidden'); };
         // Substitutes who are not in yet, in the order they were drawn
         const freeSubstitutes = state => lastDraw.substitutes.map((name, i) => ({ name, number: i + 1 })).filter(s => !state.log.some(e => e.in === s.name));
+        // The teams that can drop out or be replaced as a whole: at least one of their players still has a match to come, and none of their places is beyond filling
+        const wholeTeams = state => state?.knockout !== 'teams' ? [] : lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(l => !isBye(l)).map(id => ({ id, name: teamName(holder(state.log, id).name), players: teamMembers(id).map(n => state.holders.find(h => h.id === n)) }))
+            .filter(t => t.players.every(p => (p.gone ? state.empty : state.leavers).includes(p.name)));
         function setupWithdrawals() {
             const get = id => document.getElementById(id);
             const fields = () => {
-                const choice = get('wd-in').value, state = playState();
+                const choice = get('wd-in').value, state = playState(), whole = get('wd-out').value.startsWith('team ');
+                get('wd-name-text').textContent = whole ? 'The new team, with its players' : 'Name of the new player';
+                get('wd-name').placeholder = whole ? 'Team Aqua: Archie, Shelly' : '';
                 get('wd-name-field').classList.toggle('hidden', choice !== 'other');
                 get('wd-rest-field').classList.toggle('hidden', choice !== 'none' || !state?.groups || !!state.swiss);
-                get('wd-note').textContent = choice !== 'none' ? 'The new player takes over the place, with the results already in it. Matches already played keep the old name.'
+                get('wd-note').textContent = choice !== 'none' ? whole ? 'The new team takes over the place, with the results already in it. Its players come in for the old ones in the order you list them.' : 'The new player takes over the place, with the results already in it. Matches already played keep the old name.'
+                    : state?.knockout === 'teams' ? whole ? 'Every match they still had to play is won by the other team.' : 'Their opponents win without playing. The rest of the team plays on.'
                     : state?.swiss ? 'Their opponent in this round wins without playing, and they are left out of the next rounds.' : state?.groups ? 'Someone who withdraws goes to the bottom of the group and cannot go through.' : 'Their opponent goes on without playing.';
                 get('wd-problem').textContent = '';
             };
-            get('wd-open').addEventListener('click', () => {
-                const state = playState(), subs = freeSubstitutes(state), now = new Date();
-                get('wd-out').replaceChildren(...state.leavers.map(n => new Option(n, n)), ...state.empty.map(n => new Option(`${n} (already out, place still empty)`, n)));
+            // Who can come in. The substitutes of a team bracket are teams, so they only come in for a whole team.
+            const incoming = state => {
+                const subs = state.knockout === 'teams' && !get('wd-out').value.startsWith('team ') ? [] : freeSubstitutes(state);
                 get('wd-in').replaceChildren(...subs.map((s, i) => new Option(`${s.name} (substitute ${s.number}${i ? '' : ', next in line'})`, `sub ${s.number}`)), new Option('Someone else', 'other'), new Option('Nobody', 'none'));
+            };
+            get('wd-out').addEventListener('change', () => { const state = playState(); if (state) incoming(state); fields(); });
+            get('wd-open').addEventListener('click', () => {
+                const state = playState(), now = new Date();
+                const teams = wholeTeams(state), of = n => { const t = teams.length ? lastDraw.pairs.flatMap(p => p.slice(0, 2)).find(l => teamMembers(l).includes(state.holders.find(h => h.name === n)?.id)) : null; return t ? `${n}, ${teamName(holder(state.log, t).name)}` : n; };
+                get('wd-out').replaceChildren(...state.leavers.map(n => new Option(of(n), n)), ...state.empty.map(n => new Option(`${of(n)} (already out, place still empty)`, n)), ...teams.map(t => new Option(`${t.name}, the whole team`, `team ${t.id}`)));
+                incoming(state);
                 get('wd-name').value = '';
                 get('wd-reason').value = '';
                 get('wd-rest').value = 'lose';
@@ -382,6 +409,7 @@
                 e.preventDefault();
                 const state = playState(), out = get('wd-out').value, choice = get('wd-in').value, at = fromField(get('wd-at').value);
                 const name = choice === 'none' ? '' : choice === 'other' ? parsePlayers(get('wd-name').value)[0] || '' : lastDraw.substitutes[Number(choice.slice(4)) - 1];
+                if (out.startsWith('team ') && state.knockout === 'teams') { replaceTeam(state, out.slice(5), choice, name && parsePlayers(tidyTeams(choice === 'other' ? get('wd-name').value : name))[0] || '', at); return; }
                 const place = state.holders.find(h => h.name === out), taken = state.holders.filter(h => h !== place || !h.gone).map(h => h.name);   // whoever left can come back to their own place
                 const problem = !place ? 'That player is no longer in the draw.'
                     // Something may have changed since the form was opened
@@ -398,10 +426,30 @@
                 get('wd-open').focus();
                 showToast(`${withdrawalText(entry)}.`, 'success');
             });
+            // A whole team drops out, or another team takes its place: one entry for every player, and one for the name of the team
+            function replaceTeam(state, id, choice, line, at) {
+                const team = wholeTeams(state).find(t => t.id === id), size = lastDraw.teamSize, others = state.holders.filter(h => !team?.players.includes(h)).map(h => h.name);
+                const names = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(l => !isBye(l) && l !== id).map(l => teamName(holder(state.log, l).name)), fresh = line ? teamMembers(line) : [];
+                const problem = !team ? 'That team has no matches left to drop out of.' : !(at > 0) ? 'Enter the date and time.' : choice === 'none' ? (team.players.every(p => p.gone) ? `${team.name} is already logged as out. Choose who comes in.` : '')
+                    : !line ? 'Enter the new team.' : teamsProblem([line], true) || (fresh.length !== size ? `The new team needs ${size} players, and has ${fresh.length}.` : '')
+                    || ([teamName(line), ...fresh].some(n => /^~bye( \d+)?$/i.test(n)) ? 'Names like "~BYE" are reserved for byes.' : /@(?:everyone|here)\b/i.test(line) ? 'That name could notify your whole Discord server. Remove the @ from it.'
+                    : findDuplicateNames([...names, teamName(line)], [], true).concat(findDuplicateNames([...others, ...fresh], [], true)).map(n => `${n} is already in the draw.`)[0] || '');
+                get('wd-problem').textContent = problem;
+                if (problem) return;
+                const kept = ids => line ? state.matches.filter(m => m.ids.some(x => ids.includes(x)) && m.result && !m.walkover).map(m => m.key) : [], note = cleanLabel(get('wd-reason').value), all = team.players.map(p => p.id);
+                const entries = team.players.flatMap((p, i) => p.gone && !line ? [] : [{ at, id: p.id, out: p.name, in: fresh[i] || '', kept: kept([p.id]), void: false, late: !!p.gone, note }]);
+                // The name on a match that was played stays: its first key stands for the whole match between the teams
+                if (line) entries.unshift({ at, id, out: team.name, in: line, kept: [...new Set(state.all.filter(m => m.duel.teams.includes(id) && m.duel.side >= 0).map(m => m.duel.key))], void: false, late: false, note });
+                entries.forEach((e, i) => { if (i) e.more = true; });
+                if (!saveResults(d => ({ log: [...d.log, ...entries] }))) return;
+                closeWithdrawal();
+                get('wd-open').focus();
+                showToast(line ? `${teamName(line)} came in for ${team.name}.` : `${team.name} dropped out.`, 'success');
+            }
             askTwice('wd-undo', 'Click again to undo it', () => JSON.stringify([lastDraw?.policyHash, lastSavedDraw()?.log.at(-1)]), () => {
                 let gone = 0;
                 saveResults(d => {
-                    const log = d.log.slice(0, -1);
+                    const log = d.log.slice(0, d.log.findLastIndex(e => !e.more));   // a whole team goes back in one step
                     if (lastDraw.drawn) return { log };
                     const results = unaffectedResults(lastDraw.pairs, d.results, bracketKind(lastDraw), d.log, log);
                     gone = Object.keys(d.results).length - Object.keys(results).length;

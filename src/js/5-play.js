@@ -60,11 +60,11 @@
 
         // ---- The withdrawal log ----
         // One entry: {at: Unix time, id: the place, out: who left, in: who came in for them or "", kept: the matches already played in that place, void: true if its matches no longer count,
-        // late: true if the place was empty until then, note: why}.
+        // late: true if the place was empty until then, note: why, more: true if it belongs to the entry before it, as when a whole team is replaced}.
         // A place is known by the player who was drawn there. The log says who is in it now, so an entry never touches the draw itself.
         const cleanLog = raw => (Array.isArray(raw) ? raw : []).slice(0, 1000).filter(e => e && typeof e === 'object' && typeof e.id === 'string' && typeof e.out === 'string' && cleanLabel(e.out) && Number.isSafeInteger(e.at) && e.at > 0 && e.at < 8e12)
-            .map(e => ({ ...e, in: typeof e.in === 'string' ? cleanLabel(e.in).slice(0, 200) : '' })).map(e => ({ at: e.at, id: e.id, out: cleanLabel(e.out).slice(0, 200), in: e.in,
-                kept: (Array.isArray(e.kept) ? e.kept : []).slice(0, 1000).filter(k => typeof k === 'string' && k.length < 12), void: e.void === true && !e.in, late: e.late === true && !!e.in, note: typeof e.note === 'string' ? cleanLabel(e.note).slice(0, 300) : '' }));
+            .map(e => ({ ...e, in: typeof e.in === 'string' ? cleanLabel(e.in).slice(0, 1000) : '' })).map(e => ({ at: e.at, id: e.id, out: cleanLabel(e.out).slice(0, 1000), in: e.in,
+                kept: (Array.isArray(e.kept) ? e.kept : []).slice(0, 1000).filter(k => typeof k === 'string' && k.length < 12), void: e.void === true && !e.in, late: e.late === true && !!e.in, note: typeof e.note === 'string' ? cleanLabel(e.note).slice(0, 300) : '', ...(e.more === true ? { more: true } : {}) }));
         // Who holds a place: the name now or, with a match key, the name in that match. "gone" is the entry of someone who left without a substitute.
         function holder(log, drawn, key) {
             let name = drawn, gone = null;
@@ -86,8 +86,8 @@
 
         // ---- The matches of a bracket ----
         // What kind of bracket a draw is: false (one round only), true (single elimination), or double elimination:
-        // 'reset' if the player from the losers bracket has to win two sets in the grand final, 'double' if there is only one. Or 'bo3', see bo3Rounds.
-        const bracketKind = draw => isBo3(draw) ? 'bo3' : isDouble(draw) ? draw.reset === false ? 'double' : 'reset' : draw.pad !== false;
+        // 'reset' if the player from the losers bracket has to win two sets in the grand final, 'double' if there is only one. Or 'bo3', see bo3Rounds, or 'teams', see teamRounds.
+        const bracketKind = draw => isBo3(draw) ? 'bo3' : isTeams(draw) ? 'teams' : isDouble(draw) ? draw.reset === false ? 'double' : 'reset' : draw.pad !== false;
         const isTwoLives = kind => kind === 'double' || kind === 'reset';
         const bracketRoundName = (r, count) => count === 1 ? 'Final' : count === 2 ? 'Semifinals' : count === 4 ? 'Quarterfinals' : `Round of ${count * 2}`;
 
@@ -203,6 +203,7 @@
         // out: whoever loses this match is out. skip: a second set of the grand final that is not needed, or not yet
         function bracketRounds(pairs, results = {}, kind = true, log = []) {
             if (kind === 'bo3') return bo3Rounds(pairs, results, log);
+            if (kind === 'teams') return teamRounds(pairs, results, log);
             const rounds = [];
             for (const [r, { title, part, from }] of bracketShape(pairs.length * 2, kind).entries()) {
                 rounds.push(from.map((sources, i) => {
@@ -220,7 +221,7 @@
         // The one who won the bracket, or null
         function bracketWinner(rounds) {
             const last = rounds.at(-1)[0];
-            if (last.part === 'T') return last.champion ?? null;
+            if ('champion' in last || last.part === 'T') return last.champion ?? null;
             return last.part === 'S' && rounds.at(-2)[0].side === 0 ? rounds.at(-2)[0].winner : last.winner;
         }
         // Who meets whom in every match that is known so far
@@ -337,8 +338,8 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                     holders: groups.flatMap(x => x.table), empty: groups.flatMap(x => x.table).filter(x => x.gone).map(x => x.name), leavers: groups.flatMap(x => x.table).filter(x => !x.gone).map(x => x.name) };
             }
             const knockout = bracketKind(lastDraw), rounds = bracketRounds(lastDraw.pairs, results, knockout, log), all = rounds.flat(), matches = all.filter(m => !m.bye && !m.skip), played = matches.filter(m => m.result).length;
-            const winner = knockout ? bracketWinner(rounds) : lastDraw.pairs.length === 1 ? rounds[0][0].winner : null, holders = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(n => !isBye(n)).map(id => ({ id, ...holder(log, id) }));
-            const loser = m => m.ids[1 - m.side], out = new Set(all.filter(m => m.result && m.side >= 0 && (m.out || !knockout)).map(loser));   // whoever is out has no more matches to drop out of
+            const winner = knockout ? bracketWinner(rounds) : lastDraw.pairs.length === 1 ? rounds[0][0].winner : null, holders = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(n => !isBye(n)).flatMap(l => knockout === 'teams' ? teamMembers(l) : [l]).map(id => ({ id, ...holder(log, id) }));
+            const loser = m => m.ids[1 - m.side], out = new Set(knockout === 'teams' ? all.flatMap(m => m.duel.gone) : all.filter(m => m.result && m.side >= 0 && (m.out || !knockout)).map(loser));   // whoever is out has no more matches to drop out of
             // An empty place can still be filled, unless that would undo results that were entered since
             const fillable = id => { const kept = matches.filter(m => m.ids.includes(id) && m.result && !m.walkover).map(m => m.key); return Object.keys(unaffectedResults(lastDraw.pairs, results, knockout, log, [...log, { id, in: '?', kept }])).length === Object.keys(results).length; };
             const done = new Set(knockout ? [] : matches.filter(m => m.result).flatMap(m => m.ids));
