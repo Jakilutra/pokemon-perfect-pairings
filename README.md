@@ -118,6 +118,10 @@ never "the draw is no longer fair".
 - A bracket without padding is drawn one round at a time. "Set up the next round" fills in the winners, keeps the seeds, counts the round up, and every round verifies.
 - In groups with an odd number of players everybody has exactly two matches in every round and nobody sits out. The draw is the same as before, so older posts with single rounds still verify, and saved results keep their matches.
 
+**lineups.test.js** (third place, positions and line-ups)
+- The third-place match for every bracket of 2 to 40 players, with byes, corrections and withdrawals, and that a bracket without it is what it was.
+- Labels and line-ups against a second implementation in 300 random leagues, with substitutes, withdrawals and whole teams that are replaced. On the page: swapping, substitutes, what is refused, posts, pictures, History, and the format announcement.
+
 **challenge.test.js** (open challenge)
 - Every rule of Possession in small examples, and 3000 random tournaments against a second implementation. Points with elimination, corrections and ties.
 - On the page: starting one, challenges that are accepted, declined or locked in at once, results, points that mirror each other, corrections that change what came after, withdrawals, the post, the picture, History, export and import.
@@ -223,6 +227,9 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
 - **Team round robin.** The round robin draw with the lines of the teams in place of players, and `entrants=teams` in the draw policy. The posts have the matches of the players under every match between two teams.
   A match that the team wins gives 2 team points, and a level one 1 for both. Then come player points: the same for the matches of its players. Results are kept per player match, and all of them are played.
   The best teams can go on to a team bracket, where teams from the same group can be kept apart in round one.
+- **Positions and line-ups.** The host can say what each position in a team plays, such as its tier. In a team round robin the line-ups of every match between two teams can be changed, with substitutes from outside.
+  Both belong to the results, like withdrawals, so the draw and its fingerprints never depend on them. A line-up names places in the team, so the withdrawal log goes on applying to it (`2-teams.js`, `9-lineups.js`).
+- **Third-place match.** In single elimination the losers of the semifinals can play for third place. It is a setting of the results too, and its match comes after the final.
 - **Bo3 bracket.** Drawn like any padded bracket, with one more line in its draw policy: `elimination=bo3`. The posts list both sets of round one, and both are checked. In every round the seeds s, s + 1 and their usual
   opponents are a group of four. Set 1 is the usual pairing and set 2 is one seed away. Two wins go through, two losses are out, and those at 1-1 play a tiebreaker, best seed against worst. The two who are left take over the
   best two seeds of the four, and whoever needed no tiebreaker comes first. Sets 1 and 2 share a deadline and an order of finishing. It keeps no groups apart in round one.

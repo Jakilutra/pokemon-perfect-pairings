@@ -6,6 +6,10 @@
         const element = (tag, cls, ...content) => { const el = document.createElement(tag); if (cls) el.className = cls; el.append(...content); return el; };
         const matchTitle = (state, m) => state.swiss ? `Round ${m.round}` : state.groups && !m.title ? `Group ${m.key[0]}, round ${m.round}` : m.title;
 
+        // What the position of this match in the teams is for, if the host said so. A tiebreaker has none.
+        const positionOf = (state, m) => m.place === undefined || m.part === 'T' ? '' : state.labels[m.place] || '';
+        const withPosition = (state, m) => [matchTitle(state, m), positionOf(state, m)].filter(Boolean).join(', ');
+
         // The menu with the lengths of a set. In groups a set can also be a fixed number of battles.
         function setOptions(groups) {
             const menu = (label, options) => { const g = element('optgroup', '', ...options); g.label = label; return g; };
@@ -27,6 +31,7 @@
                 length.dataset.kind = kind;
             }
             length.value = state.playAll ? `all ${state.playAll}` : String(state.bestOf);
+            renderExtras(state);
             get('play-picture').classList.toggle('hidden', !state.groups && !state.knockout);
             get('play-winner').classList.toggle('hidden', !state.winner);
             get('play-winner').textContent = state.winner ? `Winner: ${state.winner}` : '';
@@ -50,7 +55,7 @@
             if (state.groups) view.style.gridTemplateColumns = state.swiss ? 'minmax(0, 1fr)' : `repeat(auto-fill, minmax(min(100%, ${Math.max(...state.groups.map(x => x.table.length)) <= 5 && rankingColumns(state.ranking).length <= 2 ? 26 : 60}rem), 1fr))`;
             view.scrollLeft = left;
             renderStage(state);
-            setPreview('play-preview', state.played || state.log.length ? playDoc(state) : null);
+            setPreview('play-preview', state.played || state.log.length || state.labels.length || Object.keys(state.entry?.lineups || {}).length ? playDoc(state) : null);
         }
 
         // The group stage a bracket came from, or the brackets made from this group stage
@@ -67,12 +72,15 @@
             const marks = side => sideMarkup(m, side, !state.groups), dim = side => m.result && m.result.win !== side && m.result.win !== null;
             const name = side => element('span', 'min-w-0 break-words ' + (side ? 'text-left ' : 'text-right ') + (m.result || m.off ? '' : 'font-semibold ') + (dim(side) ? 'text-slate-600 dark:text-slate-300 ' : '')
                 + Object.entries(marks(side)).filter(([, on]) => on).map(([k]) => markClasses[k]).join(' '), m.sides[side]);
+            const label = positionOf(state, m);
             const prefix = state.prefixes.get(m.key), prefixed = state.prefixes.size > 0;
             const b = element('button', 'w-full grid items-center gap-1 px-2 py-1 rounded-lg text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition',
+                ...(label ? [element('span', 'text-center text-xs font-semibold text-slate-600 dark:text-slate-300 break-words', label)] : []),
                 ...(prefixed ? [element('span', 'text-xs text-left text-slate-600 dark:text-slate-300', prefix || '')] : []),
                 name(0), element('span', 'px-1 text-center whitespace-nowrap ' + (m.result ? 'font-bold rounded bg-slate-200 dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'), m.off ? '–' : m.result ? scoreFor(m.result, 0) : 'vs'), name(1));
             state.wide ??= Math.max(...state.matches.map(x => x.result ? scoreFor(x.result, 0).length : 0));   // room for the longest score in every row
             b.style.gridTemplateColumns = `${prefixed ? '2.5rem ' : ''}minmax(0,1fr) ${state.wide > 4 ? Math.max(4.75, state.wide * 0.62) : 3}rem minmax(0,1fr)`;
+            if (label) { b.firstElementChild.style.gridColumn = `${prefixed ? 2 : 1} / -1`; b.style.gridAutoFlow = 'row'; }   // above the "vs"
             // Spaces between the parts, for screen readers; the grid does not show them
             [...b.children].slice(1).forEach(part => part.before(' '));
             b.type = 'button';
@@ -80,7 +88,7 @@
             b.disabled = !!m.off;
             if (m.result?.note) b.title = m.result.note;
             const text = b.textContent.trim(), r = m.result;
-            b.setAttribute('aria-label', `${matchTitle(state, m)}: ${m.off || m.walkover ? `${text}, ${resultText(m)}` : !r ? resultText(m)
+            b.setAttribute('aria-label', `${matchTitle(state, m)}: ${m.off || m.walkover ? `${text}, ${resultText(m)}` : !r ? `${label ? `${label} ` : ''}${resultText(m)}`
                 : `${text}, ${r.win === null ? `a tie${r.go === null ? '' : `, ${m.sides[r.go]} goes through`}` : `${m.sides[r.win]} won`}${r.how ? `, ${HOW[r.how].name.toLowerCase()}` : ''}`}`);
             return b;
         }
@@ -90,7 +98,9 @@
             const name = side => element('span', 'min-w-0 break-words font-bold ' + (side ? 'text-left' : 'text-right') + (m.off ? ' line-through' : m.result && m.result.win === 1 - side ? ' font-normal' : ''), m.sides[side]);
             const head = element('div', 'grid items-center gap-1 px-2 pt-1 text-sm', ...(state.prefixes.size ? [element('span', '')] : []), name(0), element('span', 'px-1 text-center font-bold whitespace-nowrap', m.off ? '–' : m.duel.started ? m.duel.score.join('–') : 'vs'), name(1));
             head.style.gridTemplateColumns = `${state.prefixes.size ? '2.5rem ' : ''}minmax(0,1fr) 3rem minmax(0,1fr)`;
-            return element('div', 'mb-2 pb-1 rounded-lg bg-slate-100 dark:bg-slate-900/40', head, ...m.boards.map(b => matchRow(b, state)));
+            const lineup = element('button', 'px-2 py-1 text-xs font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2', m.duel.lineup.some(Boolean) ? 'Change line-ups' : 'Set line-ups');
+            lineup.type = 'button'; lineup.dataset.lineup = m.key; lineup.setAttribute('aria-label', `${lineup.textContent}: round ${m.round}, ${m.sides.join(' vs ')}`);
+            return element('div', 'mb-2 pb-1 rounded-lg bg-slate-100 dark:bg-slate-900/40', head, ...m.boards.map(b => matchRow(b, state)), ...(m.off ? [] : [element('div', 'text-center', lineup)]));
         }
         function groupCards(state) {
             return state.groups.map(ranked => {
@@ -159,13 +169,13 @@
 
         // The bracket picture with something to click on every match whose players are known
         function clickableBracket(state) {
-            const { svg, hits } = bracketPicture(lastDraw.pairs, lastDraw, lastDraw.event, pictureCaption(lastDraw), state.results, state.log);
+            const { svg, hits } = bracketPicture(lastDraw.pairs, state.draw, lastDraw.event, pictureCaption(lastDraw), state.results, state.log);
             svg.setAttribute('role', 'group');
             hits.sort((a, b) => a.m.round - b.m.round || Number(a.m.key.split('.')[1]) - Number(b.m.key.split('.')[1]));   // the order in which they are played
             for (const { m, x, y, width, height } of hits) {
                 if (!m.known) continue;
                 const hit = document.createElementNS(SVG_NS, 'rect');
-                Object.entries({ x: x - 2, y: y - 2, width: width + 4, height: height + 4, rx: 5, class: 'match-hit', role: 'button', tabindex: 0, 'data-match': m.key, 'aria-label': `${matchTitle(state, m)}: ${resultText(m)}` }).forEach(([k, v]) => hit.setAttribute(k, v));
+                Object.entries({ x: x - 2, y: y - 2, width: width + 4, height: height + 4, rx: 5, class: 'match-hit', role: 'button', tabindex: 0, 'data-match': m.key, 'aria-label': `${withPosition(state, m)}: ${resultText(m)}` }).forEach(([k, v]) => hit.setAttribute(k, v));
                 svg.append(hit);
             }
             const wrap = element('div', 'overflow-auto max-h-[75vh] rounded-xl border border-slate-300 dark:border-slate-700', svg);
@@ -180,12 +190,13 @@
             const event = lastDraw.event, ties = !!state.groups?.some(hasTies), side = (m, i) => ({ t: m.sides[i], ...sideMarkup(m, i, !state.groups) }), seed = (m, i) => m.tags && lastDraw.tags !== false ? i ? ` [${m.tags[1]}]` : `[${m.tags[0]}] ` : '';
             // "[0.0] Ann 2-1 Bob (a short explanation)"
             const line = m => {
-                if (!m.result) return [seed(m, 0), side(m, 0), ' vs ', side(m, 1), seed(m, 1), ' (to be played)'].filter(Boolean);
+                const label = positionOf(state, m) ? [`${positionOf(state, m)}: `] : [];
+                if (!m.result) return [...label, seed(m, 0), side(m, 0), ' vs ', side(m, 1), seed(m, 1), ' (to be played)'].filter(Boolean);
                 const why = m.result?.note || (m.walkover ? [`${m.sides[1 - m.result.win]} withdrew`, holderNote(state, m)].filter(Boolean).join(': ') : '');
-                return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), ...[seed(m, 0), side(m, 0), ` ${scoreFor(m.result, 0, '-')} `, side(m, 1), seed(m, 1)].filter(Boolean), ...(why ? [` (${why})`] : [])];
+                return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), ...label, ...[seed(m, 0), side(m, 0), ` ${scoreFor(m.result, 0, '-')} `, side(m, 1), seed(m, 1)].filter(Boolean), ...(why ? [` (${why})`] : [])];
             };
             const blocks = [{ h: state.complete ? 'Final results' : 'Results so far' }];
-            const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner], ['Sets:', setLength(state)]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
+            const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner], ['Third place:', state.third], ['Positions:', state.labels.join(', ')], ['Sets:', setLength(state)]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
             if (lastDraw.rulesHash) about.push([{ b: 'Format fingerprint:' }, ' ', { code: lastDraw.rulesHash }], ...changedLine(playChanges(readFormat(lastDraw.rules), lastDraw, state)));
             if (about.length) blocks.push({ lines: about });
             const due = roundNames(state).flatMap(([round, name]) => state.deadlines[round] ? [[{ b: `Deadline for ${name.toLowerCase()}:` }, ` ${utcText(state.deadlines[round])}`]] : []);
@@ -467,7 +478,7 @@
                 saveResults(d => {
                     const log = d.log.slice(0, d.log.findLastIndex(e => !e.more));   // a whole team goes back in one step
                     if (lastDraw.drawn) return { log };
-                    const results = unaffectedResults(lastDraw.pairs, d.results, bracketKind(lastDraw), d.log, log);
+                    const results = unaffectedResults(lastDraw.pairs, d.results, kindOf(d), d.log, log);
                     gone = Object.keys(d.results).length - Object.keys(results).length;
                     return { log, results };
                 });
@@ -553,6 +564,7 @@
         }
 
         // ---- entering a result ----
+        const kindOf = entry => bracketKind({ ...lastDraw, third: entry.third });
         function saveResults(change) {
             const draws = loadHistory(), entry = draws.find(d => d.id === lastDraw?.policyHash);
             if (!entry) { showToast('This draw is no longer in History, so results cannot be saved. Generate it again first.', 'error'); return false; }
@@ -566,7 +578,7 @@
             let cleared = [];
             const saved = saveResults(d => {
                 if (lastDraw.drawn) { const results = { ...d.results }; if (result) results[key] = result; else delete results[key]; return { results }; }
-                const next = changeBracket(lastDraw.pairs, d.results, key, result, bracketKind(lastDraw), d.log);
+                const next = changeBracket(lastDraw.pairs, d.results, key, result, kindOf(d), d.log);
                 cleared = next.cleared;
                 return { results: next.results };
             });
@@ -611,7 +623,7 @@
                 if (!m) return;
                 open = key;
                 players = playersOf(key);
-                get('match-title').textContent = matchTitle(state, m);
+                get('match-title').textContent = withPosition(state, m);
                 const all = state.playAll, need = battlesToWin(state.bestOf), r = m.walkover ? null : m.result, same = x => r && ['win', 'a', 'b', 't', 'how'].every(k => x[k] === r[k]);
                 started = r?.at || Math.floor(Date.now() / 1000);
                 get('match-at').value = toField(started);

@@ -13,6 +13,8 @@
         const teamNames = lines => lines.flatMap(l => [teamName(l), ...teamMembers(l)]);
         const teamsText = size => `every player meets one opponent, and the team that wins more matches goes through${size % 2 ? '' : '. If it is level, the winners from both teams play each other'}`;
         const TEAM_POINTS = 'every player meets one opponent. The team that wins more matches gets 2 points, and both get 1 if it is level';
+        // What each position in a team is for, such as its tier: "RBY OU, GSC OU". The first label is for the first player of every team.
+        const cleanLabels = (raw, size = MAX_TEAM) => (Array.isArray(raw) ? raw.filter(t => typeof t === 'string') : String(raw ?? '').split(/[,\n]/)).map(t => cleanLabel(t.replace(/,/g, ' ')).slice(0, 40).trim()).filter(Boolean).slice(0, size);
         // Why these lines are not teams, or nothing
         function teamsProblem(lines, ignoreAt = false) {
             const odd = lines.find(l => !teamMembers(l).length), size = teamSizeOf(lines);
@@ -56,20 +58,37 @@
             rounds: rounds.map(r => ({ matches: r.matches.map(m => m.map(teamName)), rest: r.rest === null ? null : teamName(r.rest) })) });
         // The matches of the players when two teams meet
         const teamBoards = (g, [a, b]) => { const y = teamMembers(g.rosters[b]); return teamMembers(g.rosters[a]).map((n, i) => [n, y[i]]); };
+        // Line-ups: who plays in which position when two teams meet, kept under the first match of their players, as [one side, the other], each {team, who} or null for the usual order.
+        // who has a place in the team by the name that was drawn there, so that the withdrawal log goes on applying, or the name of a substitute from outside.
+        // team is the line of the team it was made for: if another one takes over the place, it no longer applies to what is still to be played.
+        function cleanLineups(raw) {
+            const out = {}, side = s => s && typeof s === 'object' && typeof s.team === 'string' && Array.isArray(s.who) && s.who.length <= MAX_TEAM && s.who.every(n => typeof n === 'string' && cleanLabel(n)) ? { team: s.team.slice(0, 2000), who: s.who.map(n => cleanLabel(n).slice(0, 200)) } : null;
+            if (raw && typeof raw === 'object' && !Array.isArray(raw)) for (const [key, two] of Object.entries(raw).slice(0, 1e4)) {
+                const both = /^[A-P]\.[1-9]\d?\.[1-9]\d{0,5}$/.test(key) && Array.isArray(two) ? [side(two[0]), side(two[1])] : [];
+                if (both.some(Boolean)) out[key] = both;
+            }
+            return out;
+        }
         // Every match between two teams of a group, in the shape of a match between two players: a and b are the player matches that each team won, and t the ones that were a tie.
         // It has a result once all of them do. boards: those matches, which are what results are kept for. given: how many each team won by a walkover or an adjudged win.
-        function teamMatches(g, results, log) {
+        function teamMatches(g, results, log, lineups = {}) {
             const size = teamMembers(g.rosters[g.players[0]]).length;
             return g.rounds.flatMap((round, r) => round.matches.map((ids, i) => {
-                const lines = ids.map(n => g.rosters[n]), first = i * size + 1, keyOf = n => `${g.letter}.${r + 1}.${first + n}`, now = lines.map(l => holder(log, l, keyOf(0))), names = now.map(x => teamName(x.name)), off = now.some(x => x.gone?.void);
+                const lines = ids.map(n => g.rosters[n]), first = i * size + 1, keyOf = n => `${g.letter}.${r + 1}.${first + n}`, now = lines.map(l => holder(log, l, keyOf(0))), names = now.map(x => teamName(x.name)), off = now.some(x => x.gone?.void), lineup = lineups[keyOf(0)] || [];
+                // Who sits where. A match that was played keeps the player who was in it.
+                const seat = (side, id, n, played) => {
+                    const own = lineup[side], other = own && (own.team === now[side].name || played) ? own.who[n] : undefined;
+                    if (other === undefined || other === id) return { id, ...holder(log, id, keyOf(n)) };
+                    return teamMembers(lines[side]).includes(other) ? { id: other, ...holder(log, other, keyOf(n)) } : { id: other, name: other, gone: now[side].gone, sub: true };
+                };
                 const boards = teamBoards(g, ids).map((two, n) => {
-                    const key = keyOf(n), who = two.map(p => holder(log, p, key)), given = off ? null : cleanResult(results[key]), walkover = given || off ? null : walkoverIn(who, log), result = given || walkover;
-                    return { key, round: shownRound(g, r, i), title: `Group ${g.letter}, round ${shownRound(g, r, i)}: ${names.join(' vs ')}`, ids: two, sides: who.map(x => x.name), off, known: !off, result, walkover: !!walkover, at: result?.at || 0, side: goesOn(result) ?? -1, winner: isSide(result?.win) ? who[result.win].name : null };
+                    const key = keyOf(n), given = off ? null : cleanResult(results[key]), who = two.map((p, side) => seat(side, p, n, !!given)), walkover = given || off ? null : walkoverIn(who, log), result = given || walkover;
+                    return { key, round: shownRound(g, r, i), title: `Group ${g.letter}, round ${shownRound(g, r, i)}: ${names.join(' vs ')}`, place: n, ids: who.map(x => x.id), subs: who.map(x => !!x.sub), sides: who.map(x => x.name), off, known: !off, result, walkover: !!walkover, at: result?.at || 0, side: goesOn(result) ?? -1, winner: isSide(result?.win) ? who[result.win].name : null };
                 });
                 const won = side => boards.filter(b => b.result?.win === side), score = [0, 1].map(s => won(s).length), done = !off && boards.every(b => b.result);
                 const m = { key: boards[0].key, round: boards[0].round, ids, sides: names, off, known: !off, walkover: false, at: 0, boards, given: [0, 1].map(s => won(s).filter(b => b.result.how === 'W' || b.result.how === 'A').length),
                     result: done ? { win: score[0] === score[1] ? null : score[0] > score[1] ? 0 : 1, go: null, a: score[0], b: score[1], t: boards.length - score[0] - score[1], how: '', at: 0, note: '' } : null };
-                m.duel = { key: m.key, teams: lines, names, score, side: m.result ? m.result.win ?? -1 : -1, done, started: boards.some(b => b.result), gone: [] };
+                m.duel = { key: m.key, teams: lines, holds: now.map(x => x.name), lineup, names, score, side: m.result ? m.result.win ?? -1 : -1, done, started: boards.some(b => b.result), gone: [] };
                 boards.forEach(b => { b.duel = m.duel; });
                 return m;
             }));
@@ -87,7 +106,7 @@
                 for (let i = 0; i < seats.length / 2; i++) {
                     const two = [seats[2 * i], seats[2 * i + 1]], at = Math.max(two[0].at, two[1].at), bye = two.some(t => t.id !== null && isBye(t.id));
                     const places = two.map(t => t.id === null ? Array(size).fill(null) : isBye(t.id) ? Array(size).fill(t.id) : teamMembers(t.id));
-                    const all = Array.from({ length: size }, (_, n) => playedMatch(`${2 * r + 1}.${i * size + n + 1}`, [places[0][n], places[1][n]], at, results, log, true)), more = [];
+                    const all = Array.from({ length: size }, (_, n) => playedMatch(`${2 * r + 1}.${i * size + n + 1}`, [places[0][n], places[1][n]], at, results, log, true)).map((m, n) => ({ ...m, place: n })), more = [];
                     const won = (list, side) => list.filter(m => m.side === side);
                     let side = -1, now = all;
                     for (;;) {

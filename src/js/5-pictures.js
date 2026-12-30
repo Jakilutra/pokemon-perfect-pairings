@@ -159,7 +159,7 @@
             const state = playState();
             if (!state) return null;
             if (state.groups) return groupsPicture(lastDraw.drawn, lastDraw.event, pictureCaption(lastDraw), state.groups, state.ranking, state.diagonal);
-            return state.knockout ? bracketPicture(lastDraw.pairs, lastDraw, lastDraw.event, pictureCaption(lastDraw), state.results, state.log).svg : null;
+            return state.knockout ? bracketPicture(lastDraw.pairs, state.draw, lastDraw.event, pictureCaption(lastDraw), state.results, state.log).svg : null;
         }
         const pictureCaption = d => [d.admittedUnseeded.length || d.drawn ? `Drawn from drand quicknet round #${roundFor(Number(d.ts)).round}, ${new Date(Number(d.ts) * 1000).toUTCString()}`
             : 'Every player is seeded, so nothing was left to a draw.', `List fingerprint ${d.hash}`];

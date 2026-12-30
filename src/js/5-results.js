@@ -44,7 +44,7 @@
 
         // Without results only byes are known in advance: whoever has one is already in round two. Also returns where each match is, to click on.
         function bracketPicture(pairs, opts, event, caption, results = {}, log = []) {
-            const kind = bracketKind(opts) || true, two = isTwoLives(kind), three = kind === 'bo3', teams = kind === 'teams', played = bracketRounds(pairs, results, kind, log), hits = [];
+            const kind = bracketKind(opts) || true, two = isTwoLives(kind), third = kind === 'third' && pairs.length > 1, three = kind === 'bo3', teams = kind === 'teams', played = bracketRounds(pairs, results, kind, log), hits = [];
             const scoreOf = (m, side) => m.result ? scorePart(m.result, side) : '', scores = played.flat().flatMap(m => [scoreOf(m, 0), scoreOf(m, 1)]).filter(Boolean);
             const scoreRoom = scores.length ? Math.ceil(Math.max(14, ...scores.map(t => textWidth(t, 14, 700)))) + 10 : 0;
             const size = pairs.length * 2, rounds = Math.round(Math.log2(size)), cols = rounds * 2 - 1;
@@ -57,8 +57,9 @@
             const tagRoom = opts.tags === false ? 0 : Math.max(...(three ? played.flat().flatMap(m => m.tags) : [size]).map(t => textWidth(`[${t}]`, 10))) + 8;
             const W = Math.ceil(Math.min(240, Math.max(128, ...[...slots.values(), ...(teams ? pairs.flatMap(p => p.slice(0, 2)).map(teamRow) : []), ...log.filter(e => e.in).map(e => teams ? teamRow(e.in) : slot(e.in, null))].map(x => textWidth(x.name, 13, 600) + tagRoom + scoreRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
             const half = Math.max(1, size / 4) * unit, columns = two && played.at(-1)[0].part === 'S' ? cols + 1 : cols, gap = 58;   // gap: between the two brackets of a double elimination
+            const labels = teams && opts.labels || [], tierW = labels.length ? Math.ceil(Math.min(130, Math.max(...labels.map(t => textWidth(t, 11, 600))))) + 10 : 0;   // a column for what each position is for
             const bands = three ? bo3Bands() : teams ? teamBands() : null;
-            const width = bands ? bands.width : Math.max(460, M * 2 + columns * W + (columns - 1) * G), height = bands ? bands.height : two ? top + size * unit * 0.75 + gap + M : top + Math.max(half, unit * 2) + M;
+            const width = bands ? bands.width : Math.max(460, M * 2 + columns * W + (columns - 1) * G), height = bands ? bands.height : two ? top + size * unit * 0.75 + gap + M : top + Math.max(half, unit * 2, third ? 224 : 0) + M;
             const mid = top + (height - top - M) / 2, left = (width - columns * W - (columns - 1) * G) / 2;
             const { svg, add } = startPicture(width, height, `Bracket for ${size} slots`, eventTitle(event, 'Bracket'), caption);
             // Each quarter of the bracket has a colour, so a path to the final is easy to follow
@@ -106,12 +107,18 @@
             box(colX(c), mid - H / 2, finalists[0], '#F6C927');
             box(colX(c), mid + H / 2, finalists[1], '#F6C927');
             champion(colX(c) + W / 2, mid - H - 12, final.winner, W + G * 2);
+            if (third) {
+                const m = played.at(-1)[0], y = mid + 84;
+                add('text', { x: colX(c) + W / 2, y: y - H - 10, 'font-size': 18, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#e2e8f0' }, 'Third place');
+                hits.push({ m, x: colX(c), y: y - H, width: W, height: H * 2 });
+                entriesOf(m).forEach((entry, side) => box(colX(c), y + (side ? H / 2 : -H / 2), entry, '#cd7f32'));
+            }
             return { svg, hits };
 
             // A team bracket: one band for every round, with a card for every match between two teams: the teams with their score, and below them the matches of their players
             function cardHeight(c) { return c.duel.bye ? 46 : 50 + c.boards.length * 29 + (c.ties.length ? 22 + c.ties.length * 29 : 0); }
             function teamBands() {
-                const across = Math.max(1, Math.min(size / 2, Math.ceil(size / 8))), cardW = 2 * W + 20, list = [], byRound = new Map();
+                const across = Math.max(1, Math.min(size / 2, Math.ceil(size / 8))), cardW = 2 * W + 20 + tierW, list = [], byRound = new Map();
                 played.flat().forEach(m => byRound.set(Math.ceil(m.round / 2), [...(byRound.get(Math.ceil(m.round / 2)) || []), m]));
                 let y = top - 28;
                 for (let r = 0; r < rounds; r++) {
@@ -135,7 +142,7 @@
                         const colour = last ? '#F6C927' : cards.length > 1 ? GROUP_COLOURS[i % GROUP_COLOURS.length][0] : '#64748b';
                         add('rect', { x, y: cy, width: cardW, height: cardH, rx: 8, fill: 'none', stroke: colour, 'stroke-opacity': 0.6 });
                         [0, 1].forEach(side => {
-                            const name = duel.names[side], bx = x + 8 + side * (W + 4), rank = opts.tags !== false && name && !isBye(name) ? `[${duel.ranks[side]}]` : '', room = duel.started ? 26 : 0;
+                            const name = duel.names[side], bx = x + 8 + tierW + side * (W + 4), rank = opts.tags !== false && name && !isBye(name) ? `[${duel.ranks[side]}]` : '', room = duel.started ? 26 : 0;
                             add('rect', { x: bx, y: cy + 8, width: W, height: 30, rx: 4, fill: name && !isBye(name) ? '#334155' : '#0f172a', stroke: colour });
                             if (name) add('text', { x: bx + 10, y: cy + 29, 'font-size': 17, 'font-family': TITLE_FONT, fill: isBye(name) || duel.side === 1 - side ? '#94a3b8' : '#ffffff' }, shorten(name, W - 20 - room - (rank ? textWidth(rank, 10) + 6 : 0), 17, 400, TITLE_FONT)).append(Object.assign(document.createElementNS(SVG_NS, 'title'), { textContent: name }));
                             if (rank) add('text', { x: bx + W - 8 - room, y: cy + 27, 'font-size': 10, 'text-anchor': 'end', fill: '#94a3b8' }, rank);
@@ -144,8 +151,9 @@
                         if (duel.bye) return;
                         let at = cy + 48 + H / 2;
                         const row = m => {
-                            entriesOf(m).forEach((entry, side) => box(x + 8 + side * (W + 4), at, entry || (m.skip && duel.side >= 0 ? { name: 'Not needed', bye: true } : null), colour));
-                            hits.push({ m, x: x + 8, y: at - H / 2, width: 2 * W + 4, height: H });
+                            entriesOf(m).forEach((entry, side) => box(x + 8 + tierW + side * (W + 4), at, entry || (m.skip && duel.side >= 0 ? { name: 'Not needed', bye: true } : null), colour));
+                            if (tierW && m.part === 'M' && labels[m.place]) add('text', { x: x + 8, y: at + 4, 'font-size': 11, 'font-weight': 600, fill: '#cbd5e1' }, shorten(labels[m.place], tierW - 6, 11, 600));
+                            hits.push({ m, x: x + 8 + tierW, y: at - H / 2, width: 2 * W + 4, height: H });
                             at += 29;
                         };
                         boards.forEach(row);
