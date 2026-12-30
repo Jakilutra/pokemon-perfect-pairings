@@ -432,7 +432,7 @@ A team bracket is drawn like a padded bracket too, with teams in place of player
 
 The name of the team is what comes before the first ": ", and its players are what comes after it, separated by commas. All teams have the same number of players. The posts have one line for every match between two teams, and below it the matches of their players, in the order of the list: first against first, second against second, and so on.
 
-After that nothing is drawn. The team that wins more than half of these matches goes through. If all are played and it is level, the winners from both teams play each other, again in the order of the list, and the same rule decides. That is repeated until one team has more wins.
+After that nothing is drawn. The team that wins more than half of these matches goes through. If all are played and it is level, the winners from both teams play each other, again in the order of the list, and the same rule decides. That is repeated until one team has more wins. If the host allows other line-ups, that only changes who plays in which position, and nothing in the draw.
 
 10. Round robin: fingerprints and who plays
 The list fingerprint is the one in step 5. The draw-policy fingerprint is the SHA-256 of that same text followed by these lines, and the line rules= of step 6 if there is a format fingerprint:
@@ -663,6 +663,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <label id="ann-pad-field" class="flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="ann-pad" checked class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span><span class="block font-semibold">Pad to 2<sup>n</sup> with byes</span></span></label>
                         <label id="ann-third-field" class="flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="ann-third" class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span class="block font-semibold">A match for third place between the losers of the semifinals</span></label>
                         <label id="ann-labels-field" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">What each position in a team plays, in order (optional)<input id="ann-labels" type="text" maxlength="500" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="RBY OU, GSC OU, ADV OU" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                        <label id="ann-swaps-field" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Line-ups<select id="ann-swaps" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="">Fixed: everyone plays in the order of the list</option><option value="order">The order can change from match to match</option><option value="subs">The order can change, and substitutes can come in</option></select></label>
                         <label id="ann-reset-field" class="flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="ann-reset" checked class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span><span class="block font-semibold">A second set in the grand final if the player from the losers bracket wins the first</span></span></label>
                         <details id="ann-ranking-field" class="pp-details">
                             <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100"><span id="ann-ranking-text"></span></summary>
@@ -866,7 +867,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     <p id="opt-swiss-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Swiss is drawn one round at a time, each with a draw time of its own. Players meet others with the same points, drawn at random, and nobody meets the same opponent twice if it can be avoided. With an odd number, someone with the fewest points who has not had one yet gets a bye, which counts as a win. Everyone in the list plays, and there are no seeds. It can also go on until everyone has a number of wins, and is through, or that many losses, and is out. They do not play on, so the later rounds get smaller.</p>
                     <p id="opt-double-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Players are out after their second loss. This draw settles the whole tournament: whoever loses in the winners bracket drops into a fixed place in the losers bracket, chosen so that players who already met seldom meet again before the grand final, and late if they do.</p>
                     <p id="opt-bo3-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Everyone has two opponents in each round: the usual one (1 vs 16, 2 vs 15) and the one a seed away (1 vs 15, 2 vs 16). Two wins go through, two losses are out, and whoever is at 1-1 plays a tiebreaker. This draw settles the whole tournament. Whoever goes through takes over the best seeds of their group of four, so 10 can go on as 8.</p>
-                    <p id="opt-teams-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Write every team on one line, like "Team Rocket: Jessie, James", or paste the players under the name of their team. All teams need the same number of players, from 2 to 12, and they meet in the order you list them.</p>
+                    <p id="opt-teams-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Write every team on one line, like "Team Rocket: Jessie, James", or paste the players under the name of their team. All teams need the same number of players, from 2 to 12, and they meet in the order you list them. If you allow it on the Results tab, line-ups can change from match to match.</p>
                     <p id="opt-teams-bracket-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">The team that wins more matches goes through. With an even number it can be level: then the winners from both teams play each other. An odd number needs no tiebreaker.</p>
                     <p id="opt-teamrr-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">When two teams meet, the one that wins more matches gets 2 points. With an even number it can be level, and then both get 1. An odd number is never level, unless a match between two players is a tie. Teams with the same points are separated by the matches their players won.</p>
                     <p id="opt-bracket-note" class="sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Seeded players are always guaranteed a place. First-Come-First-Serve determines how many unseeded places are reserved in signup order; remaining places are selected by SHA-256. Bracket positions are set by a separate SHA-256 hash, so how a player got in never earns a better or worse slot. Players not selected become substitutes.</p>
@@ -1225,6 +1226,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     <p id="play-hint" class="text-xs text-slate-600 dark:text-slate-300"></p>
                     <label id="play-third-field" class="hidden flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="play-third" class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span class="block font-semibold">A match for third place between the losers of the semifinals</span></label>
                     <label id="play-labels-field" class="hidden block max-w-xl text-xs font-semibold text-slate-700 dark:text-slate-200">What each position in a team plays, in order (optional)<input id="play-labels" type="text" maxlength="500" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="RBY OU, GSC OU, ADV OU" aria-describedby="play-labels-note" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><span id="play-labels-note" class="mt-1 block font-normal text-slate-600 dark:text-slate-300"></span></label>
+                    <label id="play-swaps-field" class="hidden block max-w-xl text-xs font-semibold text-slate-700 dark:text-slate-200">Line-ups<select id="play-swaps" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="">Fixed: everyone plays in the order of the list</option><option value="order">The order can change from match to match</option><option value="subs">The order can change, and substitutes can come in</option></select></label>
                     <details id="deadlines" class="pp-details">
                         <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100"><span id="deadline-text"></span></summary>
                         <div class="pt-3 space-y-2">
@@ -1338,6 +1340,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Everyone starts with<input id="ch-start" type="number" step="any" inputmode="decimal" value="100" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
                             <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Out at this or below<input id="ch-limit" type="number" step="any" value="0" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
                         </div>
+                        <label id="ch-lives-field" class="hidden block text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Most extra lives (leave empty for any number)<input id="ch-lives" type="number" inputmode="numeric" min="0" max="99" aria-describedby="ch-lives-note" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><span id="ch-lives-note" class="mt-1 block font-normal text-slate-600 dark:text-slate-300">With a limit, whoever has everyone while they are at it wins. That keeps one strong player from going round forever.</span></label>
                         <div id="ch-king-fields" class="hidden space-y-3">
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Defences in a row that win it (leave empty to go on until you stop)<input id="ch-wins" type="number" inputmode="numeric" min="1" max="99" value="3" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
                             <label class="flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="ch-first" class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span class="block font-semibold">The first player in the list starts as the champion</span></label>
@@ -2443,28 +2446,34 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // Line-ups: who plays in which position when two teams meet, kept under the first match of their players, as [one side, the other], each {team, who} or null for the usual order.
         // who has a place in the team by the name that was drawn there, so that the withdrawal log goes on applying, or the name of a substitute from outside.
         // team is the line of the team it was made for: if another one takes over the place, it no longer applies to what is still to be played.
+        // Whether they can be changed at all is for the host to say. Nothing: every team plays in the order of its list.
+        const SWAPS = { order: 'the order can change from match to match', subs: 'the order can change from match to match, with substitutes from outside the team' }, cleanSwaps = v => Object.hasOwn(SWAPS, v ?? '') ? v : '';
         function cleanLineups(raw) {
             const out = {}, side = s => s && typeof s === 'object' && typeof s.team === 'string' && Array.isArray(s.who) && s.who.length <= MAX_TEAM && s.who.every(n => typeof n === 'string' && cleanLabel(n)) ? { team: s.team.slice(0, 2000), who: s.who.map(n => cleanLabel(n).slice(0, 200)) } : null;
             if (raw && typeof raw === 'object' && !Array.isArray(raw)) for (const [key, two] of Object.entries(raw).slice(0, 1e4)) {
-                const both = /^[A-P]\.[1-9]\d?\.[1-9]\d{0,5}$/.test(key) && Array.isArray(two) ? [side(two[0]), side(two[1])] : [];
+                const both = /^(?:[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key) && Array.isArray(two) ? [side(two[0]), side(two[1])] : [];
                 if (both.some(Boolean)) out[key] = both;
             }
             return out;
         }
+        // Whether a line-up still applies to a match of two players: the team is the one it was made for, or it was replaced after this match had been played ("A.1.2*" in the log)
+        function lineupApplies(log, line, own, now, key) {
+            if (own.team === now) return true;
+            let at = line;
+            for (const e of log) if (e.id === line && e.in) { if (at === own.team) return e.kept.includes(`${key}*`); at = e.in; }
+            return false;
+        }
+        // Who plays: somebody with a place in the team, by the name that was drawn there, or a substitute from outside, who leaves with the team. now: who holds the place of the team
+        const inTeam = (log, line, id, key, now) => teamMembers(line).includes(id) ? { id, ...holder(log, id, key) } : { id, name: id, gone: now.gone, sub: true };
+        const seatOf = (log, line, n, key, now, own) => inTeam(log, line, own && own.who[n] !== undefined && lineupApplies(log, line, own, now.name, key) ? own.who[n] : teamMembers(line)[n], key, now);
         // Every match between two teams of a group, in the shape of a match between two players: a and b are the player matches that each team won, and t the ones that were a tie.
         // It has a result once all of them do. boards: those matches, which are what results are kept for. given: how many each team won by a walkover or an adjudged win.
         function teamMatches(g, results, log, lineups = {}) {
             const size = teamMembers(g.rosters[g.players[0]]).length;
             return g.rounds.flatMap((round, r) => round.matches.map((ids, i) => {
                 const lines = ids.map(n => g.rosters[n]), first = i * size + 1, keyOf = n => `${g.letter}.${r + 1}.${first + n}`, now = lines.map(l => holder(log, l, keyOf(0))), names = now.map(x => teamName(x.name)), off = now.some(x => x.gone?.void), lineup = lineups[keyOf(0)] || [];
-                // Who sits where. A match that was played keeps the player who was in it.
-                const seat = (side, id, n, played) => {
-                    const own = lineup[side], other = own && (own.team === now[side].name || played) ? own.who[n] : undefined;
-                    if (other === undefined || other === id) return { id, ...holder(log, id, keyOf(n)) };
-                    return teamMembers(lines[side]).includes(other) ? { id: other, ...holder(log, other, keyOf(n)) } : { id: other, name: other, gone: now[side].gone, sub: true };
-                };
-                const boards = teamBoards(g, ids).map((two, n) => {
-                    const key = keyOf(n), given = off ? null : cleanResult(results[key]), who = two.map((p, side) => seat(side, p, n, !!given)), walkover = given || off ? null : walkoverIn(who, log), result = given || walkover;
+                const boards = Array.from({ length: size }, (_, n) => {
+                    const key = keyOf(n), given = off ? null : cleanResult(results[key]), who = lines.map((line, side) => seatOf(log, line, n, key, now[side], lineup[side])), walkover = given || off ? null : walkoverIn(who, log), result = given || walkover;
                     return { key, round: shownRound(g, r, i), title: `Group ${g.letter}, round ${shownRound(g, r, i)}: ${names.join(' vs ')}`, place: n, ids: who.map(x => x.id), subs: who.map(x => !!x.sub), sides: who.map(x => x.name), off, known: !off, result, walkover: !!walkover, at: result?.at || 0, side: goesOn(result) ?? -1, winner: isSide(result?.win) ? who[result.win].name : null };
                 });
                 const won = side => boards.filter(b => b.result?.win === side), score = [0, 1].map(s => won(s).length), done = !off && boards.every(b => b.result);
@@ -2479,7 +2488,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // The rounds of a team bracket. Every match between two teams is made of the matches between their players, and those are what results are kept for. Then there are two kinds of rounds:
         // all players, and after that the winners' matches for teams that are level. A level team of 4 has two winners on each side. If those are level again, the two winners of that meet, and so on.
         // Every player match has: duel: {teams: the two places, names: as they are called now, ranks: their slots, side: which team goes through or -1, score: matches won, gone: the players of the team that is out}
-        function teamRounds(pairs, results, log) {
+        function teamRounds(pairs, results, log, lineups = {}) {
             const rounds = [], size = teamSizeOf(pairs.flatMap(p => p.slice(0, 2)).filter(l => !isBye(l)));
             let extra = 0; for (let k = size; k && k % 2 === 0; k /= 2) extra += k / 2;   // the most matches that a level score can lead to
             let seats = pairs.flatMap(([a, b, ra, rb]) => [{ id: a, rank: ra, at: 0 }, { id: b, rank: rb, at: 0 }]);
@@ -2488,7 +2497,10 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 for (let i = 0; i < seats.length / 2; i++) {
                     const two = [seats[2 * i], seats[2 * i + 1]], at = Math.max(two[0].at, two[1].at), bye = two.some(t => t.id !== null && isBye(t.id));
                     const places = two.map(t => t.id === null ? Array(size).fill(null) : isBye(t.id) ? Array(size).fill(t.id) : teamMembers(t.id));
-                    const all = Array.from({ length: size }, (_, n) => playedMatch(`${2 * r + 1}.${i * size + n + 1}`, [places[0][n], places[1][n]], at, results, log, true)).map((m, n) => ({ ...m, place: n })), more = [];
+                    const start = `${2 * r + 1}.${i * size + 1}`, lineup = lineups[start] || [], holds = two.map(t => t.id === null || isBye(t.id) ? null : holder(log, t.id, start));
+                    // seats: who is in the match, for both sides
+                    const play = (key, seats, since) => ({ ...playedMatch(key, seats.map(x => x.id), since, results, log, true, seats), subs: seats.map(x => !!x.sub) });
+                    const all = Array.from({ length: size }, (_, n) => { const key = `${2 * r + 1}.${i * size + n + 1}`; return { ...play(key, two.map((t, side) => holds[side] ? seatOf(log, t.id, n, key, holds[side], lineup[side]) : { id: places[side][n], name: places[side][n], gone: null }), at), place: n }; }), more = [];
                     const won = (list, side) => list.filter(m => m.side === side);
                     let side = -1, now = all;
                     for (;;) {
@@ -2496,11 +2508,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         if (side >= 0 || now.some(m => m.side < 0)) break;
                         // Level, and nothing left to play: the winners from both teams meet, in the order of their teams
                         const [left, right] = [0, 1].map(s => won(now, s).map(m => m.ids[s])), since = Math.max(...now.map(m => m.since));
-                        now = left.map((id, n) => playedMatch(`${2 * r + 2}.${i * extra + more.length + n + 1}`, [id, right[n]], since, results, log, true));
+                        now = left.map((id, n) => { const key = `${2 * r + 2}.${i * extra + more.length + n + 1}`; return play(key, [id, right[n]].map((x, side) => inTeam(log, two[side].id, x, key, holds[side])), since); });
                         more.push(...now);
                     }
                     const names = two.map(t => t.id === null ? null : isBye(t.id) ? t.id : teamName(holder(log, t.id, all[0].key).name));
-                    const duel = { key: all[0].key, teams: two.map(t => t.id), names, ranks: two.map(t => t.rank ?? 0), side, bye, score: [0, 1].map(s => won([...all, ...more], s).length), gone: side < 0 || bye ? [] : teamMembers(two[1 - side].id), started: !bye && [...all, ...more].some(m => m.result) };
+                    const duel = { key: all[0].key, teams: two.map(t => t.id), holds: holds.map(h => h && h.name), lineup, names, ranks: two.map(t => t.rank ?? 0), side, bye, score: [0, 1].map(s => won([...all, ...more], s).length), gone: side < 0 || bye ? [] : teamMembers(two[1 - side].id), started: !bye && [...all, ...more].some(m => m.result) };
                     const versus = names.every(Boolean) ? `: ${names.join(' vs ')}` : '';
                     // Once a team is through, what was not played is not needed
                     const about = (m, tie) => ({ ...m, round: 2 * r + 1 + tie, part: tie ? 'T' : 'M', title: `${name}${versus}${tie ? ', tiebreaker' : ''}`, phase: tie ? `${name}, tiebreakers` : name, sources: null, duel, out: false, skip: !m.known && !m.bye && !!tie || side >= 0 && m.known && !m.result });
@@ -3833,6 +3845,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // An entry in History with an id like "open-1767000000000-4f2a":
         //   type     one of CHALLENGES;  auto: a challenge is locked in at once, instead of when it is accepted
         //   start, limit   the points that everybody starts with, and the points at which somebody is out
+        //   mostLives  possession: the most extra lives that somebody can have (null: any number). Whoever has all the others while they have that many wins.
         //   wins, first    king of the hill: the defences in a row that win it (0: it goes on), and whether the first player in the list starts as the champion
         //   leaders, needed, tries   gym challenge: the gym leaders as "Brock: Rock", one per line, the badges that somebody needs to finish and the attempts at each gym (0: all of them, and any number)
         //   pending  challenges without a result: {a: who asked, b: the other, locked, at}
@@ -3852,7 +3865,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const type = Object.hasOwn(CHALLENGES, d.type) ? d.type : 'possession', count = (v, max) => Number.isInteger(v) && v > 0 && v <= max ? v : 0, leaders = type === 'gym' ? text(d.leaders, 1e4) : '', gyms = gymLeaders(leaders).map(g => g.name);
             const names = parsePlayers(d.players), known = new Set([...names, ...gyms]), two = x => known.has(x.a) && known.has(x.b) && x.a !== x.b, event = d.event || {}, start = cleanPoints(d.start) ?? 100, limit = cleanPoints(d.limit) ?? 0;
             if (names.length < (type === 'gym' ? 1 : 2) || names.length > MAX_CHALLENGERS || findDuplicateNames(names, gyms, true).length || (type === 'points' && limit >= start) || (type === 'gym' && (!gyms.length || gyms.length > MAX_GYMS))) return null;
-            return { id: d.id, format: 'open', type, auto: d.auto === true || type === 'gauntlet', start, limit, ...(type === 'king' ? { wins: count(d.wins, 99), first: d.first === true } : type === 'gym' ? { leaders, needed: count(d.needed, gyms.length), tries: count(d.tries, 99) } : {}), name: text(d.name, 200), created: time(d.created), updated: time(d.updated), author: text(d.author, 200), players: d.players, bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3,
+            return { id: d.id, format: 'open', type, auto: d.auto === true || type === 'gauntlet', start, limit, ...(type === 'possession' ? { mostLives: Number.isInteger(d.mostLives) && d.mostLives >= 0 && d.mostLives <= 99 ? d.mostLives : null } : {}), ...(type === 'king' ? { wins: count(d.wins, 99), first: d.first === true } : type === 'gym' ? { leaders, needed: count(d.needed, gyms.length), tries: count(d.tries, 99) } : {}), name: text(d.name, 200), created: time(d.created), updated: time(d.updated), author: text(d.author, 200), players: d.players, bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: '' },
                 pending: list(d.pending, 5000).filter(two).map(x => ({ a: x.a, b: x.b, locked: x.locked === true, at: unixTime(x.at) })),
                 events: list(d.events, 1e4).map(x => {
@@ -3989,6 +4002,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 if (!possession || final || free.length !== 1) return;
                 const top = free[0], others = left.filter(x => x !== top);
                 if (others.length === 1) { final = { top: top.name, under: others[0].name, won: 0 }; said.push(`the final: ${top.name} needs one win, ${others[0].name} needs two`); return; }
+                if (typeof d.mostLives === 'number' && top.lives >= d.mostLives) { goOut(...others); champion = top.name; top.place = 1; said.push(`${top.name} had everyone${d.mostLives ? ` with ${plural(d.mostLives, 'extra life', 'extra lives')}` : ''}, and wins`); return; }
                 top.lives++; others.forEach(x => { x.over = null; });
                 said.push(`${top.name} had everyone, so they get an extra life and the others are free`);
             };
@@ -4041,7 +4055,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             return d.type === 'points'
                 ? [`Challenge anyone who is still in. ${lock}`, `Everyone starts with ${d.start.toLocaleString('en-GB')} points, and every battle trades some.`, `Whoever falls to ${d.limit.toLocaleString('en-GB')} or below is out.`, 'The last one left wins.']
                 : [`Challenge anyone who is not on your side. ${lock}`, 'Whoever loses goes under the winner, with everyone they had themselves.', 'Those who are under someone battle for them: whoever they beat goes under the same player.', 'A loss while you are under someone puts you out.',
-                    'Whoever has all the others gets an extra life, and the others go free. An extra life takes the place of one loss.', 'When two are left and one is under the other, it is the final: the one under needs to win twice, the other once.'];
+                    d.mostLives === 0 ? 'Whoever has all the others wins.' : `Whoever has all the others gets an extra life, and the others go free. An extra life takes the place of one loss.${d.mostLives ? ` Whoever has all the others while they have ${plural(d.mostLives, 'extra life', 'extra lives')} wins.` : ''}`, 'When two are left and one is under the other, it is the final: the one under needs to win twice, the other once.'];
         }
 
         // The picture: a card for everyone who is free, with whoever is under them, or the table of points
@@ -4516,9 +4530,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         }
 
         // One match between two places, with its result, or the walkover if somebody has left. decided: a tie only counts once somebody goes through.
-        function playedMatch(key, ids, since, results, log, decided) {
+        function playedMatch(key, ids, since, results, log, decided, seats = null) {   // seats: who is in it, if that does not follow from the places
             const bye = ids.some(n => n !== null && isBye(n)), known = !bye && ids.every(n => n !== null);
-            const now = ids.map(n => n === null || isBye(n) ? { name: n, gone: null } : holder(log, n, key));
+            const now = seats || ids.map(n => n === null || isBye(n) ? { name: n, gone: null } : holder(log, n, key));
             const stored = known ? cleanResult(results[key]) : null, given = stored && (!decided || goesOn(stored) !== null) ? stored : null;
             const walkover = known && !given ? walkoverIn(now, log, since) : null;
             const result = given || walkover, side = bye ? (isBye(ids[0] ?? '') ? 1 : 0) : goesOn(result) ?? -1;
@@ -4580,9 +4594,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         // Every round of a bracket with its matches. A side is a name, a bye, or null while it is not known yet. "ids" are the places: the names as they were drawn.
         // out: whoever loses this match is out. skip: a second set of the grand final that is not needed, or not yet
-        function bracketRounds(pairs, results = {}, kind = true, log = []) {
+        function bracketRounds(pairs, results = {}, kind = true, log = [], lineups = {}) {
             if (kind === 'bo3') return bo3Rounds(pairs, results, log);
-            if (kind === 'teams') return teamRounds(pairs, results, log);
+            if (kind === 'teams') return teamRounds(pairs, results, log, lineups);
             const rounds = [];
             for (const [r, { title, part, from }] of bracketShape(pairs.length * 2, kind).entries()) {
                 rounds.push(from.map((sources, i) => {
@@ -4605,24 +4619,24 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         }
         const thirdPlace = rounds => { const last = rounds.at(-1)[0]; return last.part === 'P' ? last.winner : null; };
         // Who meets whom in every match that is known so far
-        const meetings = (pairs, results, kind, log) => new Map(bracketRounds(pairs, results, kind, log).flat().filter(m => m.known).map(m => [m.key, m.ids.join('\n')]));
+        const meetings = (pairs, results, kind, log, lineups) => new Map(bracketRounds(pairs, results, kind, log, lineups).flat().filter(m => m.known).map(m => [m.key, m.ids.join('\n')]));
         // Results that still belong to the same two places as before. The others fall away, and with them whatever came after.
-        function sameMeetings(pairs, results, kind, log, before) {
+        function sameMeetings(pairs, results, kind, log, before, lineups) {
             for (let kept = results; ;) {
-                const now = meetings(pairs, kept, kind, log), next = Object.fromEntries(Object.entries(kept).filter(([key]) => now.has(key) && now.get(key) === before.get(key)));
+                const now = meetings(pairs, kept, kind, log, lineups), next = Object.fromEntries(Object.entries(kept).filter(([key]) => now.has(key) && now.get(key) === before.get(key)));
                 if (Object.keys(next).length === Object.keys(kept).length) return next;
                 kept = next;
             }
         }
         // Changes one result of a bracket (null takes it away). If someone else goes through, or drops into the losers bracket, the later matches on that path no longer happened.
-        function changeBracket(pairs, results, key, result, kind = true, log = []) {
+        function changeBracket(pairs, results, key, result, kind = true, log = [], lineups = {}) {
             const next = { ...results };
             if (result) next[key] = result; else delete next[key];
-            const kept = sameMeetings(pairs, next, kind, log, meetings(pairs, results, kind, log));
+            const kept = sameMeetings(pairs, next, kind, log, meetings(pairs, results, kind, log, lineups), lineups);
             return { results: kept, cleared: Object.keys(next).filter(k => !(k in kept)) };
         }
         // The same after the log changes from one version to another
-        const unaffectedResults = (pairs, results, kind, before, after) => sameMeetings(pairs, results, kind, after, meetings(pairs, results, kind, before));
+        const unaffectedResults = (pairs, results, kind, before, after, lineups = {}) => sameMeetings(pairs, results, kind, after, meetings(pairs, results, kind, before, lineups), lineups);
 
         const groupMatches = (g, results = {}, log = []) => g.rounds.flatMap((round, r) => round.matches.map((ids, i) => {
             const key = `${g.letter}.${r + 1}.${i + 1}`, now = ids.map(n => holder(log, n, key)), off = now.some(x => x.gone?.void), given = off ? null : cleanResult(results[key]);
@@ -4735,8 +4749,8 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         function playState() {
             const entry = lastDraw && lastSavedDraw();
             if (!lastDraw) return null;
-            const results = entry?.results || {}, order = entry?.order || {}, bestOf = entry?.bestOf || 3, playAll = lastDraw.drawn && entry?.playAll || 0, log = entry?.log || [], deadlines = entry?.deadlines || {}, labels = lastDraw.teamSize ? cleanLabels(entry?.labels || [], lastDraw.teamSize) : [], lineups = entry?.lineups || {};
-            const draw = { ...lastDraw, third: !!entry?.third, labels };   // with what the results add to it
+            const results = entry?.results || {}, order = entry?.order || {}, bestOf = entry?.bestOf || 3, playAll = lastDraw.drawn && entry?.playAll || 0, log = entry?.log || [], deadlines = entry?.deadlines || {}, labels = lastDraw.teamSize ? cleanLabels(entry?.labels || [], lastDraw.teamSize) : [], lineups = entry?.lineups || {}, swaps = lastDraw.teamSize ? entry?.swaps || '' : '';
+            const draw = { ...lastDraw, third: !!entry?.third, labels, lineups };   // with what the results add to it
             const diagonal = entry?.diagonal ?? (!Object.keys(results).length && usualDiagonal());
             const swiss = lastDraw.drawn?.[0].swiss ? { round: lastDraw.drawn[0].rounds.length, rounds: lastDraw.drawn[0].total, until: lastDraw.drawn[0].until } : null;
             const ranking = entry?.ranking || (Object.keys(results).length && !swiss ? FIRST_RANKING : usualRanking(!!swiss));
@@ -4747,18 +4761,18 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 const people = lastDraw.teamSize ? lastDraw.drawn.flatMap(g => g.players.flatMap(n => teamMembers(g.rosters[n]))).map(id => ({ id, ...holder(log, id) })) : null, boards = groups.flatMap(x => people ? x.matches.flatMap(m => m.boards) : x.matches);
                 const teams = people && { teams: true, holders: people, empty: people.filter(x => x.gone).map(x => x.name), leavers: people.filter(x => !x.gone).map(x => x.name) };
                 const top = groups.length === 1 && over && !swiss?.until && groups[0].complete && !groups[0].table[0].level && !groups[0].table[0].gone ? groups[0].table[0].name : null;
-                return { entry, draw, labels, swiss, over, results, order, bestOf, playAll, log, ranking, diagonal, deadlines, groups, ...(teams ? teams : {}), matches: boards, prefixes: completionPrefixes(boards, deadlines), total, played, complete: played === total && over, winner: top, ...(teams ? {} : {
+                return { entry, draw, labels, swaps, swiss, over, results, order, bestOf, playAll, log, ranking, diagonal, deadlines, groups, ...(teams ? teams : {}), matches: boards, prefixes: completionPrefixes(boards, deadlines), total, played, complete: played === total && over, winner: top, ...(teams ? {} : {
                     holders: groups.flatMap(x => x.table), empty: groups.flatMap(x => x.table).filter(x => x.gone).map(x => x.name), leavers: groups.flatMap(x => x.table).filter(x => !x.gone).map(x => x.name) }) };
             }
-            const knockout = bracketKind(draw), rounds = bracketRounds(lastDraw.pairs, results, knockout, log), all = rounds.flat(), matches = all.filter(m => !m.bye && !m.skip), played = matches.filter(m => m.result).length;
+            const knockout = bracketKind(draw), rounds = bracketRounds(lastDraw.pairs, results, knockout, log, lineups), all = rounds.flat(), matches = all.filter(m => !m.bye && !m.skip), played = matches.filter(m => m.result).length;
             const winner = knockout ? bracketWinner(rounds) : lastDraw.pairs.length === 1 ? rounds[0][0].winner : null, holders = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(n => !isBye(n)).flatMap(l => knockout === 'teams' ? teamMembers(l) : [l]).map(id => ({ id, ...holder(log, id) }));
             const loser = m => m.ids[1 - m.side], out = new Set(knockout === 'teams' ? all.flatMap(m => m.duel.gone) : all.filter(m => m.result && m.side >= 0 && (m.out || !knockout)).map(loser));   // whoever is out has no more matches to drop out of
             if (knockout === 'third' && winner) out.add(rounds.at(-2)[0].through);   // the champion has nothing left to play, although third place is still open
             // An empty place can still be filled, unless that would undo results that were entered since
-            const fillable = id => { const kept = matches.filter(m => m.ids.includes(id) && m.result && !m.walkover).map(m => m.key); return Object.keys(unaffectedResults(lastDraw.pairs, results, knockout, log, [...log, { id, in: '?', kept }])).length === Object.keys(results).length; };
+            const fillable = id => { const kept = matches.filter(m => m.ids.includes(id) && m.result && !m.walkover).map(m => m.key); return Object.keys(unaffectedResults(lastDraw.pairs, results, knockout, log, [...log, { id, in: '?', kept }], lineups)).length === Object.keys(results).length; };
             const settled = knockout === 'third' ? played === matches.length : !!winner;   // nobody has anything left to play
             const done = new Set(knockout ? [] : matches.filter(m => m.result).flatMap(m => m.ids));
-            return { entry, draw, labels, third: knockout === 'third' ? thirdPlace(rounds) : null, results, order, bestOf, playAll, log, ranking, deadlines, rounds, knockout, matches, all, prefixes: completionPrefixes(all, deadlines), total: matches.length, played, complete: played === matches.length, winner,
+            return { entry, draw, labels, swaps, third: knockout === 'third' ? thirdPlace(rounds) : null, results, order, bestOf, playAll, log, ranking, deadlines, rounds, knockout, matches, all, prefixes: completionPrefixes(all, deadlines), total: matches.length, played, complete: played === matches.length, winner,
                 holders, empty: settled ? [] : holders.filter(x => x.gone && fillable(x.id)).map(x => x.name), leavers: settled ? [] : holders.filter(x => !x.gone && !out.has(x.id) && !done.has(x.id)).map(x => x.name) };
         }
 
@@ -4877,7 +4891,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
 
         // Without results only byes are known in advance: whoever has one is already in round two. Also returns where each match is, to click on.
         function bracketPicture(pairs, opts, event, caption, results = {}, log = []) {
-            const kind = bracketKind(opts) || true, two = isTwoLives(kind), third = kind === 'third' && pairs.length > 1, three = kind === 'bo3', teams = kind === 'teams', played = bracketRounds(pairs, results, kind, log), hits = [];
+            const kind = bracketKind(opts) || true, two = isTwoLives(kind), third = kind === 'third' && pairs.length > 1, three = kind === 'bo3', teams = kind === 'teams', played = bracketRounds(pairs, results, kind, log, opts.lineups), hits = [];
             const scoreOf = (m, side) => m.result ? scorePart(m.result, side) : '', scores = played.flat().flatMap(m => [scoreOf(m, 0), scoreOf(m, 1)]).filter(Boolean);
             const scoreRoom = scores.length ? Math.ceil(Math.max(14, ...scores.map(t => textWidth(t, 14, 700)))) + 10 : 0;
             const size = pairs.length * 2, rounds = Math.round(Math.log2(size)), cols = rounds * 2 - 1;
@@ -4886,9 +4900,9 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const slots = new Map(pairs.flatMap(([a, b, ra, rb]) => teams ? [a, b].flatMap(l => isBye(l) ? [[l, slot(l, null)]] : teamMembers(l).map(n => [n, slot(n, null)])) : [[a, slot(a, ra)], [b, slot(b, rb)]]));
             const teamRow = l => ({ name: teamName(l), rank: null });
             // The two sides of a match, with the score of each if it has a result
-            const entriesOf = m => m.ids.map((id, side) => id === null ? null : { ...slots.get(id), ...(m.sides[side] === id ? {} : slot(m.sides[side], slots.get(id).rank)), ...(m.result ? { won: m.side === side, score: scoreOf(m, side) } : {}) });
+            const entriesOf = m => m.ids.map((id, side) => id === null ? null : { ...(slots.get(id) || slot(id, null)), ...(m.sides[side] === id ? {} : slot(m.sides[side], slots.get(id)?.rank ?? null)), ...(m.result ? { won: m.side === side, score: scoreOf(m, side) } : {}) });
             const tagRoom = opts.tags === false ? 0 : Math.max(...(three ? played.flat().flatMap(m => m.tags) : [size]).map(t => textWidth(`[${t}]`, 10))) + 8;
-            const W = Math.ceil(Math.min(240, Math.max(128, ...[...slots.values(), ...(teams ? pairs.flatMap(p => p.slice(0, 2)).map(teamRow) : []), ...log.filter(e => e.in).map(e => teams ? teamRow(e.in) : slot(e.in, null))].map(x => textWidth(x.name, 13, 600) + tagRoom + scoreRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
+            const W = Math.ceil(Math.min(240, Math.max(128, ...[...slots.values(), ...(teams ? pairs.flatMap(p => p.slice(0, 2)).map(teamRow) : []), ...(teams ? played.flat().flatMap(m => m.sides).filter(Boolean).map(n => slot(n, null)) : []), ...log.filter(e => e.in).map(e => teams ? teamRow(e.in) : slot(e.in, null))].map(x => textWidth(x.name, 13, 600) + tagRoom + scoreRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
             const half = Math.max(1, size / 4) * unit, columns = two && played.at(-1)[0].part === 'S' ? cols + 1 : cols, gap = 58;   // gap: between the two brackets of a double elimination
             const labels = teams && opts.labels || [], tierW = labels.length ? Math.ceil(Math.min(130, Math.max(...labels.map(t => textWidth(t, 11, 600))))) + 10 : 0;   // a column for what each position is for
             const bands = three ? bo3Bands() : teams ? teamBands() : null;
@@ -5144,7 +5158,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
 
         // Every rule as [label, value]. groups: 0 means that signups decide it
         function formatRules(f) {
-            const swiss = f.format === 'swiss', rr = isRanked(f), two = f.format === 'double', three = ['bo3', 'teams'].includes(f.format), next = rr ? f.next : '', names = activeRules(f.ranking).filter(id => swiss || !RANKINGS[id].swiss).map(id => rankingRule(id, isTeamRR(f)).name.toLowerCase()), places = f.labels?.length ? [['Positions', f.labels.join(', ')]] : [], third = f.third ? [[THIRD_PLACE, THIRD_RULE]] : [];
+            const swiss = f.format === 'swiss', rr = isRanked(f), two = f.format === 'double', three = ['bo3', 'teams'].includes(f.format), next = rr ? f.next : '', names = activeRules(f.ranking).filter(id => swiss || !RANKINGS[id].swiss).map(id => rankingRule(id, isTeamRR(f)).name.toLowerCase()), places = [...(f.labels?.length ? [['Positions', f.labels.join(', ')]] : []), ...(f.swaps ? [['Line-ups', SWAPS[f.swaps]]] : [])], third = f.third ? [[THIRD_PLACE, THIRD_RULE]] : [];
             return [['Format', FIRST[f.format] + NEXT[next]], ...(two ? [['Grand final', deciderText(f.reset)]] : f.format === 'bo3' ? [['Each round', BO3_ROUNDS]] : f.format === 'teams' ? [['Players per team', String(f.teamSize)], ...places, ['Each match', teamsText(f.teamSize)]] : isTeamRR(f) ? [['Players per team', String(f.teamSize)], ...places, ['Each match', TEAM_POINTS]] : []),
                 ...(swiss ? [['Rounds', f.until ? `${UNTIL_START}${untilText(f.until)}, at most ${f.rounds}` : f.rounds ? String(f.rounds) : UNDECIDED]] : rr ? [['Groups', f.groups ? String(f.groups) : UNDECIDED], ['Maximum group size', String(f.groupMax)]]
                     : two || three ? [['Maximum bye percentage', byeText(f.byeCap)]] : [['Bracket', f.pad ? 'padded to a power of 2' : 'not padded to a power of 2 (first plays last)'], ...(f.pad ? [['Maximum bye percentage', byeText(f.byeCap)], ...third] : [])]),
@@ -5177,7 +5191,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const next = which(['', 'bracket', 'bo3', 'teams', reset ? 'double' : 'double1'], kind.slice(FIRST[first]?.length), n => NEXT[n]) ?? '';
             const until = first === 'swiss' ? UNTIL.find(n => said.get('Rounds')?.startsWith(UNTIL_START + untilText(n))) ?? 0 : 0;
             const names = said.get('Ranking') ?? BY_HOST, places = said.get('Places in the bracket') ?? PLACES.part;
-            const f = { format: first, next, reset, teamSize: Number(said.get('Players per team') ?? 2), labels: said.has('Positions') ? said.get('Positions').split(', ') : [], third: said.has(THIRD_PLACE), until, rounds: until ? mostRounds(until) : said.get('Rounds') === UNDECIDED ? 0 : Number(said.get('Rounds') ?? 5), pad: !/^not /.test(said.get('Bracket') ?? ''), byeCap: which(BYE_CAPS, said.get('Maximum bye percentage'), byeText) ?? BYE_CAPS[0],
+            const f = { format: first, next, reset, teamSize: Number(said.get('Players per team') ?? 2), labels: said.has('Positions') ? said.get('Positions').split(', ') : [], swaps: Object.keys(SWAPS).find(k => SWAPS[k] === said.get('Line-ups')) ?? '', third: said.has(THIRD_PLACE), until, rounds: until ? mostRounds(until) : said.get('Rounds') === UNDECIDED ? 0 : Number(said.get('Rounds') ?? 5), pad: !/^not /.test(said.get('Bracket') ?? ''), byeCap: which(BYE_CAPS, said.get('Maximum bye percentage'), byeText) ?? BYE_CAPS[0],
                 groups: said.get('Groups') === UNDECIDED ? 0 : Number(said.get('Groups') ?? 1), groupMax: Number(said.get('Maximum group size') ?? MAX_GROUP_SIZE), fcfs: parseFloat(said.get('First-Come-First-Serve percentage') ?? '100') / 100,
                 bestOf: which(BEST_OF, said.get('Sets'), firstTo) ?? 3, playAll: which(PLAY_ALL, said.get('Sets'), n => setLength({ playAll: n })) ?? 0,
                 ranking: cleanRanking(names.split(', then ').map(n => ({ id: Object.keys(RANKINGS).find(id => rankingRule(id, first === 'teamrr').name.toLowerCase() === n), on: true }))) ?? DEFAULT_RANKING.map(r => ({ ...r, on: false })),
@@ -5206,7 +5220,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         // How the matches of a draw are to be played and ranked under a format. Nothing if it is another kind of draw than announced.
         function playRules(f, draw) {
             if (!f) return {};
-            const extras = { ...(bracketKind({ ...draw, third: true }) === 'third' ? { third: !!f.third } : {}), ...(hasTeams(draw) ? { labels: f.labels || [] } : {}) };
+            const extras = { ...(bracketKind({ ...draw, third: true }) === 'third' ? { third: !!f.third } : {}), ...(hasTeams(draw) ? { labels: f.labels || [], swaps: f.swaps || '' } : {}) };
             if (isNextStage(f, draw)) return { bestOf: f.nextBestOf, playAll: 0, ...extras };
             if (isRanked(draw) ? draw.format !== f.format : isRanked(f)) return {};
             return isRanked(draw) ? { bestOf: f.bestOf, playAll: f.playAll, ranking: f.ranking, diagonal: f.diagonal, ...extras } : { bestOf: f.bestOf, playAll: 0, ...extras };
@@ -5214,7 +5228,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         function playChanges(f, draw, state) {
             if (!f || !Object.keys(playRules(f, draw)).length) return [];
             // Only what this draw can have: a bracket that is not single elimination has no match for third place
-            const now = { ...f, ...('third' in playRules(f, draw) ? { third: state.knockout === 'third' } : {}), ...(hasTeams(draw) ? { labels: state.labels } : {}) }, more = ['Positions', THIRD_PLACE];
+            const now = { ...f, ...('third' in playRules(f, draw) ? { third: state.knockout === 'third' } : {}), ...(hasTeams(draw) ? { labels: state.labels, swaps: state.swaps } : {}) }, more = ['Positions', 'Line-ups', THIRD_PLACE];
             if (isNextStage(f, draw)) return changedRules(f, { ...now, nextBestOf: state.bestOf }, ['Sets in the bracket', ...more]);
             return changedRules(f, { ...now, bestOf: state.bestOf, playAll: state.playAll, ...(isRanked(draw) ? { ranking: state.ranking, diagonal: state.diagonal } : {}) }, ['Sets', 'Ranking', 'Walkovers and adjudged wins', ...more]);
         }
@@ -5237,7 +5251,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
 
         // Takes a format announcement out of pasted lines. Its own fingerprint is only what the post says; whoever checks it has to hash the text.
         const FORMAT_LINE = /^format fingerprint:[\s`]*([0-9a-f]{64})\b/i, FORMAT_PART = /^format announcement, part \d+ of \d+$/i;
-        const FORMAT_LABELS = /^(?:community|tournament|format|grand final|each round|each match|each match in the bracket|players per team|positions|third-place match|rounds|groups|maximum group size|bracket|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through|going through from each group|places in the bracket|sets in the bracket): /i;
+        const FORMAT_LABELS = /^(?:community|tournament|format|grand final|each round|each match|each match in the bracket|players per team|positions|line-ups|third-place match|rounds|groups|maximum group size|bracket|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through|going through from each group|places in the bracket|sets in the bracket): /i;
         // The lines that the page itself writes under the fingerprint, as they are read back
         let belowLines = null;
         function belowFormat() {
@@ -5340,7 +5354,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const v = id => document.getElementById(`ann-${id}`).value, on = id => document.getElementById(`ann-${id}`).checked, sets = v('sets');
             return { format: v('format'), next: isRanked({ format: v('format') }) ? v('next-kind') : '', ...swissLength(v('rounds')), teamSize: Number(v('team-size')), reset: on('reset'), pad: on('pad'), byeCap: v('bye-cap'), groups: Number(v('groups')), groupMax: Number(v('group-max')), fcfs: Number(v('fcfs')),
                 bestOf: sets.startsWith('all ') ? 3 : Number(sets), playAll: isRanked({ format: v('format') }) && sets.startsWith('all ') ? Number(sets.slice(4)) : 0, ranking: formRanking, diagonal: on('diagonal'),
-                through: Number(v('through')), mode: v('mode'), apart: on('apart'), nextBestOf: Number(v('next-sets')), labels: hasTeams({ format: v('format') }) ? cleanLabels(v('labels'), Number(v('team-size'))) : [], third: v('format') === 'bracket' ? on('pad') && on('third') : isRanked({ format: v('format') }) && v('next-kind') === 'bracket' && on('next-third'), other: ownRules(v('other')) };
+                through: Number(v('through')), mode: v('mode'), apart: on('apart'), nextBestOf: Number(v('next-sets')), labels: hasTeams({ format: v('format') }) ? cleanLabels(v('labels'), Number(v('team-size'))) : [], swaps: hasTeams({ format: v('format') }) ? cleanSwaps(v('swaps')) : '', third: v('format') === 'bracket' ? on('pad') && on('third') : isRanked({ format: v('format') }) && v('next-kind') === 'bracket' && on('next-third'), other: ownRules(v('other')) };
         }
         function fillFormatForm(f, on) {
             const el = id => document.getElementById(`ann-${id}`);
@@ -5348,7 +5362,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             if (f) {
                 if (f.format === 'rr+') f = { ...f, format: 'rr', next: 'bracket' };   // how the first version kept it
                 choose('format', f.format); showFormFields(); choose('next-kind', f.next); showFormFields();
-                for (const [id, value] of [['bye-cap', f.byeCap], ['groups', f.groups], ['rounds', lengthValue({ ...f, rounds: f.rounds ?? 0 })], ['team-size', f.teamSize], ['group-max', f.groupMax], ['fcfs', f.fcfs], ['sets', f.playAll ? `all ${f.playAll}` : f.bestOf], ['through', f.through], ['mode', f.mode], ['next-sets', f.nextBestOf]]) choose(id, value);
+                for (const [id, value] of [['bye-cap', f.byeCap], ['groups', f.groups], ['swaps', cleanSwaps(f.swaps)], ['rounds', lengthValue({ ...f, rounds: f.rounds ?? 0 })], ['team-size', f.teamSize], ['group-max', f.groupMax], ['fcfs', f.fcfs], ['sets', f.playAll ? `all ${f.playAll}` : f.bestOf], ['through', f.through], ['mode', f.mode], ['next-sets', f.nextBestOf]]) choose(id, value);
                 for (const id of ['pad', 'reset', 'diagonal', 'apart']) if (typeof f[id] === 'boolean') el(id).checked = f[id];
                 if (Array.isArray(f.labels)) el('labels').value = cleanLabels(f.labels).join(', ');
                 if (typeof f.third === 'boolean') el('third').checked = el('next-third').checked = f.third;
@@ -5364,7 +5378,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const el = id => document.getElementById(`ann-${id}`), show = (id, on) => el(id).classList.toggle('hidden', !on), format = el('format').value, swiss = format === 'swiss', rr = isRanked({ format }), two = format === 'double', three = format === 'bo3' || format === 'teams', next = rr && el('next-kind').value, sets = el('sets');
             show('fields', formOn());
             showKinds(el('next-kind'), format === 'teamrr', [['', 'Nothing, the table decides']]);
-            show('team-size-field', hasTeams({ format })); show('labels-field', hasTeams({ format })); show('third-field', format === 'bracket' && el('pad').checked); show('next-third-field', next === 'bracket'); show('rounds-field', swiss); show('groups-field', rr && !swiss); show('group-max-field', rr && !swiss); show('ranking-field', rr);
+            show('team-size-field', hasTeams({ format })); show('labels-field', hasTeams({ format })); show('swaps-field', hasTeams({ format })); show('third-field', format === 'bracket' && el('pad').checked); show('next-third-field', next === 'bracket'); show('rounds-field', swiss); show('groups-field', rr && !swiss); show('group-max-field', rr && !swiss); show('ranking-field', rr);
             show('next-kind-field', rr); show('reset-field', two);
             show('pad-field', format === 'bracket'); show('bye-cap-field', two || three || !rr && el('pad').checked); show('fcfs-field', !swiss && (rr || two || three || el('pad').checked));
             el('through-label').textContent = swiss ? 'Going through' : 'Going through from each group'; el('next-title').textContent = swiss ? 'The bracket after the Swiss rounds' : 'The bracket after the groups';
@@ -6445,11 +6459,11 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         // The settings of a new one that belong to its type
         function showChallengeFields() {
             const get = id => document.getElementById(id), type = get('ch-type').value, names = parsePlayers(get('ch-players').value).length, show = (id, on) => get(id).classList.toggle('hidden', !on);
-            show('ch-points-fields', type === 'points'); show('ch-king-fields', type === 'king'); show('ch-gym-fields', type === 'gym'); show('ch-lock-field', type !== 'gauntlet');
+            show('ch-points-fields', type === 'points'); show('ch-king-fields', type === 'king'); show('ch-lives-field', type === 'possession'); show('ch-gym-fields', type === 'gym'); show('ch-lock-field', type !== 'gauntlet');
             get('ch-players-label').textContent = type === 'gauntlet' ? 'Players in seed order, the top seed first' : 'Players, one per line';
             const gyms = gymLeaders(get('ch-leaders').value).length; get('ch-leaders-count').textContent = plural(gyms, 'gym');
             get('ch-players-count').textContent = plural(names, 'player');
-            const draft = { type, auto: get('ch-lock').value === 'auto', start: Number(get('ch-start').value) || 0, limit: Number(get('ch-limit').value) || 0, wins: Number(get('ch-wins').value) || 0, first: get('ch-first').checked, needed: Number(get('ch-needed').value) || 0, tries: Number(get('ch-tries').value) || 0 };
+            const draft = { type, auto: get('ch-lock').value === 'auto', start: Number(get('ch-start').value) || 0, limit: Number(get('ch-limit').value) || 0, mostLives: get('ch-lives').value.trim() === '' ? null : Number(get('ch-lives').value), wins: Number(get('ch-wins').value) || 0, first: get('ch-first').checked, needed: Number(get('ch-needed').value) || 0, tries: Number(get('ch-tries').value) || 0 };
             get('ch-setup-rules').replaceChildren(...challengeRules(draft).map(t => element('li', '', t)));
         }
         function setupChallenge() {
@@ -6477,18 +6491,18 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 for (const key of ['community', 'tournament', 'author']) if (get(`gen-${key}`).value.trim()) get(`ch-${key}`).value = get(`gen-${key}`).value;
                 switchTab('challenge');
             });
-            ['ch-type', 'ch-lock', 'ch-start', 'ch-limit', 'ch-players', 'ch-wins', 'ch-first', 'ch-leaders', 'ch-needed', 'ch-tries'].forEach(id => get(id).addEventListener('input', () => { get('ch-setup-problem').textContent = ''; showChallengeFields(); }));
+            ['ch-type', 'ch-lock', 'ch-start', 'ch-limit', 'ch-players', 'ch-lives', 'ch-wins', 'ch-first', 'ch-leaders', 'ch-needed', 'ch-tries'].forEach(id => get(id).addEventListener('input', () => { get('ch-setup-problem').textContent = ''; showChallengeFields(); }));
             get('ch-setup').addEventListener('submit', e => {
                 e.preventDefault();
                 const names = parsePlayers(get('ch-players').value), type = get('ch-type').value, start = cleanPoints(number('ch-start')), limit = cleanPoints(number('ch-limit')), gym = type === 'gym', gyms = gym ? gymLeaders(get('ch-leaders').value) : [], twice = findDuplicateNames(names, gyms.map(g => g.name), true);
                 const [wins, needed, tries] = ['ch-wins', 'ch-needed', 'ch-tries'].map(id => number(id) ?? 0), whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most;
                 const problem = names.length < (gym ? 1 : 2) ? `Enter at least ${gym ? 'one player' : '2 players, one per line'}.` : names.length > MAX_CHALLENGERS ? `There can be up to ${MAX_CHALLENGERS} players, and this is ${names.length}.` : gym && !gyms.length ? 'Enter at least one gym leader.' : gyms.length > MAX_GYMS ? `There can be up to ${MAX_GYMS} gyms, and this is ${gyms.length}.` : twice.length ? `${listed(twice)} ${twice.length > 1 ? 'are' : 'is'} ${gym ? 'there' : 'in the list'} twice.${gym ? ' A gym leader cannot be one of the players too.' : ''}`
-                    : type === 'king' && !whole(wins, 99) ? 'Enter how many defences in a row win it, as a whole number up to 99, or leave it empty.' : gym && !whole(needed, gyms.length) ? `Enter how many badges somebody needs, up to ${gyms.length}, or leave it empty for all.` : gym && !whole(tries, 99) ? 'Enter the attempts at each gym as a whole number, or leave it empty for any number.'
+                    : type === 'possession' && !whole(number('ch-lives') ?? 0, 99) ? 'Enter the most extra lives as a whole number from 0 to 99, or leave it empty for any number.' : type === 'king' && !whole(wins, 99) ? 'Enter how many defences in a row win it, as a whole number up to 99, or leave it empty.' : gym && !whole(needed, gyms.length) ? `Enter how many badges somebody needs, up to ${gyms.length}, or leave it empty for all.` : gym && !whole(tries, 99) ? 'Enter the attempts at each gym as a whole number, or leave it empty for any number.'
                     : [...names, ...gyms.flatMap(g => [g.name, g.gym])].some(n => /@(?:everyone|here)\b/i.test(n)) ? 'A name could notify your whole Discord server. Remove the @ from it.' : type === 'points' && (start === null || limit === null) ? 'Enter the points that everyone starts with, and the points at which someone is out.' : type === 'points' && limit >= start ? 'Everyone has to start with more points than the number at which someone is out.' : '';
                 get('ch-setup-problem').textContent = problem;
                 if (problem) return;
                 const now = Date.now(), id = `open-${now}-${[...crypto.getRandomValues(new Uint8Array(2))].map(x => x.toString(16).padStart(2, '0')).join('')}`;
-                const d = cleanChallenge({ id, type, auto: get('ch-lock').value === 'auto', ...(type === 'points' ? { start, limit } : {}), ...(type === 'king' ? { wins, first: get('ch-first').checked } : gym ? { leaders: gyms.map(g => g.gym ? `${g.name}: ${g.gym}` : g.name).join('\n'), needed, tries } : {}), bestOf: Number(get('ch-new-sets').value), players: names.join('\n'), author: cleanLabel(get('ch-author').value), created: now, updated: now, event: { community: get('ch-community').value, tournament: get('ch-tournament').value }, pending: [], events: [] });
+                const d = cleanChallenge({ id, type, auto: get('ch-lock').value === 'auto', ...(type === 'points' ? { start, limit } : {}), ...(type === 'possession' ? { mostLives: number('ch-lives') } : {}), ...(type === 'king' ? { wins, first: get('ch-first').checked } : gym ? { leaders: gyms.map(g => g.gym ? `${g.name}: ${g.gym}` : g.name).join('\n'), needed, tries } : {}), bestOf: Number(get('ch-new-sets').value), players: names.join('\n'), author: cleanLabel(get('ch-author').value), created: now, updated: now, event: { community: get('ch-community').value, tournament: get('ch-tournament').value }, pending: [], events: [] });
                 if (!d) { get('ch-setup-problem').textContent = 'That list cannot be used. Check the names.'; return; }
                 d.pending = openChallenges(d);
                 rememberChallenge(id);
@@ -6610,7 +6624,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         // The results and the rules they are played by
         const cleanPlay = d => ({ results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, playAll: PLAY_ALL.includes(d.playAll) ? d.playAll : 0, order: cleanOrder(d.order), ranking: cleanRanking(d.ranking),
             diagonal: typeof d.diagonal === 'boolean' ? d.diagonal : null, log: cleanLog(d.log), deadlines: cleanDeadlines(d.deadlines),
-            third: d.third === true, labels: cleanLabels(Array.isArray(d.labels) ? d.labels : []), lineups: cleanLineups(d.lineups) });
+            third: d.third === true, labels: cleanLabels(Array.isArray(d.labels) ? d.labels : []), lineups: cleanLineups(d.lineups), swaps: d.swaps === undefined && Object.keys(cleanLineups(d.lineups)).length ? 'subs' : cleanSwaps(d.swaps) });
         // One saved draw, or null if it is not usable. Everything may come from an imported file, so nothing is taken on trust.
         // The id is the draw policy fingerprint, which covers the lists, the draw time, the event names and the settings.
         function cleanDraw(d) {
@@ -6678,7 +6692,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             // The bracket after a team round robin has the same positions
             const league = !old && isTeams(details) && draws.find(d => d.id === (stageFrom || announcement?.from) && isTeamRR(d));
             const sameRules = first && (first.rulesHash || '') === (details.rulesHash || '');
-            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from || first?.from, ...play, ...(league ? { labels: league.labels } : {}), ...(before ? { bestOf: before.bestOf } : {}), ...(sameRules ? { bestOf: first.bestOf, playAll: first.playAll, ranking: first.ranking, diagonal: first.diagonal, third: first.third, labels: first.labels } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, id });
+            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from || first?.from, ...play, ...(league ? { labels: league.labels, swaps: league.swaps } : {}), ...(before ? { bestOf: before.bestOf } : {}), ...(sameRules ? { bestOf: first.bestOf, playAll: first.playAll, ranking: first.ranking, diagonal: first.diagonal, third: first.third, labels: first.labels, swaps: first.swaps } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, id });
             if (!draw) return;
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;
@@ -6777,7 +6791,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 known++;
                 if (isOpenChallenge(d)) { if (d.updated > mine.updated) draws.set(d.id, d); continue; }   // whichever was changed last
                 // Results entered on another device, for a draw that has none here
-                if (!Object.keys(mine.results).length && !mine.log.length && !Object.keys(mine.lineups).length && (Object.keys(d.results).length || d.log.length || Object.keys(d.lineups).length)) draws.set(d.id, { ...draws.get(d.id), results: d.results, bestOf: d.bestOf, playAll: d.playAll, order: d.order, ranking: d.ranking, diagonal: d.diagonal, log: d.log, deadlines: d.deadlines, third: d.third, labels: d.labels, lineups: d.lineups });
+                if (!Object.keys(mine.results).length && !mine.log.length && !Object.keys(mine.lineups).length && (Object.keys(d.results).length || d.log.length || Object.keys(d.lineups).length)) draws.set(d.id, { ...draws.get(d.id), results: d.results, bestOf: d.bestOf, playAll: d.playAll, order: d.order, ranking: d.ranking, diagonal: d.diagonal, log: d.log, deadlines: d.deadlines, third: d.third, labels: d.labels, lineups: d.lineups, swaps: d.swaps });
                 if (!mine.seed && d.seed) draws.set(d.id, { ...draws.get(d.id), seed: d.seed, unchecked: true, updated: d.updated });
             }
             if (good.length) storeHistory([...draws.values()]);
@@ -7030,7 +7044,28 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             get('play-labels-field').classList.toggle('hidden', !size);
             if (document.activeElement !== field || field.dataset.draw !== lastDraw.policyHash) field.value = state.labels.join(', ');
             field.dataset.draw = lastDraw.policyHash;
+            get('play-swaps-field').classList.toggle('hidden', !size);
+            get('play-swaps').value = state.swaps;
             get('play-labels-note').textContent = size ? `Such as a tier for each of the ${size} positions, with a comma between them. They are shown with every match and in the post.` : '';
+        }
+
+        // Every match between two teams that are known, in the same shape for a group and a bracket: the first is the first to be played
+        function teamDuels(state) {
+            if (state.groups) return state.groups.flatMap(x => x.matches).filter(m => m.boards && !m.off).map(m => ({ key: m.key, round: m.round, where: `round ${m.round}`, sides: m.sides, duel: m.duel, boards: m.boards }));
+            const lists = new Map();
+            state.all.filter(m => m.part === 'M' && m.duel && !m.duel.bye && m.duel.teams.every(Boolean)).forEach(m => lists.set(m.duel, [...(lists.get(m.duel) || []), m]));
+            return [...lists].map(([duel, boards]) => { const { phase } = boards[0]; return { key: duel.key, round: boards[0].round, phase, where: `the ${phase.toLowerCase()}`, sides: duel.names, duel, boards }; });
+        }
+        // Below a team bracket: a button for every match between two teams, the latest round first
+        function lineupButtons(state) {
+            if (state.knockout !== 'teams' || !state.swaps) return [];
+            const rounds = new Map();
+            teamDuels(state).forEach(m => rounds.set(m.phase, [...(rounds.get(m.phase) || []), m]));
+            return [element('div', 'mt-4 space-y-2', element('h3', 'text-sm font-bold text-slate-900 dark:text-white', 'Line-ups'), ...[...rounds].reverse().map(([phase, list]) => element('div', 'flex flex-wrap items-center gap-2', element('span', 'text-xs font-semibold text-slate-600 dark:text-slate-300', phase), ...list.map(m => {
+                const b = element('button', 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 break-words', `${m.duel.lineup.some(Boolean) ? 'Change' : 'Set'} ${m.sides.join(' vs ')}`);
+                b.type = 'button'; b.dataset.lineup = m.key;
+                return b;
+            }))))];
         }
 
         function setupExtras() {
@@ -7041,19 +7076,34 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 if (!on && state?.knockout === 'third' && state.rounds.at(-1)[0].result && !state.rounds.at(-1)[0].walkover) { e.target.checked = true; showToast('The match for third place has a result. Remove that first.', 'error'); return; }
                 if (!saveResults(() => ({ third: on }))) e.target.checked = !on;
             });
+            // Saved while typing: leaving the field by clicking a button would otherwise draw that button again, and the click would be lost
+            let typing = null;
+            const saveLabels = field => {
+                clearTimeout(typing);
+                const typed = cleanLabels(field.value, Infinity), size = lastDraw?.teamSize;
+                if (!size || field.dataset.draw !== lastDraw.policyHash) return null;
+                const now = typed.slice(0, size);
+                return now.join() === (lastSavedDraw()?.labels || []).join() || saveResults(() => ({ labels: now })) ? { typed, size } : null;
+            };
+            get('play-labels').addEventListener('input', e => { clearTimeout(typing); typing = setTimeout(() => saveLabels(e.target), 300); });
             get('play-labels').addEventListener('change', e => {
-                const typed = cleanLabels(e.target.value, Infinity), size = lastDraw?.teamSize;
-                if (!size || !saveResults(() => ({ labels: typed.slice(0, size) }))) return;
+                const { typed, size } = saveLabels(e.target) || {};
+                if (!typed) return;
                 e.target.value = typed.slice(0, size).join(', ');
                 if (typed.length > size) showToast(`A team has ${size} positions, so only the first ${size} labels are used.`, 'info');
             });
 
+            get('play-swaps').addEventListener('change', e => {
+                const had = Object.keys(lastSavedDraw()?.lineups || {}).length;
+                if (saveResults(() => ({ swaps: cleanSwaps(e.target.value) })) && had && !e.target.value) showToast('Line-ups can no longer be changed. The ones that were set stay as they are.', 'info');
+            });
+
             // ---- line-ups ----
             let open = null, before = '';
-            const find = key => playState()?.groups?.flatMap(x => x.matches).find(m => m.boards && m.key === key && !m.off);
+            const find = key => { const state = playState(); return state?.swaps ? teamDuels(state).find(m => m.key === key) : undefined; };
             const seen = m => JSON.stringify([m.duel.holds, m.boards.map(b => b.sides), m.duel.lineup]);
             const outsiders = team => [...new Set(Object.values(lastSavedDraw()?.lineups || {}).flat().filter(s => s?.team === team).flatMap(s => s.who))].filter(n => !teamsPlaces().has(n));
-            const teamsPlaces = () => new Map(lastDraw.drawn.flatMap(g => g.players.flatMap(t => teamMembers(g.rosters[t]).map(n => [n, g.rosters[t]]))));
+            const teamsPlaces = () => new Map(allTeams().flatMap(line => teamMembers(line).map(n => [n, line])));
             const OTHER = 'other', selects = side => [...get('lineup-sides').querySelectorAll(`select[data-side="${side}"]`)], typedBox = s => s.parentElement.querySelector('input');
             function close() {
                 const key = open;
@@ -7065,7 +7115,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             // who: the player in each position, as in a line-up
             function fill(side, who) {
                 selects(side).forEach((s, n) => {
-                    if (![...s.options].some(o => o.value === who[n])) s.add(new Option(who[n], who[n]), s.options.length - 1);
+                    if (![...s.options].some(o => o.value === who[n])) s.add(new Option(who[n], who[n]), 0);
                     s.value = who[n]; s.dataset.was = who[n]; typedBox(s).classList.add('hidden'); typedBox(s).value = '';
                 });
             }
@@ -7073,14 +7123,14 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 const m = find(key), state = playState();
                 if (!m) return;
                 open = key; before = seen(m);
-                get('lineup-title').textContent = `Line-ups for round ${m.round}: ${m.sides.join(' vs ')}`;
+                get('lineup-title').textContent = `Line-ups for ${m.where}: ${m.sides.join(' vs ')}`;
                 get('lineup-problem').textContent = '';
                 const input = 'mt-1 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm font-normal text-slate-800 dark:text-slate-100';
-                const last = side => state.groups.flatMap(x => x.matches).filter(x => x.key !== key && x.round < m.round).sort((a, b) => b.round - a.round).map(x => x.duel.lineup.find(s => s?.team === m.duel.holds[side])).find(Boolean);
+                const last = side => teamDuels(state).filter(x => x.key !== key && x.round < m.round).sort((a, b) => b.round - a.round).map(x => x.duel.lineup.find(s => s?.team === m.duel.holds[side])).find(Boolean);
                 get('lineup-sides').replaceChildren(...[0, 1].map(side => {
-                    const places = teamMembers(m.duel.teams[side]), now = id => holder(state.log, id, key), squad = [...places.filter(id => !now(id).gone).map(id => [now(id).name, id]), ...outsiders(m.duel.holds[side]).map(n => [`${n} (substitute)`, n])];
+                    const places = teamMembers(m.duel.teams[side]), now = id => holder(state.log, id, key), squad = [...places.filter(id => !now(id).gone).map(id => [now(id).name, id]), ...(state.swaps === 'subs' ? outsiders(m.duel.holds[side]).map(n => [`${n} (substitute)`, n]) : [])];
                     const rows = m.boards.map((b, n) => {
-                        const select = element('select', input, ...squad.map(([text, value]) => new Option(text, value)), new Option('Someone else…', OTHER)), typed = element('input', `hidden ${input}`), id = b.ids[side];
+                        const select = element('select', input, ...squad.map(([text, value]) => new Option(text, value)), ...(state.swaps === 'subs' ? [new Option('Someone else…', OTHER)] : [])), typed = element('input', `hidden ${input}`), id = b.ids[side];
                         select.dataset.side = side;
                         if (!squad.some(([, v]) => v === id)) select.add(new Option(`${b.sides[side]}${now(id).gone ? ' (dropped out)' : ''}`, id), 0);
                         select.value = id; select.dataset.was = id;
@@ -7115,7 +7165,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 if (!m || seen(m) !== before) { close(); showToast('This match was changed in another tab, so nothing was saved. Open it again.', 'error'); return; }
                 const places = teamsPlaces(), same = (a, b) => findDuplicateNames([a], [b], true).length > 0;
                 // Everyone who belongs to a team: its places as they are held now, and the substitutes it has fielded
-                const belongs = lastDraw.drawn.flatMap(g => g.players.flatMap(t => { const line = g.rosters[t], team = holder(state.log, line, key).name; return [...teamMembers(line).map(id => [holder(state.log, id, key).name, line, id]), ...outsiders(team).map(n => [n, line, n])]; }));
+                const belongs = allTeams().flatMap(line => { const team = holder(state.log, line, key).name; return [...teamMembers(line).map(id => [holder(state.log, id, key).name, line, id]), ...outsiders(team).map(n => [n, line, n])]; });
                 let problem = '';
                 const sides = [0, 1].map(side => {
                     const line = m.duel.teams[side], who = selects(side).map((s, n) => {
@@ -7266,7 +7316,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             renderPlayLinks(state);
             const view = get('play-view'), left = view.scrollLeft;
             view.style.cssText = '';
-            view.replaceChildren(...(state.swiss ? [swissCard(state)] : state.groups ? groupCards(state) : state.knockout ? [clickableBracket(state)] : [element('div', 'max-w-xl space-y-1', ...state.matches.map(m => matchRow(m, state)))]));
+            view.replaceChildren(...(state.swiss ? [swissCard(state)] : state.groups ? groupCards(state) : state.knockout ? [clickableBracket(state), ...lineupButtons(state)] : [element('div', 'max-w-xl space-y-1', ...state.matches.map(m => matchRow(m, state)))]));
             view.classList.toggle('grid', !!state.groups);
             view.classList.toggle('gap-4', !!state.groups);
             if (state.groups) view.style.gridTemplateColumns = state.swiss ? 'minmax(0, 1fr)' : `repeat(auto-fill, minmax(min(100%, ${Math.max(...state.groups.map(x => x.table.length)) <= 5 && rankingColumns(state.ranking).length <= 2 ? 26 : 60}rem), 1fr))`;
@@ -7317,7 +7367,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             head.style.gridTemplateColumns = `${state.prefixes.size ? '2.5rem ' : ''}minmax(0,1fr) 3rem minmax(0,1fr)`;
             const lineup = element('button', 'px-2 py-1 text-xs font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2', m.duel.lineup.some(Boolean) ? 'Change line-ups' : 'Set line-ups');
             lineup.type = 'button'; lineup.dataset.lineup = m.key; lineup.setAttribute('aria-label', `${lineup.textContent}: round ${m.round}, ${m.sides.join(' vs ')}`);
-            return element('div', 'mb-2 pb-1 rounded-lg bg-slate-100 dark:bg-slate-900/40', head, ...m.boards.map(b => matchRow(b, state)), ...(m.off ? [] : [element('div', 'text-center', lineup)]));
+            return element('div', 'mb-2 pb-1 rounded-lg bg-slate-100 dark:bg-slate-900/40', head, ...m.boards.map(b => matchRow(b, state)), ...(m.off || !state.swaps ? [] : [element('div', 'text-center', lineup)]));
         }
         function groupCards(state) {
             return state.groups.map(ranked => {
@@ -7413,7 +7463,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), ...label, ...[seed(m, 0), side(m, 0), ` ${scoreFor(m.result, 0, '-')} `, side(m, 1), seed(m, 1)].filter(Boolean), ...(why ? [` (${why})`] : [])];
             };
             const blocks = [{ h: state.complete ? 'Final results' : 'Results so far' }];
-            const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner], ['Third place:', state.third], ['Positions:', state.labels.join(', ')], ['Sets:', setLength(state)]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
+            const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner], ['Third place:', state.third], ['Positions:', state.labels.join(', ')], ['Line-ups:', SWAPS[state.swaps]], ['Sets:', setLength(state)]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
             if (lastDraw.rulesHash) about.push([{ b: 'Format fingerprint:' }, ' ', { code: lastDraw.rulesHash }], ...changedLine(playChanges(readFormat(lastDraw.rules), lastDraw, state)));
             if (about.length) blocks.push({ lines: about });
             const due = roundNames(state).flatMap(([round, name]) => state.deadlines[round] ? [[{ b: `Deadline for ${name.toLowerCase()}:` }, ` ${utcText(state.deadlines[round])}`]] : []);
@@ -7683,7 +7733,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 const entries = team.players.flatMap((p, i) => p.gone && !line ? [] : [{ at, id: p.id, out: p.name, in: fresh[i] || '', kept: kept([p.id]), void: false, late: !!p.gone, note }]);
                 // The name on a match that was played stays: its first key stands for the whole match between the teams
                 const duels = [...new Set((state.all || state.matches).map(m => m.duel))].filter(d => d.teams.includes(id) && (d.done || d.side >= 0));
-                entries.unshift({ at, id, out: team.name, in: line, kept: line ? duels.map(d => d.key) : [], void: !line && !!state.groups && get('wd-rest').value === 'void', late: !!line && !!team.gone, note });
+                entries.unshift({ at, id, out: team.name, in: line, kept: line ? [...duels.map(d => d.key), ...(state.all || state.matches).filter(m => m.duel.teams.includes(id) && m.result && !m.walkover).map(m => `${m.key}*`)] : [], void: !line && !!state.groups && get('wd-rest').value === 'void', late: !!line && !!team.gone, note });
                 entries.forEach((e, i) => { if (i) e.more = true; });
                 if (!saveResults(d => ({ log: [...d.log, ...entries] }))) return;
                 closeWithdrawal();
@@ -7695,7 +7745,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 saveResults(d => {
                     const log = d.log.slice(0, d.log.findLastIndex(e => !e.more));   // a whole team goes back in one step
                     if (lastDraw.drawn) return { log };
-                    const results = unaffectedResults(lastDraw.pairs, d.results, kindOf(d), d.log, log);
+                    const results = unaffectedResults(lastDraw.pairs, d.results, kindOf(d), d.log, log, d.lineups);
                     gone = Object.keys(d.results).length - Object.keys(results).length;
                     return { log, results };
                 });
@@ -7797,7 +7847,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             let cleared = [];
             const saved = saveResults(d => {
                 if (lastDraw.drawn) { const results = { ...d.results }; if (result) results[key] = result; else delete results[key]; return { results }; }
-                const next = changeBracket(lastDraw.pairs, d.results, key, result, kindOf(d), d.log);
+                const next = changeBracket(lastDraw.pairs, d.results, key, result, kindOf(d), d.log, d.lineups);
                 cleared = next.cleared;
                 return { results: next.results };
             });
@@ -7871,7 +7921,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 fields();
                 get('match-more').open = !!r && ![...dialog.querySelectorAll('[aria-pressed="true"]')].length || !!m.walkover;
                 get('match-problem').textContent = '';
-                const later = state.rounds ? changeBracket(lastDraw.pairs, state.results, key, null, state.knockout, state.log).cleared.length : 0;
+                const later = state.rounds ? changeBracket(lastDraw.pairs, state.results, key, null, state.knockout, state.log, state.draw.lineups).cleared.length : 0;
                 get('match-note').textContent = m.walkover ? `${resultText(m)}. Enter a result if they did play, or the battles that were completed.` : m.result && later ? `If someone else goes through, ${plural(later, 'later result')} on that path will be removed.` : '';
                 get('match-clear').classList.toggle('hidden', !m.result || m.walkover);
                 get('toast').classList.add('hidden');   // it would cover the buttons on a phone

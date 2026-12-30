@@ -5,6 +5,7 @@
         // An entry in History with an id like "open-1767000000000-4f2a":
         //   type     one of CHALLENGES;  auto: a challenge is locked in at once, instead of when it is accepted
         //   start, limit   the points that everybody starts with, and the points at which somebody is out
+        //   mostLives  possession: the most extra lives that somebody can have (null: any number). Whoever has all the others while they have that many wins.
         //   wins, first    king of the hill: the defences in a row that win it (0: it goes on), and whether the first player in the list starts as the champion
         //   leaders, needed, tries   gym challenge: the gym leaders as "Brock: Rock", one per line, the badges that somebody needs to finish and the attempts at each gym (0: all of them, and any number)
         //   pending  challenges without a result: {a: who asked, b: the other, locked, at}
@@ -24,7 +25,7 @@
             const type = Object.hasOwn(CHALLENGES, d.type) ? d.type : 'possession', count = (v, max) => Number.isInteger(v) && v > 0 && v <= max ? v : 0, leaders = type === 'gym' ? text(d.leaders, 1e4) : '', gyms = gymLeaders(leaders).map(g => g.name);
             const names = parsePlayers(d.players), known = new Set([...names, ...gyms]), two = x => known.has(x.a) && known.has(x.b) && x.a !== x.b, event = d.event || {}, start = cleanPoints(d.start) ?? 100, limit = cleanPoints(d.limit) ?? 0;
             if (names.length < (type === 'gym' ? 1 : 2) || names.length > MAX_CHALLENGERS || findDuplicateNames(names, gyms, true).length || (type === 'points' && limit >= start) || (type === 'gym' && (!gyms.length || gyms.length > MAX_GYMS))) return null;
-            return { id: d.id, format: 'open', type, auto: d.auto === true || type === 'gauntlet', start, limit, ...(type === 'king' ? { wins: count(d.wins, 99), first: d.first === true } : type === 'gym' ? { leaders, needed: count(d.needed, gyms.length), tries: count(d.tries, 99) } : {}), name: text(d.name, 200), created: time(d.created), updated: time(d.updated), author: text(d.author, 200), players: d.players, bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3,
+            return { id: d.id, format: 'open', type, auto: d.auto === true || type === 'gauntlet', start, limit, ...(type === 'possession' ? { mostLives: Number.isInteger(d.mostLives) && d.mostLives >= 0 && d.mostLives <= 99 ? d.mostLives : null } : {}), ...(type === 'king' ? { wins: count(d.wins, 99), first: d.first === true } : type === 'gym' ? { leaders, needed: count(d.needed, gyms.length), tries: count(d.tries, 99) } : {}), name: text(d.name, 200), created: time(d.created), updated: time(d.updated), author: text(d.author, 200), players: d.players, bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: '' },
                 pending: list(d.pending, 5000).filter(two).map(x => ({ a: x.a, b: x.b, locked: x.locked === true, at: unixTime(x.at) })),
                 events: list(d.events, 1e4).map(x => {
@@ -161,6 +162,7 @@
                 if (!possession || final || free.length !== 1) return;
                 const top = free[0], others = left.filter(x => x !== top);
                 if (others.length === 1) { final = { top: top.name, under: others[0].name, won: 0 }; said.push(`the final: ${top.name} needs one win, ${others[0].name} needs two`); return; }
+                if (typeof d.mostLives === 'number' && top.lives >= d.mostLives) { goOut(...others); champion = top.name; top.place = 1; said.push(`${top.name} had everyone${d.mostLives ? ` with ${plural(d.mostLives, 'extra life', 'extra lives')}` : ''}, and wins`); return; }
                 top.lives++; others.forEach(x => { x.over = null; });
                 said.push(`${top.name} had everyone, so they get an extra life and the others are free`);
             };
@@ -213,7 +215,7 @@
             return d.type === 'points'
                 ? [`Challenge anyone who is still in. ${lock}`, `Everyone starts with ${d.start.toLocaleString('en-GB')} points, and every battle trades some.`, `Whoever falls to ${d.limit.toLocaleString('en-GB')} or below is out.`, 'The last one left wins.']
                 : [`Challenge anyone who is not on your side. ${lock}`, 'Whoever loses goes under the winner, with everyone they had themselves.', 'Those who are under someone battle for them: whoever they beat goes under the same player.', 'A loss while you are under someone puts you out.',
-                    'Whoever has all the others gets an extra life, and the others go free. An extra life takes the place of one loss.', 'When two are left and one is under the other, it is the final: the one under needs to win twice, the other once.'];
+                    d.mostLives === 0 ? 'Whoever has all the others wins.' : `Whoever has all the others gets an extra life, and the others go free. An extra life takes the place of one loss.${d.mostLives ? ` Whoever has all the others while they have ${plural(d.mostLives, 'extra life', 'extra lives')} wins.` : ''}`, 'When two are left and one is under the other, it is the final: the one under needs to win twice, the other once.'];
         }
 
         // The picture: a card for everyone who is free, with whoever is under them, or the table of points

@@ -234,7 +234,7 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
 - **Team round robin.** The round robin draw with the lines of the teams in place of players, and `entrants=teams` in the draw policy. The posts have the matches of the players under every match between two teams.
   A match that the team wins gives 2 team points, and a level one 1 for both. Then come player points: the same for the matches of its players. Results are kept per player match, and all of them are played.
   The best teams can go on to a team bracket, where teams from the same group can be kept apart in round one.
-- **Positions and line-ups.** The host can say what each position in a team plays, such as its tier. In a team round robin the line-ups of every match between two teams can be changed, with substitutes from outside.
+- **Positions and line-ups.** The host can say what each position in a team plays, such as its tier. For both team formats the host also decides whether line-ups are fixed, can change in order from match to match, or can have substitutes from outside too.
   Both belong to the results, like withdrawals, so the draw and its fingerprints never depend on them. A line-up names places in the team, so the withdrawal log goes on applying to it (`2-teams.js`, `9-lineups.js`).
 - **Third-place match.** In single elimination the losers of the semifinals can play for third place. It is a setting of the results too, and its match comes after the final.
 - **Bo3 bracket.** Drawn like any padded bracket, with one more line in its draw policy: `elimination=bo3`. The posts list both sets of round one, and both are checked. In every round the seeds s, s + 1 and their usual

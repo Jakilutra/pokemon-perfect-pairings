@@ -52,6 +52,12 @@ describe('possession', () => {
     assert.equal(stand(await at(['Ash', 'Brock', 'Misty'], [...sweep, battle('Brock', 'Ash')])), 'Ash, Brock, Misty'); assert.equal(stand(await at(['Ash', 'Brock', 'Misty'], [...sweep, battle('Brock', 'Ash'), battle('Brock', 'Ash')])), 'Ash under Brock, Brock, Misty');
     assert.equal(stand(await at(['Ash', 'Brock', 'Misty', 'Gary'], [battle('Ash', 'Brock'), battle('Ash', 'Misty'), battle('Ash', 'Gary'), battle('Ash', 'Brock'), battle('Gary', 'Ash')])), 'Ash, Brock under Ash, Misty, Gary', 'losing a life does not cost anyone under them');
   });
+  test('the host can limit the extra lives: having everyone while at the limit wins', async () => {
+    const P = page(await boot()), N = ['Ash', 'Brock', 'Misty'], sweep = [battle('Ash', 'Brock'), battle('Ash', 'Misty')], at = (events, mostLives) => P.call('challengeState', P.call('cleanChallenge', entry(N, events, { mostLives })));
+    let s = at(sweep, 0); assert.equal(s.champion, 'Ash'); assert.deepEqual([...s.players.values()].map(x => x.place), [1, 2, 2]); s = at(sweep, 1); assert.equal(s.champion, null); assert.equal(s.players.get('Ash').lives, 1); s = at([...sweep, ...sweep], 1); assert.equal(s.champion, 'Ash'); assert.match([...s.steps[3].said].join(), /Ash had everyone with 1 extra life, and wins/);
+    s = at([...sweep, battle('Brock', 'Ash'), ...sweep], 1); assert.equal(s.champion, null, 'a life that was lost can be won again'); assert.equal(at([...sweep, ...sweep, ...sweep], null).players.get('Ash').lives, 3); assert.equal(at(sweep, 'x').champion, null); assert.equal(P.call('cleanChallenge', entry(N, [], { mostLives: -1 })).mostLives, null);
+    assert.match([...P.call('challengeRules', { type: 'possession', mostLives: 2 })].join(), /while they have 2 extra lives wins/); assert.match([...P.call('challengeRules', { type: 'possession', mostLives: 0 })].join(), /Whoever has all the others wins/); assert.doesNotMatch([...P.call('challengeRules', { type: 'possession' })].join(), /while they have/);
+  });
   test('with two left it is a final: one win for the possessor, two for the other', async () => {
     const two = ['Ash', 'Brock'], first = battle('Ash', 'Brock'); let s = await at(two, [first]); assert.deepEqual(plain(s.final), { top: 'Ash', under: 'Brock', won: 0 }); assert.equal(s.problem('Ash', 'Brock'), '');
     assert.equal((await at(two, [first, battle('Ash', 'Brock')])).champion, 'Ash'); s = await at(two, [first, battle('Brock', 'Ash')]); assert.equal(s.champion, null); assert.equal(s.final.won, 1);

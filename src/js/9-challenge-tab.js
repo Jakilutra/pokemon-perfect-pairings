@@ -107,11 +107,11 @@
         // The settings of a new one that belong to its type
         function showChallengeFields() {
             const get = id => document.getElementById(id), type = get('ch-type').value, names = parsePlayers(get('ch-players').value).length, show = (id, on) => get(id).classList.toggle('hidden', !on);
-            show('ch-points-fields', type === 'points'); show('ch-king-fields', type === 'king'); show('ch-gym-fields', type === 'gym'); show('ch-lock-field', type !== 'gauntlet');
+            show('ch-points-fields', type === 'points'); show('ch-king-fields', type === 'king'); show('ch-lives-field', type === 'possession'); show('ch-gym-fields', type === 'gym'); show('ch-lock-field', type !== 'gauntlet');
             get('ch-players-label').textContent = type === 'gauntlet' ? 'Players in seed order, the top seed first' : 'Players, one per line';
             const gyms = gymLeaders(get('ch-leaders').value).length; get('ch-leaders-count').textContent = plural(gyms, 'gym');
             get('ch-players-count').textContent = plural(names, 'player');
-            const draft = { type, auto: get('ch-lock').value === 'auto', start: Number(get('ch-start').value) || 0, limit: Number(get('ch-limit').value) || 0, wins: Number(get('ch-wins').value) || 0, first: get('ch-first').checked, needed: Number(get('ch-needed').value) || 0, tries: Number(get('ch-tries').value) || 0 };
+            const draft = { type, auto: get('ch-lock').value === 'auto', start: Number(get('ch-start').value) || 0, limit: Number(get('ch-limit').value) || 0, mostLives: get('ch-lives').value.trim() === '' ? null : Number(get('ch-lives').value), wins: Number(get('ch-wins').value) || 0, first: get('ch-first').checked, needed: Number(get('ch-needed').value) || 0, tries: Number(get('ch-tries').value) || 0 };
             get('ch-setup-rules').replaceChildren(...challengeRules(draft).map(t => element('li', '', t)));
         }
         function setupChallenge() {
@@ -139,18 +139,18 @@
                 for (const key of ['community', 'tournament', 'author']) if (get(`gen-${key}`).value.trim()) get(`ch-${key}`).value = get(`gen-${key}`).value;
                 switchTab('challenge');
             });
-            ['ch-type', 'ch-lock', 'ch-start', 'ch-limit', 'ch-players', 'ch-wins', 'ch-first', 'ch-leaders', 'ch-needed', 'ch-tries'].forEach(id => get(id).addEventListener('input', () => { get('ch-setup-problem').textContent = ''; showChallengeFields(); }));
+            ['ch-type', 'ch-lock', 'ch-start', 'ch-limit', 'ch-players', 'ch-lives', 'ch-wins', 'ch-first', 'ch-leaders', 'ch-needed', 'ch-tries'].forEach(id => get(id).addEventListener('input', () => { get('ch-setup-problem').textContent = ''; showChallengeFields(); }));
             get('ch-setup').addEventListener('submit', e => {
                 e.preventDefault();
                 const names = parsePlayers(get('ch-players').value), type = get('ch-type').value, start = cleanPoints(number('ch-start')), limit = cleanPoints(number('ch-limit')), gym = type === 'gym', gyms = gym ? gymLeaders(get('ch-leaders').value) : [], twice = findDuplicateNames(names, gyms.map(g => g.name), true);
                 const [wins, needed, tries] = ['ch-wins', 'ch-needed', 'ch-tries'].map(id => number(id) ?? 0), whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most;
                 const problem = names.length < (gym ? 1 : 2) ? `Enter at least ${gym ? 'one player' : '2 players, one per line'}.` : names.length > MAX_CHALLENGERS ? `There can be up to ${MAX_CHALLENGERS} players, and this is ${names.length}.` : gym && !gyms.length ? 'Enter at least one gym leader.' : gyms.length > MAX_GYMS ? `There can be up to ${MAX_GYMS} gyms, and this is ${gyms.length}.` : twice.length ? `${listed(twice)} ${twice.length > 1 ? 'are' : 'is'} ${gym ? 'there' : 'in the list'} twice.${gym ? ' A gym leader cannot be one of the players too.' : ''}`
-                    : type === 'king' && !whole(wins, 99) ? 'Enter how many defences in a row win it, as a whole number up to 99, or leave it empty.' : gym && !whole(needed, gyms.length) ? `Enter how many badges somebody needs, up to ${gyms.length}, or leave it empty for all.` : gym && !whole(tries, 99) ? 'Enter the attempts at each gym as a whole number, or leave it empty for any number.'
+                    : type === 'possession' && !whole(number('ch-lives') ?? 0, 99) ? 'Enter the most extra lives as a whole number from 0 to 99, or leave it empty for any number.' : type === 'king' && !whole(wins, 99) ? 'Enter how many defences in a row win it, as a whole number up to 99, or leave it empty.' : gym && !whole(needed, gyms.length) ? `Enter how many badges somebody needs, up to ${gyms.length}, or leave it empty for all.` : gym && !whole(tries, 99) ? 'Enter the attempts at each gym as a whole number, or leave it empty for any number.'
                     : [...names, ...gyms.flatMap(g => [g.name, g.gym])].some(n => /@(?:everyone|here)\b/i.test(n)) ? 'A name could notify your whole Discord server. Remove the @ from it.' : type === 'points' && (start === null || limit === null) ? 'Enter the points that everyone starts with, and the points at which someone is out.' : type === 'points' && limit >= start ? 'Everyone has to start with more points than the number at which someone is out.' : '';
                 get('ch-setup-problem').textContent = problem;
                 if (problem) return;
                 const now = Date.now(), id = `open-${now}-${[...crypto.getRandomValues(new Uint8Array(2))].map(x => x.toString(16).padStart(2, '0')).join('')}`;
-                const d = cleanChallenge({ id, type, auto: get('ch-lock').value === 'auto', ...(type === 'points' ? { start, limit } : {}), ...(type === 'king' ? { wins, first: get('ch-first').checked } : gym ? { leaders: gyms.map(g => g.gym ? `${g.name}: ${g.gym}` : g.name).join('\n'), needed, tries } : {}), bestOf: Number(get('ch-new-sets').value), players: names.join('\n'), author: cleanLabel(get('ch-author').value), created: now, updated: now, event: { community: get('ch-community').value, tournament: get('ch-tournament').value }, pending: [], events: [] });
+                const d = cleanChallenge({ id, type, auto: get('ch-lock').value === 'auto', ...(type === 'points' ? { start, limit } : {}), ...(type === 'possession' ? { mostLives: number('ch-lives') } : {}), ...(type === 'king' ? { wins, first: get('ch-first').checked } : gym ? { leaders: gyms.map(g => g.gym ? `${g.name}: ${g.gym}` : g.name).join('\n'), needed, tries } : {}), bestOf: Number(get('ch-new-sets').value), players: names.join('\n'), author: cleanLabel(get('ch-author').value), created: now, updated: now, event: { community: get('ch-community').value, tournament: get('ch-tournament').value }, pending: [], events: [] });
                 if (!d) { get('ch-setup-problem').textContent = 'That list cannot be used. Check the names.'; return; }
                 d.pending = openChallenges(d);
                 rememberChallenge(id);

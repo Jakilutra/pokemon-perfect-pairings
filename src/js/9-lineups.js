@@ -9,7 +9,28 @@
             get('play-labels-field').classList.toggle('hidden', !size);
             if (document.activeElement !== field || field.dataset.draw !== lastDraw.policyHash) field.value = state.labels.join(', ');
             field.dataset.draw = lastDraw.policyHash;
+            get('play-swaps-field').classList.toggle('hidden', !size);
+            get('play-swaps').value = state.swaps;
             get('play-labels-note').textContent = size ? `Such as a tier for each of the ${size} positions, with a comma between them. They are shown with every match and in the post.` : '';
+        }
+
+        // Every match between two teams that are known, in the same shape for a group and a bracket: the first is the first to be played
+        function teamDuels(state) {
+            if (state.groups) return state.groups.flatMap(x => x.matches).filter(m => m.boards && !m.off).map(m => ({ key: m.key, round: m.round, where: `round ${m.round}`, sides: m.sides, duel: m.duel, boards: m.boards }));
+            const lists = new Map();
+            state.all.filter(m => m.part === 'M' && m.duel && !m.duel.bye && m.duel.teams.every(Boolean)).forEach(m => lists.set(m.duel, [...(lists.get(m.duel) || []), m]));
+            return [...lists].map(([duel, boards]) => { const { phase } = boards[0]; return { key: duel.key, round: boards[0].round, phase, where: `the ${phase.toLowerCase()}`, sides: duel.names, duel, boards }; });
+        }
+        // Below a team bracket: a button for every match between two teams, the latest round first
+        function lineupButtons(state) {
+            if (state.knockout !== 'teams' || !state.swaps) return [];
+            const rounds = new Map();
+            teamDuels(state).forEach(m => rounds.set(m.phase, [...(rounds.get(m.phase) || []), m]));
+            return [element('div', 'mt-4 space-y-2', element('h3', 'text-sm font-bold text-slate-900 dark:text-white', 'Line-ups'), ...[...rounds].reverse().map(([phase, list]) => element('div', 'flex flex-wrap items-center gap-2', element('span', 'text-xs font-semibold text-slate-600 dark:text-slate-300', phase), ...list.map(m => {
+                const b = element('button', 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 break-words', `${m.duel.lineup.some(Boolean) ? 'Change' : 'Set'} ${m.sides.join(' vs ')}`);
+                b.type = 'button'; b.dataset.lineup = m.key;
+                return b;
+            }))))];
         }
 
         function setupExtras() {
@@ -20,19 +41,34 @@
                 if (!on && state?.knockout === 'third' && state.rounds.at(-1)[0].result && !state.rounds.at(-1)[0].walkover) { e.target.checked = true; showToast('The match for third place has a result. Remove that first.', 'error'); return; }
                 if (!saveResults(() => ({ third: on }))) e.target.checked = !on;
             });
+            // Saved while typing: leaving the field by clicking a button would otherwise draw that button again, and the click would be lost
+            let typing = null;
+            const saveLabels = field => {
+                clearTimeout(typing);
+                const typed = cleanLabels(field.value, Infinity), size = lastDraw?.teamSize;
+                if (!size || field.dataset.draw !== lastDraw.policyHash) return null;
+                const now = typed.slice(0, size);
+                return now.join() === (lastSavedDraw()?.labels || []).join() || saveResults(() => ({ labels: now })) ? { typed, size } : null;
+            };
+            get('play-labels').addEventListener('input', e => { clearTimeout(typing); typing = setTimeout(() => saveLabels(e.target), 300); });
             get('play-labels').addEventListener('change', e => {
-                const typed = cleanLabels(e.target.value, Infinity), size = lastDraw?.teamSize;
-                if (!size || !saveResults(() => ({ labels: typed.slice(0, size) }))) return;
+                const { typed, size } = saveLabels(e.target) || {};
+                if (!typed) return;
                 e.target.value = typed.slice(0, size).join(', ');
                 if (typed.length > size) showToast(`A team has ${size} positions, so only the first ${size} labels are used.`, 'info');
             });
 
+            get('play-swaps').addEventListener('change', e => {
+                const had = Object.keys(lastSavedDraw()?.lineups || {}).length;
+                if (saveResults(() => ({ swaps: cleanSwaps(e.target.value) })) && had && !e.target.value) showToast('Line-ups can no longer be changed. The ones that were set stay as they are.', 'info');
+            });
+
             // ---- line-ups ----
             let open = null, before = '';
-            const find = key => playState()?.groups?.flatMap(x => x.matches).find(m => m.boards && m.key === key && !m.off);
+            const find = key => { const state = playState(); return state?.swaps ? teamDuels(state).find(m => m.key === key) : undefined; };
             const seen = m => JSON.stringify([m.duel.holds, m.boards.map(b => b.sides), m.duel.lineup]);
             const outsiders = team => [...new Set(Object.values(lastSavedDraw()?.lineups || {}).flat().filter(s => s?.team === team).flatMap(s => s.who))].filter(n => !teamsPlaces().has(n));
-            const teamsPlaces = () => new Map(lastDraw.drawn.flatMap(g => g.players.flatMap(t => teamMembers(g.rosters[t]).map(n => [n, g.rosters[t]]))));
+            const teamsPlaces = () => new Map(allTeams().flatMap(line => teamMembers(line).map(n => [n, line])));
             const OTHER = 'other', selects = side => [...get('lineup-sides').querySelectorAll(`select[data-side="${side}"]`)], typedBox = s => s.parentElement.querySelector('input');
             function close() {
                 const key = open;
@@ -44,7 +80,7 @@
             // who: the player in each position, as in a line-up
             function fill(side, who) {
                 selects(side).forEach((s, n) => {
-                    if (![...s.options].some(o => o.value === who[n])) s.add(new Option(who[n], who[n]), s.options.length - 1);
+                    if (![...s.options].some(o => o.value === who[n])) s.add(new Option(who[n], who[n]), 0);
                     s.value = who[n]; s.dataset.was = who[n]; typedBox(s).classList.add('hidden'); typedBox(s).value = '';
                 });
             }
@@ -52,14 +88,14 @@
                 const m = find(key), state = playState();
                 if (!m) return;
                 open = key; before = seen(m);
-                get('lineup-title').textContent = `Line-ups for round ${m.round}: ${m.sides.join(' vs ')}`;
+                get('lineup-title').textContent = `Line-ups for ${m.where}: ${m.sides.join(' vs ')}`;
                 get('lineup-problem').textContent = '';
                 const input = 'mt-1 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm font-normal text-slate-800 dark:text-slate-100';
-                const last = side => state.groups.flatMap(x => x.matches).filter(x => x.key !== key && x.round < m.round).sort((a, b) => b.round - a.round).map(x => x.duel.lineup.find(s => s?.team === m.duel.holds[side])).find(Boolean);
+                const last = side => teamDuels(state).filter(x => x.key !== key && x.round < m.round).sort((a, b) => b.round - a.round).map(x => x.duel.lineup.find(s => s?.team === m.duel.holds[side])).find(Boolean);
                 get('lineup-sides').replaceChildren(...[0, 1].map(side => {
-                    const places = teamMembers(m.duel.teams[side]), now = id => holder(state.log, id, key), squad = [...places.filter(id => !now(id).gone).map(id => [now(id).name, id]), ...outsiders(m.duel.holds[side]).map(n => [`${n} (substitute)`, n])];
+                    const places = teamMembers(m.duel.teams[side]), now = id => holder(state.log, id, key), squad = [...places.filter(id => !now(id).gone).map(id => [now(id).name, id]), ...(state.swaps === 'subs' ? outsiders(m.duel.holds[side]).map(n => [`${n} (substitute)`, n]) : [])];
                     const rows = m.boards.map((b, n) => {
-                        const select = element('select', input, ...squad.map(([text, value]) => new Option(text, value)), new Option('Someone else…', OTHER)), typed = element('input', `hidden ${input}`), id = b.ids[side];
+                        const select = element('select', input, ...squad.map(([text, value]) => new Option(text, value)), ...(state.swaps === 'subs' ? [new Option('Someone else…', OTHER)] : [])), typed = element('input', `hidden ${input}`), id = b.ids[side];
                         select.dataset.side = side;
                         if (!squad.some(([, v]) => v === id)) select.add(new Option(`${b.sides[side]}${now(id).gone ? ' (dropped out)' : ''}`, id), 0);
                         select.value = id; select.dataset.was = id;
@@ -94,7 +130,7 @@
                 if (!m || seen(m) !== before) { close(); showToast('This match was changed in another tab, so nothing was saved. Open it again.', 'error'); return; }
                 const places = teamsPlaces(), same = (a, b) => findDuplicateNames([a], [b], true).length > 0;
                 // Everyone who belongs to a team: its places as they are held now, and the substitutes it has fielded
-                const belongs = lastDraw.drawn.flatMap(g => g.players.flatMap(t => { const line = g.rosters[t], team = holder(state.log, line, key).name; return [...teamMembers(line).map(id => [holder(state.log, id, key).name, line, id]), ...outsiders(team).map(n => [n, line, n])]; }));
+                const belongs = allTeams().flatMap(line => { const team = holder(state.log, line, key).name; return [...teamMembers(line).map(id => [holder(state.log, id, key).name, line, id]), ...outsiders(team).map(n => [n, line, n])]; });
                 let problem = '';
                 const sides = [0, 1].map(side => {
                     const line = m.duel.teams[side], who = selects(side).map((s, n) => {

@@ -51,7 +51,7 @@ describe('the match for third place', () => {
 describe('labels for the positions', () => {
   test('they are shown with every match, in the post and the picture, and the draw does not change', async () => {
     const c = await boot(); await H.hostDraw(c, { format: 'teams', players: 'Rocket: Jessie, James\nAqua: Archie, Shelly\nMagma: Maxie, Tabitha' }); const id = stored(c)[0].id; c.$('tab-play').click(); assert.equal(visible(c, 'play-labels-field'), true); assert.equal(visible(c, 'play-third-field'), false);
-    change(c, 'play-labels', ' RBY OU ,, GSC   OU, ADV OU'); assert.deepEqual(stored(c)[0].labels, ['RBY OU', 'GSC OU']); assert.equal(c.$('play-labels').value, 'RBY OU, GSC OU'); assert.match(H.toastText(c), /only the first 2/); assert.equal(stored(c)[0].id, id);
+    change(c, 'play-labels', ' RBY OU ,, GSC   OU, ADV OU'); assert.deepEqual(stored(c)[0].labels, ['RBY OU', 'GSC OU']); assert.equal(c.$('play-labels').value, 'RBY OU, GSC OU'); assert.match(H.toastText(c), /only the first 2/); const button = c.document.querySelector('#play-view [data-match]'); fire(c, c.$('play-labels'), 'change'); assert.ok(button.isConnected, 'leaving the field without a change does not draw the page again, which would swallow a click'); assert.equal(stored(c)[0].id, id);
     assert.match(source(c), /\*\*Positions:\*\* RBY OU, GSC OU/); assert.equal((source(c).match(/- RBY OU: \w+ vs \w+ \(to be played\)/g) || []).length, 1); assert.equal([...c.document.querySelectorAll('#play-view svg text')].filter(t => t.textContent === 'GSC OU').length, 2);
     const m = state(c).matches.filter(x => x.known); set(c, m[0].key, res(0, { at: 5 })); set(c, m[1].key, res(1)); assert.match(source(c), /- \\\[0\.0\\\] RBY OU: \*\*\w+\*\* 2-0/); assert.match(source(c), /Winners against each other:\n\n- \w+ vs \w+ \(to be played\)/, 'a tiebreaker has no position');
     c.document.querySelector(`#play-view [data-match="${m[0].key}"]`).dispatchEvent(new c.window.MouseEvent('click', { bubbles: true })); assert.match(c.$('match-title').textContent, /, RBY OU$/); c.$('match-cancel').click();
@@ -66,7 +66,7 @@ describe('labels for the positions', () => {
 });
 
 describe('line-ups', () => {
-  const dialog = async (more = {}) => { const c = await boot(more); await H.hostDraw(c, league); c.$('tab-play').click(); return c; };
+  const dialog = async (more = {}) => { const c = await boot(more); await H.hostDraw(c, league); c.$('tab-play').click(); change(c, 'play-swaps', 'subs'); return c; };
   const duel = (c, a, b, round) => state(c).groups[0].matches.find(m => (!b || [a, b].every(n => m.sides.includes(n))) && m.sides.includes(a) && (!round || m.round === round)), open = (c, m) => c.document.querySelector(`[data-lineup="${m.key}"]`).click(), sideOf = (m, team) => [...m.sides].indexOf(team);
   const boxes = (c, side) => [...c.document.querySelectorAll(`#lineup-sides select[data-side="${side}"]`)], choose = (c, s, v) => { s.value = v; assert.equal(s.value, v, `${v} can be chosen`); fire(c, s, 'change'); }, sub = (c, s, name) => { choose(c, s, 'other'); s.parentElement.querySelector('input').value = name; }, save = c => { fire(c, c.$('lineup-form'), 'submit'); return c.$('lineup-problem').textContent; };
   const team = (m, name) => [...m.boards].map(b => b.sides[sideOf(m, name)]);
@@ -97,7 +97,39 @@ describe('line-ups', () => {
     const other = duel(c, 'Rocket', 'Magma'), s = sideOf(other, 'Rocket'); open(c, other); choose(c, boxes(c, s)[2], 'James'); assert.equal(boxes(c, s)[2].selectedOptions[0].textContent, 'Cassidy'); assert.equal(save(c), ''); assert.deepEqual(team(duel(c, 'Rocket', 'Magma'), 'Rocket'), ['Jessie', 'Butch', 'Cassidy']);
     out('Cassidy', 'none'); now = duel(c, 'Rocket', 'Magma'); assert.equal(now.boards[2].walkover, true); open(c, now); assert.match(boxes(c, s)[2].selectedOptions[0].textContent, /Cassidy \(dropped out\)/); sub(c, boxes(c, s)[2], 'Cassidy'); assert.match(save(c), /dropped out\. Log/); sub(c, boxes(c, s)[2], 'Mondo'); assert.equal(save(c), ''); now = duel(c, 'Rocket', 'Magma'); assert.equal(now.boards[2].result, null); assert.deepEqual(team(now, 'Rocket'), ['Jessie', 'Butch', 'Mondo']);
     // Another team takes over the place: line-ups of the old one no longer apply, except where they were played. Undone, they are back.
-    const rocket = 'team Rocket: Jessie, James, Butch'; c.$('wd-open').click(); if ([...c.$('wd-out').options].some(o => o.value === rocket)) { out(rocket, 'other', 'Skull: Guzma, Plumeria, Gladion'); assert.deepEqual(team(duel(c, 'Skull', 'Magma'), 'Skull'), ['Guzma', 'Plumeria', 'Gladion']); c.$('wd-undo').click(); c.$('wd-undo').click(); assert.deepEqual(team(duel(c, 'Rocket', 'Magma'), 'Rocket'), ['Jessie', 'Butch', 'Mondo']); } else assert.fail('the whole team can be replaced');
+    const rocket = 'team Rocket: Jessie, James, Butch'; c.$('wd-open').click(); if ([...c.$('wd-out').options].some(o => o.value === rocket)) { out(rocket, 'other', 'Skull: Guzma, Plumeria, Gladion'); assert.deepEqual(team(duel(c, 'Skull', 'Magma'), 'Skull'), ['Guzma', 'Plumeria', 'Gladion']); assert.deepEqual(team(duel(c, 'Skull', 'Aqua'), 'Skull'), ['James', 'Plumeria', 'Gladion'], 'the match that was played keeps who was in it'); set(c, duel(c, 'Skull', 'Magma').boards[2].key, res(0)); assert.deepEqual(team(duel(c, 'Skull', 'Magma'), 'Skull'), ['Guzma', 'Plumeria', 'Gladion'], 'a result does not bring the old line-up back'); set(c, duel(c, 'Skull', 'Magma').boards[2].key, null); c.$('wd-undo').click(); c.$('wd-undo').click(); assert.deepEqual(team(duel(c, 'Rocket', 'Magma'), 'Rocket'), ['Jessie', 'Butch', 'Mondo']); } else assert.fail('the whole team can be replaced');
+  });
+
+  test('the host decides: fixed at first, only the order, or substitutes too', async () => {
+    const c = await boot(); await H.hostDraw(c, league); c.$('tab-play').click(); assert.equal(c.$('play-swaps').value, ''); assert.equal(c.document.querySelector('[data-lineup]'), null); change(c, 'play-swaps', 'order'); const m = duel(c, 'Rocket', 'Aqua'), side = sideOf(m, 'Rocket'); open(c, m); assert.deepEqual([...boxes(c, side)[0].options].map(o => o.value), ['Jessie', 'James', 'Butch'], 'nobody from outside'); choose(c, boxes(c, side)[0], 'James'); assert.equal(save(c), '');
+    assert.match(source(c), /\*\*Line-ups:\*\* the order can change from match to match\s/); change(c, 'play-swaps', ''); assert.match(H.toastText(c), /can no longer be changed/); assert.equal(c.document.querySelector('[data-lineup]'), null); assert.deepEqual(team(duel(c, 'Rocket', 'Aqua'), 'Rocket'), ['James', 'Jessie', 'Butch']); change(c, 'play-swaps', 'subs'); open(c, duel(c, 'Rocket', 'Aqua')); assert.ok([...boxes(c, side)[0].options].some(o => o.value === 'other'));
+    const P = page(c), old = { ...stored(c)[0] }; delete old.swaps; assert.equal(P.call('cleanDraw', old).swaps, 'subs', 'line-ups from the version before this setting'); assert.equal(P.call('cleanDraw', { ...old, lineups: {} }).swaps, ''); assert.equal(P.call('cleanDraw', { ...old, swaps: 'x' }).swaps, '');
+  });
+
+  test('in a team bracket: a line-up per match, tiebreakers follow the winners, and later rounds start from the usual order', async () => {
+    const c = await boot(); await H.hostDraw(c, { format: 'teams', players: 'Rocket: Jessie, James\nAqua: Archie, Shelly\nMagma: Maxie, Tabitha\nPlasma: N, Ghetsis' }); c.$('tab-play').click(); assert.equal(c.document.querySelector('[data-lineup]'), null); change(c, 'play-swaps', 'subs'); const buttons = () => [...c.document.querySelectorAll('#play-view [data-lineup]')].map(b => b.textContent); assert.equal(buttons().length, 2);
+    const boards = n => [...state(c).all].filter(m => m.part === 'M' && m.duel.names.includes(n) && m.known), of = n => { const b = boards(n), s = [...b[0].duel.names].indexOf(n); return { b, s, key: b[0].duel.key }; }; let { s, key } = of('Rocket'); c.document.querySelector(`[data-lineup="${key}"]`).click(); assert.match(c.$('lineup-title').textContent, /Line-ups for the semifinals: /); choose(c, boxes(c, s)[0], 'James'); sub(c, boxes(c, s)[1], 'Cassidy'); assert.equal(save(c), '');
+    assert.deepEqual(boards('Rocket').map(m => m.sides[s]), ['James', 'Cassidy']); assert.ok(buttons().some(b => b.startsWith('Change '))); assert.ok([...c.document.querySelectorAll('#play-view svg text')].some(t => t.textContent.startsWith('Cassidy'))); set(c, boards('Rocket')[0].key, res(1 - s)); set(c, boards('Rocket')[1].key, res(s)); const tie = [...state(c).all].find(m => m.part === 'T' && m.known); assert.equal(tie.sides[s], 'Cassidy'); set(c, tie.key, res(s)); assert.match(source(c), /Winners against each other:\n\n- .*Cassidy/);
+    for (const m of [...state(c).matches].filter(m => m.known && !m.result)) set(c, m.key, res(0)); const final = [...state(c).all].filter(m => m.part === 'M' && m.known).slice(-2); assert.deepEqual(final.map(m => m.sides[[...m.duel.names].indexOf('Rocket')]), ['Jessie', 'James']); assert.equal(buttons().length, 3); assert.equal(Object.keys(stored(c)[0].results).length, 5, 'nothing was lost');
+    // Another winner of the tiebreaker: the final is with another team, and only its results go
+    set(c, tie.key, res(1 - s)); assert.ok(!Object.keys(stored(c)[0].results).some(k => /^[34]\./.test(k))); assert.deepEqual(boards('Rocket').map(m => m.sides[s]), ['James', 'Cassidy']);
+  });
+
+  test('300 random team brackets with line-ups: positions decide, whoever plays in them', async () => {
+    const P = page(await boot()); let ties = 0;
+    for (let i = 0; i < 300; i++) {
+      const k = 2 + R(5), n = 2 + R(7), line = t => `T${t}: ${Array.from({ length: k }, (_, j) => `t${t}${'abcdef'[j]}`).join(', ')}`, pairs = pairsOf(n).map(([a, b, x, y]) => [...[a, b].map(p => /^~/.test(p) ? p : line(p.slice(1))), x, y]), results = {}, lineups = {}, at = (l) => [...P.call('bracketRounds', pairs, results, 'teams', [], l)].map(r => [...r]);
+      for (;;) {
+        const now = at(lineups).flat(), fresh = now.filter(m => m.part === 'M' && m.known && m.duel.key === m.key && !(m.key in lineups)); let set_ = false;
+        for (const m of fresh) { lineups[m.key] = [...m.duel.teams].map(t => R(3) ? { team: t, who: [...t.split(': ')[1].split(', ')].sort(() => rnd() - 0.5).map(x => R(6) ? x : `sub-${x}`) } : null); set_ = true; } if (set_) continue;
+        const open_ = now.filter(m => m.known && !m.result && !m.skip); if (!open_.length) break; results[pick(open_).key] = res(R(2));
+      }
+      const withThem = at(lineups).flat(), usual = at({}).flat(); assert.deepEqual(withThem.map(m => [m.key, m.side, m.skip, m.duel.names.join()]), usual.map(m => [m.key, m.side, m.skip, m.duel.names.join()]), 'who goes through only depends on the positions');
+      for (const m of withThem.filter(m => m.known)) m.duel.teams.forEach((t, side) => {
+        const own = lineups[m.duel.key]?.[side]?.who || t.split(': ')[1].split(', '); if (m.part === 'M') { assert.equal(m.sides[side], own[m.place]); return; } ties++; const before = withThem.filter(x => x.duel === m.duel && x.result && x.key !== m.key && x.sides[side] === m.sides[side] && x.side === side); assert.ok(own.includes(m.sides[side]) && before.length, 'a tiebreaker is between winners');
+      });
+    }
+    assert.ok(ties > 100, String(ties));
   });
 
   test('300 random leagues against a second implementation', async () => {
@@ -130,12 +162,12 @@ describe('in the format announcement', () => {
   test('both are read back from the text, and texts without them are what they were', async () => {
     const P = page(await boot()), text = f => P.call('formatText', { ...base, ...f }, { community: 'PP' }), read = t => P.call('readFormat', t);
     for (const f of [{ format: 'bracket' }, { format: 'rr', next: 'bracket' }, { format: 'swiss', next: 'bracket' }]) { const t = text({ ...f, third: true }); assert.equal((t.match(/^Third-place match: played by the losers of the semifinals$/gm) || []).length, 1); assert.equal(read(t).third, true); assert.equal(read(text(f)).third, false); assert.doesNotMatch(text(f), /Third/); }
-    for (const f of [{ format: 'teams' }, { format: 'teamrr', next: 'teams' }]) { const t = text({ ...f, labels: ['RBY OU', 'Gen 9: OU'] }); assert.match(t, /^Positions: RBY OU, Gen 9: OU$/m); assert.deepEqual([...read(t).labels], ['RBY OU', 'Gen 9: OU']); assert.doesNotMatch(text(f), /Positions/); }
+    for (const f of [{ format: 'teams' }, { format: 'teamrr', next: 'teams' }]) { const t = text({ ...f, labels: ['RBY OU', 'Gen 9: OU'], swaps: 'subs' }); assert.match(t, /^Positions: RBY OU, Gen 9: OU\nLine-ups: the order can change from match to match, with substitutes from outside the team$/m); assert.equal(read(t).swaps, 'subs'); assert.equal(read(text({ ...f, swaps: 'order' })).swaps, 'order'); assert.equal(read(text(f)).swaps, ''); assert.doesNotMatch(text(f), /Line-ups/); assert.deepEqual([...read(t).labels], ['RBY OU', 'Gen 9: OU']); assert.doesNotMatch(text(f), /Positions/); }
     assert.equal(read(text({ format: 'bracket' }).replace('Maximum bye', 'Third-place match: maybe\nMaximum bye')), null, 'a line that this page would not write');
   });
 
   test('announced, committed, taken over by the draw, and changes are pointed out', async () => {
-    for (const [fields, players, fmt, check] of [[{ 'ann-format': 'bracket', 'ann-third': true }, cup.players, 'bracket', d => d.third === true], [{ 'ann-format': 'teamrr', 'ann-team-size': '3', 'ann-labels': 'RBY OU, GSC OU, ADV OU' }, league.players, 'teamrr', d => d.labels.join() === 'RBY OU,GSC OU,ADV OU']]) {
+    for (const [fields, players, fmt, check] of [[{ 'ann-format': 'bracket', 'ann-third': true }, cup.players, 'bracket', d => d.third === true], [{ 'ann-format': 'teamrr', 'ann-team-size': '3', 'ann-labels': 'RBY OU, GSC OU, ADV OU', 'ann-swaps': 'order' }, league.players, 'teamrr', d => d.labels.join() === 'RBY OU,GSC OU,ADV OU' && d.swaps === 'order']]) {
       const c = await boot(); c.window.eval(`Date.now = () => ${Number(H.TS) * 1000 - 3600e3}`); change(c, 'ann-on', true); change(c, 'ann-tournament', 'Cup'); for (const [k, v] of Object.entries(fields)) change(c, k, v); c.$('tp-output').textContent = H.TS; await c.window.eval('renderAnnouncement()'); await settle();
       const post = await H.copyThrough(c, 'btn-copy-announcement'); await settle(); assert.match(post, fmt === 'bracket' ? /\*\*Third-place match:\*\* played by/ : /\*\*Positions:\*\* RBY OU, GSC OU, ADV OU/);
       const posts = await H.hostDraw(c, { format: fmt, groups: 1, players }), d = stored(c).find(x => x.seed); assert.ok(d.rulesHash && check(d), fmt); c.$('tab-play').click(); assert.match(c.$('play-format').textContent, /by the format you announced/);
