@@ -50,7 +50,7 @@
             show(`${tab}-fcfs-field`, !swiss);
             if (tab === 'ver') { show('ver-version-field', !rr && !two && !three && !swiss); show('ver-apart-field', two || format === 'teams' || !rr && !three && !swiss && document.getElementById('ver-version').value === '2'); }
             show(tab === 'opt' ? 'pad-policy-selects' : 'ver-pad-policy', rr || pad || swiss);
-            if (tab === 'opt') { show('opt-tags-field', !rr && !swiss); show('opt-bracket-note', !rr && !swiss); show('opt-swiss-note', swiss); show('opt-double-note', two); show('opt-bo3-note', format === 'bo3'); show('opt-teams-note', hasTeams({ format })); show('opt-teams-bracket-note', format === 'teams'); show('opt-teamrr-note', format === 'teamrr'); show('opt-groups-note', rr); }
+            if (tab === 'opt') { show('opt-tags-field', !rr && !swiss); show('opt-bracket-note', !rr && !swiss); show('opt-swiss-note', swiss); show('opt-double-note', two); show('opt-bo3-note', format === 'bo3'); show('opt-teams-note', hasTeams({ format })); show('opt-teams-bracket-note', format === 'teams'); show('opt-teamrr-note', format === 'teamrr'); show('opt-groups-note', rr); show('opt-playoff-field', format === 'teamrr'); }
         }
 
         // What the chosen settings mean for the players on the form: group sizes, rounds, matches, and how many draws are possible
@@ -181,7 +181,7 @@
         // Once a draw is generated or its commitment is copied, lock every input that can change the committed draw.
         // Presentation-only options (such as @ prefixes and seed-number labels) remain editable.
         function setPolicyLock(locked) {
-            ['gen-timestamp', 'gen-seeded', 'gen-players', 'opt-pad', 'opt-reset', 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max', 'opt-rounds',
+            ['gen-timestamp', 'gen-seeded', 'gen-players', 'opt-pad', 'opt-reset', 'opt-playoff', 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max', 'opt-rounds',
              'btn-current-time', 'btn-load-sample', 'gen-community', 'gen-tournament', 'gen-round'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.disabled = locked;

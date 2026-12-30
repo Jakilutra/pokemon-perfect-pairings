@@ -8,11 +8,14 @@ const outs=c=>{c.$('wd-open').click();const o=[...c.$('wd-out').options].map(x=>
 const rnd=mulberry32(77),R=n=>Math.floor(rnd()*n),pick=a=>a[R(a.length)];
 test('who is in every match, after any mix of results, line-ups, substitutes and teams that are replaced or put back',async()=>{const count={};const did=k=>count[k]=(count[k]||0)+1;let checked=0;
  for(let game=0;game<40;game++){const c=await boot();H.closeOld(2);const k=2+R(3),n=3+R(3),bracket=game%2===0,lines=Array.from({length:n},(_,t)=>`T${t}: ${Array.from({length:k},(_,j)=>`t${t}${'abcd'[j]}`).join(', ')}`);
-  await H.hostDraw(c,{format:bracket?'teams':'teamrr',groups:1,players:lines.join('\n')});c.$('tab-play').click();ch(c,'play-swaps','subs');
+  await H.hostDraw(c,{format:bracket?'teams':'teamrr',groups:1,players:lines.join('\n')});c.$('tab-play').click();ch(c,'play-swaps','subs');const extra=game%4<2?(bracket?'play-third':'play-playoff'):'';if(extra){c.$(extra).checked=true;fire(c,extra,'change');}
   // the model: who holds every place, what line-ups were set and for which holder of the team, and who was in a match when its result went in
   const T=Object.fromEntries(lines.map(l=>[l,{name:l.split(': ')[0],era:0,now:l.split(': ')[1].split(', '),gone:Array(k).fill(false)}])),ids=l=>l.split(': ')[1].split(', '),lu={},froze={};let fresh=0;
   const duels=()=>[...c.window.eval('teamDuels')(S(c))],should=(d,side,p)=>{const line=d.duel.teams[side],t=T[line],key=d.boards[p].key;if(froze[key]&&froze[key].ids===[...d.duel.teams].join())return froze[key].who[side];const l=lu[d.key+side+line];const w=l&&l.era===t.era?l.who[p]:p;return typeof w==='string'?w:t.now[w];};
-  const verify=what=>{for(const d of duels())[0,1].forEach(s=>[...d.boards].forEach((b,p)=>{checked++;assert.equal(b.sides[s],should(d,s,p),`${what}: game ${game} ${b.key} side ${s}`);}));};verify('start');
+  const verify=what=>{for(const d of duels())[0,1].forEach(s=>[...d.boards].forEach((b,p)=>{checked++;assert.equal(b.sides[s],should(d,s,p),`${what}: game ${game} ${b.key} side ${s}`);}));
+   // Winners' matches: only between players who won for their team, and results only where they are played
+   const st=S(c);if(st.groups)for(const m of st.groups[0].matches){const won=s=>[...m.boards,...m.ties].filter(b=>b.side===s).map(b=>b.ids[s]);for(const t of m.ties){did('winners');assert.ok([0,1].every(s=>won(s).includes(t.ids[s])));}}
+   const keys=new Set([...(st.all||st.matches)].map(m=>m.key));for(const k of Object.keys(JSON.parse(c.window.localStorage.getItem('pp-history'))[0].results))if(+k.split('.').at(-1)>1000)assert.ok(keys.has(k),what+' '+k);};verify('start');
   for(let step=0;step<22;step++){const st=S(c);if(bracket&&st.winner)break;const x=rnd();
    if(x<0.45){const m=pick([...st.matches].filter(m=>m.known&&!m.result&&!m.off));if(!m)continue;did('result');const w=R(2);const d=duels().find(d=>[...d.boards].some(b=>b.key===m.key));c.window.eval('setResult')(m.key,res(w));if(d){froze[m.key]={who:[...m.sides],ids:[...d.duel.teams].join()};}}
    else if(x<0.75){const d=pick(duels());if(!d||[...d.boards].some(b=>b.result))continue;const side=R(2),line=d.duel.teams[side],t=T[line];c.document.querySelector(`[data-lineup="${d.key}"]`).click();const sel=()=>[...c.document.querySelectorAll(`#lineup-sides select[data-side="${side}"]`)];if(t.gone.some(Boolean)){c.$('lineup-cancel').click();continue;}
@@ -26,7 +29,7 @@ test('who is in every match, after any mix of results, line-ups, substitutes and
      assert.equal(wd(c,'team '+line,'other',`${nm}: ${mem.join(', ')}`),'');T[line]={name:nm,era:t.era+1,now:mem,gone:Array(k).fill(false)};did('team replaced');}
    verify('step '+step);
   }}
- assert.ok(checked>10000&&['line-up','result','player replaced','team replaced','replaced, undone'].every(k=>count[k]>20),JSON.stringify([count,checked]));});
+ assert.ok(checked>10000&&['line-up','result','player replaced','team replaced','replaced, undone','winners'].every(k=>count[k]>20),JSON.stringify([count,checked]));});
 
 // What a reviewer asked about: a team that came in and lost is out with its own players, and nobody of it can drop out any more
 test('a team that replaced another and lost cannot drop out',async()=>{const c=await boot();await H.hostDraw(c,{format:'teams',players:'Rocket: Jessie, James\nAqua: Archie, Shelly\nMagma: Maxie, Tabitha\nPlasma: N, Ghetsis'});c.$('tab-play').click();

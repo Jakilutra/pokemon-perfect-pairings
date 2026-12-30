@@ -26,8 +26,8 @@
 
         // The results and the rules they are played by
         const cleanPlay = d => ({ results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, playAll: PLAY_ALL.includes(d.playAll) ? d.playAll : 0, order: cleanOrder(d.order), ranking: cleanRanking(d.ranking),
-            diagonal: typeof d.diagonal === 'boolean' ? d.diagonal : null, log: cleanLog(d.log), deadlines: cleanDeadlines(d.deadlines), contacts: cleanDeadlines(d.contacts),
-            third: d.third === true, labels: cleanLabels(Array.isArray(d.labels) ? d.labels : []), lineups: cleanLineups(d.lineups), swaps: d.swaps === undefined && Object.keys(cleanLineups(d.lineups)).length ? 'subs' : cleanSwaps(d.swaps) });
+            diagonal: typeof d.diagonal === 'boolean' ? d.diagonal : null, log: cleanLog(d.log), deadlines: cleanDeadlines(d.deadlines), contacts: cleanDeadlines(d.contacts), arranged: cleanAllArranged(d.arranged),
+            third: d.third === true, playoff: d.playoff === true, labels: cleanLabels(Array.isArray(d.labels) ? d.labels : []), lineups: cleanLineups(d.lineups), swaps: d.swaps === undefined && Object.keys(cleanLineups(d.lineups)).length ? 'subs' : cleanSwaps(d.swaps) });
         // One saved draw, or null if it is not usable. Everything may come from an imported file, so nothing is taken on trust.
         // The id is the draw policy fingerprint, which covers the lists, the draw time, the event names and the settings.
         function cleanDraw(d) {
@@ -95,7 +95,7 @@
             // The bracket after a team round robin has the same positions
             const league = !old && isTeams(details) && draws.find(d => d.id === (stageFrom || announcement?.from) && isTeamRR(d));
             const sameRules = first && (first.rulesHash || '') === (details.rulesHash || '');
-            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from || first?.from, ...play, ...(league ? { labels: league.labels, swaps: league.swaps } : {}), ...(before ? { bestOf: before.bestOf } : {}), ...(sameRules ? { bestOf: first.bestOf, playAll: first.playAll, ranking: first.ranking, diagonal: first.diagonal, third: first.third, labels: first.labels, swaps: first.swaps } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, id });
+            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from || first?.from, ...play, ...(league ? { labels: league.labels, swaps: league.swaps } : {}), ...(before ? { bestOf: before.bestOf } : {}), ...(sameRules ? { bestOf: first.bestOf, playAll: first.playAll, ranking: first.ranking, diagonal: first.diagonal, third: first.third, playoff: first.playoff, labels: first.labels, swaps: first.swaps } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, playoff: old ? old.playoff : isTeamRR(details) && details.playoff, id });
             if (!draw) return;
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;
@@ -194,7 +194,7 @@
                 known++;
                 if (isOpenChallenge(d)) { if (d.updated > mine.updated) draws.set(d.id, d); continue; }   // whichever was changed last
                 // Results entered on another device, for a draw that has none here
-                if (!Object.keys(mine.results).length && !mine.log.length && !Object.keys(mine.lineups).length && (Object.keys(d.results).length || d.log.length || Object.keys(d.lineups).length)) draws.set(d.id, { ...draws.get(d.id), results: d.results, bestOf: d.bestOf, playAll: d.playAll, order: d.order, ranking: d.ranking, diagonal: d.diagonal, log: d.log, deadlines: d.deadlines, contacts: d.contacts, third: d.third, labels: d.labels, lineups: d.lineups, swaps: d.swaps });
+                if (!Object.keys(mine.results).length && !mine.log.length && !Object.keys(mine.lineups).length && (Object.keys(d.results).length || d.log.length || Object.keys(d.lineups).length)) draws.set(d.id, { ...draws.get(d.id), results: d.results, bestOf: d.bestOf, playAll: d.playAll, order: d.order, ranking: d.ranking, diagonal: d.diagonal, log: d.log, deadlines: d.deadlines, contacts: d.contacts, arranged: d.arranged, third: d.third, playoff: d.playoff, labels: d.labels, lineups: d.lineups, swaps: d.swaps });
                 if (!mine.seed && d.seed) draws.set(d.id, { ...draws.get(d.id), seed: d.seed, unchecked: true, updated: d.updated });
             }
             if (good.length) storeHistory([...draws.values()]);
@@ -287,7 +287,7 @@
                     showToast(`Opened "${drawTitle(d)}". Its player list has not been posted yet: ${d.waiting ? 'the players are' : 'add the players'} on the Generate tab.`, 'success');
                     return;
                 }
-                el('opt-pad').checked = d.pad; el('opt-reset').checked = d.reset; el('opt-at').checked = d.at; el('opt-tags').checked = d.tags;
+                el('opt-pad').checked = d.pad; el('opt-reset').checked = d.reset; el('opt-playoff').checked = d.playoff; el('opt-at').checked = d.at; el('opt-tags').checked = d.tags;
                 el('opt-bye-cap').value = d.byeCap; el('opt-fcfs').value = String(d.fcfs);
                 drawVersion = d.version === 1 ? 1 : VERSION;   // a list posted under version 1 is still drawn that way
                 groupOf = groupsFrom([...parsePlayers(d.seeded), ...parsePlayers(d.players)], d.apart);

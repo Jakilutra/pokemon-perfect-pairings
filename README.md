@@ -121,7 +121,7 @@ never "the draw is no longer fair".
 **challenge-types.test.js** (king of the hill, gym challenge and gauntlet)
 - Every rule in small examples, and 4000 random tournaments against a second implementation of each. On the page: the settings, the queue, the next match, corrections, posts, pictures, and a gauntlet from a group stage.
 
-**reminders.test.js** (contact deadlines, warnings, reminders and the calendar file)
+**reminders.test.js** (contact deadlines, warnings, reminders, who has been in touch, the Challenges tab, and the calendar file)
 - When a warning starts and ends, which matches a reminder has in every format, names that could notify a whole server, parts for Discord, and the calendar file read back by its rules.
 
 **seeds.test.js** (seeds that are taken over)
@@ -130,8 +130,9 @@ never "the draw is no longer fair".
 **teams-random.test.js** (teams, played at random)
 - 40 team brackets and leagues with results, line-ups, substitutes and replaced teams in any order, entered through the forms. After every step, who is in every match is compared with a separate model.
 
-**lineups.test.js** (third place, positions and line-ups)
-- The third-place match for every bracket of 2 to 40 players, with byes, corrections and withdrawals, and that a bracket without it is what it was.
+**lineups.test.js** (third place, winners' playoff, positions and line-ups)
+- The third-place match for every bracket of 2 to 40 players (Bo3 to 70, and 150 team brackets), with byes, corrections and withdrawals, and that a bracket without it is what it was.
+- The winners' playoff in a team round robin against a second implementation in 1500 random matches.
 - Labels and line-ups against a second implementation in 300 random leagues, with substitutes, withdrawals and whole teams that are replaced. On the page: swapping, substitutes, what is refused, posts, pictures, History, and the format announcement.
 
 **challenge.test.js** (open challenge)
@@ -241,13 +242,15 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
   The players meet in the order of the list. The team that wins more matches goes through. Teams with an even number can be level: then the winners from both teams play each other, and again if those are level (2-2, then 1-1, then one match).
   An odd number needs no tiebreaker. The size of the teams is read from the list. Results are kept per player match, and what is left once a team is through is optional.
 - **Team round robin.** The round robin draw with the lines of the teams in place of players, and `entrants=teams` in the draw policy. The posts have the matches of the players under every match between two teams.
-  A match that the team wins gives 2 team points, and a level one 1 for both. Then come player points: the same for the matches of its players. Results are kept per player match, and all of them are played.
+  A match that the team wins gives 2 team points, and a level one 1 for both. As an option, the winners from both teams play each other until a level match is decided, as in the team bracket. Those matches only decide the team points, and nobody gets player points for them. If no player won, there is nobody to play it out, and both teams get 1.
+  Then come player points: the same for the matches of its players. Results are kept per player match, and all of them are played.
   The best teams can go on to a team bracket, where teams from the same group can be kept apart in round one.
 - **Positions and line-ups.** The host can say what each position in a team plays, such as its tier. For both team formats the host also decides whether line-ups are fixed, can change in order from match to match, or can have substitutes from outside too.
   Both belong to the results, like withdrawals, so the draw and its fingerprints never depend on them. A line-up names places in the team, so the withdrawal log goes on applying to it (`2-teams.js`, `9-lineups.js`).
-- **Deadlines and reminders.** Every round can have a contact deadline and a battle deadline. The page warns the host from 24 hours before each of them for as long as it is open, has a post with the matches still to be played, and a calendar file with an alarm 24 hours before. It cannot send anything by itself (`9-reminders.js`).
+- **Deadlines and reminders.** Every round can have a contact deadline and a battle deadline. The page warns the host from 24 hours before each of them for as long as it is open, has posts to copy, and a calendar file with an alarm 24 hours before. The host can mark a match as in touch or scheduled: the contact reminder only has the others, and the battle reminder says when a match is.
+  On the Challenges tab every challenge has its own deadlines, a number of days from when it was locked in (in king of the hill from their turn, in a gauntlet from the match before). It cannot send anything by itself (`9-reminders.js`).
 - **Seeds.** In every bracket whoever wins takes over the better seed of the two, and whoever loses is left with the other one, so in the losers bracket no seed is there twice. The results show it as `[10→7]`. It is only shown: who meets whom is the same.
-- **Third-place match.** In single elimination the losers of the semifinals can play for third place. It is a setting of the results too, and its match comes after the final.
+- **Third-place match.** In single elimination, Bo3 and team brackets the losers of the semifinals can play for third place. It is a setting of the results too, and it comes after the final. In a Bo3 bracket it is played like the final: both sets, and the tiebreaker if it is needed. Teams meet with all their players, and the winners play on if it is level.
 - **Bo3 bracket.** Drawn like any padded bracket, with one more line in its draw policy: `elimination=bo3`. The posts list both sets of round one, and both are checked. In every round the seeds s, s + 1 and their usual
   opponents are a group of four. Set 1 is the usual pairing and set 2 is one seed away. Two wins go through, two losses are out, and those at 1-1 play a tiebreaker, best seed against worst. The two who are left take over the
   best two seeds of the four, and whoever needed no tiebreaker comes first. Sets 1 and 2 share a deadline and an order of finishing. It keeps no groups apart in round one.

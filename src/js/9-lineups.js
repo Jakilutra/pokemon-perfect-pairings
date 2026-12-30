@@ -4,8 +4,11 @@
         // ============================================================
         function renderExtras(state) {
             const get = id => document.getElementById(id), size = lastDraw.teamSize, field = get('play-labels');
-            get('play-third-field').classList.toggle('hidden', !['third', true].includes(state.knockout) || lastDraw.pairs.length < 2);
-            get('play-third').checked = state.knockout === 'third';
+            get('play-third-field').classList.toggle('hidden', !canHaveThird(lastDraw) || lastDraw.pairs.length < 2);
+            get('play-third').checked = hasThird(state.knockout);
+            get('play-third-text').textContent = `A match for third place between the ${isTeams(lastDraw) ? 'teams that lose' : 'losers of'} the semifinals`;
+            get('play-playoff-field').classList.toggle('hidden', !isTeamRR(lastDraw));
+            get('play-playoff').checked = !!state.playoff;
             get('play-labels-field').classList.toggle('hidden', !size);
             if (document.activeElement !== field || field.dataset.draw !== lastDraw.policyHash) field.value = state.labels.join(', ');
             field.dataset.draw = lastDraw.policyHash;
@@ -23,7 +26,7 @@
         }
         // Below a team bracket: a button for every match between two teams, the latest round first
         function lineupButtons(state) {
-            if (state.knockout !== 'teams' || !state.swaps) return [];
+            if (!isTeamKind(state.knockout) || !state.swaps) return [];
             const rounds = new Map();
             teamDuels(state).forEach(m => rounds.set(m.phase, [...(rounds.get(m.phase) || []), m]));
             return [element('div', 'mt-4 space-y-2', element('h3', 'text-sm font-bold text-slate-900 dark:text-white', 'Line-ups'), ...[...rounds].reverse().map(([phase, list]) => element('div', 'flex flex-wrap items-center gap-2', element('span', 'text-xs font-semibold text-slate-600 dark:text-slate-300', phase), ...list.map(m => {
@@ -38,8 +41,13 @@
             get('play-third').addEventListener('change', e => {
                 const state = playState(), on = e.target.checked;
                 // Its result would be lost without a word
-                if (!on && state?.knockout === 'third' && state.rounds.at(-1)[0].result && !state.rounds.at(-1)[0].walkover) { e.target.checked = true; showToast('The match for third place has a result. Remove that first.', 'error'); return; }
+                if (!on && hasThird(state?.knockout) && state.rounds.filter(isForThird).flat().some(m => m.result && !m.walkover)) { e.target.checked = true; showToast('The match for third place has a result. Remove that first.', 'error'); return; }
                 if (!saveResults(() => ({ third: on }))) e.target.checked = !on;
+            });
+            get('play-playoff').addEventListener('change', e => {
+                const state = playState(), on = e.target.checked;
+                if (!on && state?.groups?.some(x => x.matches.some(m => m.ties?.some(b => b.result && !b.walkover)))) { e.target.checked = true; showToast('There are results of winners against each other. Remove those first.', 'error'); return; }
+                if (!saveResults(() => ({ playoff: on, order: {} }))) e.target.checked = !on;
             });
             // Saved while typing: leaving the field by clicking a button would otherwise draw that button again, and the click would be lost
             let typing = null;

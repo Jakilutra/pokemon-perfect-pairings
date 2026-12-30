@@ -79,9 +79,11 @@
                 ...(label ? [element('span', 'text-center text-xs font-semibold text-slate-600 dark:text-slate-300 break-words', label)] : []),
                 ...(prefixed ? [element('span', 'text-xs text-left text-slate-600 dark:text-slate-300', prefix || '')] : []),
                 name(0), element('span', 'px-1 text-center whitespace-nowrap ' + (m.result ? 'font-bold rounded bg-slate-200 dark:bg-slate-700' : 'text-slate-600 dark:text-slate-300'), m.off ? '–' : m.result ? scoreFor(m.result, 0) : 'vs'), name(1));
+            const arranged = arrangedText(state, m);
             state.wide ??= Math.max(...state.matches.map(x => x.result ? scoreFor(x.result, 0).length : 0));   // room for the longest score in every row
             b.style.gridTemplateColumns = `${prefixed ? '2.5rem ' : ''}minmax(0,1fr) ${state.wide > 4 ? Math.max(4.75, state.wide * 0.62) : 3}rem minmax(0,1fr)`;
             if (label) { b.firstElementChild.style.gridColumn = `${prefixed ? 2 : 1} / -1`; b.style.gridAutoFlow = 'row'; }   // above the "vs"
+            if (arranged) { const note = element('span', 'text-center text-xs text-slate-600 dark:text-slate-300', arranged); note.style.gridColumn = `${prefixed ? 2 : 1} / -1`; b.append(note); }
             // Spaces between the parts, for screen readers; the grid does not show them
             [...b.children].slice(1).forEach(part => part.before(' '));
             b.type = 'button';
@@ -89,7 +91,7 @@
             b.disabled = !!m.off;
             if (m.result?.note) b.title = m.result.note;
             const text = b.textContent.trim(), r = m.result;
-            b.setAttribute('aria-label', `${matchTitle(state, m)}: ${m.off || m.walkover ? `${text}, ${resultText(m)}` : !r ? `${label ? `${label} ` : ''}${resultText(m)}`
+            b.setAttribute('aria-label', `${matchTitle(state, m)}: ${m.off || m.walkover ? `${text}, ${resultText(m)}` : !r ? `${label ? `${label} ` : ''}${arranged ? resultText(m).replace(/, no result yet$/, ` ${arranged}, no result yet`) : resultText(m)}`
                 : `${text}, ${r.win === null ? `a tie${r.go === null ? '' : `, ${m.sides[r.go]} goes through`}` : `${m.sides[r.win]} won`}${r.how ? `, ${HOW[r.how].name.toLowerCase()}` : ''}`}`);
             return b;
         }
@@ -101,7 +103,7 @@
             head.style.gridTemplateColumns = `${state.prefixes.size ? '2.5rem ' : ''}minmax(0,1fr) 3rem minmax(0,1fr)`;
             const lineup = element('button', 'px-2 py-1 text-xs font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2', m.duel.lineup.some(Boolean) ? 'Change line-ups' : 'Set line-ups');
             lineup.type = 'button'; lineup.dataset.lineup = m.key; lineup.setAttribute('aria-label', `${lineup.textContent}: round ${m.round}, ${m.sides.join(' vs ')}`);
-            return element('div', 'mb-2 pb-1 rounded-lg bg-slate-100 dark:bg-slate-900/40', head, ...m.boards.map(b => matchRow(b, state)), ...(m.off || !state.swaps ? [] : [element('div', 'text-center', lineup)]));
+            return element('div', 'mb-2 pb-1 rounded-lg bg-slate-100 dark:bg-slate-900/40', head, ...m.boards.map(b => matchRow(b, state)), ...(m.ties.length ? [element('p', 'pt-1 text-center text-xs font-semibold text-slate-600 dark:text-slate-300', 'Winners against each other'), ...m.ties.map(b => matchRow(b, state))] : []), ...(m.off || !state.swaps ? [] : [element('div', 'text-center', lineup)]));
         }
         function groupCards(state) {
             return state.groups.map(ranked => {
@@ -176,7 +178,7 @@
             for (const { m, x, y, width, height } of hits) {
                 if (!m.known) continue;
                 const hit = document.createElementNS(SVG_NS, 'rect');
-                Object.entries({ x: x - 2, y: y - 2, width: width + 4, height: height + 4, rx: 5, class: 'match-hit', role: 'button', tabindex: 0, 'data-match': m.key, 'aria-label': `${withPosition(state, m)}: ${resultText(m)}` }).forEach(([k, v]) => hit.setAttribute(k, v));
+                Object.entries({ x: x - 2, y: y - 2, width: width + 4, height: height + 4, rx: 5, class: 'match-hit', role: 'button', tabindex: 0, 'data-match': m.key, 'aria-label': `${withPosition(state, m)}: ${resultText(m)}${arrangedText(state, m) ? `, ${arrangedText(state, m)}` : ''}` }).forEach(([k, v]) => hit.setAttribute(k, v));
                 svg.append(hit);
             }
             const wrap = element('div', 'overflow-auto max-h-[75vh] rounded-xl border border-slate-300 dark:border-slate-700', svg);
@@ -216,12 +218,12 @@
                         blocks.push({ lines: [[{ b: `Group ${g.letter}, round ${i + 1}` }]] });
                         for (const m of matches.filter(x => x.round === i + 1 && !x.off)) {
                             const team = side => ({ t: m.sides[side], b: m.result?.win === side, i: !!m.result && m.result.win === null, u: m.sides[side] !== m.ids[side] });
-                            blocks.push({ lines: [[team(0), m.duel.started ? ` ${m.duel.score.join('-')} ` : ' vs ', team(1), ...(m.duel.started && !m.result ? [' (not finished)'] : [])]] }, { list: 'ul', items: m.boards.map(line) });
+                            blocks.push({ lines: [[team(0), m.duel.started ? ` ${m.duel.score.join('-')} ` : ' vs ', team(1), ...(m.duel.started && !m.result ? [' (not finished)'] : [])]] }, { list: 'ul', items: m.boards.map(line) }, ...(m.ties.length ? [{ lines: [['Winners against each other:']] }, { list: 'ul', items: m.ties.map(line) }] : []));
                         }
                     });
                     else shownRounds(g).forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && !m.off)));
                 }
-            } else if (state.knockout === 'teams') {
+            } else if (isTeamKind(state.knockout)) {
                 // Every match between two teams with its score, and the matches of their players under it
                 for (const round of state.rounds.filter(list => list[0].part === 'M')) {
                     const duels = [...new Set(round.map(m => m.duel))].filter(d => !d.bye && d.teams.every(Boolean));
@@ -579,8 +581,12 @@
             if (!entry) { showToast('This draw is no longer in History, so results cannot be saved. Generate it again first.', 'error'); return false; }
             // A group stage keeps the ranking it was started with, whatever is chosen for a later one
             const now = lastDraw.drawn && playState(), ranking = now ? { ranking: now.ranking, diagonal: now.diagonal } : {};
-            storeHistory(draws.map(d => d === entry ? { ...d, ...ranking, ...change(d), updated: Date.now() } : d));
+            const next = { ...entry, ...ranking, ...change(entry), updated: Date.now() }, all = Object.keys(next.results).length;
+            if (next.playoff && now?.teams) next.results = keepPlayoffs(lastDraw.drawn, entry, next);
+            const gone = all - Object.keys(next.results).length;
+            storeHistory(draws.map(d => d === entry ? next : d));
             renderPlay();
+            if (gone) showToast(`Other players are among the winners now, so ${plural(gone, 'result')} of their matches against each other ${gone === 1 ? 'was' : 'were'} removed.`, 'info');
             return true;
         }
         function setResult(key, result) {
@@ -651,13 +657,13 @@
                        
                         ...(!all && state.bestOf === 1 ? [] : [pick('Wins, battles unknown', `Wins, battles unknown: ${name}`, plain(side, null, null), quiet.replace('text-base font-bold', 'text-xs font-semibold'))]));
                 }));
-                get('match-tie').replaceChildren(...(all && all % 2 === 0 ? [pick(`${all / 2}–${all / 2}, a tie`, `${all / 2}–${all / 2}, a tie`, plain(null, all / 2, all / 2), quiet + ' w-full')] : []));
+                get('match-tie').replaceChildren(...(all && all % 2 === 0 && !m.decide ? [pick(`${all / 2}–${all / 2}, a tie`, `${all / 2}–${all / 2}, a tie`, plain(null, all / 2, all / 2), quiet + ' w-full')] : []));
                 [['match-a', 0], ['match-b', 1]].forEach(([id, side]) => get(id).setAttribute('aria-label', `Battles won by ${m.sides[side]}`));
                 get('match-a').value = (r || m.result)?.a ?? ''; get('match-b').value = (r || m.result)?.b ?? ''; get('match-t').value = r?.t || '';
                 get('match-how').value = (r || m.result)?.how || '';
                 get('match-favour').replaceChildren(new Option('Choose…', ''), ...m.sides.map((n, i) => new Option(n, String(i))));
                 get('match-favour').value = String(goesOn(r || m.result) ?? '');
-                bracket = !state.groups;
+                bracket = !state.groups || !!m.decide;
                 fields();
                 get('match-more').open = !!r && ![...dialog.querySelectorAll('[aria-pressed="true"]')].length || !!m.walkover;
                 get('match-problem').textContent = '';

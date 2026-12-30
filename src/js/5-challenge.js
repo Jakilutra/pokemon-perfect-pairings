@@ -8,7 +8,8 @@
         //   mostLives  possession: the most extra lives that somebody can have (null: any number). Whoever has all the others while they have that many wins.
         //   wins, first    king of the hill: the defences in a row that win it (0: it goes on), and whether the first player in the list starts as the champion
         //   leaders, needed, tries   gym challenge: the gym leaders as "Brock: Rock", one per line, the badges that somebody needs to finish and the attempts at each gym (0: all of them, and any number)
-        //   pending  challenges without a result: {a: who asked, b: the other, locked, at}
+        //   pending  challenges without a result: {a: who asked, b: the other, locked, at, arranged: as for a match in a bracket}
+        //   contactDays, playDays   how long two players have to contact each other and to play, from when their challenge is locked in or it is their turn (0: no deadline)
         //   events   what happened, in order. A battle: {a, b, r: the result as in a bracket, p: the points that both gained or lost}. Somebody who drops out: {out, at, note}.
         // Where everybody stands is always worked out again from the events, so an earlier result can be corrected.
         const isOpenChallenge = d => /^open-\d{1,15}-[0-9a-f]{4}$/.test(d?.id ?? '');
@@ -25,9 +26,10 @@
             const type = Object.hasOwn(CHALLENGES, d.type) ? d.type : 'possession', count = (v, max) => Number.isInteger(v) && v > 0 && v <= max ? v : 0, leaders = type === 'gym' ? text(d.leaders, 1e4) : '', gyms = gymLeaders(leaders).map(g => g.name);
             const names = parsePlayers(d.players), known = new Set([...names, ...gyms]), two = x => known.has(x.a) && known.has(x.b) && x.a !== x.b, event = d.event || {}, start = cleanPoints(d.start) ?? 100, limit = cleanPoints(d.limit) ?? 0;
             if (names.length < (type === 'gym' ? 1 : 2) || names.length > MAX_CHALLENGERS || findDuplicateNames(names, gyms, true).length || (type === 'points' && limit >= start) || (type === 'gym' && (!gyms.length || gyms.length > MAX_GYMS))) return null;
-            return { id: d.id, format: 'open', type, auto: d.auto === true || type === 'gauntlet', start, limit, ...(type === 'possession' ? { mostLives: Number.isInteger(d.mostLives) && d.mostLives >= 0 && d.mostLives <= 99 ? d.mostLives : null } : {}), ...(type === 'king' ? { wins: count(d.wins, 99), first: d.first === true } : type === 'gym' ? { leaders, needed: count(d.needed, gyms.length), tries: count(d.tries, 99) } : {}), name: text(d.name, 200), created: time(d.created), updated: time(d.updated), author: text(d.author, 200), players: d.players, bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3,
+            const days = v => typeof v === 'number' && v > 0 && v <= 365 ? Math.round(v * 24) / 24 : 0;
+            return { id: d.id, format: 'open', type, contactDays: days(d.contactDays), playDays: days(d.playDays), auto: d.auto === true || type === 'gauntlet', start, limit, ...(type === 'possession' ? { mostLives: Number.isInteger(d.mostLives) && d.mostLives >= 0 && d.mostLives <= 99 ? d.mostLives : null } : {}), ...(type === 'king' ? { wins: count(d.wins, 99), first: d.first === true } : type === 'gym' ? { leaders, needed: count(d.needed, gyms.length), tries: count(d.tries, 99) } : {}), name: text(d.name, 200), created: time(d.created), updated: time(d.updated), author: text(d.author, 200), players: d.players, bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: '' },
-                pending: list(d.pending, 5000).filter(two).map(x => ({ a: x.a, b: x.b, locked: x.locked === true, at: unixTime(x.at) })),
+                pending: list(d.pending, 5000).filter(two).map(x => ({ a: x.a, b: x.b, locked: x.locked === true, at: unixTime(x.at), ...(cleanArranged(x.arranged) ? { arranged: cleanArranged(x.arranged) } : {}) })),
                 events: list(d.events, 1e4).map(x => {
                     if (known.has(x.out)) return { out: x.out, at: unixTime(x.at), note: cleanLabel(text(x.note, 300)) };
                     const r = two(x) ? cleanResult(x.r) : null, p = Array.isArray(x.p) ? x.p.map(cleanPoints) : [];
@@ -128,12 +130,24 @@
 
         // The challenges that are open after something changed. In king of the hill they are a queue for whoever is the champion then, and in a gauntlet the next match follows from the results.
         function openChallenges(d) {
-            if (d.type === 'gauntlet') { const { next } = gauntletState(d); return next ? [{ a: next.low, b: next.high, locked: true, at: 0 }] : []; }
+            if (d.type === 'gauntlet') { const { next } = gauntletState(d); const was = next && d.pending.find(x => x.a === next.low && x.b === next.high); return next ? [{ a: next.low, b: next.high, locked: true, at: 0, ...(was?.arranged ? { arranged: was.arranged } : {}) }] : []; }
             if (d.type !== 'king') return d.pending;
             const { king, players, champion } = kingState(d), seen = new Set();
             if (champion) return [];
             return d.pending.map(x => king ? { ...x, b: king } : x)
                 .filter(x => x.a !== x.b && !players.get(x.a).out && !players.get(x.b).out && !seen.has(king ? x.a : `${x.a}\n${x.b}`) && seen.add(king ? x.a : `${x.a}\n${x.b}`));
+        }
+
+        // Since when the time for an open challenge counts, or null: while it is not locked in, and in king of the hill until it is their turn
+        function startOfTime(d, i) {
+            const x = d.pending[i], last = Math.max(0, ...d.events.map(e => (e.out === undefined ? e.r.at : e.at) || 0)), begun = Math.floor(d.created / 1000);
+            if (!x.locked || (d.type === 'king' && i > 0)) return null;
+            return d.type === 'gauntlet' ? last || begun : Math.max(x.at || begun, d.type === 'king' ? last : 0);
+        }
+        // {contact, battle}: the deadlines of an open challenge, 0 if it has none
+        function challengeDeadlines(d, i) {
+            const from = startOfTime(d, i), after = days => from !== null && days ? Math.round(from + days * 86400) : 0;
+            return { contact: after(d.contactDays), battle: after(d.playDays) };
         }
 
         // Where everybody stands. players: {name, out, place, won, tied, lost, points, over: whose possession they are in or null, lives: extra lives}.
@@ -207,6 +221,11 @@
 
         // The rules in the words of a post
         function challengeRules(d) {
+            const days = n => plural(Math.round(n * 100) / 100, 'day'), from = d.type === 'gauntlet' ? 'after the match before' : d.type === 'king' ? 'from when it is your turn' : 'from when the challenge is locked in';
+            const time = [d.contactDays && `contact your opponent within ${days(d.contactDays)}`, d.playDays && `play within ${days(d.playDays)}`].filter(Boolean).join(' and ');
+            return [...typeRules(d), ...(time ? [`${time[0].toUpperCase()}${time.slice(1)}, counted ${from}.`] : [])];
+        }
+        function typeRules(d) {
             if (d.type === 'gauntlet') return ['The two lowest seeds meet first. The winner meets the next one up, and so on.', 'Whoever loses is out.', 'The winner of the match with the top seed wins the gauntlet.'];
             const lock = d.auto ? 'A challenge is locked in at once.' : 'A challenge is locked in once it is accepted.';
             if (d.type === 'king') return [d.first ? 'The first player in the list starts as the champion.' : 'The first battle decides who is the first champion.', `Anyone can challenge the champion. ${lock} Challengers take their turn in that order.`, 'Whoever beats the champion is the new champion. Whoever lost can challenge again.',
@@ -339,7 +358,7 @@
             } else blocks.push({ lines: [[{ b: 'Points' }]] }, { list: 'ol', items: still.map(x => [{ b: x.name }, `: ${x.points.toLocaleString('en-GB')} (${record(x)})`]) });
             if (out.length && d.type !== 'gauntlet') blocks.push({ lines: [[{ b: 'Out:' }, ' ', ...out.flatMap((x, i) => [...(i ? [', '] : []), { t: x.name, s: 1 }])]] });
             const waiting = [['Locked in', true], ['Waiting for an answer', false]];
-            if (d.type !== 'gauntlet') for (const [title, locked] of waiting) { const list = d.pending.filter(x => x.locked === locked && !state.problem(x.a, x.b)); if (list.length) blocks.push({ lines: [[{ b: title }]] }, { list: 'ul', items: list.map(x => [locked ? `${x.a} vs ${x.b}` : `${x.a} challenges ${x.b}`]) }); }
+            if (d.type !== 'gauntlet') for (const [title, locked] of waiting) { const list = d.pending.filter(x => x.locked === locked && !state.problem(x.a, x.b)); if (list.length) blocks.push({ lines: [[{ b: title }]] }, { list: 'ul', items: list.map(x => { const { battle } = challengeDeadlines(d, d.pending.indexOf(x)), at = arrangedFor(x.arranged, [x.a, x.b])?.at; return [locked ? `${x.a} vs ${x.b}` : `${x.a} challenges ${x.b}`, ...(at ? [', scheduled for ', { time: at }] : battle ? [', to be played by ', { time: battle }] : [])]; }) }); }
             if (d.events.length && (d.type !== 'gauntlet' || d.events.some(e => e.out !== undefined || e.r.note))) blocks.push({ lines: [[{ b: 'So far' }]] }, { list: 'ol', items: state.steps.map(s => challengeLine(d, s)) });
             return blocks;
         }

@@ -48,6 +48,10 @@
         }
         // The deadline of each round, by its number: by when its matches are to be played, or by when the players are to have contacted each other
         const cleanDeadlines = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).filter(([r, at]) => /^[1-9]\d?$/.test(r) && unixTime(at)));
+        // What the players of a match have arranged: {who: the two of them, as it no longer applies once somebody else plays it, at: when they will play, 0 if they have only been in touch}
+        const cleanArranged = a => a && typeof a === 'object' && typeof a.who === 'string' && a.who.length < 500 && a.who.includes('\n') ? { who: a.who, at: unixTime(a.at) } : null;
+        const cleanAllArranged = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).slice(0, 1e5).filter(([key]) => /^(?:[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key)).map(([key, a]) => [key, cleanArranged(a)]).filter(([, a]) => a));
+        const arrangedFor = (a, sides) => a && a.who === sides.join('\n') ? a : null;
         const walkoverFor = (side, at) => ({ win: side, go: null, a: 0, b: 0, t: 0, how: 'W', at, note: '' });
         const goesOn = r => r ? r.win ?? r.go : null;   // the side that goes through
         // The order that the host chose for players who are level on everything, per group
@@ -88,8 +92,11 @@
         // What kind of bracket a draw is: false (one round only) or true (single elimination).
         // 'third' if the losers of the semifinals play for third place. For double elimination:
         // 'reset' if the player from the losers bracket has to win two sets in the grand final, 'double' if there is only one. Or 'bo3', see bo3Rounds, or 'teams', see teamRounds.
-        const bracketKind = draw => isBo3(draw) ? 'bo3' : isTeams(draw) ? 'teams' : isDouble(draw) ? draw.reset === false ? 'double' : 'reset' : draw.pad !== false && (draw.third ? 'third' : true);
+        // Those two are 'bo3-third' and 'teams-third' if there is a match for third place.
+        const bracketKind = draw => isBo3(draw) ? draw.third ? 'bo3-third' : 'bo3' : isTeams(draw) ? draw.third ? 'teams-third' : 'teams' : isDouble(draw) ? draw.reset === false ? 'double' : 'reset' : draw.pad !== false && (draw.third ? 'third' : true);
         const THIRD_PLACE = 'Third-place match';
+        const hasThird = kind => /third$/.test(kind), isBo3Kind = kind => /^bo3/.test(kind), isTeamKind = kind => /^teams/.test(kind);
+        const canHaveThird = draw => hasThird(bracketKind({ ...draw, third: true }));
         const isTwoLives = kind => kind === 'double' || kind === 'reset';
         // r counts from 1, and count is the number of matches in the round. The first two rounds are always called Round 1 and Round 2, unless one of them is the final.
         // After those, the last ones are the quarterfinals and semifinals: with 16 players it is Round 1, Round 2, Semifinals, Final.
@@ -157,17 +164,21 @@
         // the best seed of them against the worst. That always leaves two of the four. They take over the seeds i and i + 1: whoever needed no tiebreaker first, then the better seed.
         // In the final the same two play both sets, and the tiebreaker if it is needed.
         // Both sets of a round belong together (one deadline, one order of finishing), and the tiebreakers are a round after them.
+        // The losers of the semifinals can play for third place in the same way as the final, after it. The better placed of them is the one who fell in the tiebreaker, then the better seed.
         // Their matches have a few things more: tags: the seeds of both sides, as "10→8", block: the group of four, fate: what it means for each side: 'through', 'out', 'level' (1-1), or nothing yet
-        function bo3Rounds(pairs, results, log) {
-            const rounds = [];
+        function bo3Rounds(pairs, results, log, third = false) {
+            const rounds = [], thirds = [];
             let size = pairs.length * 2, seats = [];
             for (const [a, b, ra, rb] of pairs) { seats[ra] = { id: a, tag: String(ra), at: 0 }; seats[rb] = { id: b, tag: String(rb), at: 0 }; }
-            for (let r = 0; size >= 2; r++, size /= 2) {
-                const name = bracketRoundName(r + 1, size / 2), tops = generateBracketOrder(size).filter((_, i) => i % 2 === 0), blockOf = seed => size === 2 ? 0 : (Math.min(seed, size + 1 - seed) - 1) >> 1;
+            const last = Math.log2(size);
+            third = third && size > 2;
+            for (let r = 0; r < last + (third ? 1 : 0); r++, size = Math.max(2, size / 2)) {
+                const forThird = r === last, name = forThird ? THIRD_PLACE : bracketRoundName(r + 1, size / 2), tops = generateBracketOrder(size).filter((_, i) => i % 2 === 0), blockOf = seed => size === 2 ? 0 : (Math.min(seed, size + 1 - seed) - 1) >> 1;
                 const match = (round, i, part, title, a, b) => {
                     const m = playedMatch(`${round}.${i + 1}`, [seats[a].id, seats[b].id], Math.max(seats[a].at, seats[b].at), results, log, true);
-                    return { ...m, round, part, title: `${name}, ${title}`, phase: part === 'T' ? `${name}, tiebreakers` : name, sources: null, seeds: [a, b], tags: [seats[a].tag, seats[b].tag], block: blockOf(a), fate: [null, null], out: false, skip: false };
+                    return { ...m, round, part, title: `${name}, ${title}`, phase: part === 'T' ? `${name}, tiebreakers` : name, sources: null, seeds: [a, b], tags: [seats[a].tag, seats[b].tag], block: blockOf(a), fate: [null, null], out: false, skip: false, forThird };
                 };
+                if (forThird) seats = thirds;
                 const usual = seed => size + 1 - seed, sets = [usual, seed => secondOpponent(seed, size)].map((other, n) => tops.map((seed, i) => match(2 * r + 1, n * tops.length + i, n ? 'B' : 'A', `set ${n + 1}`, seed, other(seed))));
                 const deciders = [], next = [];
                 for (let block = 0; block < Math.max(1, size / 4); block++) {
@@ -178,27 +189,32 @@
                         const m = own(seed).findLast(x => !x.bye) || own(seed)[1];
                         m.fate[m.seeds.indexOf(seed)] = ['out', 'level', 'through'][wins(seed)];
                     }
-                    all.forEach(m => { m.out = m.side >= 0 && m.fate[1 - m.side] === 'out'; });
+                    const goesOut = !(third && size === 4);   // the losers of the semifinals still have a match to play
+                    all.forEach(m => { m.out = goesOut && m.side >= 0 && m.fate[1 - m.side] === 'out'; });
                     const since = Math.max(...all.map(m => m.since)), level = done ? four.filter(seed => wins(seed) === 1) : [];
                     const ties = Array.from({ length: size === 2 ? 1 : 2 }, (_, n) => {
                         const two = n < level.length / 2 ? [level[n], level.at(-1 - n)] : null, i = 2 * block + n;
                         const m = two ? match(2 * r + 2, i, 'T', 'tiebreaker', ...two) : { key: `${2 * r + 2}.${i + 1}`, ids: [null, null], sides: [null, null], bye: false, known: false, result: null, walkover: false, at: 0, since: 0, side: -1, through: null, dropped: null, winner: null,
-                            round: 2 * r + 2, part: 'T', title: `${name}, tiebreaker`, phase: `${name}, tiebreakers`, sources: null, seeds: [0, 0], tags: ['', ''], block, fate: [null, null], out: false, skip: true };
+                            round: 2 * r + 2, part: 'T', title: `${name}, tiebreaker`, phase: `${name}, tiebreakers`, sources: null, seeds: [0, 0], tags: ['', ''], block, fate: [null, null], out: false, skip: true, forThird };
                         if (two && !m.result) m.since = Math.max(m.since, since);
-                        if (m.side >= 0) { m.fate = m.side ? ['out', 'through'] : ['through', 'out']; m.out = true; }
+                        if (m.side >= 0) { m.fate = m.side ? ['out', 'through'] : ['through', 'out']; m.out = goesOut; }
                         m.needless = done && !two;
                         return m;
                     });
                     deciders.push(...ties);
                     const through = done && ties.every(m => m.skip || m.side >= 0) ? [...four.filter(seed => wins(seed) === 2), ...ties.filter(m => !m.skip).map(m => m.seeds[m.side]).sort((a, b) => a - b)] : [];
                     const from = Math.max(since, ...ties.map(m => m.since));
+                    if (third && size === 4) {
+                        const lost = through.length ? [...ties.filter(m => !m.skip).map(m => m.seeds[1 - m.side]).sort((a, b) => a - b), ...four.filter(seed => wins(seed) === 0)] : [];
+                        [3, 4].forEach((seed, n) => { const old = lost[n]; thirds[n + 1] = old ? { id: seats[old].id, tag: old === seed ? seats[old].tag : `${seats[old].tag}→${seed}`, at: from } : { id: null, tag: '', at: from }; });
+                    }
                     (size === 2 ? [1] : [top, top + 1]).forEach((seed, n) => {
                         const old = through[n];
                         next[seed] = old ? { id: seats[old].id, tag: old === seed ? seats[old].tag : `${seats[old].tag}→${seed}`, at: from } : { id: null, tag: '', at: from };
                     });
                 }
                 rounds.push(sets.flat(), deciders);
-                if (size === 2 && next[1].id !== null) deciders[0].champion = [deciders[0], ...sets.flat().reverse()].find(m => m.through === next[1].id).winner;
+                if (size === 2 && next[1].id !== null) Object.assign(deciders[0], { championId: next[1].id, champion: [deciders[0], ...sets.flat().reverse()].find(m => m.through === next[1].id).winner });
                 seats = next;
             }
             return rounds;
@@ -211,8 +227,8 @@
         // Every round of a bracket with its matches. A side is a name, a bye, or null while it is not known yet. "ids" are the places: the names as they were drawn.
         // out: whoever loses this match is out. skip: a second set of the grand final that is not needed, or not yet
         function bracketRounds(pairs, results = {}, kind = true, log = [], lineups = {}) {
-            if (kind === 'bo3') return bo3Rounds(pairs, results, log);
-            if (kind === 'teams') return teamRounds(pairs, results, log, lineups);
+            if (isBo3Kind(kind)) return bo3Rounds(pairs, results, log, hasThird(kind));
+            if (isTeamKind(kind)) return teamRounds(pairs, results, log, lineups, hasThird(kind));
             const rounds = [];
             for (const [r, { title, part, from }] of bracketShape(pairs.length * 2, kind).entries()) {
                 rounds.push(from.map((sources, i) => {
@@ -228,13 +244,15 @@
             }
             return rounds;
         }
-        // The one who won the bracket, or null
-        function bracketWinner(rounds) {
-            const last = rounds.at(rounds.at(-1)[0].part === 'P' ? -2 : -1)[0];
+        // The one who won the bracket, or null. The rounds for third place come after the others.
+        const isForThird = round => round[0].part === 'P' || !!round[0].forThird;
+        const bracketWinner = rounds => lastWinner(rounds.filter(r => !isForThird(r))), thirdPlace = rounds => lastWinner(rounds.filter(isForThird));
+        function lastWinner(rounds) {
+            if (!rounds.length) return null;
+            const last = rounds.at(-1)[0];
             if ('champion' in last || last.part === 'T') return last.champion ?? null;
             return last.part === 'S' && rounds.at(-2)[0].side === 0 ? rounds.at(-2)[0].winner : last.winner;
         }
-        const thirdPlace = rounds => { const last = rounds.at(-1)[0]; return last.part === 'P' ? last.winner : null; };
         // Who meets whom in every match that is known so far
         const meetings = (pairs, results, kind, log, lineups) => new Map(bracketRounds(pairs, results, kind, log, lineups).flat().filter(m => m.known).map(m => [m.key, m.ids.join('\n')]));
         // Results that still belong to the same two places as before. The others fall away, and with them whatever came after.
@@ -309,15 +327,15 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             return { line, name: teamName(name), gone: gone || (players.every(p => p.gone) ? { ...players[0].gone, void: false } : null) };
         }
         // Goes down the list of rules. Whenever one separates some players, those still level are compared again from the top among themselves.
-        function standings(g, results = {}, order = [], ranking = DEFAULT_RANKING, log = [], bestOf = 3, diagonal = false, playAll = 0, lineups = {}) {
-            const matches = g.rosters ? teamMatches(g, results, log, lineups) : groupMatches(g, results, log), rules = activeRules(ranking);
+        function standings(g, results = {}, order = [], ranking = DEFAULT_RANKING, log = [], bestOf = 3, diagonal = false, playAll = 0, lineups = {}, playoff = false) {
+            const matches = g.rosters ? teamMatches(g, results, log, lineups, playoff) : groupMatches(g, results, log), rules = activeRules(ranking);
             const rows = new Map(g.players.map(id => [id, { id, ...(g.rosters ? teamHolder(log, g.rosters[id]) : holder(log, id)), played: 0, won: 0, tied: 0, lost: 0, battlesWon: 0, battlesTied: 0, battlesLost: 0, battlesGiven: 0, setCut: 0, battleCut: 0, byes: 0, from: new Map() }]));
-            for (const { ids, result, given: awards } of matches) if (result) ids.forEach((id, side) => {
+            for (const { ids, result, given: awards, owed } of matches) if (result) ids.forEach((id, side) => {
                 const x = rows.get(id), [own, other] = side ? [result.b ?? 0, result.a ?? 0] : [result.a ?? 0, result.b ?? 0], won = result.win === side, tied = result.win === null;
                 x.played++; x[won ? 'won' : tied ? 'tied' : 'lost']++;
                 if (awards) {
                     // What was awarded counts for points, but not as played. A team that only won because of it gets the points of an awarded set.
-                    const mine = awards[side], theirs = awards[1 - side], tenth = diagonal ? Math.round(20 * (1 - DIAGONAL)) : 0, cut = won && own - mine <= other ? tenth : 0;
+                    const mine = awards[side], theirs = awards[1 - side], tenth = diagonal ? Math.round(20 * (1 - DIAGONAL)) : 0, cut = won && (owed ?? own - mine <= other) ? tenth : 0;
                     x.battlesWon += own - mine; x.battlesTied += result.t; x.battlesLost += other - theirs; x.battlesGiven += mine; x.battleCut += mine * tenth; x.setCut += cut;
                     x.from.set(ids[1 - side], (x.from.get(ids[1 - side]) || 0) + (won ? 20 : tied ? 10 : 0) - cut);
                     return;
@@ -358,7 +376,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 const pos = table.length + 1;
                 set.forEach((x, i) => table.push({ ...x, pos: decided ? pos + i : pos, level: set.length > 1 && !decided && !gone, decided, set: pos }));
             }
-            const counted = (g.rosters ? matches.flatMap(m => m.boards) : matches).filter(m => !m.off);
+            const counted = (g.rosters ? matches.flatMap(m => [...m.boards, ...m.ties]) : matches).filter(m => !m.off);
             return { table, matches, played: counted.filter(m => m.result).length, total: counted.length, complete: counted.every(m => m.result) };
         }
 
@@ -366,30 +384,33 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         function playState() {
             const entry = lastDraw && lastSavedDraw();
             if (!lastDraw) return null;
-            const results = entry?.results || {}, order = entry?.order || {}, bestOf = entry?.bestOf || 3, playAll = lastDraw.drawn && entry?.playAll || 0, log = entry?.log || [], deadlines = entry?.deadlines || {}, contacts = entry?.contacts || {}, labels = lastDraw.teamSize ? cleanLabels(entry?.labels || [], lastDraw.teamSize) : [], lineups = entry?.lineups || {}, swaps = lastDraw.teamSize ? entry?.swaps || '' : '';
+            const results = entry?.results || {}, order = entry?.order || {}, bestOf = entry?.bestOf || 3, playAll = lastDraw.drawn && entry?.playAll || 0, log = entry?.log || [], deadlines = entry?.deadlines || {}, contacts = entry?.contacts || {}, arranged = entry?.arranged || {}, labels = lastDraw.teamSize ? cleanLabels(entry?.labels || [], lastDraw.teamSize) : [], lineups = entry?.lineups || {}, playoff = !!entry?.playoff && isTeamRR(lastDraw), swaps = lastDraw.teamSize ? entry?.swaps || '' : '';
             const draw = { ...lastDraw, third: !!entry?.third, labels, lineups };   // with what the results add to it
             const diagonal = entry?.diagonal ?? (!Object.keys(results).length && usualDiagonal());
             const swiss = lastDraw.drawn?.[0].swiss ? { round: lastDraw.drawn[0].rounds.length, rounds: lastDraw.drawn[0].total, until: lastDraw.drawn[0].until } : null;
             const ranking = entry?.ranking || (Object.keys(results).length && !swiss ? FIRST_RANKING : usualRanking(!!swiss));
             if (lastDraw.drawn) {
-                const groups = lastDraw.drawn.map(g => ({ g, ...standings(g, results, order[g.letter], ranking, log, bestOf, diagonal, playAll, lineups) })), total = groups.reduce((n, x) => n + x.total, 0), played = groups.reduce((n, x) => n + x.played, 0);
+                const groups = lastDraw.drawn.map(g => ({ g, ...standings(g, results, order[g.letter], ranking, log, bestOf, diagonal, playAll, lineups, playoff) })), total = groups.reduce((n, x) => n + x.total, 0), played = groups.reduce((n, x) => n + x.played, 0);
                 const over = !swiss || swiss.round >= swiss.rounds || !!swiss.until && played === total && !groups[0].table.some(r => !r.gone && !r.fate);   // no round is still to be drawn
                 // In a team round robin results are entered for the players, and they are who can drop out
-                const people = lastDraw.teamSize ? lastDraw.drawn.flatMap(g => g.players.flatMap(n => teamMembers(g.rosters[n]))).map(id => ({ id, ...holder(log, id) })) : null, boards = groups.flatMap(x => people ? x.matches.flatMap(m => m.boards) : x.matches);
-                const teams = people && { teams: true, holders: people, empty: people.filter(x => x.gone).map(x => x.name), leavers: people.filter(x => !x.gone).map(x => x.name) };
+                const people = lastDraw.teamSize ? lastDraw.drawn.flatMap(g => g.players.flatMap(n => teamMembers(g.rosters[n]))).map(id => ({ id, ...holder(log, id) })) : null, boards = groups.flatMap(x => people ? x.matches.flatMap(m => [...m.boards, ...m.ties]) : x.matches);
+                const teams = people && { teams: true, playoff, holders: people, empty: people.filter(x => x.gone).map(x => x.name), leavers: people.filter(x => !x.gone).map(x => x.name) };
                 const top = groups.length === 1 && over && !swiss?.until && groups[0].complete && !groups[0].table[0].level && !groups[0].table[0].gone ? groups[0].table[0].name : null;
-                return { entry, draw, labels, swaps, swiss, over, results, order, bestOf, playAll, log, ranking, diagonal, deadlines, contacts, groups, ...(teams ? teams : {}), matches: boards, prefixes: completionPrefixes(boards, deadlines), total, played, complete: played === total && over, winner: top, ...(teams ? {} : {
+                return { entry, draw, labels, swaps, swiss, over, results, order, bestOf, playAll, log, ranking, diagonal, deadlines, contacts, arranged, groups, ...(teams ? teams : {}), matches: boards, prefixes: completionPrefixes(boards, deadlines), total, played, complete: played === total && over, winner: top, ...(teams ? {} : {
                     holders: groups.flatMap(x => x.table), empty: groups.flatMap(x => x.table).filter(x => x.gone).map(x => x.name), leavers: groups.flatMap(x => x.table).filter(x => !x.gone).map(x => x.name) }) };
             }
             const knockout = bracketKind(draw), rounds = bracketRounds(lastDraw.pairs, results, knockout, log, lineups), all = rounds.flat(), matches = all.filter(m => !m.bye && !m.skip), played = matches.filter(m => m.result).length;
-            const winner = knockout ? bracketWinner(rounds) : lastDraw.pairs.length === 1 ? rounds[0][0].winner : null, holders = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(n => !isBye(n)).flatMap(l => knockout === 'teams' ? teamMembers(l) : [l]).map(id => ({ id, ...holder(log, id) }));
-            const loser = m => m.ids[1 - m.side], out = new Set(knockout === 'teams' ? all.flatMap(m => m.duel.gone) : all.filter(m => m.result && m.side >= 0 && (m.out || !knockout)).map(loser));   // whoever is out has no more matches to drop out of
-            if (knockout === 'third' && winner) out.add(rounds.at(-2)[0].through);   // the champion has nothing left to play, although third place is still open
+            const winner = knockout ? bracketWinner(rounds) : lastDraw.pairs.length === 1 ? rounds[0][0].winner : null, holders = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(n => !isBye(n)).flatMap(l => isTeamKind(knockout) ? teamMembers(l) : [l]).map(id => ({ id, ...holder(log, id) }));
+            const loser = m => m.ids[1 - m.side], out = new Set(isTeamKind(knockout) ? all.flatMap(m => m.duel.gone) : all.filter(m => m.result && m.side >= 0 && (m.out || !knockout)).map(loser));   // whoever is out has no more matches to drop out of
+            const third = hasThird(knockout) && lastDraw.pairs.length > 1, thirdWinner = third ? thirdPlace(rounds) : null;
+            // The champion has nothing left to play, although third place is still open
+            const last = third && winner ? rounds.findLast(r => !isForThird(r))[0] : null;
+            if (last) (isTeamKind(knockout) ? teamMembers(last.championId) : [last.championId ?? last.through]).forEach(id => out.add(id));
             // An empty place can still be filled, unless that would undo results that were entered since
             const fillable = id => { const kept = matches.filter(m => m.ids.includes(id) && m.result && !m.walkover).map(m => m.key); return Object.keys(unaffectedResults(lastDraw.pairs, results, knockout, log, [...log, { id, in: '?', kept }], lineups)).length === Object.keys(results).length; };
-            const settled = knockout === 'third' ? played === matches.length : !!winner;   // nobody has anything left to play
+            const settled = !!winner && (!third || !!thirdWinner);   // nobody has anything left to play
             const done = new Set(knockout ? [] : matches.filter(m => m.result).flatMap(m => m.ids));
-            return { entry, draw, labels, swaps, third: knockout === 'third' ? thirdPlace(rounds) : null, results, order, bestOf, playAll, log, ranking, deadlines, contacts, rounds, knockout, matches, all, prefixes: completionPrefixes(all, deadlines), total: matches.length, played, complete: played === matches.length, winner,
+            return { entry, draw, labels, swaps, third: thirdWinner, results, order, bestOf, playAll, log, ranking, deadlines, contacts, arranged, rounds, knockout, matches, all, prefixes: completionPrefixes(all, deadlines), total: matches.length, played, complete: played === matches.length, winner,
                 holders, empty: settled ? [] : holders.filter(x => x.gone && fillable(x.id)).map(x => x.name), leavers: settled ? [] : holders.filter(x => !x.gone && !out.has(x.id) && !done.has(x.id)).map(x => x.name) };
         }
 
