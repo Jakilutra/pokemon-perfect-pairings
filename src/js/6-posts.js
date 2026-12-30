@@ -92,7 +92,7 @@
         }
 
         // The parts of a draw that a post can state. The host writes every post, so they must not contradict each other
-        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', version: 'version', apart: 'list of kept-apart groups', formatHash: 'format fingerprint', format: 'format', groups: 'number of groups', groupMax: 'maximum group size', swissRound: 'Swiss round', swissFrom: 'points, opponents or byes', decider: 'grand final', pad: 'bracket setting', byeCap: 'bye limit',
+        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', version: 'version', apart: 'list of kept-apart groups', formatHash: 'format fingerprint', format: 'format', groups: 'number of groups', groupMax: 'maximum group size', swissRound: 'Swiss round', swissUntil: 'wins or losses that end it', swissFrom: 'points, opponents or byes', decider: 'grand final', pad: 'bracket setting', byeCap: 'bye limit',
             fcfs: 'First-Come-First-Serve percentage', community: 'community', tournament: 'tournament', round: 'round' };
         const EVENT_KEYS = ['community', 'tournament', 'round'];
         const listed = items => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items.join('');
@@ -113,7 +113,7 @@
                 apart: all(/^kept apart in round one:\s*([A-P\- ]+?)\s*\(the group of each player/gim, m => cleanApart(m[1])),
                 formatHash: all(/^format fingerprint:[\s`]*([0-9a-f]{64})\b/gim, sha),
                 format: all(/^(?:format:\s*(?:(round robin)|(double elimination)|(swiss)|(bo3 bracket)|(team bracket)|(team round robin))|bracket:\s*(?:not )?padded|maximum bye percentage:)/gim, m => m[1] ? 'rr' : m[2] ? 'double' : m[3] ? 'swiss' : m[4] ? 'bo3' : m[5] ? 'teams' : m[6] ? 'teamrr' : 'bracket'),
-                swissRound: all(/^swiss round:\s*(\d+ of \d+)$/gim, m => m[1]), swissFrom: [],
+                swissRound: all(/^swiss round:\s*(\d+ of \d+)$/gim, m => m[1]), swissUntil: all(/^swiss ends at:\s*(.+)$/gim, m => m[1].match(/^(\d+) wins or \1 losses$/i)?.[1] ?? 'unread'), swissFrom: [],
                 decider: all(/^grand final:\s*(one set|a second set)/gim, m => m[1].toLowerCase() === 'one set' ? 'one set' : 'a second set'),
                 groups: all(/^groups:\s*(\d+)$/gim, m => m[1]),
                 groupMax: all(/^maximum group size:\s*(\d+)$/gim, m => m[1]),
@@ -170,7 +170,7 @@
             for (const key of Object.keys(COMMITTED)) {
                 const eventName = EVENT_KEYS.includes(key);
                 // The list post wins. Its fingerprints and event names are the commitment, so nothing posted later may fill a gap in them
-                const silent = eventName || (key === 'apart' && nobodyApart) || (key === 'formatHash' && noFormat);   // the list post not giving it means something too
+                const silent = eventName || (key === 'apart' && nobodyApart) || (key === 'formatHash' && noFormat) || (key === 'swissUntil' && !!own?.ts.length && own.format[0] === 'swiss');   // the list post not giving it means something too
                 const value = own && (own[key].length || silent || key === 'hash' || key === 'policyHash') ? own[key][0] : all[key][0];
                 if (value !== undefined) res[key] = value;
                 const different = new Set(all[key]);
@@ -310,7 +310,7 @@
         const deciderText = reset => reset === false ? 'one set' : 'a second set if the player from the losers bracket wins the first';
         const BO3_ROUNDS = 'two sets against different opponents, then a tiebreaker for whoever is at 1-1';
         const doubleLines = (d, size) => isTeams(d) ? [[{ b: 'Format:' }, ' team bracket'], [{ b: 'Players per team:' }, ` ${size}`], [{ b: 'Each match:' }, ` ${teamsText(size)}`]] : isBo3(d) ? [[{ b: 'Format:' }, ' Bo3 bracket'], [{ b: 'Each round:' }, ` ${BO3_ROUNDS}`]] : isDouble(d) ? [[{ b: 'Format:' }, ' double elimination'], [{ b: 'Grand final:' }, ` ${deciderText(d.reset)}`]] : [];
-        const swissSettings = d => [[{ b: 'Format:' }, ' Swiss'], [{ b: 'Swiss round:' }, ` ${d.swiss.round} of ${d.swiss.rounds}`]];
+        const swissSettings = d => [[{ b: 'Format:' }, ' Swiss'], [{ b: 'Swiss round:' }, ` ${d.swiss.round} of ${d.swiss.rounds}`], ...(d.swiss.until ? [[{ b: 'Swiss ends at:' }, ` ${untilText(d.swiss.until)}`]] : [])];
         const apartLine = (opts, seeded) => apartOf(opts) ? [[{ b: 'Kept apart in round one:' }, ` ${apartText(apartOf(opts), seeded)} (the group of each player, in list order)`]] : [];
 
         function listPostDoc(ts, seeded, unseeded, hash, policyFingerprint, opts) {
@@ -375,7 +375,7 @@
                 ...(lastDraw.substitutes?.length ? [{ quote: true, again: [{ b: 'Substitutes (priority order), continued:' }], lines: [[{ b: 'Substitutes (priority order):' }], ...lastDraw.substitutes.map((n, i) => [`${i + 1}. ${n}`]), ['Replacement procedure: if an entrant withdraws before the tournament begins, the highest-priority available substitute takes that place. Mark the substitute as used on the post; for further withdrawals, take the next unused one.']] }] : [])
             ];
             if (pageUrl()) {
-                const link = verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), ...(lastDraw.version > 1 ? { v: lastDraw.version } : {}), ...(apartOf(lastDraw) ? { a: apartOf(lastDraw) } : {}), ...(lastDraw.rulesHash ? { x: lastDraw.rulesHash } : {}), ...(rr ? { k: lastDraw.format, n: lastDraw.groups, m: lastDraw.groupMax } : isBo3(lastDraw) || isTeams(lastDraw) ? { k: lastDraw.format } : isDouble(lastDraw) ? { k: 'double', e: lastDraw.reset === false ? 1 : 2 } : swiss ? { k: 'swiss', w: [lastDraw.swiss.round, lastDraw.swiss.rounds, lastDraw.swiss.points, lastDraw.swiss.met, lastDraw.swiss.byes] } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
+                const link = verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), ...(lastDraw.version > 1 ? { v: lastDraw.version } : {}), ...(apartOf(lastDraw) ? { a: apartOf(lastDraw) } : {}), ...(lastDraw.rulesHash ? { x: lastDraw.rulesHash } : {}), ...(rr ? { k: lastDraw.format, n: lastDraw.groups, m: lastDraw.groupMax } : isBo3(lastDraw) || isTeams(lastDraw) ? { k: lastDraw.format } : isDouble(lastDraw) ? { k: 'double', e: lastDraw.reset === false ? 1 : 2 } : swiss ? { k: 'swiss', w: [lastDraw.swiss.round, lastDraw.swiss.rounds, lastDraw.swiss.points, lastDraw.swiss.met, lastDraw.swiss.byes, ...(lastDraw.swiss.until ? [lastDraw.swiss.until] : [])] } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
                 // The link holds the whole draw. With many matches it would be too long for a browser or a post, so then there is none.
                 if (!(rr || swiss) || link.length <= MAX_LINK) blocks.push({ optional: true, lines: [[{ b: 'Verify:' }, ' ', { a: link, t: 'check this draw in the verifier' }]] });
             }

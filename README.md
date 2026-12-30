@@ -118,6 +118,9 @@ never "the draw is no longer fair".
 - A bracket without padding is drawn one round at a time. "Set up the next round" fills in the winners, keeps the seeds, counts the round up, and every round verifies.
 - In groups with an odd number of players everybody has exactly two matches in every round and nobody sits out. The draw is the same as before, so older posts with single rounds still verify, and saved results keep their matches.
 
+**challenge-types.test.js** (king of the hill, gym challenge and gauntlet)
+- Every rule in small examples, and 4000 random tournaments against a second implementation of each. On the page: the settings, the queue, the next match, corrections, posts, pictures, and a gauntlet from a group stage.
+
 **lineups.test.js** (third place, positions and line-ups)
 - The third-place match for every bracket of 2 to 40 players, with byes, corrections and withdrawals, and that a bracket without it is what it was.
 - Labels and line-ups against a second implementation in 300 random leagues, with substitutes, withdrawals and whole teams that are replaced. On the page: swapping, substitutes, what is refused, posts, pictures, History, and the format announcement.
@@ -147,6 +150,7 @@ never "the draw is no longer fair".
 - In round 1 every pairing and every bye is equally likely; later the order of the list gives nobody an advantage.
 - Whole tournaments from round 1 to the winner: nobody meets twice or has two byes, and the points, opponents and byes that are committed for the next round are right after ties, walkovers, diagonal points, a substitute and someone who leaves.
 - A list that changes between Swiss rounds: whoever is taken off it has left and is in the withdrawal log, new players start with 0 points and are pointed out, and someone can come back with their points. Drawing a reopened round again keeps the results of the earlier rounds.
+- Until a number of wins or losses: whole tournaments in which exactly those who are through or out do not play on, ties, the commitment, the bracket afterwards and the format announcement.
 - Changed points, opponents, byes or rounds never give a green pass. Awkward names, split posts, links, History, an announced round, and the bracket afterwards.
 
 **format.test.js** (the format announcement)
@@ -220,7 +224,10 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
   Double elimination is drawn like any padded bracket. Its draw policy has two more lines, `elimination=double` and `secondSet=1` (or 0), so other draws did not change.
 - **Open challenge.** A format without pairings, on a tab of its own (`5-challenge.js`, `9-challenge-tab.js`). Nothing is drawn, so there is no commitment and nothing to verify. It is saved in History as a list of events, and where everyone stands is always worked out from them.
   *Possession*: whoever loses goes under the winner with everyone they had. Those under someone battle for them, and a loss there puts them out. Whoever has all the others gets an extra life and the others go free. With two left it is a final in which the one under needs two wins.
-  *Points*: the host enters what both players gain or lose, next to the score. Whoever falls to the limit is out.
+  *Points* (the default): the host enters what both players gain or lose, next to the score. Whoever falls to the limit is out.
+  *King of the hill*: one champion, and the challenges are the queue. Whoever beats the champion is the new one, and a number of defences in a row can win it.
+  *Gym challenge*: players against gym leaders, with a badge for every leader they beat and a record for both. The table has the leaders down the side and the players across the top.
+  *Gauntlet*: the two lowest seeds meet, and the winner climbs to the top seed. The next match follows from the results. The Results tab can start one from a group stage or a Swiss tournament, seeded by the table.
 - **Team bracket.** Every entrant is a team, written on one line: `Team Rocket: Jessie, James`. That line is what is hashed and drawn, so the players are part of the commitment, and the draw policy has the line `elimination=teams`.
   The players meet in the order of the list. The team that wins more matches goes through. Teams with an even number can be level: then the winners from both teams play each other, and again if those are level (2-2, then 1-1, then one match).
   An odd number needs no tiebreaker. The size of the teams is read from the list. Results are kept per player match, and what is left once a team is through is optional.
@@ -233,6 +240,7 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
 - **Bo3 bracket.** Drawn like any padded bracket, with one more line in its draw policy: `elimination=bo3`. The posts list both sets of round one, and both are checked. In every round the seeds s, s + 1 and their usual
   opponents are a group of four. Set 1 is the usual pairing and set 2 is one seed away. Two wins go through, two losses are out, and those at 1-1 play a tiebreaker, best seed against worst. The two who are left take over the
   best two seeds of the four, and whoever needed no tiebreaker comes first. Sets 1 and 2 share a deadline and an order of finishing. It keeps no groups apart in round one.
+  It can have a number of rounds, or go on until everyone has 3 wins or 3 losses (2 to 7). Then `until=3` is in the draw policy, whoever is through or out is not in the next list, and everyone who is through can go on to a bracket.
   Swiss is drawn one round at a time. The list post gives the points, opponents and byes that the round is paired from, and the draw policy has them too, so other formats did not change.
   A host can also announce the format while signups are open: the settings, the length of a set, the ranking and rules of their own, with a SHA-256 fingerprint of that text.
   Draws that belong to it have one more line in the draw policy, `rules=<format fingerprint>`. Other draws do not have the line, so nothing changed for them.

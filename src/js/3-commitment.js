@@ -32,7 +32,7 @@
         const listHash = (seeded, unseeded, ts = '', event = {}, version = 1) => sha256Hex(canonicalList(seeded, unseeded, ts, event, version));
         function canonicalPolicy(seeded, unseeded, opts, ts = '') {
             const rules = opts.rulesHash ? [`rules=${opts.rulesHash}`] : [];   // the fingerprint of the announced format, if there is one
-            if (isSwiss(opts)) { const s = opts.swiss; return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=swiss', `rounds=${s.rounds}`, `round=${s.round}`, `points=${s.points}`, `met=${s.met}`, `byes=${s.byes}`, ...rules].join('\n'); }
+            if (isSwiss(opts)) { const s = opts.swiss; return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=swiss', `rounds=${s.rounds}`, ...(s.until ? [`until=${s.until}`] : []), `round=${s.round}`, `points=${s.points}`, `met=${s.met}`, `byes=${s.byes}`, ...rules].join('\n'); }
             if (isRR(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=round-robin', ...(isTeamRR(opts) ? ['entrants=teams'] : []), `groups=${opts.groups}`, `groupMax=${opts.groupMax}`, `fcfs=${Number(opts.fcfs ?? 0)}`, ...rules].join('\n');
             return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : []), ...(isDouble(opts) ? ['elimination=double', `secondSet=${opts.reset === false ? 0 : 1}`] : isBo3(opts) ? ['elimination=bo3'] : isTeams(opts) ? ['elimination=teams'] : []), ...rules].join('\n');
         }
@@ -59,7 +59,7 @@
             let text = '', bad = false;
             if (isSwiss(opts) && seeded + unseeded) {
                 const n = seeded + unseeded, s = opts.swiss, problem = seeded ? 'Swiss has no seeds. Put everyone in the list of unseeded players.' : swissProblem(s, n), wanted = swissRounds(n);
-                text = problem || [`Round ${s.round} of ${s.rounds}`, plural(Math.floor(n / 2), 'match', 'matches'), n % 2 ? 'one bye' : 'everyone plays'].join(' · ') + (s.round === 1 && s.rounds !== wanted ? `. For ${n} players ${plural(wanted, 'round')} ${wanted === 1 ? 'is' : 'are'} usual: at most one of them can win every match then.` : '');
+                text = problem || [`Round ${roundOf(s)}`, plural(Math.floor(n / 2), 'match', 'matches'), n % 2 ? 'one bye' : 'everyone plays'].join(' · ') + (s.round === 1 && !s.until && s.rounds !== wanted ? `. For ${n} players ${plural(wanted, 'round')} ${wanted === 1 ? 'is' : 'are'} usual: at most one of them can win every match then.` : '');
                 bad = !!problem;
             }
             if (isRR(opts) && seeded + unseeded) {

@@ -134,10 +134,10 @@
             return names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '');
         }
         function drawDetails(d) {
-            if (isOpenChallenge(d)) { const s = challengeState(d), day = new Date(d.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); return [`Open challenge, ${d.type} · ${s.champion ? `${s.champion} won` : `${s.left} of ${countNames(d)} still in`}`, `Started ${day}`]; }
+            if (isOpenChallenge(d)) { const s = challengeState(d), day = new Date(d.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); return [`${OWN_NAME.includes(d.type) ? CHALLENGES[d.type] : `Open challenge, ${d.type}`} · ${s.champion ? `${s.champion} won` : s.about}`, `Started ${day}`]; }
             const when = new Date(Number(d.ts) * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
             if (isAnnounced(d)) return [Number(d.ts) * 1000 > Date.now() ? 'Announced · list not posted yet' : 'Announced · time passed, no list posted', `${when} UTC`];
-            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} ${hasTeams(d) ? 'teams' : 'players'}${isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : isDouble(d) ? ' · double elimination' : isBo3(d) ? ' · Bo3 bracket' : isTeams(d) ? ' · team bracket' : isSwiss(d) ? ` · Swiss, round ${d.swiss.round} of ${d.swiss.rounds}` : ''}${Object.keys(d.results).length ? ` · ${plural(Object.keys(d.results).length, 'result')}` : ''}${d.log.length ? ` · ${plural(d.log.length, 'withdrawal')}` : ''}`, `${when} UTC`];
+            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} ${hasTeams(d) ? 'teams' : 'players'}${isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : isDouble(d) ? ' · double elimination' : isBo3(d) ? ' · Bo3 bracket' : isTeams(d) ? ' · team bracket' : isSwiss(d) ? ` · Swiss, round ${roundOf(d.swiss)}` : ''}${Object.keys(d.results).length ? ` · ${plural(Object.keys(d.results).length, 'result')}` : ''}${d.log.length ? ` · ${plural(d.log.length, 'withdrawal')}` : ''}`, `${when} UTC`];
         }
 
         function renderHistory() {
@@ -259,7 +259,7 @@
                 showToast('New draw started. Your other draws are in History.', 'info');
             });
             // 'round': a bracket of one round
-            const stageSettings = (kind = 'bracket') => { el('opt-format').value = kind === 'round' ? 'bracket' : ['bracket', 'swiss', 'bo3', 'teams'].includes(kind) ? kind : 'double'; if (kind === 'swiss') el('opt-rounds').value = String(swissFrom.rounds); el('opt-reset').checked = kind !== 'double1'; el('opt-pad').checked = kind !== 'round'; el('opt-bye-cap').value = 'half-minus-one'; el('opt-fcfs').value = '1'; };
+            const stageSettings = (kind = 'bracket') => { el('opt-format').value = kind === 'round' ? 'bracket' : ['bracket', 'swiss', 'bo3', 'teams'].includes(kind) ? kind : 'double'; if (kind === 'swiss') el('opt-rounds').value = lengthValue(swissFrom); el('opt-reset').checked = kind !== 'double1'; el('opt-pad').checked = kind !== 'round'; el('opt-bye-cap').value = 'half-minus-one'; el('opt-fcfs').value = '1'; };
             const openDraw = inOrder(async id => {
                 const d = loadHistory().find(x => x.id === id);
                 if (!d) { showToast('That draw is no longer in History.', 'error'); return; }
@@ -291,7 +291,7 @@
                 el('opt-bye-cap').value = d.byeCap; el('opt-fcfs').value = String(d.fcfs);
                 drawVersion = d.version === 1 ? 1 : VERSION;   // a list posted under version 1 is still drawn that way
                 groupOf = groupsFrom([...parsePlayers(d.seeded), ...parsePlayers(d.players)], d.apart);
-                if (d.swiss) { swissFrom = d.swiss.round > 1 ? { names: parsePlayers(d.players), ...d.swiss, carry: carryOf(d) } : null; el('opt-rounds').value = String(d.swiss.rounds); }
+                if (d.swiss) { swissFrom = d.swiss.round > 1 ? { names: parsePlayers(d.players), ...d.swiss, carry: carryOf(d) } : null; el('opt-rounds').value = lengthValue(d.swiss); }
                 el('opt-format').value = d.format; el('opt-groups').value = String(d.groups); el('opt-group-max').value = String(d.groupMax);
                 announced = { text: d.rules, hash: d.rulesHash, keep: true };
                 openDrawId = id;

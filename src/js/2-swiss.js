@@ -9,11 +9,24 @@
         const SWISS_TEXT = { points: /^\d+(?:\.\d)?(?:,\d+(?:\.\d)?)*$/, met: /^\d+-\d+(?:,\d+-\d+)*$/, byes: /^\d+(?:,\d+)*$/ };
         const numbersIn = text => text ? text.split(',').map(Number) : [];
         const pairsIn = text => text ? text.split(',').map(p => p.split('-').map(Number)) : [];
+        // How long it goes on: a number of rounds, or (until) as many as it takes for everyone to win or lose that many. Whoever has, does not play on.
+        // Without ties that is over after 2 x until - 1 rounds, and there are never more. In a menu that is written as "w3".
+        const UNTIL = [2, 3, 4, 5, 6, 7], mostRounds = until => 2 * until - 1, untilText = n => `${n} wins or ${n} losses`;
+        const swissLength = value => /^w\d+$/.test(value) ? { until: Number(value.slice(1)), rounds: mostRounds(Number(value.slice(1))) } : { until: 0, rounds: Number(value) }, lengthValue = s => s.until ? `w${s.until}` : String(s.rounds);
+        const roundOf = s => `${s.round} of ${s.until ? 'up to ' : ''}${s.rounds}`;
+        function lengthOptions(first = []) {
+            const menu = (label, options) => { const g = document.createElement('optgroup'); g.label = label; g.append(...options); return g; };
+            return [...first, menu('Everyone plays every round', Array.from({ length: MAX_SWISS_ROUNDS }, (_, i) => new Option(plural(i + 1, 'round'), String(i + 1)))), menu('Until everyone is through or out', UNTIL.map(n => new Option(`${untilText(n)} (up to ${mostRounds(n)} rounds)`, `w${n}`)))];
+        }
+        const FATE_FIRST = 'Whoever is through comes first and whoever is out comes last, and in both the better record of wins and losses counts before anything else.';
+        // What the table says about someone: 'through', 'out', or nothing yet
+        const swissFate = (row, until) => !until || row.gone ? '' : row.won + (row.byes || 0) >= until ? 'through' : row.lost >= until ? 'out' : '';
         // Why such a round cannot be paired, or nothing
         function swissProblem(s, count) {
             if (count < 2) return 'Enter at least 2 players.';
             if (count > MAX_SWISS_PLAYERS) return `Swiss works with up to ${MAX_SWISS_PLAYERS} players.`;
             if (!Number.isInteger(s.round) || !Number.isInteger(s.rounds) || s.round < 1 || s.rounds > MAX_SWISS_ROUNDS || s.round > s.rounds) return `The round has to be from 1 to the number of rounds, which is at most ${MAX_SWISS_ROUNDS}.`;
+            if (s.until && (!UNTIL.includes(s.until) || s.rounds !== mostRounds(s.until))) return `It ends at ${UNTIL[0]} to ${UNTIL.at(-1)} wins or losses, after one round less than twice that number at most.`;
             for (const [k, re] of Object.entries(SWISS_TEXT)) if (s[k] && !re.test(s[k])) return `Could not read the ${{ points: 'points', met: 'list of who already met', byes: 'list of byes' }[k]}.`;
             if (s.points && numbersIn(s.points).length !== count) return `There are points for ${numbersIn(s.points).length} players, but ${count} players in the list.`;
             const there = n => n >= 1 && n <= count;
@@ -60,21 +73,21 @@
         // The Swiss tournament that the list on the Generate tab goes on with, or null for a first round:
         // {names, round, rounds, points, met, byes, play, carry}. names: the list that the numbers belong to.
         // play: {ids, players, past} for the results. A place keeps the name it had in round 1 as its id, also when a substitute has it now. ids: of the players in the list, players: of everyone who ever
-        // played, past: the rounds before, as {matches: [[id, id]], rest: id or null}. carry: the results and rules so far, for the entry of the new round.
+        // played, done: the ones who are through or out already, past: the rounds before, as {matches: [[id, id]], rest: id or null}. carry: the results and rules so far, for the entry of the new round.
         let swissFrom = null;
         // For the players who are in the list now: whoever was taken out is left out, and a new name starts without points
-        function swissOptions(names, rounds) {
-            if (!swissFrom) return { round: 1, rounds, points: '', met: '', byes: '', play: { ids: [...names], players: [...names], past: [] } };
+        function swissOptions(names, { rounds, until }) {
+            if (!swissFrom) return { round: 1, rounds, until, points: '', met: '', byes: '', play: { ids: [...names], players: [...names], past: [] } };
             const was = new Map(swissFrom.names.map((n, i) => [n, i])), now = new Map(names.map((n, i) => [was.get(n), i + 1])), points = numbersIn(swissFrom.points), { play } = swissFrom, taken = new Set(play.players);
             const ids = names.map(n => { if (was.has(n)) return play.ids[was.get(n)]; let id = n; while (taken.has(id)) id += '\u200B'; taken.add(id); return id; });
             const here = list => list.map(n => now.get(n - 1)).filter(Boolean);
-            return { round: swissFrom.round, rounds, points: names.map(n => points[was.get(n)] ?? 0).join(','),
+            return { round: swissFrom.round, rounds, until, points: names.map(n => points[was.get(n)] ?? 0).join(','),
                 met: pairsIn(swissFrom.met).map(here).filter(p => p.length === 2).map(p => p.sort((a, b) => a - b)).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(p => p.join('-')).join(','),
-                byes: here(numbersIn(swissFrom.byes)).sort((a, b) => a - b).join(','), play: { ids, players: [...taken], past: play.past } };
+                byes: here(numbersIn(swissFrom.byes)).sort((a, b) => a - b).join(','), play: { ids, players: [...taken], past: play.past, done: play.done || [] } };
         }
         // The places of players who were in an earlier round and are not in the list of this one, and have not left according to the log either
         function swissLeavers(play, log) {
-            const here = new Set(play.ids);
+            const here = new Set([...play.ids, ...(play.done || [])]);
             return play.players.filter(id => !here.has(id)).map(id => ({ id, ...holder(log, id) })).filter(x => !x.gone);
         }
         // What the entry of a new round starts with. Whoever was taken off the list has left, so they do not come back in the round after.
@@ -93,27 +106,27 @@
         // The rounds so far with the new one, in the shape of one group, so that results, standings and withdrawals work as they do for groups
         function swissGroup(s, { pairs, bye }, names) {
             const id = new Map(names.map((n, i) => [n, s.play.ids[i]]));
-            return { letter: 'A', swiss: true, total: s.rounds, players: s.play.players, rounds: [...s.play.past, { matches: pairs.map(([a, b]) => [id.get(a), id.get(b)]), rest: bye === null ? null : id.get(bye) }] };
+            return { letter: 'A', swiss: true, total: s.rounds, until: s.until || 0, players: s.play.players, rounds: [...s.play.past, { matches: pairs.map(([a, b]) => [id.get(a), id.get(b)]), rest: bye === null ? null : id.get(bye) }] };
         }
         // The start of the next round, from the results
         function nextSwissRound(state) {
-            const { g, table } = state.groups[0], left = state.total - state.played, there = new Map(table.filter(r => !r.gone).map(r => [r.id, r])), ids = g.players.filter(id => there.has(id)), at = new Map(ids.map((id, i) => [id, i + 1]));
+            const { g, table } = state.groups[0], left = state.total - state.played, there = new Map(table.filter(r => !r.gone && !r.fate).map(r => [r.id, r])), ids = g.players.filter(id => there.has(id)), at = new Map(ids.map((id, i) => [id, i + 1]));
             const problem = left ? `${plural(left, 'match', 'matches')} still to be played.` : ids.length < 2 ? 'Fewer than 2 players are left.' : '';
             const met = g.rounds.flatMap(r => r.matches).map(p => p.map(id => at.get(id))).filter(p => p[0] && p[1]).map(p => p.sort((a, b) => a - b)).sort((p, q) => p[0] - q[0] || p[1] - q[1]).map(p => p.join('-'));
-            return { problem, names: ids.map(id => there.get(id).name), round: g.rounds.length + 1, rounds: g.total, points: ids.map(id => String(RANKINGS.setPoints.value(there.get(id)))).join(','), met: [...new Set(met)].join(','),
-                byes: [...new Set(g.rounds.map(r => at.get(r.rest)).filter(Boolean))].sort((a, b) => a - b).join(','), play: { ids, players: g.players, past: g.rounds.map(r => ({ matches: r.matches.map(p => [...p]), rest: r.rest })) },
+            return { problem, names: ids.map(id => there.get(id).name), round: g.rounds.length + 1, rounds: g.total, until: g.until || 0, points: ids.map(id => String(RANKINGS.setPoints.value(there.get(id)))).join(','), met: [...new Set(met)].join(','),
+                byes: [...new Set(g.rounds.map(r => at.get(r.rest)).filter(Boolean))].sort((a, b) => a - b).join(','), play: { ids, players: g.players, done: table.filter(r => r.fate).map(r => r.id), past: g.rounds.map(r => ({ matches: r.matches.map(p => [...p]), rest: r.rest })) },
                 carry: { results: state.results, log: state.log, deadlines: state.deadlines, bestOf: state.bestOf, playAll: state.playAll, ranking: state.ranking, diagonal: state.diagonal } };
         }
         // Read from storage or a file, for a list of that many players. null: not usable
         function cleanSwiss(raw, names) {
             if (!raw || typeof raw !== 'object') return null;
-            const text = v => typeof v === 'string' ? v : '', s = { round: raw.round, rounds: raw.rounds, points: text(raw.points), met: text(raw.met), byes: text(raw.byes) };
+            const text = v => typeof v === 'string' ? v : '', s = { round: raw.round, rounds: raw.rounds, until: raw.until || 0, points: text(raw.points), met: text(raw.met), byes: text(raw.byes) };
             if (swissProblem(s, names.length)) return null;
             const list = v => Array.isArray(v) && v.length <= 5000 && v.every(n => typeof n === 'string' && n) && new Set(v).size === v.length, p = raw.play || {}, known = list(p.players) && new Set(p.players);
             const fits = known && list(p.ids) && p.ids.length === names.length && p.ids.every(n => known.has(n)) && Array.isArray(p.past) && p.past.length === s.round - 1
                 && p.past.every(r => r && Array.isArray(r.matches) && r.matches.every(m => Array.isArray(m) && m.length === 2 && m[0] !== m[1] && m.every(n => known.has(n))) && (r.rest === null || known.has(r.rest)));
             // Without usable earlier rounds the draw itself is still right, but there is no table to go with it
-            return fits ? { ...s, play: { ids: [...p.ids], players: [...p.players], past: p.past.map(r => ({ matches: r.matches.map(m => [...m]), rest: r.rest })) } } : s.round === 1 ? { ...s, play: { ids: [...names], players: [...names], past: [] } } : null;
+            return fits ? { ...s, play: { ids: [...p.ids], players: [...p.players], done: list(p.done) ? p.done.filter(n => known.has(n)) : [], past: p.past.map(r => ({ matches: r.matches.map(m => [...m]), rest: r.rest })) } } : s.round === 1 ? { ...s, play: { ids: [...names], players: [...names], past: [] } } : null;
         }
 
         // The lines in the posts: "Ash: 4 points, met 5, 9, had a bye"

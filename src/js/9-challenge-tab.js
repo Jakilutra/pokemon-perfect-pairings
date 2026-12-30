@@ -13,6 +13,7 @@
         function saveChallenge(change) {
             const draws = loadHistory(), d = draws.find(x => x.id === challengeId);
             const next = d && cleanChallenge({ ...d, ...change(d), updated: Date.now() });
+            if (next) next.pending = openChallenges(next);
             if (!next) { showToast('This challenge is no longer in History, so nothing was saved.', 'error'); renderChallenge(); return false; }
             storeHistory([next, ...draws.filter(x => x !== d)]);
             renderChallenge();
@@ -24,16 +25,18 @@
             const get = id => document.getElementById(id), d = openChallengeEntry(), show = (id, on) => get(id).classList.toggle('hidden', !on);
             show('ch-setup', !d); show('ch-live', !!d);
             if (!d) { showChallengeFields(); setPreview('ch-preview', null); return; }
-            const state = challengeState(d), battles = d.events.filter(e => e.out === undefined).length, total = parsePlayers(d.players).length;
-            get('ch-title').textContent = eventTitle(d.event, 'Open challenge');
-            get('ch-count').textContent = `${d.type === 'points' ? 'Points' : 'Possession'} · ${state.left} of ${total} still in · ${plural(battles, 'battle')} played`;
+            const state = challengeState(d), battles = d.events.filter(e => e.out === undefined).length;
+            get('ch-title').textContent = eventTitle(d.event, challengeName(d));
+            get('ch-count').textContent = [...(d.event.community || d.event.tournament || !OWN_NAME.includes(d.type) ? [CHALLENGES[d.type]] : []), state.about, ...(d.type === 'gauntlet' ? [] : [`${plural(battles, 'battle')} played`])].join(' · ');
             get('ch-sets').value = String(d.bestOf); get('ch-auto').value = d.auto ? 'auto' : 'accept';
-            show('ch-winner', !!state.champion); get('ch-winner').textContent = state.champion ? `Winner: ${state.champion}` : '';
-            get('ch-final').textContent = state.over && !state.champion ? 'Nobody is left, so you decide who wins.' : state.final ? `The final: ${state.final.top} vs ${state.final.under}. ${state.final.won ? 'One win each, so the next one decides it.' : `${state.final.top} needs one win, ${state.final.under} needs two.`}` : '';
+            show('ch-winner', !!state.champion); get('ch-winner').textContent = state.champion ? `${d.type === 'gym' && !state.over ? 'First to finish' : 'Winner'}: ${state.champion}` : '';
+            show('ch-auto-field', d.type !== 'gauntlet');
+            get('ch-leave-text').textContent = { possession: 'They are out, their open challenges go, and whoever is under them is free.', king: 'They are out. If it is the champion, the next battle decides who has the title.', gauntlet: 'They are out, and the next one takes their turn.', gym: 'A player is out. The gym of a leader closes, and badges that were earned there still count.' }[d.type] || 'They are out, and their open challenges go.';
+            get('ch-final').textContent = state.note;
             get('ch-rules').replaceChildren(...challengeRules(d).map(t => element('li', '', t)));
             const view = get('ch-view'), left = view.scrollLeft;
             const picture = challengePicture(d, state);
-            if (Number(picture.getAttribute('width')) <= 480) { picture.style.maxWidth = '100%'; picture.style.height = 'auto'; }   // a small one fits a phone whole
+            if (Number(picture.getAttribute('width')) <= 520) { picture.style.maxWidth = '100%'; picture.style.height = 'auto'; }   // a small one fits a phone whole
             view.replaceChildren(picture); view.scrollLeft = left;
             renderNewChallenge(d, state);
             renderPending(d, state);
@@ -47,7 +50,7 @@
                 text.append(...what.map(x => typeof x === 'string' ? x : element('span', x.b ? 'font-bold' : '', x.t)));
                 return element('li', 'flex flex-wrap items-baseline gap-x-2 px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800', element('span', 'w-8 text-right text-xs text-slate-600 dark:text-slate-300', `${i + 1}.`), text, element('span', 'ml-auto whitespace-nowrap', ...(s.event.out === undefined ? [button('Edit', 'edit', `Edit number ${i + 1}: ${words}`)] : []), button('Remove', 'remove', `Remove number ${i + 1}: ${words}`)));
             }).reverse());
-            const inn = state.table.filter(x => !x.out).map(x => x.name), leaving = get('ch-out'), was = leaving.value;
+            const inn = [...state.table, ...(state.leaders || [])].filter(x => !x.out).map(x => x.name), leaving = get('ch-out'), was = leaving.value;
             show('ch-leave-card', !state.over);
             leaving.replaceChildren(...inn.map(n => new Option(n, n))); if (inn.includes(was)) leaving.value = was;
             setPreview('ch-preview', challengeDoc(d, state));
@@ -55,16 +58,18 @@
 
         // Who can be challenged by the player who is chosen
         function renderNewChallenge(d, state) {
-            const get = id => document.getElementById(id), a = get('ch-a'), b = get('ch-b'), names = state.table.filter(x => !x.out).map(x => x.name).sort((p, q) => p.localeCompare(q)), waiting = new Set(d.pending.flatMap(x => [`${x.a}\n${x.b}`, `${x.b}\n${x.a}`]));
-            const under = n => state.players.get(n).over ? `${n} (under ${state.players.get(n).over})` : n, wasA = a.value, wasB = b.value;
+            const get = id => document.getElementById(id), a = get('ch-a'), b = get('ch-b'), names = [...state.table, ...(state.leaders || [])].filter(x => !x.out).map(x => x.name).sort((p, q) => p.localeCompare(q)), waiting = new Set(d.pending.flatMap(x => [`${x.a}\n${x.b}`, `${x.b}\n${x.a}`]));
+            const under = n => { const x = state.players.get(n); return x.over ? `${n} (under ${x.over})` : x.gym ? `${n} (${x.gym})` : n; }, wasA = a.value, wasB = b.value;
             get('ch-new').classList.toggle('hidden', state.over);
             if (state.over) return;
-            const canPlay = n => names.some(m => m !== n && !state.problem(n, m) && !waiting.has(`${n}\n${m}`)), first = names.filter(canPlay);
+            const asks = n => !(state.players.get(n).leader || n === state.king);   // a gym leader and a champion are challenged, and do not challenge
+            const canPlay = n => asks(n) && names.some(m => m !== n && !state.problem(n, m) && !waiting.has(`${n}\n${m}`)), first = names.filter(canPlay);
             a.replaceChildren(...first.map(n => new Option(under(n), n))); if (first.includes(wasA)) a.value = wasA;
             const second = names.filter(n => n !== a.value && !state.problem(a.value, n) && !waiting.has(`${a.value}\n${n}`));
             b.replaceChildren(...second.map(n => new Option(under(n), n))); if (second.includes(wasB)) b.value = wasB;
-            get('ch-new-form').classList.toggle('hidden', !first.length);
-            get('ch-new-note').textContent = !first.length ? 'Everyone who can battle has a challenge open.' : d.auto ? 'It is locked in at once.' : 'It is locked in once you click Accept.';
+            get('ch-new-form').classList.toggle('hidden', !first.length || d.type === 'gauntlet');
+            get('ch-new-title').textContent = d.type === 'gauntlet' ? 'The next match' : d.type === 'king' ? 'Challenges, in the order of their turn' : 'Challenges';
+            get('ch-new-note').textContent = d.type === 'gauntlet' ? 'It follows from the results, so there is nothing to choose.' : !first.length ? 'Everyone who can battle has a challenge open.' : d.auto ? 'It is locked in at once.' : 'It is locked in once you click Accept.';
         }
 
         function renderPending(d, state) {
@@ -74,7 +79,7 @@
                 const why = state.problem(x.a, x.b), label = `${x.a} vs ${x.b}`;
                 return element('li', 'flex flex-wrap items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800', element('span', 'flex-1 min-w-[12rem] text-sm text-slate-800 dark:text-slate-100 break-words', element('span', 'font-semibold', x.a), x.locked ? ' vs ' : ' challenges ', element('span', 'font-semibold', x.b),
                     element('span', 'block text-xs ' + (why ? 'font-semibold text-amber-900 dark:text-amber-200' : 'text-slate-600 dark:text-slate-300'), why ? `Cannot be played now: ${why}` : x.locked ? 'Locked in' : 'Waiting for an answer')),
-                    ...(why ? [] : x.locked ? [button('Enter result', 'result', i, true, label)] : [button('Accept', 'accept', i, true, label)]), button(x.locked ? 'Cancel' : 'Decline', 'drop', i, false, label));
+                    ...(why ? [] : x.locked ? [button('Enter result', 'result', i, true, label)] : [button('Accept', 'accept', i, true, label)]), ...(d.type === 'gauntlet' ? [] : [button(x.locked ? 'Cancel' : 'Decline', 'drop', i, false, label)]));
             }));
             document.getElementById('ch-pending-none').classList.toggle('hidden', d.pending.length > 0 || state.over);
         }
@@ -101,10 +106,12 @@
 
         // The settings of a new one that belong to its type
         function showChallengeFields() {
-            const get = id => document.getElementById(id), type = get('ch-type').value, names = parsePlayers(get('ch-players').value).length;
-            get('ch-points-fields').classList.toggle('hidden', type !== 'points');
+            const get = id => document.getElementById(id), type = get('ch-type').value, names = parsePlayers(get('ch-players').value).length, show = (id, on) => get(id).classList.toggle('hidden', !on);
+            show('ch-points-fields', type === 'points'); show('ch-king-fields', type === 'king'); show('ch-gym-fields', type === 'gym'); show('ch-lock-field', type !== 'gauntlet');
+            get('ch-players-label').textContent = type === 'gauntlet' ? 'Players in seed order, the top seed first' : 'Players, one per line';
+            const gyms = gymLeaders(get('ch-leaders').value).length; get('ch-leaders-count').textContent = plural(gyms, 'gym');
             get('ch-players-count').textContent = plural(names, 'player');
-            const draft = { type, auto: get('ch-lock').value === 'auto', start: Number(get('ch-start').value) || 0, limit: Number(get('ch-limit').value) || 0 };
+            const draft = { type, auto: get('ch-lock').value === 'auto', start: Number(get('ch-start').value) || 0, limit: Number(get('ch-limit').value) || 0, wins: Number(get('ch-wins').value) || 0, first: get('ch-first').checked, needed: Number(get('ch-needed').value) || 0, tries: Number(get('ch-tries').value) || 0 };
             get('ch-setup-rules').replaceChildren(...challengeRules(draft).map(t => element('li', '', t)));
         }
         function setupChallenge() {
@@ -114,6 +121,16 @@
             for (const [id, key] of [['ch-community', 'pp-community'], ['ch-author', 'pp-author']]) { try { get(id).value = localStorage.getItem(key) || ''; } catch (e) { /* storage blocked */ } }
             try { challengeId = localStorage.getItem('pp-challenge'); } catch (e) { /* storage blocked */ }
             get('tab-challenge').addEventListener('click', () => switchTab('challenge'));
+            // The best of a group stage or a Swiss tournament play a gauntlet, seeded by the table
+            get('btn-gauntlet').addEventListener('click', () => {
+                const state = playState(), plan = state?.groups && stagePlan(state);
+                if (!plan || plan.problem) return;
+                rememberChallenge(null);
+                get('ch-players').value = plan.tiers.flat().map(p => p.name).join('\n'); get('ch-type').value = 'gauntlet';
+                get('ch-community').value = lastDraw.event.community; get('ch-tournament').value = [lastDraw.event.tournament, 'Gauntlet'].filter(Boolean).join(' '); get('ch-author').value = state.entry?.author || get('ch-author').value;
+                switchTab('challenge');
+                get('ch-setup').scrollIntoView?.({ block: 'start' });
+            });
             // From the Generate tab, with whatever was typed there
             get('btn-open-challenge').addEventListener('click', () => {
                 if (openChallengeEntry()) rememberChallenge(null);
@@ -122,20 +139,23 @@
                 for (const key of ['community', 'tournament', 'author']) if (get(`gen-${key}`).value.trim()) get(`ch-${key}`).value = get(`gen-${key}`).value;
                 switchTab('challenge');
             });
-            ['ch-type', 'ch-lock', 'ch-start', 'ch-limit', 'ch-players'].forEach(id => get(id).addEventListener('input', () => { get('ch-setup-problem').textContent = ''; showChallengeFields(); }));
+            ['ch-type', 'ch-lock', 'ch-start', 'ch-limit', 'ch-players', 'ch-wins', 'ch-first', 'ch-leaders', 'ch-needed', 'ch-tries'].forEach(id => get(id).addEventListener('input', () => { get('ch-setup-problem').textContent = ''; showChallengeFields(); }));
             get('ch-setup').addEventListener('submit', e => {
                 e.preventDefault();
-                const names = parsePlayers(get('ch-players').value), type = get('ch-type').value, start = cleanPoints(number('ch-start')), limit = cleanPoints(number('ch-limit')), twice = findDuplicateNames(names, [], true);
-                const problem = names.length < 2 ? 'Enter at least 2 players, one per line.' : names.length > MAX_CHALLENGERS ? `An open challenge has up to ${MAX_CHALLENGERS} players, and this is ${names.length}.` : twice.length ? `${listed(twice)} ${twice.length > 1 ? 'are' : 'is'} in the list twice.`
-                    : names.some(n => /@(?:everyone|here)\b/i.test(n)) ? 'A name could notify your whole Discord server. Remove the @ from it.' : type === 'points' && (start === null || limit === null) ? 'Enter the points that everyone starts with, and the points at which someone is out.' : type === 'points' && limit >= start ? 'Everyone has to start with more points than the number at which someone is out.' : '';
+                const names = parsePlayers(get('ch-players').value), type = get('ch-type').value, start = cleanPoints(number('ch-start')), limit = cleanPoints(number('ch-limit')), gym = type === 'gym', gyms = gym ? gymLeaders(get('ch-leaders').value) : [], twice = findDuplicateNames(names, gyms.map(g => g.name), true);
+                const [wins, needed, tries] = ['ch-wins', 'ch-needed', 'ch-tries'].map(id => number(id) ?? 0), whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most;
+                const problem = names.length < (gym ? 1 : 2) ? `Enter at least ${gym ? 'one player' : '2 players, one per line'}.` : names.length > MAX_CHALLENGERS ? `There can be up to ${MAX_CHALLENGERS} players, and this is ${names.length}.` : gym && !gyms.length ? 'Enter at least one gym leader.' : gyms.length > MAX_GYMS ? `There can be up to ${MAX_GYMS} gyms, and this is ${gyms.length}.` : twice.length ? `${listed(twice)} ${twice.length > 1 ? 'are' : 'is'} ${gym ? 'there' : 'in the list'} twice.${gym ? ' A gym leader cannot be one of the players too.' : ''}`
+                    : type === 'king' && !whole(wins, 99) ? 'Enter how many defences in a row win it, as a whole number up to 99, or leave it empty.' : gym && !whole(needed, gyms.length) ? `Enter how many badges somebody needs, up to ${gyms.length}, or leave it empty for all.` : gym && !whole(tries, 99) ? 'Enter the attempts at each gym as a whole number, or leave it empty for any number.'
+                    : [...names, ...gyms.flatMap(g => [g.name, g.gym])].some(n => /@(?:everyone|here)\b/i.test(n)) ? 'A name could notify your whole Discord server. Remove the @ from it.' : type === 'points' && (start === null || limit === null) ? 'Enter the points that everyone starts with, and the points at which someone is out.' : type === 'points' && limit >= start ? 'Everyone has to start with more points than the number at which someone is out.' : '';
                 get('ch-setup-problem').textContent = problem;
                 if (problem) return;
                 const now = Date.now(), id = `open-${now}-${[...crypto.getRandomValues(new Uint8Array(2))].map(x => x.toString(16).padStart(2, '0')).join('')}`;
-                const d = cleanChallenge({ id, type, auto: get('ch-lock').value === 'auto', ...(type === 'points' ? { start, limit } : {}), bestOf: Number(get('ch-new-sets').value), players: names.join('\n'), author: cleanLabel(get('ch-author').value), created: now, updated: now, event: { community: get('ch-community').value, tournament: get('ch-tournament').value }, pending: [], events: [] });
+                const d = cleanChallenge({ id, type, auto: get('ch-lock').value === 'auto', ...(type === 'points' ? { start, limit } : {}), ...(type === 'king' ? { wins, first: get('ch-first').checked } : gym ? { leaders: gyms.map(g => g.gym ? `${g.name}: ${g.gym}` : g.name).join('\n'), needed, tries } : {}), bestOf: Number(get('ch-new-sets').value), players: names.join('\n'), author: cleanLabel(get('ch-author').value), created: now, updated: now, event: { community: get('ch-community').value, tournament: get('ch-tournament').value }, pending: [], events: [] });
                 if (!d) { get('ch-setup-problem').textContent = 'That list cannot be used. Check the names.'; return; }
+                d.pending = openChallenges(d);
                 rememberChallenge(id);
                 storeHistory([d, ...loadHistory()]);
-                get('ch-players').value = ''; get('ch-tournament').value = '';
+                get('ch-players').value = ''; get('ch-leaders').value = ''; get('ch-tournament').value = '';
                 renderChallenge();
                 showToast('Started. It is saved in History, and opens here again next time.', 'success');
             });

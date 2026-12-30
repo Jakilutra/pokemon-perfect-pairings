@@ -98,14 +98,14 @@
             for (let c = 2; c <= groups.length; c++) if (shape(c) < shape(cols)) cols = c;
             const rows = Math.ceil(groups.length / cols), width = Math.max(460, M * 2 + cols * W + (cols - 1) * GAP);
             const left = (width - cols * W - (cols - 1) * GAP) / 2, head = 62 + caption.length * 15;
-            const foot = wrapText(tables ? `${rankingText(ranking, diagonal, teams)} ${teams ? 'Each box has the player matches that the team on that line won and lost. R1, R2 and so on: still to be played, in that round.' : swiss ? 'Each box is a round: the score of the player on that line, and the opponent\'s place in this table.' : 'Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round.'}${columns.map(c => ` ${c.short}: ${c.name.toLowerCase()}.`).join('')}`
+            const foot = wrapText(tables ? `${rankingText(ranking, diagonal, teams)} ${teams ? 'Each box has the player matches that the team on that line won and lost. R1, R2 and so on: still to be played, in that round.' : swiss ? 'Each box is a round: the score of the player on that line, and the opponent\'s place in this table.' + (groups[0].until ? ` ${groups[0].until} wins: through (green name). ${groups[0].until} losses: out (grey name).` : '') : 'Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round.'}${columns.map(c => ` ${c.short}: ${c.name.toLowerCase()}.`).join('')}`
                 : `The number in a box is the round in which those two ${teams ? 'teams' : 'players'} meet.`, width - M * 2, 11);
             const { svg, add } = startPicture(width, head + rows * H + (rows - 1) * GAP + M + 4 + foot.length * 14, `Groups and rounds of ${plural(groups.length, 'group')}`, eventTitle(event, swiss ? 'Swiss' : 'Groups'), caption);
             groups.forEach((g, k) => {
                 const x = left + k % cols * (W + GAP), y = head + Math.floor(k / cols) * (H + GAP), [fill, ink] = groupColour(g.letter), rows = lines[k];
                 add('rect', { x, y, width: W, height: H, rx: 8, fill: '#1e293b' });
                 add('path', { d: `M${x} ${y + 30}V${y + 8}a8 8 0 0 1 8 -8H${x + W - 8}a8 8 0 0 1 8 8V${y + 30}Z`, fill });
-                add('text', { x: x + 12, y: y + 23, 'font-size': 24, 'font-family': TITLE_FONT, fill: ink }, g.swiss ? `Standings, round ${g.rounds.length} of ${g.total}` : `Group ${g.letter}`);
+                add('text', { x: x + 12, y: y + 23, 'font-size': 24, 'font-family': TITLE_FONT, fill: ink }, g.swiss ? `Standings, round ${roundOf({ round: g.rounds.length, rounds: g.total, until: g.until })}` : `Group ${g.letter}`);
                 const gx = x + 30 + nameW, gy = y + 34 + R, dim = { fill: '#94a3b8' }, ties = recordW > 40;   // boxes are S wide and R high
                 const cell = (cx, cy, t, more, w = S) => add('text', { x: cx + w / 2, y: cy + R / 2 + 4, 'font-size': 12, 'text-anchor': 'middle', fill: '#cbd5e1', ...more }, t);
                 const colour = { won: '#86efac', lost: '#fca5a5', tied: '#fde68a' };
@@ -114,7 +114,7 @@
                     if (a % 2 === 0) add('rect', { x: x + 6, y: top, width: W - 12, height: R, fill: '#27364d' });
                     if (!swiss) cell(gx + a * S, gy - R, a + 1, dim);
                     cell(x + 4, top, row.gone ? '–' : row.pos, dim, 32);
-                    add('text', { x: x + 32, y: top + R / 2 + 5, 'font-size': 14, 'font-weight': 600, ...(row.gone ? { ...dim, 'text-decoration': 'line-through' } : { fill: '#f1f5f9' }) }, shorten(row.name, room, 14, 600));
+                    add('text', { x: x + 32, y: top + R / 2 + 5, 'font-size': 14, 'font-weight': 600, ...(row.gone ? { ...dim, 'text-decoration': 'line-through' } : { fill: { through: '#86efac', out: '#94a3b8' }[row.fate] || '#f1f5f9' }) }, shorten(row.name, room, 14, 600));
                     row.cells.forEach((box, b) => {
                         if (swiss && a === 0) cell(gx + b * S, gy - R, `R${b + 1}`, dim);
                         if (!swiss && a === b) add('rect', { x: gx + a * S + 2, y: top + 2, width: S - 4, height: R - 4, rx: 3, fill });

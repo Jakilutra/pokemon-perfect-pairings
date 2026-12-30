@@ -316,3 +316,42 @@ describe('checking a Swiss round', () => {
     const first = stored(d).find(x => x.swiss.round === 1); await d.window.eval('openSavedDraw')(first.id); await H.waitFor(() => /Round 2 has been set up/.test(d.$('play-hint').textContent)); assert.match(d.$('play-links').textContent, /Open round 2/);
   });
 });
+
+describe('until a number of wins or losses', () => {
+  const table = c => [...HIT(c).groups[0].table], fates = c => Object.fromEntries(table(c).map(r => [r.id, r.fate]));
+  for (const [n, until, fmt] of [[16, 3, 'md'], [11, 2, 'bb'], [9, 3, 'md'], [6, 4, 'md']]) test(`${n} players until ${until}: whoever is through or out does not play on, and every round verifies`, async () => {
+    const { c, d } = await start(names(n), `w${until}`, { fmt }); let posts = d; const won = Object.fromEntries(names(n).map(p => [p, 0])), lost = { ...won }; let playing = names(n);
+    for (let round = 1; ; round++) {
+      assert.match(posts.listPost, new RegExp(`Swiss round:(?:\\*\\*|\\[/B\\]) ${round} of ${2 * until - 1}`)); assert.match(posts.listPost, new RegExp(`Swiss ends at:(?:\\*\\*|\\[/B\\]) ${until} wins or ${until} losses`)); assert.match(await verify([posts.listPost, posts.resultsPost]), /VERIFIED/, `round ${round}`);
+      const last = [...HIT(c).groups[0].g.rounds].at(-1), here = [...last.matches].flatMap(m => [...m]).concat(last.rest === null ? [] : [last.rest]); assert.deepEqual([...here].sort(), [...playing].sort(), 'exactly those who were still in it');
+      if (last.rest !== null) won[last.rest]++; playRound(c); for (const m of [...HIT(c).matches].filter(m => m.round === round)) { won[m.ids[m.result.win]]++; lost[m.ids[1 - m.result.win]]++; }
+      playing = names(n).filter(p => won[p] < until && lost[p] < until); const alone = playing.length === 1;
+      assert.deepEqual(fates(c), Object.fromEntries(names(n).map(p => [p, won[p] >= until || alone && playing[0] === p ? 'through' : lost[p] >= until ? 'out' : ''])));
+      const over = playing.length < 2; assert.equal(HIT(c).over, over); assert.equal(visible(c, 'next-round'), !over); assert.equal(visible(c, 'stage'), over); assert.ok(round <= 2 * until - 1); if (over) break;
+      posts = await next(c); assert.deepEqual(stored(c).find(x => x.swiss.round === round + 1).log, [], 'nobody counts as having left');
+    }
+    const through = names(n).filter(p => fates(c)[p] === 'through'), order = table(c); assert.deepEqual(order.slice(0, through.length).map(r => r.id).sort(), [...through].sort());
+    const worth = r => ({ through: 2, out: 0 })[r.fate] * 100 + won[r.id] - lost[r.id]; assert.deepEqual(order.map(worth), order.map(worth).sort((a, b) => b - a)); if (n === 16) assert.deepEqual([through.length, order[0].lost, order.at(-1).won], [8, 0, 0]);
+    assert.match(c.$('play-winner').textContent, /^Through: /); assert.deepEqual([...c.$('stage-count').options].map(o => o.value), [String(through.length)]); const post = c.window.eval(`renderDoc(playDoc(playState()), 'md')`); assert.equal((post.match(/, through/g) || []).length, through.length); assert.match(post, /Standings after round \d of up to \d/); assert.match(post, /Whoever is through comes first/);
+    if (!c.$('btn-stage').disabled) { c.$('btn-stage').click(); await settle(); assert.equal(c.$('opt-format').value, 'bracket'); assert.equal([...c.window.eval('parsePlayers')(`${c.$('gen-seeded').value}\n${c.$('gen-players').value}`)].length, through.length); }
+  });
+
+  test('ties: it stops after the last round, and whoever is neither through nor out does not go on', async () => {
+    const { c } = await start(names(4), 'w2'); for (let round = 1; round < 3; round++) { playRound(c, () => null); assert.equal(HIT(c).over, false); await next(c); } playRound(c, () => null); assert.equal(HIT(c).over, true); assert.ok(table(c).every(r => r.fate === '')); assert.match(c.$('stage-problem').textContent, /Fewer than 2 players are through/); assert.equal(c.$('btn-stage').disabled, true);
+  });
+
+  test('it is committed: another number, or none, is noticed, and usual rounds have the text they had', async () => {
+    const { c, d } = await start(names(6), 'w3'), P = page(c), s = stored(c)[0]; assert.deepEqual([s.swiss.until, s.swiss.rounds], [3, 5]); assert.ok(P.call('canonicalPolicy', [], names(6), { ...swissOpts({ until: 3 }), event: {} }, H.TS).includes('\nformat=swiss\nrounds=5\nuntil=3\nround=1\npoints='));
+    assert.ok(P.call('canonicalPolicy', [], names(6), { ...swissOpts({}), event: {} }, H.TS).endsWith('\nformat=swiss\nrounds=5\nround=1\npoints=\nmet=\nbyes='));
+    for (const change of [t => t.replace('3 wins or 3 losses', '2 wins or 2 losses'), t => t.replace(/^.*Swiss ends at.*\n/m, ''), t => t.replace('3 wins or 3 losses', '3 wins or 2 losses')]) assert.doesNotMatch(await verify([change(d.listPost), d.resultsPost]), /✓|^VERIFIED|PAIRINGS VERIFIED/);
+    const link = await boot({ hash: d.resultsPost.match(/#v=[A-Za-z0-9_-]+/)[0] }); await H.waitFor(() => H.resultVisible(link)); assert.match(link.$('verify-status-banner').textContent, /PAIRINGS MATCH/); assert.equal(link.$('ver-swiss-until').value, '3');
+    for (const bad of [{ until: 1, rounds: 1 }, { until: 3, rounds: 7 }, { until: 9, rounds: 17 }, { until: 2.5, rounds: 4 }]) assert.match(P.call('swissProblem', { round: 1, points: '', met: '', byes: '', ...bad }, 8), /wins or losses/);
+  });
+
+  test('in the format announcement, and remembered for the next draw', async () => {
+    const P = page(await boot()), base = { format: 'swiss', next: 'bracket', reset: true, pad: true, byeCap: '0', fcfs: 1, groups: 0, groupMax: 6, rounds: 5, until: 3, teamSize: 2, bestOf: 3, playAll: 0, ranking: [{ id: 'setPoints', on: true }], diagonal: false, through: 2, mode: 'part', apart: true, nextBestOf: 3, other: [] };
+    const t = P.call('formatText', base, {}), f = P.call('readFormat', t); assert.match(t, /^Rounds: until everyone has 3 wins or 3 losses, at most 5$/m); assert.match(t, /^Going through: everyone with 3 wins$/m); assert.deepEqual([f.until, f.rounds], [3, 5]); assert.equal(P.call('readFormat', t.replace('at most 5', 'at most 9')), null);
+    assert.deepEqual([...P.call('drawChanges', f, { format: 'swiss', swiss: { rounds: 5, until: 3 } })], []); assert.match(P.call('drawChanges', f, { format: 'swiss', swiss: { rounds: 5 } })[0], /Rounds: 5 \(announced: until everyone has 3/);
+    const { c } = await start(names(4), 'w4'), again = await boot({ storage: { 'pp-options': c.window.localStorage.getItem('pp-options') } }); assert.equal(again.$('opt-rounds').value, 'w4'); assert.match(c.$('group-plan').textContent, /Round 1 of up to 7/);
+  });
+});

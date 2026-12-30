@@ -9,11 +9,11 @@
         }
 
         // The fields of a Swiss round. Spaces after the commas are only there to read them.
-        const SWISS_FIELDS = { round: 'ver-swiss-round', rounds: 'ver-swiss-rounds', points: 'ver-swiss-points', met: 'ver-swiss-met', byes: 'ver-swiss-byes' };
-        function setSwissFields(s = {}) { for (const [k, id] of Object.entries(SWISS_FIELDS)) document.getElementById(id).value = String(s[k] ?? '').replace(/,/g, ', '); }
+        const SWISS_FIELDS = { round: 'ver-swiss-round', rounds: 'ver-swiss-rounds', until: 'ver-swiss-until', points: 'ver-swiss-points', met: 'ver-swiss-met', byes: 'ver-swiss-byes' };
+        function setSwissFields(s = {}) { if (!s.until) s = { ...s, until: '' }; for (const [k, id] of Object.entries(SWISS_FIELDS)) document.getElementById(id).value = String(s[k] ?? '').replace(/,/g, ', '); }
         function swissFields() {
             const v = Object.fromEntries(Object.entries(SWISS_FIELDS).map(([k, id]) => [k, document.getElementById(id).value.replace(/\s+/g, '')]));
-            return { ...v, round: Number(v.round), rounds: Number(v.rounds) };
+            return { ...v, round: Number(v.round), rounds: Number(v.rounds), until: /^0?$/.test(v.until) ? 0 : Number(v.until) || -1 };   // what cannot be read is not the same as nothing
         }
 
         function resetVerifyContext() {
@@ -46,6 +46,7 @@
                 if (found.ts) EVENT_KEYS.forEach(k => { stated[k] ??= ''; }); // no round given is part of the commitment too
                 if (found.ts && ['bracket', 'double', 'bo3', 'teams'].includes(found.format) && !found.keepsApart) stated.apart ??= '';   // and so is keeping nobody apart
                 if (found.ts && !found.formatUnread) stated.formatHash ??= '';
+                if (found.ts && found.format === 'swiss') stated.swissUntil ??= '';
                 verifyContext.list = stated;
                 // Compare with a pairings post or link filled before this, unless this paste brings its own pairings
                 verifyContext.conflicts = found.pairings ? [] : differing(stated, verifyContext.other);
@@ -73,7 +74,7 @@
             else if (found.listPost && found.ts) document.getElementById('ver-rules').value = '';
             // A part of a split post may not say what the format is, so then the one on the form stays
             if ((found.format || found.ts) && !settled('format')) document.getElementById('ver-format').value = ['rr', 'teamrr', 'double', 'swiss', 'bo3', 'teams'].includes(found.format) ? found.format : 'bracket';
-            if (found.swissRound && !settled('swissRound')) { const [round, rounds] = found.swissRound.split(' of '); setSwissFields({ ...swissFields(), round, rounds }); }
+            if (found.swissRound && !settled('swissRound')) { const [round, rounds] = found.swissRound.split(' of '); setSwissFields({ ...swissFields(), round, rounds, until: found.swissUntil || '' }); }
             if (found.listPost && found.ts && found.format === 'swiss') setSwissFields({ ...swissFields(), points: '', met: '', byes: '', ...from });
             if (found.decider && !settled('decider')) document.getElementById('ver-reset').checked = found.decider !== 'one set';
             if (found.version && !settled('version')) document.getElementById('ver-version').value = found.version;
@@ -159,7 +160,7 @@
                 document.getElementById('ver-bye-cap').value = d.q || 'half-minus-one';
                 document.getElementById('ver-fcfs').value = String(d.f ?? 0);
                 document.getElementById('ver-format').value = ['rr', 'teamrr', 'double', 'swiss', 'bo3', 'teams'].includes(d.k) ? d.k : 'bracket';
-                const w = d.k === 'swiss' && Array.isArray(d.w) ? { round: Number(d.w[0]), rounds: Number(d.w[1]), points: str(d.w[2]), met: str(d.w[3]), byes: str(d.w[4]) } : {};
+                const w = d.k === 'swiss' && Array.isArray(d.w) ? { round: Number(d.w[0]), rounds: Number(d.w[1]), points: str(d.w[2]), met: str(d.w[3]), byes: str(d.w[4]), until: d.w[5] ? Number(d.w[5]) : '' } : {};
                 setSwissFields(w);
                 document.getElementById('ver-reset').checked = d.e !== 1;
                 const version = ['rr', 'teamrr', 'double', 'swiss', 'bo3', 'teams'].includes(d.k) ? '2' : d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
@@ -173,7 +174,7 @@
                 resetVerifyContext();
                 ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
                 verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version,
-                    ...(d.k === 'swiss' ? { format: 'swiss', swissRound: `${w.round} of ${w.rounds}`, ...(w.points ? { swissFrom: JSON.stringify([w.points, w.met, w.byes]) } : {}) } : isRR({ format: d.k }) ? { format: d.k, groups: String(d.n), groupMax: String(d.m) } : { format: ['double', 'bo3', 'teams'].includes(d.k) ? d.k : 'bracket', ...(d.k === 'double' ? { decider: d.e === 1 ? 'one set' : 'a second set' } : {}), pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
+                    ...(d.k === 'swiss' ? { format: 'swiss', swissRound: `${w.round} of ${w.rounds}`, swissUntil: w.until ? String(w.until) : '', ...(w.points ? { swissFrom: JSON.stringify([w.points, w.met, w.byes]) } : {}) } : isRR({ format: d.k }) ? { format: d.k, groups: String(d.n), groupMax: String(d.m) } : { format: ['double', 'bo3', 'teams'].includes(d.k) ? d.k : 'bracket', ...(d.k === 'double' ? { decider: d.e === 1 ? 'one set' : 'a second set' } : {}), pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
                     formatHash: str(d.x), fcfs: d.f === undefined ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
                 invalidateVerifyResult();
                 switchTab('verify');

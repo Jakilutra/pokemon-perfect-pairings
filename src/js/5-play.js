@@ -336,8 +336,16 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 return [list];
             };
             const table = [], all = [...rows.values()];
+            // In a Swiss tournament that ends at a number of wins or losses: who is through, and who is out. If only one player is still undecided, they are through.
+            if (g.until) {
+                all.forEach(x => { x.fate = swissFate(x, g.until); });
+                const open = all.filter(x => !x.gone && !x.fate);
+                if (open.length === 1 && matches.every(m => m.off || m.result)) open[0].fate = 'through';
+            }
+            // Those are ranked by that first, and by wins against losses
+            const byFate = list => { if (!g.until) return separate(list); const sets = new Map(), worth = x => ({ through: 1e4, out: -1e4 }[x.fate] || 0) + x.won + (x.byes || 0) - x.lost; list.forEach(x => sets.set(worth(x), [...(sets.get(worth(x)) || []), x])); return [...sets].sort((a, b) => b[0] - a[0]).flatMap(s => separate(s[1])); };
             // Someone who left without a substitute cannot go through, so they come after everyone who is still there
-            for (const set of [...separate(all.filter(x => !x.gone)), ...separate(all.filter(x => x.gone))]) {
+            for (const set of [...byFate(all.filter(x => !x.gone)), ...separate(all.filter(x => x.gone))]) {
                 const gone = !!set[0].gone, decided = set.length > 1 && !gone && set.every(x => order.includes(x.id));
                 if (decided) set.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
                 const pos = table.length + 1;
@@ -354,14 +362,15 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const results = entry?.results || {}, order = entry?.order || {}, bestOf = entry?.bestOf || 3, playAll = lastDraw.drawn && entry?.playAll || 0, log = entry?.log || [], deadlines = entry?.deadlines || {}, labels = lastDraw.teamSize ? cleanLabels(entry?.labels || [], lastDraw.teamSize) : [], lineups = entry?.lineups || {};
             const draw = { ...lastDraw, third: !!entry?.third, labels };   // with what the results add to it
             const diagonal = entry?.diagonal ?? (!Object.keys(results).length && usualDiagonal());
-            const swiss = lastDraw.drawn?.[0].swiss ? { round: lastDraw.drawn[0].rounds.length, rounds: lastDraw.drawn[0].total } : null, over = !swiss || swiss.round >= swiss.rounds;   // over: no round is still to be drawn
+            const swiss = lastDraw.drawn?.[0].swiss ? { round: lastDraw.drawn[0].rounds.length, rounds: lastDraw.drawn[0].total, until: lastDraw.drawn[0].until } : null;
             const ranking = entry?.ranking || (Object.keys(results).length && !swiss ? FIRST_RANKING : usualRanking(!!swiss));
             if (lastDraw.drawn) {
                 const groups = lastDraw.drawn.map(g => ({ g, ...standings(g, results, order[g.letter], ranking, log, bestOf, diagonal, playAll, lineups) })), total = groups.reduce((n, x) => n + x.total, 0), played = groups.reduce((n, x) => n + x.played, 0);
+                const over = !swiss || swiss.round >= swiss.rounds || !!swiss.until && played === total && !groups[0].table.some(r => !r.gone && !r.fate);   // no round is still to be drawn
                 // In a team round robin results are entered for the players, and they are who can drop out
                 const people = lastDraw.teamSize ? lastDraw.drawn.flatMap(g => g.players.flatMap(n => teamMembers(g.rosters[n]))).map(id => ({ id, ...holder(log, id) })) : null, boards = groups.flatMap(x => people ? x.matches.flatMap(m => m.boards) : x.matches);
                 const teams = people && { teams: true, holders: people, empty: people.filter(x => x.gone).map(x => x.name), leavers: people.filter(x => !x.gone).map(x => x.name) };
-                const top = groups.length === 1 && over && groups[0].complete && !groups[0].table[0].level && !groups[0].table[0].gone ? groups[0].table[0].name : null;
+                const top = groups.length === 1 && over && !swiss?.until && groups[0].complete && !groups[0].table[0].level && !groups[0].table[0].gone ? groups[0].table[0].name : null;
                 return { entry, draw, labels, swiss, over, results, order, bestOf, playAll, log, ranking, diagonal, deadlines, groups, ...(teams ? teams : {}), matches: boards, prefixes: completionPrefixes(boards, deadlines), total, played, complete: played === total && over, winner: top, ...(teams ? {} : {
                     holders: groups.flatMap(x => x.table), empty: groups.flatMap(x => x.table).filter(x => x.gone).map(x => x.name), leavers: groups.flatMap(x => x.table).filter(x => !x.gone).map(x => x.name) }) };
             }

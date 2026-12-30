@@ -173,7 +173,7 @@
 
             // Output options: remembered, and applied straight away to a draw that is already on screen
             const optIds = { pad: 'opt-pad', reset: 'opt-reset', at: 'opt-at', tags: 'opt-tags' };
-            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify({ ...getOptions(), pad: document.getElementById('opt-pad').checked, apart: undefined, rules: undefined, rulesHash: undefined, swiss: undefined, rounds: Number(document.getElementById('opt-rounds').value) })); } catch (e) {} };
+            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify({ ...getOptions(), pad: document.getElementById('opt-pad').checked, apart: undefined, rules: undefined, rulesHash: undefined, swiss: undefined, rounds: document.getElementById('opt-rounds').value })); } catch (e) {} };
             restoreOptions = () => { try {
                 const saved = JSON.parse(localStorage.getItem('pp-options') || '{}');
                 Object.entries(optIds).forEach(([k, id]) => { if (typeof saved[k] === 'boolean') document.getElementById(id).checked = saved[k]; });
@@ -193,7 +193,8 @@
                 for (let n = 1; n <= MAX_GROUPS; n++) document.getElementById(`${tab}-groups`).add(new Option(String(n), n));
                 for (let n = 3; n <= MAX_GROUP_SIZE; n++) document.getElementById(`${tab}-group-max`).add(new Option(String(n), n, n === MAX_GROUP_SIZE, n === MAX_GROUP_SIZE));
             }
-            for (let n = 1; n <= MAX_SWISS_ROUNDS; n++) document.getElementById('opt-rounds').add(new Option(String(n), n, n === 5, n === 5));
+            document.getElementById('opt-rounds').replaceChildren(...lengthOptions());
+            document.getElementById('opt-rounds').value = '5';
             restoreOptions();
             const onOptionChange = () => {
                 saveOptions();
