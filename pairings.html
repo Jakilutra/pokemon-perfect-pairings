@@ -5575,7 +5575,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         }
 
         // The parts of a draw that a post can state. The host writes every post, so they must not contradict each other
-        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', version: 'version', apart: 'list of kept-apart groups', formatHash: 'format fingerprint', format: 'format', groups: 'number of groups', groupMax: 'maximum group size', swissRound: 'Swiss round', swissUntil: 'wins or losses that end it', swissFrom: 'points, opponents or byes', decider: 'grand final', pad: 'bracket setting', byeCap: 'bye limit',
+        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', version: 'version', apart: 'list of kept-apart groups', formatHash: 'format fingerprint', format: 'format', groups: 'number of groups', groupMax: 'maximum group size', swissRound: 'Swiss round', swissUntil: 'number of wins or losses that ends it', swissFrom: 'points, opponents or byes', decider: 'grand final', pad: 'bracket setting', byeCap: 'bye limit',
             fcfs: 'First-Come-First-Serve percentage', community: 'community', tournament: 'tournament', round: 'round' };
         const EVENT_KEYS = ['community', 'tournament', 'round'];
         const listed = items => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items.join('');
@@ -6192,7 +6192,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             else if (found.listPost && found.ts) document.getElementById('ver-rules').value = '';
             // A part of a split post may not say what the format is, so then the one on the form stays
             if ((found.format || found.ts) && !settled('format')) document.getElementById('ver-format').value = ['rr', 'teamrr', 'double', 'swiss', 'bo3', 'teams'].includes(found.format) ? found.format : 'bracket';
-            if (found.swissRound && !settled('swissRound')) { const [round, rounds] = found.swissRound.split(' of '); setSwissFields({ ...swissFields(), round, rounds, until: found.swissUntil || '' }); }
+            if (found.swissRound && !settled('swissRound')) { const [round, rounds] = found.swissRound.split(' of '); setSwissFields({ ...swissFields(), round, rounds, until: found.swissUntil === 'unread' ? '' : found.swissUntil || '' }); }
             if (found.listPost && found.ts && found.format === 'swiss') setSwissFields({ ...swissFields(), points: '', met: '', byes: '', ...from });
             if (found.decider && !settled('decider')) document.getElementById('ver-reset').checked = found.decider !== 'one set';
             if (found.version && !settled('version')) document.getElementById('ver-version').value = found.version;
@@ -6219,6 +6219,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             }
             const two = document.getElementById('ver-format').value === 'double', swiss = document.getElementById('ver-format').value === 'swiss';
             if (swiss && (found.ts || found.hash || found.pairings) && !found.swissRound && !settled('swissRound')) unread.push('round');
+            if (found.swissUntil === 'unread' && !settled('swissUntil')) unread.push(COMMITTED.swissUntil);
             if (found.swissFrom === 'unread') unread.push('standings before this round');
             if (two && (found.ts || found.hash || found.pairings) && !found.decider && !settled('decider')) unread.push('length of the grand final');
             if (!rr && !two && !swiss && !['bo3', 'teams'].includes(document.getElementById('ver-format').value) && found.ts && !found.version && !settled('version')) unread.push('version');

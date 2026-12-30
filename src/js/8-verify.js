@@ -74,7 +74,7 @@
             else if (found.listPost && found.ts) document.getElementById('ver-rules').value = '';
             // A part of a split post may not say what the format is, so then the one on the form stays
             if ((found.format || found.ts) && !settled('format')) document.getElementById('ver-format').value = ['rr', 'teamrr', 'double', 'swiss', 'bo3', 'teams'].includes(found.format) ? found.format : 'bracket';
-            if (found.swissRound && !settled('swissRound')) { const [round, rounds] = found.swissRound.split(' of '); setSwissFields({ ...swissFields(), round, rounds, until: found.swissUntil || '' }); }
+            if (found.swissRound && !settled('swissRound')) { const [round, rounds] = found.swissRound.split(' of '); setSwissFields({ ...swissFields(), round, rounds, until: found.swissUntil === 'unread' ? '' : found.swissUntil || '' }); }
             if (found.listPost && found.ts && found.format === 'swiss') setSwissFields({ ...swissFields(), points: '', met: '', byes: '', ...from });
             if (found.decider && !settled('decider')) document.getElementById('ver-reset').checked = found.decider !== 'one set';
             if (found.version && !settled('version')) document.getElementById('ver-version').value = found.version;
@@ -101,6 +101,7 @@
             }
             const two = document.getElementById('ver-format').value === 'double', swiss = document.getElementById('ver-format').value === 'swiss';
             if (swiss && (found.ts || found.hash || found.pairings) && !found.swissRound && !settled('swissRound')) unread.push('round');
+            if (found.swissUntil === 'unread' && !settled('swissUntil')) unread.push(COMMITTED.swissUntil);
             if (found.swissFrom === 'unread') unread.push('standings before this round');
             if (two && (found.ts || found.hash || found.pairings) && !found.decider && !settled('decider')) unread.push('length of the grand final');
             if (!rr && !two && !swiss && !['bo3', 'teams'].includes(document.getElementById('ver-format').value) && found.ts && !found.version && !settled('version')) unread.push('version');
