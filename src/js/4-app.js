@@ -392,7 +392,7 @@
                 setPolicyLock(true);
                 const event = eventFrom('gen');
                 try {
-                    const { matches, pairs, second, posted, proof, substitutes, admittedUnseeded, bracketSize, groups, plan, streams = [], bye, rematches } = await computeDeterministicPairings(seed, seeded, unseeded, opts);
+                    const { matches, pairs, second, posted, proof, substitutes, admittedUnseeded, bracketSize, groups, plan, entrants, streams = [], bye, rematches } = await computeDeterministicPairings(seed, seeded, unseeded, opts);
                     const tsVal = genTsInput.value.trim();
                     const fingerprint = await listHash(seeded, unseeded, tsVal, event, versionOf(opts));
                     const policyFingerprint = await drawPolicyHash(seeded, unseeded, { ...opts, event }, tsVal);
@@ -410,7 +410,7 @@
                     document.getElementById('results-match-count').textContent = plural(plan ? plan.matches : pairs.length + (second?.length || 0), 'match', 'matches');
                     document.getElementById('results-ts-display').textContent = seed;
                     lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, reset: opts.reset, three: opts.three, left: opts.left, playoff: opts.playoff, byeCap: opts.byeCap, fcfs: opts.fcfs,
-                        version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, swiss: opts.swiss, bye, plan, drawn: isSwiss(opts) ? [swissGroup(opts.swiss, { pairs, bye }, unseeded)] : groups, pairs, second, posted, teamSize: hasTeams(opts) ? teamSizeOf([...seeded, ...unseeded]) : 0, tags: opts.tags, at: opts.at,
+                        version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, swiss: opts.swiss, bye, plan, entrants, drawn: isSwiss(opts) ? [swissGroup(opts.swiss, { pairs, bye }, unseeded)] : groups, pairs, second, posted, teamSize: hasTeams(opts) ? teamSizeOf([...seeded, ...unseeded]) : 0, tags: opts.tags, at: opts.at,
                         seeded: document.getElementById('gen-seeded').value,
                         players: document.getElementById('gen-players').value, substitutes, proof, admittedUnseeded, bracketSize,
                         seededCount: seeded.length, admissionRecords: proof.filter(x => x.status) };

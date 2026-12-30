@@ -6,7 +6,7 @@
         const isTeams = opts => opts?.format === 'teams';
         const isTeamLeague = opts => isTeamRR(opts) || isTeamSwiss(opts);   // teams that are ranked in a table
         const isTeamGauntlet = opts => opts?.format === 'teamgauntlet';
-        const hasTeams = opts => isTeams(opts) || isTeamLeague(opts) || isTeamGauntlet(opts);
+        const hasTeams = opts => isTeams(opts) || isTeamLeague(opts) || isTeamDiv(opts) || isTeamGauntlet(opts);
         const MIN_TEAM = 2, MAX_TEAM = 12;
         const teamName = line => isBye(line) ? line : line.split(': ')[0];
         const teamMembers = line => { const at = line.indexOf(': '); return isBye(line) || at < 1 ? [] : line.slice(at + 2).split(',').map(n => n.trim()).filter(Boolean); };

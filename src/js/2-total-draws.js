@@ -18,6 +18,7 @@
 
         function roundRobinCounts(seeded, unseeded, opts) {
             if (apartOf(opts)) throw new Error('Not counted when players are kept apart');
+            if (isTeamDiv(opts)) throw new Error('Not counted: different numbers can give the same groups');
             const plan = groupPlan(seeded, unseeded, opts), { groups: G, sizes, places } = plan;
             const { who, waiting } = admissionCount(unseeded, plan.admitted, opts.fcfs);
             const base = Math.floor(places / G), big = places % G;             // "big" groups have base + 1 players

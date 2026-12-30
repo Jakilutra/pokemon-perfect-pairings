@@ -118,6 +118,11 @@ never "the draw is no longer fair".
 - A bracket without padding is drawn one round at a time. "Set up the next round" fills in the winners, keeps the seeds, counts the round up, and every round verifies.
 - In groups with an odd number of players everybody has exactly two matches in every round and nobody sits out. The draw is the same as before, so older posts with single rounds still verify, and saved results keep their matches.
 
+**divisions.test.js** (team round robin by division)
+- The table that spreads the teams, against a second one written from the guide, and how even it is for 40 random sizes.
+- 300 random draws, whether every two teams are equally likely to meet, and the table of the teams against a count by hand.
+- From the announcement to the team bracket after it, checked by a player.
+
 **finals.test.js** (the drawn gauntlet and the three-way final)
 - Both draws and their policy texts against a second implementation written from the calculation guide, in 250 random draws, with byes, limits and substitutes.
 - The numbers under "Possible draws" for small lists by trying every one, and that every order of a small gauntlet comes up equally often.
@@ -264,6 +269,8 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
 - **Team bracket.** Every entrant is a team, written on one line: `Team Rocket: Jessie, James`. That line is what is hashed and drawn, so the players are part of the commitment, and the draw policy has the line `elimination=teams`.
   The players meet in the order of the list. The team that wins more matches goes through. Teams with an even number can be level: then the winners from both teams play each other, and again if those are level (2-2, then 1-1, then one match).
   An odd number needs no tiebreaker. The size of the teams is read from the list. Results are kept per player match, and what is left once a team is through is optional.
+- **Team round robin by division.** The first players of all teams are one division, the second players are the next, and so on, and every division is drawn into groups. Every result counts for the team, in one table. A fixed table for every size (`evenTable` in `2-divisions.js`, a tabu search without any chance in it) makes teams meet as evenly as possible: with 16 teams in groups of 4 and 5 divisions every two teams meet exactly once. The draw only gives the teams their numbers.
+  The draw policy has `entrants=divisions`. Groups are called 1A, 1B, 2A and so on. If teams have different numbers of matches, points are compared per match. The best teams can go on to any other team stage.
 - **Team round robin.** The round robin draw with the lines of the teams in place of players, and `entrants=teams` in the draw policy. The posts have the matches of the players under every match between two teams.
   A match that the team wins gives 2 team points, and a level one 1 for both. As an option, the winners from both teams play each other until a level match is decided, as in the team bracket. Those matches only decide the team points, and nobody gets player points for them. If no player won, there is nobody to play it out, and both teams get 1.
   Then come player points: the same for the matches of its players. Results are kept per player match, and all of them are played.

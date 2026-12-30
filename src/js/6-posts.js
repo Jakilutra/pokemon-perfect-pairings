@@ -113,7 +113,7 @@
                 version: all(/^version:\s*(\d+)$/gim, m => m[1]),
                 apart: all(/^kept apart in (?:round one|the groups):\s*([A-P\- ]+?)\s*\(the group of each player, in list order\)$/gim, m => cleanApart(m[1])),
                 formatHash: all(/^format fingerprint:[\s`]*([0-9a-f]{64})\b/gim, sha),
-                format: all(/^(?:format:\s*(?:(round robin)|(double elimination)|(swiss)|(bo3 bracket)|(team bracket)|(team round robin)|(gauntlet)|(team swiss)|(team gauntlet))|bracket:\s*(?:not )?padded|maximum bye percentage:)/gim, m => m[1] ? 'rr' : m[2] ? 'double' : m[3] ? 'swiss' : m[4] ? 'bo3' : m[5] ? 'teams' : m[6] ? 'teamrr' : m[7] ? 'gauntlet' : m[8] ? 'teamswiss' : m[9] ? 'teamgauntlet' : 'bracket'), left: all(/^ends with:\s*(\d+) players left/gim, m => m[1]), three: all(/^final:\s*three-way/gim, () => 'yes'),
+                format: all(/^(?:format:\s*(?:(round robin)|(double elimination)|(swiss)|(bo3 bracket)|(team bracket)|(team round robin)(?! by division)|(gauntlet)|(team swiss)|(team gauntlet)|team round robin (by division))|bracket:\s*(?:not )?padded|maximum bye percentage:)/gim, m => m[1] ? 'rr' : m[2] ? 'double' : m[3] ? 'swiss' : m[4] ? 'bo3' : m[5] ? 'teams' : m[6] ? 'teamrr' : m[7] ? 'gauntlet' : m[8] ? 'teamswiss' : m[9] ? 'teamgauntlet' : m[10] ? 'teamdiv' : 'bracket'), left: all(/^ends with:\s*(\d+) players left/gim, m => m[1]), three: all(/^final:\s*three-way/gim, () => 'yes'),
                 swissRound: all(/^swiss round:\s*(\d+ of \d+)$/gim, m => m[1]), swissUntil: all(/^swiss ends at:\s*(.+)$/gim, m => m[1].match(/^(\d+) wins or \1 losses$/i)?.[1] ?? 'unread'), swissFrom: [],
                 decider: all(/^grand final:\s*(one set|a second set)/gim, m => m[1].toLowerCase() === 'one set' ? 'one set' : 'a second set'),
                 groups: all(/^groups:\s*(\d+)$/gim, m => m[1]),
@@ -243,15 +243,15 @@
             const screen = isScreenCopy(raw, bb), vs = / vs\.? /i;
             const candidates = lines.filter(l => !subLines.has(l) && !listLines.has(l) && vs.test(l.text));
             // A round robin's headings are part of what is checked: they say which round a match is in
-            const heading = l => l.text.replace(/^\*\*(Group [A-P](?::|, round \d+| \(continued\))|Round \d+|Sits out:|Bye:)\*\*/, '$1');
+            const heading = l => l.text.replace(/^\*\*(Group (?:[1-9]|1[0-2])?[A-P](?::|, round \d+| \(continued\))|Round \d+|Sits out:|Bye:)\*\*/, '$1');
             // The line of two teams is bold, to stand out from the lines of their players
             if (all.format.some(f => isTeamLeague({ format: f })) && !bb) lines.forEach(l => { if (l.quote && /^\*\*(?:\\.|[^*\\])+\*\*$/.test(l.raw) && / vs /i.test(l.text)) l.text = l.text.slice(2, -2); });
-            if (all.format.includes('rr') || all.format.includes('teamrr') || !all.format.length && lines.some(l => /^Group [A-P](?:: .|, round \d+$| \(continued\)$)/.test(heading(l)))) {
+            if (all.format.includes('rr') || all.format.includes('teamrr') || all.format.includes('teamdiv') || !all.format.length && lines.some(l => /^Group [A-P](?:: .|, round \d+$| \(continued\)$)/.test(heading(l)))) {
                 res.format ??= 'rr';
                 lines.forEach(l => { if (!subLines.has(l) && !listLines.has(l) && RR_LABEL.test(heading(l))) { l.text = heading(l); if (!candidates.includes(l)) candidates.push(l); } });
                 candidates.sort((a, b) => lines.indexOf(a) - lines.indexOf(b));
                 // "Round 1" above the first group is a note by the host
-                const start = candidates.findIndex(l => /^Group [A-P]: /.test(l.text));
+                const start = candidates.findIndex(l => /^Group (?:[1-9]|1[0-2])?[A-P]: /.test(l.text));
                 for (let i = start - 1; i >= 0; i--) if (/^Round \d+$/.test(candidates[i].text)) candidates.splice(i, 1);
             }
             if (all.format.some(f => isSwiss({ format: f }))) {
@@ -305,7 +305,7 @@
             return [{ lines: [[{ b: 'Version:' }, ` ${versionOf(opts)}`], ...lines] }];
         }
 
-        const groupSettings = (d, size) => [...(isTeamRR(d) ? [[{ b: 'Format:' }, ' team round robin'], ...leagueLines(d, size)] : [[{ b: 'Format:' }, ' round robin']]), [{ b: 'Groups:' }, ` ${d.groups}`], [{ b: 'Maximum group size:' }, ` ${d.groupMax}`],
+        const groupSettings = (d, size) => [...(isTeamRR(d) ? [[{ b: 'Format:' }, ' team round robin'], ...leagueLines(d, size)] : isTeamDiv(d) ? [[{ b: 'Format:' }, ' team round robin by division'], [{ b: 'Players per team:' }, ` ${size}`], [{ b: 'Each division:' }, ` ${DIVISION_RULE}`]] : [[{ b: 'Format:' }, ' round robin']]), [{ b: 'Groups:' }, ` ${d.groups}`], [{ b: 'Maximum group size:' }, ` ${d.groupMax}`],
             [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(d.fcfs) * 100}%`]];
 
         const deciderText = reset => reset === false ? 'one set' : 'a second set if the player from the losers bracket wins the first';
@@ -361,7 +361,7 @@
                 ] },
                 ...(swiss ? [] : isGauntlet(lastDraw) ? [{ h: 'Draw audit summary' }, { lines: [[hasTeams(lastDraw) ? 'Teams entering:' : 'Players entering:', lastDraw.pairs.length + 1], ['Matches:', lastDraw.pairs.length], ['Seeded entrants:', lastDraw.seededCount], ['Unseeded entrants:', lastDraw.admittedUnseeded.length]].map(([title, n]) => [{ b: title }, ` ${n}`]) }] : [{ h: 'Draw audit summary' },
                 { lines: [
-                    ...(rr ? [[{ b: 'Group sizes:' }, ` ${groupSizesText(plan.sizes)}`]] : [[{ b: 'Bracket slots:' }, ` ${lastDraw.bracketSize}`]]),
+                    ...(rr ? [[{ b: 'Group sizes:' }, ` ${groupSizesText(plan.sizes)}${plan.divisions ? ` in each of ${plan.divisions} divisions` : ''}`]] : [[{ b: 'Bracket slots:' }, ` ${lastDraw.bracketSize}`]]),
                     [{ b: hasTeams(lastDraw) ? 'Teams entering:' : 'Players entering:' }, ` ${lastDraw.seededCount + lastDraw.admittedUnseeded.length}`],
                     ...(rr ? [[{ b: 'Rounds:' }, ` ${plan.rounds}`], [{ b: 'Matches:' }, ` ${plan.matches}`]]
                         : [[{ b: 'Byes:' }, ` ${lastDraw.bracketSize - lastDraw.seededCount - lastDraw.admittedUnseeded.length}`]]),

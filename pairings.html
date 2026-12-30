@@ -484,6 +484,8 @@ A team round robin is the same with teams in place of players. A team is one lin
   entrants=teams
 The posts go by the names of the teams. Below every match between two teams are the matches of their players: first against first, second against second, and so on.
 
+In a team round robin by division the teams do not meet as a whole. The first players of all teams are the first division and are drawn into groups, the second players are the second division, and so on. Its line is entrants=divisions instead, and the number of groups is the one for each division. The lines of the teams are hashed as above to see which teams play, and step 12 has a part of its own for the groups.
+
 11. Round robin: random numbers
 Round robins need more random numbers than one hash per player, so they are made from this text, with k = 0, 1, 2 and so on:
   SHA-256( "round robin|" + randomness + "|" + purpose + "|" + k )
@@ -505,6 +507,16 @@ Cut the line into rows of G players (the last row can be shorter). In order, shu
 If the posts have a line "Kept apart in the groups", look at the letters after each row. Of the players with one letter, a group may have at most (how many of them play) / G, rounded up. A hyphen does not count. As soon as a row gives a group more than that, do this whole step again from the shuffle of the unseeded players, carrying on with the next random numbers. (If that has not worked after 100000 tries, the next groups are used as they are.)
 
 Then write each group's players in the order of the published lists: its seeds in seed order, then its other players in signup order. Step 13 numbers them 0, 1, 2 and so on.
+
+A team round robin by division has a table that is the same for every draw of the same size, and only the numbers of the teams are drawn. The numbers go from 0 to n - 1, for n teams that play. Cut the seeds into rows of G, and shuffle each row, in order. Then shuffle the other teams that play, starting from signup order. The first team in this line gets number 0, the next one 1, and so on.
+
+The table says which group each number is in, for every division p, all counted from 0. It starts with number c + r x G, where c is less than G, in group (c + p x r) mod G. Now add up for all pairs of numbers the square of how often they share a group, and for all numbers n times the square of how many opponents they have in all divisions together. Do this 300 times: swap two numbers that are in different groups of one division, so that this total becomes as small as it can with one swap, even if it goes up. If several swaps are equally good, take the one with the lowest division, then the lowest first number, then the lowest second number. There are two limits:
+
+a. Two seeds of one row never share a group.
+
+b. After step t (counted from 1) has swapped two numbers in a division, those two are not swapped there again before step t + 8 + (t mod 7), unless the total becomes lower than it ever was.
+
+Use the table with the lowest total, and the first one if there are several. In each division the larger groups then come first, and otherwise the groups keep their order: these are A, B, C and so on. Group 1A is group A of the first division, and its schedule in step 13 has the purpose "schedule 1A".
 
 13. Round robin: who plays whom in which round
 Do this for every group. If the number of players is odd, add one extra place with the highest number: whoever is drawn against it sits out that round. With n places there are n - 1 rounds, numbered from 0 here.
@@ -690,10 +702,10 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             <label class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Tournament<input id="ann-tournament" type="text" maxlength="80" autocorrect="off" spellcheck="false" placeholder="e.g. Winter Cup" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
                         </div>
                         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                            <label id="ann-format-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Format<select id="ann-format" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="bracket">Single elimination</option><option value="double">Double elimination</option><option value="bo3">Bo3 bracket</option><option value="teams">Team bracket</option><option value="rr">Round robin</option><option value="teamrr">Team round robin</option><option value="swiss">Swiss</option><option value="teamswiss">Team Swiss</option><option value="gauntlet">Gauntlet</option><option value="teamgauntlet">Team gauntlet</option></select></label>
+                            <label id="ann-format-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Format<select id="ann-format" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="bracket">Single elimination</option><option value="double">Double elimination</option><option value="bo3">Bo3 bracket</option><option value="teams">Team bracket</option><option value="rr">Round robin</option><option value="teamrr">Team round robin</option><option value="teamdiv">Team round robin by division</option><option value="swiss">Swiss</option><option value="teamswiss">Team Swiss</option><option value="gauntlet">Gauntlet</option><option value="teamgauntlet">Team gauntlet</option></select></label>
                             <label id="ann-team-size-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Players per team<select id="ann-team-size" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
                             <label id="ann-rounds-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Rounds<select id="ann-rounds" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
-                            <label id="ann-groups-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Groups<select id="ann-groups" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
+                            <label id="ann-groups-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0"><span id="ann-groups-text">Groups</span><select id="ann-groups" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
                             <label id="ann-group-max-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Largest group<select id="ann-group-max" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
                             <label id="ann-bye-cap-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Maximum bye percentage<select id="ann-bye-cap" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
                             <label id="ann-fcfs-field" class="text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">First-Come-First-Serve percentage<select id="ann-fcfs" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></label>
@@ -705,7 +717,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <div id="ann-left-field"><label for="ann-left" class="block text-xs font-semibold text-slate-700 dark:text-slate-200">Stop when this many players are left, for a next stage (optional)</label><input id="ann-left" type="number" inputmode="numeric" min="2" max="128" step="1" placeholder="Plays to a winner" class="mt-1.5 block w-full max-w-xs px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></div>
                         <label id="ann-third-field" class="flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="ann-third" class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span id="ann-third-text" class="block font-semibold">A match for third place between the losers of the semifinals</span></label>
                         <label id="ann-playoff-field" class="flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="ann-playoff" class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span class="block font-semibold">If a match between two teams is level, the winners from both teams play each other to decide it</span></label>
-                        <label id="ann-labels-field" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">What each position in a team plays, in order (optional)<input id="ann-labels" type="text" maxlength="500" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="RBY OU, GSC OU, ADV OU" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
+                        <label id="ann-labels-field" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0"><span id="ann-labels-text">What each position in a team plays, in order (optional)</span><input id="ann-labels" type="text" maxlength="500" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="RBY OU, GSC OU, ADV OU" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></label>
                         <label id="ann-swaps-field" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">Line-ups<select id="ann-swaps" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="">Fixed: everyone plays in the order of the list</option><option value="order">The order can change from match to match</option><option value="subs">The order can change, and substitutes can come in</option></select></label>
                         <label id="ann-reset-field" class="flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="ann-reset" checked class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span><span class="block font-semibold">A second set in the grand final if the player from the losers bracket wins the first</span></span></label>
                         <details id="ann-ranking-field" class="pp-details">
@@ -888,14 +900,14 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <div>
                             <label for="opt-format" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Format</label>
                             <select id="opt-format" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100">
-                                <option value="bracket">Single elimination</option><option value="double">Double elimination</option><option value="bo3">Bo3 bracket</option><option value="teams">Team bracket</option><option value="rr">Round robin</option><option value="teamrr">Team round robin</option><option value="swiss">Swiss</option><option value="teamswiss">Team Swiss</option><option value="gauntlet">Gauntlet</option><option value="teamgauntlet">Team gauntlet</option>
+                                <option value="bracket">Single elimination</option><option value="double">Double elimination</option><option value="bo3">Bo3 bracket</option><option value="teams">Team bracket</option><option value="rr">Round robin</option><option value="teamrr">Team round robin</option><option value="teamdiv">Team round robin by division</option><option value="swiss">Swiss</option><option value="teamswiss">Team Swiss</option><option value="gauntlet">Gauntlet</option><option value="teamgauntlet">Team gauntlet</option>
                             </select>
                             <p class="mt-1.5 text-xs text-slate-600 dark:text-slate-300">Players choose their own opponents? <button type="button" id="btn-open-challenge" class="font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2">Use an open challenge</button></p>
                         </div>
                         <div id="opt-swiss-fields" class="hidden"><label for="opt-rounds" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Length of the tournament</label><select id="opt-rounds" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select></div>
                         <div id="opt-groups-fields" class="hidden grid grid-cols-2 gap-3">
                             <div>
-                                <label for="opt-groups" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Groups</label>
+                                <label for="opt-groups" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5"><span id="opt-groups-text">Groups</span></label>
                                 <select id="opt-groups" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select>
                             </div>
                             <div>
@@ -930,8 +942,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     <p id="opt-bo3-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Everyone has two opponents in each round: the usual one (1 vs 16, 2 vs 15) and the one a seed away (1 vs 15, 2 vs 16). Two wins go through, two losses are out, and whoever is at 1-1 plays a tiebreaker. This draw settles the whole tournament. Whoever goes through takes over the best seeds of their group of four, so 10 can go on as 8.</p>
                     <p id="opt-three-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">It means fewer byes with 5, 6, 9 to 12, 17 to 24, 33 to 48 players and so on. The bracket then has 6, 12, 24, 48 or more slots, so that three players are left. If all three win one match each, they play another round. Once somebody has won both, the other two only have to play each other if there is a match for third place. With other numbers of players the bracket has an ordinary final.</p>
                     <p id="opt-gauntlet-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">The last two places meet first. Whoever wins meets the next one up, and so on, until somebody has met the first place. Seeds have the first places, and everyone else is drawn for the rest by SHA-256. Everybody plays, with no byes. Seed everyone for a gauntlet in a set order. If players come forward themselves, use the Open Gauntlet on the Challenges tab.</p>
-                    <p id="opt-teams-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Write every team on one line, like "Team Rocket: Jessie, James", or paste the players under the name of their team. All teams need the same number of players, from 2 to 12, and they meet in the order you list them. If you allow it on the Results tab, line-ups can change from match to match.</p>
+                    <p id="opt-teams-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Write every team on one line, like "Team Rocket: Jessie, James", or paste the players under the name of their team. All teams need the same number of players, from 2 to 12<span id="opt-teams-order">, and they meet in the order you list them. If you allow it on the Results tab, line-ups can change from match to match</span>.</p>
                     <p id="opt-teams-bracket-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">The team that wins more matches goes through. With an even number it can be level: then the winners from both teams play each other. An odd number needs no tiebreaker.</p>
+                    <p id="opt-teamdiv-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Teams do not meet as a whole. The first players of all teams are one division, the second players are the next, and so on. Every division is drawn into groups, and everyone plays the others in their group. Every result counts for the team, in one table. The groups are chosen so that teams meet one another as evenly as possible, and the draw decides which team is where. Up to 64 teams. Teams that do not fit in the groups become substitutes.</p>
                     <p id="opt-teamrr-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">When two teams meet, the one that wins more matches gets 2 points. With an even number it can be level, and then both get 1, unless you choose above that the winners play it out. Those matches only decide the team points. An odd number is never level, unless a match between two players is a tie. Teams with the same points are separated by the matches their players won.</p>
                     <p id="opt-bracket-note" class="sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Seeded players are always guaranteed a place. First-Come-First-Serve determines how many unseeded places are reserved in signup order; remaining places are selected by SHA-256. Bracket positions are set by a separate SHA-256 hash, so how a player got in never earns a better or worse slot. Players not selected become substitutes. Whoever wins takes over the better seed of the two.</p>
                     <p id="opt-apart-note" class="sm:col-span-2 text-xs font-semibold text-slate-700 dark:text-slate-200 break-words empty:hidden"></p>
@@ -1181,9 +1194,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         </div>
                         <p class="text-xs text-slate-500 dark:text-slate-400">Not sure how these fingerprints are made? <button type="button" data-open-guide class="font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2">How every hash is calculated</button></p>
                         <div><label for="ver-format" class="block text-xs font-semibold mb-1">Format</label>
-                            <select id="ver-format" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"><option value="bracket">Single elimination</option><option value="double">Double elimination</option><option value="bo3">Bo3 bracket</option><option value="teams">Team bracket</option><option value="rr">Round robin</option><option value="teamrr">Team round robin</option><option value="swiss">Swiss</option><option value="teamswiss">Team Swiss</option><option value="gauntlet">Gauntlet</option><option value="teamgauntlet">Team gauntlet</option></select></div>
+                            <select id="ver-format" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"><option value="bracket">Single elimination</option><option value="double">Double elimination</option><option value="bo3">Bo3 bracket</option><option value="teams">Team bracket</option><option value="rr">Round robin</option><option value="teamrr">Team round robin</option><option value="teamdiv">Team round robin by division</option><option value="swiss">Swiss</option><option value="teamswiss">Team Swiss</option><option value="gauntlet">Gauntlet</option><option value="teamgauntlet">Team gauntlet</option></select></div>
                         <div id="ver-groups-fields" class="hidden grid grid-cols-2 gap-2">
-                            <div><label for="ver-groups" class="block text-xs font-semibold mb-1">Groups</label><select id="ver-groups" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></select></div>
+                            <div><label for="ver-groups" class="block text-xs font-semibold mb-1"><span id="ver-groups-text">Groups</span></label><select id="ver-groups" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></select></div>
                             <div><label for="ver-group-max" class="block text-xs font-semibold mb-1">Largest group</label><select id="ver-group-max" class="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"></select></div>
                         </div>
                         <div id="ver-version-field"><label for="ver-version" class="block text-xs font-semibold mb-1">Version (first line of the host's post)</label>
@@ -1292,7 +1305,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     <p id="play-hint" class="text-xs text-slate-600 dark:text-slate-300"></p>
                     <label id="play-third-field" class="hidden flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="play-third" class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span id="play-third-text" class="block font-semibold">A match for third place between the losers of the semifinals</span></label>
                     <label id="play-playoff-field" class="hidden flex items-start gap-2 cursor-pointer text-sm text-slate-800 dark:text-slate-100"><input type="checkbox" id="play-playoff" class="mt-0.5 w-4 h-4 accent-pp-blue shrink-0"><span class="block font-semibold">If a match between two teams is level, the winners from both teams play each other to decide it</span></label>
-                    <label id="play-labels-field" class="hidden block max-w-xl text-xs font-semibold text-slate-700 dark:text-slate-200">What each position in a team plays, in order (optional)<input id="play-labels" type="text" maxlength="500" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="RBY OU, GSC OU, ADV OU" aria-describedby="play-labels-note" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><span id="play-labels-note" class="mt-1 block font-normal text-slate-600 dark:text-slate-300"></span></label>
+                    <label id="play-labels-field" class="hidden block max-w-xl text-xs font-semibold text-slate-700 dark:text-slate-200"><span id="play-labels-text">What each position in a team plays, in order (optional)</span><input id="play-labels" type="text" maxlength="500" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="RBY OU, GSC OU, ADV OU" aria-describedby="play-labels-note" class="mt-1.5 block w-full px-2 py-1.5 font-normal bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><span id="play-labels-note" class="mt-1 block font-normal text-slate-600 dark:text-slate-300"></span></label>
                     <label id="play-swaps-field" class="hidden block max-w-xl text-xs font-semibold text-slate-700 dark:text-slate-200">Line-ups<select id="play-swaps" class="mt-1.5 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="">Fixed: everyone plays in the order of the list</option><option value="order">The order can change from match to match</option><option value="subs">The order can change, and substitutes can come in</option></select></label>
                     <details id="deadlines" class="pp-details">
                         <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100"><span id="deadline-text"></span></summary>
@@ -1797,6 +1810,125 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             renderChallenge();
         }
 
+
+        // ============================================================
+        // TEAM ROUND ROBIN BY DIVISION: the first players of all teams are drawn into groups, then the second players, and so on. Every result counts for the team.
+        // ============================================================
+        // Two teams meet whenever their players are in the same group. A table that is the same for every draw of that size says which numbers share a group in each division,
+        // so that all teams meet one another as evenly as possible. The draw gives the teams their numbers, so chance alone decides who meets whom.
+        const isTeamDiv = opts => opts?.format === 'teamdiv';
+        const oneTable = opts => isSwiss(opts) || isTeamDiv(opts);   // everyone is ranked in a single table
+        const MAX_DIVISION_TEAMS = 64, EVEN_STEPS = 300;
+        const DIVISION_RULE = 'the first players of all teams are one division, the second players are the next, and so on. Every division is drawn into groups, and everyone in a group plays everyone else in it once. All results count for the team, in one table for all teams. Teams meet one another as evenly as possible';
+        // table[p][i]: the group of number i in division p, all counted from 0. n teams, G groups in every division, k divisions. The first S numbers are for the seeds.
+        // It starts with number c + r x G in group (c + p x r) mod G, and then swaps two numbers in one division, EVEN_STEPS times. It takes the swap that lowers the total below the most,
+        // or raises it the least, and not one from the last 8 to 14 steps unless that gives the best table so far. The best one of all is used.
+        // The total: the squares of how often every two numbers meet, added up, and n times the squares of how many matches every number has. Seeds of one row never share a group.
+        const evenTables = new Map();
+        function evenTable(n, G, k, S = 0) {
+            const key = [n, G, k, S].join();
+            if (evenTables.has(key)) return evenTables.get(key);
+            const row = i => Math.floor(i / G), apart = (i, j) => i < S && j < S && row(i) === row(j);
+            const table = Array.from({ length: k }, (_, p) => Array.from({ length: n }, (_, i) => (i % G + p * row(i)) % G));
+            const meet = Array.from({ length: n }, () => new Int32Array(n)), total = new Int32Array(n);
+            for (const g of table) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j && g[i] === g[j]) { meet[i][j]++; total[i]++; }
+            // What a swap of i and j in one division does to the total
+            const change = (g, i, j) => {
+                let sum = 0, more = 0;   // more: the matches that i gains and j loses
+                for (let z = 0; z < n; z++) {
+                    if (z === i || z === j) continue;
+                    if (g[z] === g[i]) { if (apart(z, j)) return Infinity; sum += 2 - 2 * meet[i][z] + 2 * meet[j][z]; more--; }
+                    else if (g[z] === g[j]) { if (apart(z, i)) return Infinity; sum += 2 - 2 * meet[j][z] + 2 * meet[i][z]; more++; }
+                }
+                return sum + n * ((total[i] + more) ** 2 - total[i] ** 2 + (total[j] - more) ** 2 - total[j] ** 2);
+            };
+            const swap = (g, i, j) => {
+                const move = (from, to, z) => { meet[from][z]--; meet[z][from]--; meet[to][z]++; meet[z][to]++; total[from]--; total[to]++; };
+                for (let z = 0; z < n; z++) if (z !== i && z !== j) { if (g[z] === g[i]) move(i, j, z); else if (g[z] === g[j]) move(j, i, z); }
+                [g[i], g[j]] = [g[j], g[i]];
+            };
+            let now = 0, best = 0, kept = table.map(g => [...g]);   // the total, compared with the start
+            const until = new Int32Array(k * n * n);
+            for (let step = 1; step <= EVEN_STEPS; step++) {
+                let least = Infinity, take = null;
+                for (let p = 0; p < k; p++) for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+                    if (table[p][i] === table[p][j]) continue;
+                    const d = change(table[p], i, j);
+                    if (d < least && (until[(p * n + i) * n + j] < step || now + d < best)) { least = d; take = [p, i, j]; }
+                }
+                if (!take) break;
+                const [p, i, j] = take;
+                swap(table[p], i, j);
+                now += least;
+                until[(p * n + i) * n + j] = step + 8 + step % 7;
+                if (now < best) { best = now; kept = table.map(g => [...g]); }
+            }
+            // The larger groups come first
+            const out = kept.map(g => {
+                const size = Array.from({ length: G }, (_, x) => g.filter(y => y === x).length), order = size.map((_, x) => x).sort((a, b) => size[b] - size[a] || a - b);
+                return g.map(x => order.indexOf(x));
+            });
+            if (evenTables.size > 30) evenTables.clear();
+            evenTables.set(key, out);
+            return out;
+        }
+        // How often two teams meet, as {least, most}, and whether they all have as many matches
+        function howEven(table, G = 1, S = 0) {   // seeds that are kept apart are left out of the first two
+            const n = table[0].length, meets = [], total = Array(n).fill(0);
+            for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const m = table.filter(g => g[i] === g[j]).length; if (!(j < S && Math.floor(i / G) === Math.floor(j / G))) meets.push(m); total[i] += m; total[j] += m; }
+            return { least: Math.min(...meets), most: Math.max(...meets), same: total.every(t => t === total[0]) };
+        }
+        function evenText(table, G, S) {
+            const { least, most, same } = howEven(table, G, S), times = m => m === 1 ? 'once' : m === 2 ? 'twice' : `${m} times`;
+            const how = most === 0 ? '' : least === most ? `Every two teams meet ${times(least)}.` : least ? `Every two teams meet ${least === 1 && most === 2 ? 'once or twice' : `${least} to ${most} times`}.` : `Two teams meet at most ${times(most)}.`;
+            return how + (S > 1 && G > 1 ? ' Seeds are kept apart.' : '') + (same ? '' : ' Some teams have more matches than others, so points are compared per match.');
+        }
+        function divisionPlan(seededCount, unseededCount, opts, size) {
+            const plan = groupPlan(seededCount, unseededCount, opts);
+            if (plan.places > MAX_DIVISION_TEAMS) throw new Error(`A team round robin by division can have up to ${MAX_DIVISION_TEAMS} teams.`);
+            return { ...plan, divisions: size, matches: plan.matches * size };
+        }
+
+        async function computeByDivision(randomness, seededTeams, unseededTeams, opts) {
+            const everyone = [...seededTeams, ...unseededTeams], problem = teamsProblem(everyone);
+            if (problem) throw new Error(problem);
+            const size = teamSizeOf(everyone), plan = divisionPlan(seededTeams.length, unseededTeams.length, opts, size);
+            const { admitted, substitutes, proof } = admitUnseeded(await hashUnseeded(randomness, unseededTeams), plan.admitted, opts.fcfs);
+            const bySignup = admitted.sort((a, b) => a.index - b.index).map(p => p.name), pick = randomStream(randomness, 'groups'), numbers = [];
+            // The seeds get the first numbers, one row of seeds after the other, and everyone else gets the rest
+            for (let i = 0; i < seededTeams.length; i += plan.groups) numbers.push(...await shuffled(seededTeams.slice(i, i + plan.groups), pick));
+            numbers.push(...await shuffled(bySignup, pick));
+            const entrants = [...seededTeams, ...bySignup], numberOf = new Map(numbers.map((l, i) => [l, i])), table = evenTable(entrants.length, plan.groups, size, seededTeams.length);
+            const groups = await Promise.all(table.flatMap((column, p) => plan.sizes.map(async (_, g) => {
+                const letter = `${p + 1}${groupLetter(g)}`, players = entrants.filter(l => column[numberOf.get(l)] === g).map(l => teamMembers(l)[p]);
+                return { letter, division: p, players, rounds: await drawGroupRounds(players, randomStream(randomness, `schedule ${letter}`)) };
+            })));
+            const lines = groups.flatMap(g => groupLines(g));
+            const streams = await Promise.all(['groups', ...groups.map(g => `schedule ${g.letter}`)].map(async purpose => {
+                const input = streamText(randomness, purpose, 0);
+                return { name: purpose === 'groups' ? '(all teams)' : `(group ${purpose.slice(9)})`, input, hash: await sha256Hex(input), status: purpose === 'groups' ? 'Random numbers: which number every team gets' : 'Random numbers: who plays whom in which round' };
+            }));
+            return { format: opts.format, plan, groups, entrants, numbers, lines, singleLines: null, matches: lines.map(l => rrLine(l, true, opts.at && 'post')), substitutes, streams,
+                proof: [...seededTeams.map(name => ({ name, input: '(seeded)', hash: '— (always plays)' })), ...proof], admittedUnseeded: bySignup, pairs: [], bracketSize: plan.places };
+        }
+
+        // ---- The table of the teams ----
+        // Every match of a player counts for the team that has their place. ranked: the groups with their results. "standings" ranks it like any other table.
+        function teamTable(entrants, ranked, order, ranking, log, bestOf, diagonal, playAll) {
+            const lineOf = new Map(entrants.flatMap(l => teamMembers(l).map(n => [n, l]))), due = new Map(entrants.map(l => [teamName(l), 0]));
+            const pooled = ranked.flatMap(({ g, matches }) => matches.map(m => ({ ...m, division: g.division, ids: m.ids.map(id => teamName(lineOf.get(id))) })));
+            pooled.forEach(m => m.ids.forEach(id => due.set(id, due.get(id) + 1)));
+            const uneven = new Set(due.values()).size > 1;
+            const g = { letter: 'A', players: entrants.map(teamName), rosters: Object.fromEntries(entrants.map(l => [teamName(l), l])), rounds: [], pooled, divisions: teamSizeOf(entrants), due: uneven ? due : null };
+            return { g, ...standings(g, {}, order, ranking, log, bestOf, diagonal, playAll) };
+        }
+        // Its lines, with a box for every division: the sets that player has won and lost
+        function divisionRows(g, { table, matches }) {
+            return table.map(row => ({ ...row, cells: Array.from({ length: g.divisions }, (_, p) => {
+                const own = matches.filter(m => m.division === p && m.result && m.ids.includes(row.id)).map(m => m.result.win === null ? 0 : m.ids[m.result.win] === row.id ? 1 : -1), won = own.filter(x => x > 0).length, lost = own.filter(x => x < 0).length, tied = own.length - won - lost;
+                return own.length ? { text: [won, ...(tied ? [tied] : []), lost].join('–'), state: won > lost ? 'won' : lost > won ? 'lost' : 'tied' } : { text: '·' };
+            }) }));
+        }
         // Plain character order. localeCompare follows the device's language (Danish puts "aa" after "z"), which changed draws.
         const byHash = (a, b) => (a.hash < b.hash ? -1 : a.hash > b.hash ? 1 : 0);
 
@@ -2040,7 +2172,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         const rivals = (a, b) => a === b && a !== '-' && a !== undefined;
         const cleanApart = v => { const s = String(v ?? '').replace(/\s+/g, '').toUpperCase(); return /^[A-P-]+$/.test(s) ? s : ''; };
         // The letters a draw is made with, or nothing if it keeps nobody apart. Version 1, round robins and Bo3 brackets never do.
-        const apartOf = opts => isSwiss(opts) || isBo3(opts) || isGauntlet(opts) || versionOf(opts) < 2 ? '' : cleanApart(opts.apart);
+        const apartOf = opts => isSwiss(opts) || isBo3(opts) || isGauntlet(opts) || isTeamDiv(opts) || versionOf(opts) < 2 ? '' : cleanApart(opts.apart);
         // Written in fives, so it can be counted: "ABCD BCDAD A"
         const apartText = (apart, seeded) => [apart.slice(0, seeded), ...(apart.slice(seeded).match(/.{1,5}/g) || [])].filter(Boolean).join(' ');
 
@@ -2151,14 +2283,14 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // ROUND ROBIN: groups, and a timetable for every group, all drawn from the drand randomness
         // ============================================================
         const MAX_GROUPS = 16, MAX_GROUP_SIZE = 20;
-        const isRR = opts => opts?.format === 'rr' || isTeamRR(opts);
+        const isRR = opts => opts?.format === 'rr' || isTeamRR(opts) || isTeamDiv(opts);
         const isTeamRR = opts => opts?.format === 'teamrr';   // the same draw with teams in place of players, see 2-teams.js
         const isDouble = opts => opts?.format === 'double';   // a bracket with a losers bracket. It is drawn like any other bracket.
         const isBo3 = opts => opts?.format === 'bo3';         // a bracket in which everyone has two opponents a round, and a tiebreaker if they win one of the two sets. The slots are drawn like those of any other bracket.
         const PADDED = ['double', 'bo3', 'teams', 'swiss', 'teamswiss', 'gauntlet', 'teamgauntlet'];   // the formats that do not ask whether the bracket is padded
         // The opponent of one of the better seeds in the second set: one seed away from the usual one. 1 v 16 and 2 v 15 are followed by 1 v 15 and 2 v 16.
         const secondOpponent = (seed, size) => size === 2 ? 3 - seed : seed % 2 ? size - seed : size + 2 - seed;
-        const OTHER_FORMATS = ['rr', 'teamrr', ...PADDED], formatOf = f => OTHER_FORMATS.includes(f) ? f : 'bracket';   // every format but single elimination
+        const OTHER_FORMATS = ['rr', 'teamrr', 'teamdiv', ...PADDED], formatOf = f => OTHER_FORMATS.includes(f) ? f : 'bracket';   // every format but single elimination
         const groupLetter = i => String.fromCharCode(65 + i);
         const plural = (n, one, many = one + 's') => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 
@@ -2242,6 +2374,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         }
 
         async function computeRoundRobin(randomness, seededPlayers, unseededPlayers, opts) {
+            if (isTeamDiv(opts)) return computeByDivision(randomness, seededPlayers, unseededPlayers, opts);
             const teams = isTeamRR(opts), problem = teams ? teamsProblem([...seededPlayers, ...unseededPlayers]) : '';
             if (problem) throw new Error(problem);
             const plan = groupPlan(seededPlayers.length, unseededPlayers.length, opts);
@@ -2312,8 +2445,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // The names of teams never get an "@"
         const rrLine = (l, wrap = true, at = false) => l.pair ? l.pair.map(n => rrName(n, wrap, at && !l.teams)).join(' vs ')
             : l.players ? `${l.head} ${l.players.map(n => rrName(n, wrap, at && !l.teams)).join(', ')}` : l.head;
-        // The lines above that are not matches, and the bye of a Swiss round
-        const RR_LABEL = /^(?:Group [A-P](?::(?= )|, round \d+$)|Round \d+$|Sits out:(?= )|Bye:(?= ))/;
+        // The lines above that are not matches, and the bye of a Swiss round. A group by division has the division first: "Group 1A"
+        const RR_LABEL = /^(?:Group (?:[1-9]|1[0-2])?[A-P](?::(?= )|, round \d+$)|Round \d+$|Sits out:(?= )|Bye:(?= ))/;
         // Any way a host may write a line: with or without "@" and round brackets, and either player first
         const rrVariants = l => l.before ? [l.head, l.before] : (l.pair ? [l, { pair: [...l.pair].reverse() }] : [l]).flatMap(x =>
             [true, false].flatMap(w => [true, 'post', false].map(a => canon(rrLine(x, w, a)))));
@@ -2646,7 +2779,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         const isTeams = opts => opts?.format === 'teams';
         const isTeamLeague = opts => isTeamRR(opts) || isTeamSwiss(opts);   // teams that are ranked in a table
         const isTeamGauntlet = opts => opts?.format === 'teamgauntlet';
-        const hasTeams = opts => isTeams(opts) || isTeamLeague(opts) || isTeamGauntlet(opts);
+        const hasTeams = opts => isTeams(opts) || isTeamLeague(opts) || isTeamDiv(opts) || isTeamGauntlet(opts);
         const MIN_TEAM = 2, MAX_TEAM = 12;
         const teamName = line => isBye(line) ? line : line.split(': ')[0];
         const teamMembers = line => { const at = line.indexOf(': '); return isBye(line) || at < 1 ? [] : line.slice(at + 2).split(',').map(n => n.trim()).filter(Boolean); };
@@ -2837,6 +2970,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         function roundRobinCounts(seeded, unseeded, opts) {
             if (apartOf(opts)) throw new Error('Not counted when players are kept apart');
+            if (isTeamDiv(opts)) throw new Error('Not counted: different numbers can give the same groups');
             const plan = groupPlan(seeded, unseeded, opts), { groups: G, sizes, places } = plan;
             const { who, waiting } = admissionCount(unseeded, plan.admitted, opts.fcfs);
             const base = Math.floor(places / G), big = places % G;             // "big" groups have base + 1 players
@@ -2996,7 +3130,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         function canonicalPolicy(seeded, unseeded, opts, ts = '') {
             const rules = opts.rulesHash ? [`rules=${opts.rulesHash}`] : [];   // the fingerprint of the announced format, if there is one
             if (isSwiss(opts)) { const s = opts.swiss; return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=swiss', ...(isTeamSwiss(opts) ? ['entrants=teams'] : []), `rounds=${s.rounds}`, ...(s.until ? [`until=${s.until}`] : []), `round=${s.round}`, `points=${s.points}`, `met=${s.met}`, `byes=${s.byes}`, ...rules].join('\n'); }
-            if (isRR(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=round-robin', ...(isTeamRR(opts) ? ['entrants=teams'] : []), `groups=${opts.groups}`, `groupMax=${opts.groupMax}`, `fcfs=${Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : []), ...rules].join('\n');
+            if (isRR(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=round-robin', ...(isTeamRR(opts) ? ['entrants=teams'] : isTeamDiv(opts) ? ['entrants=divisions'] : []), `groups=${opts.groups}`, `groupMax=${opts.groupMax}`, `fcfs=${Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : []), ...rules].join('\n');
             if (isGauntlet(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=gauntlet', ...(isTeamGauntlet(opts) ? ['entrants=teams'] : []), ...rules].join('\n');
             return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : []), ...(isDouble(opts) ? ['elimination=double', `secondSet=${opts.reset === false ? 0 : 1}`] : isBo3(opts) ? ['elimination=bo3'] : isTeams(opts) ? ['elimination=teams'] : isThree(opts) ? ['final=3'] : isLeft(opts) ? [`left=${leftOf(opts.left)}`] : []), ...rules].join('\n');
         }
@@ -3007,14 +3141,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const format = document.getElementById(`${tab}-format`).value, rr = isRR({ format }), two = format === 'double', three = format === 'bo3' || format === 'teams', swiss = isSwiss({ format }), line = isGauntlet({ format }), pad = two || three || line || document.getElementById(`${tab}-pad`).checked;
             const show = (id, on) => document.getElementById(id).classList.toggle('hidden', !on);
             show(`${tab}-groups-fields`, rr);
+            document.getElementById(`${tab}-groups-text`).textContent = isTeamDiv({ format }) ? 'Groups per division' : 'Groups';
             show(`${tab}-swiss-fields`, swiss);
             show(`${tab}-pad-field`, format === 'bracket'); show(`${tab}-three-field`, format === 'bracket' && pad); show(`${tab}-left-field`, format === 'bracket' && pad && !document.getElementById(`${tab}-three`).checked);
             show(`${tab}-reset-field`, two);
             show(`${tab}-bye-cap-field`, !rr && !swiss && !line);
             show(`${tab}-fcfs-field`, !swiss && !line);
-            if (tab === 'ver') { show('ver-version-field', format === 'bracket'); show('ver-apart-field', rr || two || format === 'teams' || format === 'bracket' && document.getElementById('ver-version').value === '2'); }
+            if (tab === 'ver') { show('ver-version-field', format === 'bracket'); show('ver-apart-field', rr && !isTeamDiv({ format }) || two || format === 'teams' || format === 'bracket' && document.getElementById('ver-version').value === '2'); }
             show(tab === 'opt' ? 'pad-policy-selects' : 'ver-pad-policy', rr || pad && !(line && tab === 'ver') || swiss);
-            if (tab === 'opt') { show('opt-tags-field', !rr && !swiss); show('opt-bracket-note', !rr && !swiss && !line); show('opt-gauntlet-note', line); show('opt-three-note', format === 'bracket' && pad && document.getElementById('opt-three').checked); show('opt-swiss-note', swiss); show('opt-double-note', two); show('opt-bo3-note', format === 'bo3'); show('opt-teams-note', hasTeams({ format })); show('opt-teams-bracket-note', format === 'teams'); show('opt-teamrr-note', isTeamLeague({ format })); show('opt-groups-note', rr); show('opt-playoff-field', isTeamLeague({ format })); }
+            if (tab === 'opt') { show('opt-tags-field', !rr && !swiss); show('opt-bracket-note', !rr && !swiss && !line); show('opt-gauntlet-note', line); show('opt-three-note', format === 'bracket' && pad && document.getElementById('opt-three').checked); show('opt-swiss-note', swiss); show('opt-double-note', two); show('opt-bo3-note', format === 'bo3'); show('opt-teams-note', hasTeams({ format })); show('opt-teams-bracket-note', format === 'teams'); show('opt-teamrr-note', isTeamLeague({ format })); show('opt-groups-note', rr && !isTeamDiv({ format })); show('opt-teamdiv-note', isTeamDiv({ format })); show('opt-teams-order', !isTeamDiv({ format })); show('opt-playoff-field', isTeamLeague({ format })); }
         }
 
         // What the chosen settings mean for the players on the form: group sizes, rounds, matches, and how many draws are possible
@@ -3028,8 +3163,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             }
             if (isRR(opts) && seeded + unseeded) {
                 try {
-                    const p = groupPlan(seeded, unseeded, opts);
-                    text = [groupSizesText(p.sizes), plural(p.rounds, 'round'), plural(p.matches, 'match', 'matches'), p.substitutes ? plural(p.substitutes, 'substitute') : 'everyone plays'].join(' · ');
+                    const byDivision = isTeamDiv(opts), p = byDivision ? divisionPlan(seeded, unseeded, opts, opts.teamSize || 1) : groupPlan(seeded, unseeded, opts);
+                    text = [groupSizesText(p.sizes) + (byDivision && opts.teamSize ? ` in each of ${opts.teamSize} divisions` : ''), plural(p.rounds, 'round'), plural(p.matches, 'match', 'matches'), p.substitutes ? plural(p.substitutes, 'substitute') : 'everyone plays'].join(' · ');
+                    if (byDivision && opts.teamSize > 1 && opts.teamSize <= MAX_TEAM && p.places <= 32) text += `. ${evenText(evenTable(p.places, p.groups, opts.teamSize, seeded), p.groups, seeded)}`;
                 } catch (e) { text = e.message; bad = true; }
             }
             // Whether the players fit a bracket that ends with three or more of them, next to an ordinary one
@@ -3621,7 +3757,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 setPolicyLock(true);
                 const event = eventFrom('gen');
                 try {
-                    const { matches, pairs, second, posted, proof, substitutes, admittedUnseeded, bracketSize, groups, plan, streams = [], bye, rematches } = await computeDeterministicPairings(seed, seeded, unseeded, opts);
+                    const { matches, pairs, second, posted, proof, substitutes, admittedUnseeded, bracketSize, groups, plan, entrants, streams = [], bye, rematches } = await computeDeterministicPairings(seed, seeded, unseeded, opts);
                     const tsVal = genTsInput.value.trim();
                     const fingerprint = await listHash(seeded, unseeded, tsVal, event, versionOf(opts));
                     const policyFingerprint = await drawPolicyHash(seeded, unseeded, { ...opts, event }, tsVal);
@@ -3639,7 +3775,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     document.getElementById('results-match-count').textContent = plural(plan ? plan.matches : pairs.length + (second?.length || 0), 'match', 'matches');
                     document.getElementById('results-ts-display').textContent = seed;
                     lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, reset: opts.reset, three: opts.three, left: opts.left, playoff: opts.playoff, byeCap: opts.byeCap, fcfs: opts.fcfs,
-                        version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, swiss: opts.swiss, bye, plan, drawn: isSwiss(opts) ? [swissGroup(opts.swiss, { pairs, bye }, unseeded)] : groups, pairs, second, posted, teamSize: hasTeams(opts) ? teamSizeOf([...seeded, ...unseeded]) : 0, tags: opts.tags, at: opts.at,
+                        version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, swiss: opts.swiss, bye, plan, entrants, drawn: isSwiss(opts) ? [swissGroup(opts.swiss, { pairs, bye }, unseeded)] : groups, pairs, second, posted, teamSize: hasTeams(opts) ? teamSizeOf([...seeded, ...unseeded]) : 0, tags: opts.tags, at: opts.at,
                         seeded: document.getElementById('gen-seeded').value,
                         players: document.getElementById('gen-players').value, substitutes, proof, admittedUnseeded, bracketSize,
                         seededCount: seeded.length, admissionRecords: proof.filter(x => x.status) };
@@ -4560,7 +4696,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // One colour per group, after the 18 Pokémon types (in every theme and picture): [background, text on it]
         const GROUP_COLOURS = [['#C2410C', '#ffffff'], ['#1D68C4', '#ffffff'], ['#2E7D32', '#ffffff'], ['#F6C927', '#1b1b1f'], ['#CC2A69', '#ffffff'], ['#7ED6DB', '#1b1b1f'], ['#8636A6', '#ffffff'], ['#CF9445', '#1b1b1f'],
             ['#F2A2C6', '#1b1b1f'], ['#4A3CC0', '#ffffff'], ['#A6BE2A', '#1b1b1f'], ['#76603A', '#ffffff'], ['#9FB7F0', '#1b1b1f'], ['#971D30', '#ffffff'], ['#55707F', '#ffffff'], ['#4B4075', '#ffffff']];
-        const groupColour = letter => GROUP_COLOURS[letter.charCodeAt(0) - 65];
+        const groupColour = letter => GROUP_COLOURS[letter.charCodeAt(letter.length - 1) - 65];
 
         // The round in which two players of a group meet, as a table: meets[a][b], by their place in the group's list
         function groupGrid(g) {
@@ -4572,6 +4708,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // The lines of a group's table: without standings in the order of the list with the rounds, otherwise ranked, with the scores
         function groupRows(g, ranked) {
             if (g.swiss) return swissRows(g, ranked);
+            if (g.pooled) return divisionRows(g, ranked);
             const meets = groupGrid(g), at = new Map(g.players.map((n, i) => [n, i]));
             if (!ranked) return g.players.map((name, a) => ({ name, pos: a + 1, cells: g.players.map((_, b) => ({ text: a === b ? '' : String(meets[a][b]) })) }));
             const results = new Map(ranked.matches.filter(m => m.result || m.off).flatMap(m => m.ids.map((id, side) => [`${at.get(id)}|${at.get(m.ids[1 - side])}`, m.off ? { text: '–' } : { text: scoreFor(m.shown || m.result, side), state: m.result.win === null ? 'tied' : m.result.win === side ? 'won' : 'lost' }])));
@@ -4644,8 +4781,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // Every group with its grid, laid out as close to a wide screen's shape as the number of groups allows
         // With results (one entry of standings() per group) the players are in order, and the boxes hold the scores.
         function groupsPicture(groups, event, caption, tables = null, ranking = DEFAULT_RANKING, diagonal = false) {
-            const teams = !!groups[0].rosters, columns = tables ? rankingColumns(ranking).map(id => ({ id, ...rankingRule(id, teams) })) : [], widthOf = c => Math.max(40, Math.ceil(textWidth(c.short, 12)) + 14);
-            const swiss = !!groups[0].swiss, lines = groups.map((g, k) => groupRows(g, tables?.[k])), most = swiss ? groups[0].rounds.length : Math.max(...groups.map(g => g.players.length)), tallest = Math.max(...lines.map(l => l.length)), S = tables ? Math.max(32, Math.ceil(Math.max(...lines.flat().flatMap(r => r.cells.map(c => textWidth(c.text, 12, 600))))) + 8) : 26, R = tables ? 32 : 26, M = 16, GAP = 14;
+            const pool = groups[0].pooled && groups[0], teams = !pool && !!groups[0].rosters, columns = tables ? rankingColumns(ranking).map(id => ({ id, ...rankingRule(id, teams) })) : [], widthOf = c => Math.max(40, Math.ceil(textWidth(c.short, 12)) + 14);
+            const swiss = !!groups[0].swiss || !!pool, lines = groups.map((g, k) => groupRows(g, tables?.[k])), most = pool ? pool.divisions : swiss ? groups[0].rounds.length : Math.max(...groups.map(g => g.players.length)), tallest = Math.max(...lines.map(l => l.length)), S = tables ? Math.max(32, Math.ceil(Math.max(...lines.flat().flatMap(r => r.cells.map(c => textWidth(c.text, 12, 600))))) + 8) : 26, R = tables ? 32 : 26, M = 16, GAP = 14;
             const room = Math.ceil(Math.min(190, Math.max(64, ...(tables ? tables.flatMap(t => t.table.map(r => r.name)) : groups.flatMap(g => g.players)).map(n => textWidth(n, 14, 600))))), nameW = room + 14, recordW = tables && tables.some(hasTies) ? 58 : 40, extra = tables ? 8 + recordW + columns.reduce((n, c) => n + widthOf(c), 0) : 0, W = Math.max(150, 30 + nameW + most * S + 10 + extra), H = 34 + R + tallest * R + 10;
             // Rows that are not full look unfinished, so they count against a layout
             const shape = c => { const r = Math.ceil(groups.length / c); return Math.abs(Math.log((c * (W + GAP)) / (r * (H + GAP) + 90) / 1.5)) + (r * c - groups.length) / groups.length; };
@@ -4653,14 +4790,14 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             for (let c = 2; c <= groups.length; c++) if (shape(c) < shape(cols)) cols = c;
             const rows = Math.ceil(groups.length / cols), width = Math.max(460, M * 2 + cols * W + (cols - 1) * GAP);
             const left = (width - cols * W - (cols - 1) * GAP) / 2, head = 62 + caption.length * 15;
-            const foot = wrapText(tables ? `${rankingText(ranking, diagonal, teams, swiss)} ${teams && !swiss ? 'Each box has the player matches that the team on that line won and lost. R1, R2 and so on: still to be played, in that round.' : swiss ? 'Each box is a round: the score of the player on that line, and the opponent\'s place in this table.' + (groups[0].until ? ` ${groups[0].until} wins: through (green name). ${groups[0].until} losses: out (grey name).` : '') : 'Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round.'}${columns.map(c => ` ${c.short}: ${c.name.toLowerCase()}.`).join('')}`
+            const foot = wrapText(tables ? `${rankingText(ranking, diagonal, teams, swiss && !pool)} ${pool ? `Each box is a division: the sets that player has won and lost.${pool.due ? ' Some teams have more matches than others, so points are compared per match.' : ''}` : teams && !swiss ? 'Each box has the player matches that the team on that line won and lost. R1, R2 and so on: still to be played, in that round.' : swiss ? 'Each box is a round: the score of the player on that line, and the opponent\'s place in this table.' + (groups[0].until ? ` ${groups[0].until} wins: through (green name). ${groups[0].until} losses: out (grey name).` : '') : 'Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round.'}${columns.map(c => ` ${c.short}: ${c.name.toLowerCase()}.`).join('')}`
                 : `The number in a box is the round in which those two ${teams ? 'teams' : 'players'} meet.`, width - M * 2, 11);
-            const { svg, add } = startPicture(width, head + rows * H + (rows - 1) * GAP + M + 4 + foot.length * 14, `Groups and rounds of ${plural(groups.length, 'group')}`, eventTitle(event, swiss ? 'Swiss' : 'Groups'), caption);
+            const { svg, add } = startPicture(width, head + rows * H + (rows - 1) * GAP + M + 4 + foot.length * 14, `Groups and rounds of ${plural(groups.length, 'group')}`, eventTitle(event, pool ? 'Team round robin' : swiss ? 'Swiss' : 'Groups'), caption);
             groups.forEach((g, k) => {
                 const x = left + k % cols * (W + GAP), y = head + Math.floor(k / cols) * (H + GAP), [fill, ink] = groupColour(g.letter), rows = lines[k];
                 add('rect', { x, y, width: W, height: H, rx: 8, fill: '#1e293b' });
                 add('path', { d: `M${x} ${y + 30}V${y + 8}a8 8 0 0 1 8 -8H${x + W - 8}a8 8 0 0 1 8 8V${y + 30}Z`, fill });
-                add('text', { x: x + 12, y: y + 23, 'font-size': 24, 'font-family': TITLE_FONT, fill: ink }, g.swiss ? `Standings, round ${roundOf({ round: g.rounds.length, rounds: g.total, until: g.until })}` : `Group ${g.letter}`);
+                add('text', { x: x + 12, y: y + 23, 'font-size': 24, 'font-family': TITLE_FONT, fill: ink }, pool ? 'Teams' : g.swiss ? `Standings, round ${roundOf({ round: g.rounds.length, rounds: g.total, until: g.until })}` : `Group ${g.letter}`);
                 const gx = x + 30 + nameW, gy = y + 34 + R, dim = { fill: '#94a3b8' }, ties = recordW > 40;   // boxes are S wide and R high
                 const cell = (cx, cy, t, more, w = S) => add('text', { x: cx + w / 2, y: cy + R / 2 + 4, 'font-size': 12, 'text-anchor': 'middle', fill: '#cbd5e1', ...more }, t);
                 const colour = { won: '#86efac', lost: '#fca5a5', tied: '#fde68a' };
@@ -4671,7 +4808,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     cell(x + 4, top, row.gone ? '–' : row.pos, dim, 32);
                     add('text', { x: x + 32, y: top + R / 2 + 5, 'font-size': 14, 'font-weight': 600, ...(row.gone ? { ...dim, 'text-decoration': 'line-through' } : { fill: { through: '#86efac', out: '#94a3b8' }[row.fate] || '#f1f5f9' }) }, shorten(row.name, room, 14, 600));
                     row.cells.forEach((box, b) => {
-                        if (swiss && a === 0) cell(gx + b * S, gy - R, `R${b + 1}`, dim);
+                        if (swiss && a === 0) cell(gx + b * S, gy - R, pool ? b + 1 : `R${b + 1}`, dim);
                         if (!swiss && a === b) add('rect', { x: gx + a * S + 2, y: top + 2, width: S - 4, height: R - 4, rx: 3, fill });
                         else cell(gx + b * S, top, box.text, box.state ? { fill: colour[box.state], 'font-weight': 600 } : tables ? { ...dim, 'font-size': 11 } : {});
                     });
@@ -4713,6 +4850,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         function playPicture() {
             const state = playState();
             if (!state) return null;
+            if (state.pool) return groupsPicture([state.pool.g], lastDraw.event, pictureCaption(lastDraw), [state.pool], state.ranking, state.diagonal);
             if (state.groups) return groupsPicture(lastDraw.drawn, lastDraw.event, pictureCaption(lastDraw), state.groups, state.ranking, state.diagonal);
             return state.knockout ? bracketPicture(lastDraw.pairs, state.draw, lastDraw.event, pictureCaption(lastDraw), state.results, state.log).svg : null;
         }
@@ -4793,7 +4931,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         function cleanResults(raw) {
             const out = {};
             if (raw && typeof raw === 'object' && !Array.isArray(raw)) for (const [key, value] of Object.entries(raw).slice(0, 1e5)) {
-                const r = /^(?:[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key) && cleanResult(value);
+                const r = /^(?:(?:[1-9]|1[0-2])?[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key) && cleanResult(value);
                 if (r) out[key] = r;
             }
             return out;
@@ -4802,7 +4940,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         const cleanDeadlines = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).filter(([r, at]) => /^[1-9]\d?$/.test(r) && unixTime(at)));
         // What the players of a match have arranged: {who: the two of them, as it no longer applies once somebody else plays it, at: when they will play, 0 if they have only been in touch}
         const cleanArranged = a => a && typeof a === 'object' && typeof a.who === 'string' && a.who.length < 500 && a.who.includes('\n') ? { who: a.who, at: unixTime(a.at) } : null;
-        const cleanAllArranged = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).slice(0, 1e5).filter(([key]) => /^(?:[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key)).map(([key, a]) => [key, cleanArranged(a)]).filter(([, a]) => a));
+        const cleanAllArranged = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).slice(0, 1e5).filter(([key]) => /^(?:(?:[1-9]|1[0-2])?[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key)).map(([key, a]) => [key, cleanArranged(a)]).filter(([, a]) => a));
         const arrangedFor = (a, sides) => a && a.who === sides.join('\n') ? a : null;
         const walkoverFor = (side, at) => ({ win: side, go: null, a: 0, b: 0, t: 0, how: 'W', at, note: '' });
         const goesOn = r => r ? r.win ?? r.go : null;   // the side that goes through
@@ -5091,7 +5229,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         }
         // Goes down the list of rules. Whenever one separates some players, those still level are compared again from the top among themselves.
         function standings(g, results = {}, order = [], ranking = DEFAULT_RANKING, log = [], bestOf = 3, diagonal = false, playAll = 0, lineups = {}, playoff = false) {
-            const matches = g.rosters ? teamMatches(g, results, log, lineups, playoff) : groupMatches(g, results, log), rules = activeRules(ranking);
+            const matches = g.pooled ? g.pooled : g.rosters ? teamMatches(g, results, log, lineups, playoff) : groupMatches(g, results, log), rules = activeRules(ranking);
             const rows = new Map(g.players.map(id => [id, { id, ...(g.rosters ? teamHolder(log, g.rosters[id]) : holder(log, id)), played: 0, won: 0, tied: 0, lost: 0, battlesWon: 0, battlesTied: 0, battlesLost: 0, battlesGiven: 0, setCut: 0, battleCut: 0, byes: 0, from: new Map() }]));
             for (const { ids, result, given: awards, owed } of matches) if (result) ids.forEach((id, side) => {
                 const x = rows.get(id), [own, other] = side ? [result.b ?? 0, result.a ?? 0] : [result.a ?? 0, result.b ?? 0], won = result.win === side, tied = result.win === null;
@@ -5116,9 +5254,9 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const separate = list => {
                 if (list.length < 2) return list.length ? [list] : [];
                 for (const rule of rules) {
-                    if (rule === 'headToHead' && g.swiss && !list.every(x => list.every(y => x === y || x.from.has(y.id)))) continue;   // only if they have all met each other
+                    if (rule === 'headToHead' && (g.swiss || g.pooled) && !list.every(x => list.every(y => x === y || x.from.has(y.id)))) continue;   // only if they have all met each other
                     const sets = new Map();
-                    list.forEach(x => { const v = rule === 'headToHead' ? list.reduce((n, y) => n + (x.from.get(y.id) || 0), 0) : RANKINGS[rule].value(x); sets.set(v, [...(sets.get(v) || []), x]); });
+                    list.forEach(x => { const v = rule === 'headToHead' ? list.reduce((n, y) => n + (x.from.get(y.id) || 0), 0) : g.due && RANKINGS[rule].perSet ? Math.round(RANKINGS[rule].value(x) / g.due.get(x.id) * 1e9) : RANKINGS[rule].value(x); sets.set(v, [...(sets.get(v) || []), x]); });
                     if (sets.size > 1) return [...sets].sort((a, b) => b[0] - a[0]).flatMap(s => separate(s[1]));
                 }
                 return [list];
@@ -5139,7 +5277,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 const pos = table.length + 1;
                 set.forEach((x, i) => table.push({ ...x, pos: decided ? pos + i : pos, level: set.length > 1 && !decided && !gone, decided, set: pos }));
             }
-            const counted = (g.rosters ? matches.flatMap(m => [...m.boards, ...m.ties]) : matches).filter(m => !m.off);
+            const counted = (g.rosters && !g.pooled ? matches.flatMap(m => [...m.boards, ...m.ties]) : matches).filter(m => !m.off);
             return { table, matches, played: counted.filter(m => m.result).length, total: counted.length, complete: counted.every(m => m.result) };
         }
 
@@ -5156,10 +5294,11 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 const groups = lastDraw.drawn.map(g => ({ g, ...standings(g, results, order[g.letter], ranking, log, bestOf, diagonal, playAll, lineups, playoff) })), total = groups.reduce((n, x) => n + x.total, 0), played = groups.reduce((n, x) => n + x.played, 0);
                 const over = !swiss || swiss.round >= swiss.rounds || !!swiss.until && played === total && !groups[0].table.some(r => !r.gone && !r.fate);   // no round is still to be drawn
                 // In a team round robin results are entered for the players, and they are who can drop out
-                const people = lastDraw.teamSize ? lastDraw.drawn.flatMap(g => g.players.flatMap(n => teamMembers(g.rosters[n]))).map(id => ({ id, ...holder(log, id) })) : null, boards = groups.flatMap(x => people ? x.matches.flatMap(m => [...m.boards, ...m.ties]) : x.matches);
+                const pool = lastDraw.entrants && isTeamDiv(lastDraw) ? teamTable(lastDraw.entrants, groups, order.A, ranking, log, bestOf, diagonal, playAll) : null, tables = pool ? [pool] : groups;   // tables: what decides who goes through
+                const people = lastDraw.teamSize && !pool ? lastDraw.drawn.flatMap(g => g.players.flatMap(n => teamMembers(g.rosters[n]))).map(id => ({ id, ...holder(log, id) })) : null, boards = groups.flatMap(x => people ? x.matches.flatMap(m => [...m.boards, ...m.ties]) : x.matches);
                 const teams = people && { teams: true, playoff, holders: people, empty: people.filter(x => x.gone).map(x => x.name), leavers: people.filter(x => !x.gone).map(x => x.name) };
-                const top = groups.length === 1 && over && !swiss?.until && groups[0].complete && !groups[0].table[0].level && !groups[0].table[0].gone ? groups[0].table[0].name : null;
-                return { entry, draw, labels, swaps, swiss, over, results, order, bestOf, playAll, log, ranking, diagonal, deadlines, contacts, arranged, groups, ...(teams ? teams : {}), matches: boards, prefixes: completionPrefixes(boards, deadlines), total, played, complete: played === total && over, winner: top, ...(teams ? {} : {
+                const top = tables.length === 1 && over && !swiss?.until && tables[0].complete && !tables[0].table[0].level && !tables[0].table[0].gone ? tables[0].table[0].name : null;
+                return { entry, draw, labels, swaps, swiss, over, results, order, bestOf, playAll, log, ranking, diagonal, deadlines, contacts, arranged, groups, pool, tables, ...(teams ? teams : {}), matches: boards, prefixes: completionPrefixes(boards, deadlines), total, played, complete: played === total && over, winner: top, ...(teams ? {} : {
                     holders: groups.flatMap(x => x.table), empty: groups.flatMap(x => x.table).filter(x => x.gone).map(x => x.name), leavers: groups.flatMap(x => x.table).filter(x => !x.gone).map(x => x.name) }) };
             }
             const knockout = bracketKind(draw), rounds = bracketRounds(lastDraw.pairs, results, knockout, log, lineups), all = rounds.flat(), matches = all.filter(m => !m.bye && !m.skip), played = matches.filter(m => m.result).length;
@@ -5259,7 +5398,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         const setThree = (on, always = false) => { const box = document.getElementById('opt-three'); box.checked = on; box.dataset.always = on && always ? '1' : ''; };
         const alwaysThree = () => document.getElementById('opt-three').dataset.always === '1';
         function getOptions() {
-            const format = document.getElementById('opt-format').value, apart = ['swiss', 'teamswiss', 'bo3', 'gauntlet', 'teamgauntlet'].includes(format) ? '' : apartLetters(),
+            const format = document.getElementById('opt-format').value, apart = ['swiss', 'teamswiss', 'bo3', 'gauntlet', 'teamgauntlet', 'teamdiv'].includes(format) ? '' : apartLetters(),
                 wish = isThree({ format, pad: document.getElementById('opt-pad').checked, three: document.getElementById('opt-three').checked }), byeCap = document.getElementById('opt-bye-cap').value, fcfs = Number(document.getElementById('opt-fcfs').value),
                 // It is only used if it means fewer byes, except in a draw that was posted or announced as one (setThree)
                 three = wish && (alwaysThree() || threeFits(...['gen-seeded', 'gen-players'].map(id => parsePlayers(document.getElementById(id).value).length), { byeCap, fcfs })),
@@ -5610,7 +5749,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         const NO_FORMAT = { text: '', hash: '', keep: false };
         let announced = NO_FORMAT;     // the format that the draw on the Generate tab belongs to. keep: it does not depend on finding its announcement again
         let droppedFormat = null;      // the one that the host chose to leave out
-        const FIRST = { bracket: 'single elimination', double: 'double elimination', bo3: 'Bo3 bracket', teams: 'team bracket', rr: 'round robin', teamrr: 'team round robin', swiss: 'Swiss', teamswiss: 'team Swiss', gauntlet: 'gauntlet', teamgauntlet: 'team gauntlet' };
+        const FIRST = { bracket: 'single elimination', double: 'double elimination', bo3: 'Bo3 bracket', teams: 'team bracket', rr: 'round robin', teamrr: 'team round robin', teamdiv: 'team round robin by division', swiss: 'Swiss', teamswiss: 'team Swiss', gauntlet: 'gauntlet', teamgauntlet: 'team gauntlet' };
         // What comes after the groups. double1: double elimination with one set in the grand final
         const NEXT = { '': '', bracket: ', then single elimination', double: ', then double elimination', double1: ', then double elimination', bo3: ', then Bo3 bracket', teams: ', then team bracket', three: ', then single elimination with a three-way final if it means fewer byes', trio: ', then single elimination with a three-way final', gauntlet: ', then gauntlet', teamgauntlet: ', then team gauntlet',
             rr: ', then round robin', teamrr: ', then team round robin', swiss: ', then Swiss', teamswiss: ', then team Swiss' };
@@ -5640,18 +5779,18 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         // Every rule as [label, value]. groups: 0 means that signups decide it
         function formatRules(f) {
             const swiss = isSwiss(f), rr = isRanked(f), two = f.format === 'double', line = isGauntlet(f), three = ['bo3', 'teams'].includes(f.format), left = isLeft(f), next = hasNext(f) ? f.next : '', second = secondOf(f), last = lastKind(f), ranked = rr || !!second, opponents = swiss || second && isSwiss({ format: next });
-            const names = activeRules(f.ranking).filter(id => opponents || !RANKINGS[id].swiss).map(id => rankingRule(id, isTeamLeague(f)).name.toLowerCase()), places = [...(f.labels?.length ? [['Positions', f.labels.join(', ')]] : []), ...(f.swaps ? [['Line-ups', SWAPS[f.swaps]]] : [])], third = f.third ? [[THIRD_PLACE, last === 'three' || !rr && f.format === 'bracket' && !left && f.three === 'maybe' ? THIRD_RULE_MAYBE : THIRD_RULE]] : [], trio = [['Final', THREE_RULE]], maybe = !rr && f.format === 'bracket' && f.three === 'maybe';
+            const names = activeRules(f.ranking).filter(id => opponents || !RANKINGS[id].swiss).map(id => rankingRule(id, isTeamLeague(f)).name.toLowerCase()), places = [...(f.labels?.length ? [[isTeamDiv(f) ? 'Divisions' : 'Positions', f.labels.join(', ')]] : []), ...(f.swaps ? [['Line-ups', SWAPS[f.swaps]]] : [])], third = f.third ? [[THIRD_PLACE, last === 'three' || !rr && f.format === 'bracket' && !left && f.three === 'maybe' ? THIRD_RULE_MAYBE : THIRD_RULE]] : [], trio = [['Final', THREE_RULE]], maybe = !rr && f.format === 'bracket' && f.three === 'maybe';
             const enough = n => n ? String(n) : UNDECIDED, noneApart = kind => kind === 'bo3' || isGauntlet({ format: kind });
             // What comes before the last bracket: the groups or the bracket of the first stage, or the second stage
-            const from = second ? { ...second, groups: isRR({ format: next }), left: false } : { mode: f.mode, through: f.through, apart: f.apart, groups: isRR(f), left };
-            return [['Format', FIRST[f.format] + NEXT[next] + (second ? NEXT[second.next] : '')], ...(two ? [['Grand final', deciderText(f.reset)]] : line ? [...(isTeamGauntlet(f) ? [['Players per team', String(f.teamSize)], ...places, ['Each match', teamsText(f.teamSize)]] : []), ['Order', GAUNTLET_ORDER]] : f.format === 'bo3' ? [['Each round', BO3_ROUNDS], ...third] : f.format === 'teams' ? [['Players per team', String(f.teamSize)], ...places, ['Each match', teamsText(f.teamSize)], ...third] : isTeamLeague(f) ? [['Players per team', String(f.teamSize)], ...places, ['Each match', teamPoints(f.playoff)]] : []),
+            const from = second ? { ...second, groups: isRR({ format: next }), left: false } : { mode: f.mode, through: f.through, apart: f.apart, groups: isRR(f) && !oneTable(f), left };
+            return [['Format', FIRST[f.format] + NEXT[next] + (second ? NEXT[second.next] : '')], ...(two ? [['Grand final', deciderText(f.reset)]] : line ? [...(isTeamGauntlet(f) ? [['Players per team', String(f.teamSize)], ...places, ['Each match', teamsText(f.teamSize)]] : []), ['Order', GAUNTLET_ORDER]] : f.format === 'bo3' ? [['Each round', BO3_ROUNDS], ...third] : f.format === 'teams' ? [['Players per team', String(f.teamSize)], ...places, ['Each match', teamsText(f.teamSize)], ...third] : isTeamLeague(f) ? [['Players per team', String(f.teamSize)], ...places, ['Each match', teamPoints(f.playoff)]] : isTeamDiv(f) ? [['Players per team', String(f.teamSize)], ...places, ['Each division', DIVISION_RULE]] : []),
                 ...(swiss ? [['Rounds', f.until ? `${UNTIL_START}${untilText(f.until)}, at most ${f.rounds}` : enough(f.rounds)]] : rr ? [['Groups', enough(f.groups)], ['Maximum group size', String(f.groupMax)]]
                     : line ? [] : two || three ? [['Maximum bye percentage', byeText(f.byeCap)]] : [['Bracket', f.pad ? slotsText(f) : 'not padded to a power of 2 (first plays last)'], ...(f.pad ? [['Maximum bye percentage', byeText(f.byeCap)], ...(maybe ? [['Final', THREE_MAYBE], ...third] : isThree(f) ? trio : left ? [['Ends with', leftText(f)]] : third)] : [])]),
                 ...(!swiss && !line && (rr || two || three || f.pad) ? [['First-Come-First-Serve percentage', `${f.fcfs * 100}%`]] : []),
                 ['Sets', rr ? setLength(f) : firstTo(f.bestOf)],
                 ...(ranked ? [['Ranking', names.length ? names.join(', then ') : BY_HOST], ['Walkovers and adjudged wins', POINTS[!!f.diagonal]]] : []),
-                ...(next && !left ? [[swiss ? 'Going through' : 'Going through from each group', swiss && f.until ? `everyone with ${f.until} wins` : String(f.through)]] : []),
-                ...(second ? [...(isRR({ format: next }) ? [['Places in the second stage', PLACES_GROUPS[f.mode] + (isRR(f) && f.through > 1 ? APART_GROUPS[!!f.apart] : '')], ['Groups in the second stage', enough(second.groups)]] : [['Rounds in the second stage', enough(second.rounds)]]), ['Sets in the second stage', setLength(second)],
+                ...(next && !left ? [[oneTable(f) ? 'Going through' : 'Going through from each group', swiss && f.until ? `everyone with ${f.until} wins` : String(f.through)]] : []),
+                ...(second ? [...(isRR({ format: next }) ? [['Places in the second stage', PLACES_GROUPS[f.mode] + (isRR(f) && !oneTable(f) && f.through > 1 ? APART_GROUPS[!!f.apart] : '')], ['Groups in the second stage', enough(second.groups)]] : [['Rounds in the second stage', enough(second.rounds)]]), ['Sets in the second stage', setLength(second)],
                     ...(last ? [[isRR({ format: next }) ? 'Going through from each group of the second stage' : 'Going through from the second stage', String(second.through)]] : [])] : []),
                 ...(last ? [['Places in the bracket', (from.left ? PLACES_LEFT : PLACES)[from.mode] + (from.groups && from.mode !== 'fixed' && from.through > 1 ? APART[!!from.apart && !noneApart(last)] : '')],
                     ...(last === 'bo3' ? [['Each round', BO3_ROUNDS], ...third] : last === 'bracket' ? third : last === 'three' ? [['Final', THREE_MAYBE], ...third] : last === 'trio' ? trio : last === 'gauntlet' ? [['Order', GAUNTLET_ORDER]] : last === 'teams' ? [['Each match in the bracket', teamsText(f.teamSize)], ...third] : last === 'teamgauntlet' ? [['Each match in the bracket', teamsText(f.teamSize)], ['Order', GAUNTLET_ORDER]] : [['Grand final', deciderText(last === 'double')]]), ['Sets in the bracket', firstTo(f.nextBestOf)]] : [])];
@@ -5682,7 +5821,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const names = said.get('Ranking') ?? BY_HOST, places = said.get('Places in the bracket'), to = { mode: placesOf(places, left && !isRankedKind(next) ? PLACES_LEFT : PLACES), apart: !(places ?? '').endsWith(APART.false) };
             const second = !isRankedKind(next) ? null : { ...NO_SECOND, groups: enough(said.get('Groups in the second stage') ?? 0), rounds: enough(said.get('Rounds in the second stage') ?? 0), ...setsOf('Sets in the second stage'), next: kindOf(kinds[2]), through: Number(said.get('Going through from each group of the second stage') ?? said.get('Going through from the second stage') ?? 2), ...to };
             const before = second ? { mode: placesOf(said.get('Places in the second stage'), PLACES_GROUPS), apart: !(said.get('Places in the second stage') ?? '').endsWith(APART_GROUPS.false) } : to;
-            const f = { format: first, next, ...(second ? { second } : {}), left, reset, teamSize: Number(said.get('Players per team') ?? 2), labels: said.has('Positions') ? said.get('Positions').split(', ') : [], swaps: Object.keys(SWAPS).find(k => SWAPS[k] === said.get('Line-ups')) ?? '', third: said.has(THIRD_PLACE), three: first === 'bracket' && !left && said.has('Final') && (said.get('Final') === THREE_MAYBE ? 'maybe' : true), playoff: isTeamLeague({ format: first }) && said.get('Each match') === TEAM_PLAYOFF, until, rounds: until ? mostRounds(until) : enough(said.get('Rounds') ?? 5), pad: !/^not /.test(said.get('Bracket') ?? ''), byeCap: which(BYE_CAPS, said.get('Maximum bye percentage'), byeText) ?? BYE_CAPS[0],
+            const f = { format: first, next, ...(second ? { second } : {}), left, reset, teamSize: Number(said.get('Players per team') ?? 2), labels: (said.get('Positions') ?? said.get('Divisions'))?.split(', ') ?? [], swaps: Object.keys(SWAPS).find(k => SWAPS[k] === said.get('Line-ups')) ?? '', third: said.has(THIRD_PLACE), three: first === 'bracket' && !left && said.has('Final') && (said.get('Final') === THREE_MAYBE ? 'maybe' : true), playoff: isTeamLeague({ format: first }) && said.get('Each match') === TEAM_PLAYOFF, until, rounds: until ? mostRounds(until) : enough(said.get('Rounds') ?? 5), pad: !/^not /.test(said.get('Bracket') ?? ''), byeCap: which(BYE_CAPS, said.get('Maximum bye percentage'), byeText) ?? BYE_CAPS[0],
                 groups: enough(said.get('Groups') ?? 1), groupMax: Number(said.get('Maximum group size') ?? MAX_GROUP_SIZE), fcfs: parseFloat(said.get('First-Come-First-Serve percentage') ?? '100') / 100, ...setsOf('Sets'),
                 ranking: cleanRanking(names.split(', then ').map(n => ({ id: Object.keys(RANKINGS).find(id => rankingRule(id, isTeamLeague({ format: first })).name.toLowerCase() === n), on: true }))) ?? DEFAULT_RANKING.map(r => ({ ...r, on: false })),
                 diagonal: said.get('Walkovers and adjudged wins') === POINTS.true, through: until ? 2 : Number(said.get('Going through from each group') ?? said.get('Going through') ?? 2), ...before, nextBestOf: which(BEST_OF, said.get('Sets in the bracket'), firstTo) ?? 3, other };
@@ -5724,7 +5863,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         function playChanges(f, draw, state) {
             if (!f || !Object.keys(playRules(f, draw)).length) return [];
             // Only what this draw can have: double elimination has no match for third place
-            const now = { ...f, ...('third' in playRules(f, draw) ? { third: hasThird(state.knockout) } : {}), ...(hasTeams(draw) ? { labels: state.labels, swaps: state.swaps } : {}), ...(isTeamLeague(draw) ? { playoff: state.playoff } : {}), ...(isRanked(draw) ? { ranking: state.ranking, diagonal: state.diagonal } : {}) }, more = ['Each match', 'Positions', 'Line-ups', THIRD_PLACE], { part } = stageIn(f, draw), sets = { bestOf: state.bestOf, playAll: state.playAll };
+            const now = { ...f, ...('third' in playRules(f, draw) ? { third: hasThird(state.knockout) } : {}), ...(hasTeams(draw) ? { labels: state.labels, swaps: state.swaps } : {}), ...(isTeamLeague(draw) ? { playoff: state.playoff } : {}), ...(isRanked(draw) ? { ranking: state.ranking, diagonal: state.diagonal } : {}) }, more = ['Each match', 'Positions', 'Divisions', 'Line-ups', THIRD_PLACE], { part } = stageIn(f, draw), sets = { bestOf: state.bestOf, playAll: state.playAll };
             if (part === 'last') return changedRules(f, { ...now, nextBestOf: state.bestOf }, ['Sets in the bracket', ...more]);
             if (part === 'second') return changedRules(f, { ...now, second: { ...secondOf(f), ...sets } }, ['Sets in the second stage', 'Ranking', 'Walkovers and adjudged wins', ...more]);
             return changedRules(f, { ...now, ...sets }, ['Sets', 'Ranking', 'Walkovers and adjudged wins', ...more]);
@@ -5761,7 +5900,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
 
         // Takes a format announcement out of pasted lines. Its own fingerprint is only what the post says; whoever checks it has to hash the text.
         const FORMAT_LINE = /^format fingerprint:[\s`]*([0-9a-f]{64})\b/i, FORMAT_PART = /^format announcement, part \d+ of \d+$/i;
-        const FORMAT_LABELS = /^(?:community|tournament|format|final|order|grand final|each round|each match|each match in the bracket|players per team|positions|line-ups|third-place match|rounds|groups|maximum group size|bracket|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through|going through from each group|places in the bracket|sets in the bracket|ends with|(?:places|groups|rounds|sets) in the second stage|going through from (?:each group of )?the second stage): /i;
+        const FORMAT_LABELS = /^(?:community|tournament|format|final|order|grand final|each round|each match|each match in the bracket|players per team|positions|divisions|each division|line-ups|third-place match|rounds|groups|maximum group size|bracket|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through|going through from each group|places in the bracket|sets in the bracket|ends with|(?:places|groups|rounds|sets) in the second stage|going through from (?:each group of )?the second stage): /i;
         // The lines that the page itself writes under the fingerprint, as they are read back
         let belowLines = null;
         function belowFormat() {
@@ -5877,6 +6016,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         let formSwiss = false;   // whether formRanking is one for Swiss
         let formRanking = DEFAULT_RANKING, shownFormat = { text: '', hash: '' };
         const formOn = () => document.getElementById('ann-on').checked;
+        const labelsText = d => isTeamDiv(d) ? 'What each division is called, in order (optional)' : 'What each position in a team plays, in order (optional)';
         const formNames = () => ({ community: cleanLabel(document.getElementById('ann-community').value), tournament: cleanLabel(document.getElementById('ann-tournament').value) });
         function readForm() {
             const v = id => document.getElementById(`ann-${id}`).value, on = id => document.getElementById(`ann-${id}`).checked, setsIn = value => ({ bestOf: value.startsWith('all ') ? 3 : Number(value), playAll: value.startsWith('all ') ? Number(value.slice(4)) : 0 }), sets = v('sets');
@@ -5884,7 +6024,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const second = isRankedKind(next) ? { ...NO_SECOND, groups: Number(v('second-groups')), rounds: Number(v('second-rounds')), ...setsIn(v('second-sets')), next: v('then-kind'), through: Number(v('then-through')), mode: v('then-mode'), apart: on('then-apart') } : null, last = second ? second.next : next;
             return { format: v('format'), left, next, ...(second ? { second } : {}), ...swissLength(v('rounds')), teamSize: Number(v('team-size')), reset: on('reset'), pad: on('pad'), byeCap: v('bye-cap'), groups: Number(v('groups')), groupMax: Number(v('group-max')), fcfs: Number(v('fcfs')),
                 bestOf: sets.startsWith('all ') ? 3 : Number(sets), playAll: isRanked({ format: v('format') }) && sets.startsWith('all ') ? Number(sets.slice(4)) : 0, ranking: formRanking, diagonal: on('diagonal'),
-                through: Number(v('through')), mode: v('mode'), apart: on('apart'), nextBestOf: Number(v('next-sets')), labels: hasTeams({ format: v('format') }) ? cleanLabels(v('labels'), Number(v('team-size'))) : [], swaps: hasTeams({ format: v('format') }) ? cleanSwaps(v('swaps')) : '', third: ['bracket', 'bo3', 'teams'].includes(v('format')) && !left ? (v('format') !== 'bracket' || on('pad') && three !== true) && on('third') : ['bracket', 'three', 'bo3', 'teams'].includes(last) && on('next-third'), playoff: isTeamLeague({ format: v('format') }) && on('playoff'), three, other: ownRules(v('other')) };
+                through: Number(v('through')), mode: v('mode'), apart: on('apart'), nextBestOf: Number(v('next-sets')), labels: hasTeams({ format: v('format') }) ? cleanLabels(v('labels'), Number(v('team-size'))) : [], swaps: hasTeams({ format: v('format') }) && !isTeamDiv({ format: v('format') }) ? cleanSwaps(v('swaps')) : '', third: ['bracket', 'bo3', 'teams'].includes(v('format')) && !left ? (v('format') !== 'bracket' || on('pad') && three !== true) && on('third') : ['bracket', 'three', 'bo3', 'teams'].includes(last) && on('next-third'), playoff: isTeamLeague({ format: v('format') }) && on('playoff'), three, other: ownRules(v('other')) };
         }
         function fillFormatForm(f, on) {
             const el = id => document.getElementById(`ann-${id}`);
@@ -5907,17 +6047,17 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             showFormFields();
         }
         function showFormFields() {
-            const el = id => document.getElementById(`ann-${id}`), show = (id, on) => el(id).classList.toggle('hidden', !on), format = el('format').value, swiss = isSwiss({ format }), rr = isRanked({ format }), two = format === 'double', line = isGauntlet({ format }), three = format === 'bo3' || format === 'teams', single = format === 'bracket' && el('pad').checked, left = single && !el('three').value && !!leftOf(el('left').value), teams = isTeamLeague({ format }), next = (rr || left) && el('next-kind').value, sets = el('sets');
+            const el = id => document.getElementById(`ann-${id}`), show = (id, on) => el(id).classList.toggle('hidden', !on), format = el('format').value, swiss = isSwiss({ format }), rr = isRanked({ format }), two = format === 'double', line = isGauntlet({ format }), three = format === 'bo3' || format === 'teams', single = format === 'bracket' && el('pad').checked, left = single && !el('three').value && !!leftOf(el('left').value), teams = isTeamLeague({ format }) || isTeamDiv({ format }), next = (rr || left) && el('next-kind').value, sets = el('sets');
             show('fields', formOn());
             showKinds(el('next-kind'), teams, [['', 'Nothing, the table decides']]); showKinds(el('then-kind'), teams, [['', 'Nothing, the table decides']], false);
             el('next-kind').options[0].textContent = left ? 'Decided later' : 'Nothing, the table decides';
             const second = !!next && isRankedKind(next), groups = second && isRR({ format: next }), last = second ? el('then-kind').value : next;
-            show('team-size-field', hasTeams({ format })); show('labels-field', hasTeams({ format })); show('playoff-field', isTeamLeague({ format })); show('swaps-field', hasTeams({ format })); show('three-field', single); show('left-field', single && !el('three').value); show('third-field', single && el('three').value !== 'yes' && !left || three); show('next-third-field', ['bracket', 'three', 'bo3', 'teams'].includes(last)); show('rounds-field', swiss); show('groups-field', rr && !swiss); show('group-max-field', rr && !swiss); show('ranking-field', rr || second);
+            show('team-size-field', hasTeams({ format })); show('labels-field', hasTeams({ format })); show('playoff-field', isTeamLeague({ format })); show('swaps-field', hasTeams({ format }) && !isTeamDiv({ format })); el('groups-text').textContent = isTeamDiv({ format }) ? 'Groups per division' : 'Groups'; el('labels-text').textContent = labelsText({ format }); show('three-field', single); show('left-field', single && !el('three').value); show('third-field', single && el('three').value !== 'yes' && !left || three); show('next-third-field', ['bracket', 'three', 'bo3', 'teams'].includes(last)); show('rounds-field', swiss); show('groups-field', rr && !swiss); show('group-max-field', rr && !swiss); show('ranking-field', rr || second);
             show('next-kind-field', rr || left); show('reset-field', two);
             show('pad-field', format === 'bracket'); show('bye-cap-field', two || three || !rr && !line && el('pad').checked); show('fcfs-field', !swiss && !line && (rr || two || three || el('pad').checked));
-            el('through-label').textContent = swiss ? 'Going through' : 'Going through from each group'; el('next-title').textContent = `${second ? 'The second stage' : 'The bracket'} after the ${swiss ? 'Swiss rounds' : left ? 'first bracket' : 'groups'}`;
+            el('through-label').textContent = oneTable({ format }) ? 'Going through' : 'Going through from each group'; el('next-title').textContent = `${second ? 'The second stage' : 'The bracket'} after the ${swiss ? 'Swiss rounds' : left ? 'first bracket' : 'groups'}`;
             const many = id => Number(el(id).value) > 1, apart = kind => kind !== 'bo3' && !isGauntlet({ format: kind });
-            show('next', !!next); show('through-field', !left && !(swiss && el('rounds').value.startsWith('w'))); show('mode-field', !second || groups); show('apart-field', isRR({ format }) && many('through') && (groups || !second && apart(next) && el('mode').value !== 'fixed'));
+            show('next', !!next); show('through-field', !left && !(swiss && el('rounds').value.startsWith('w'))); show('mode-field', !second || groups); show('apart-field', isRR({ format }) && !oneTable({ format }) && many('through') && (groups || !second && apart(next) && el('mode').value !== 'fixed'));
             const thirdText = maybe => `A match for third place between the losers of the semifinals${maybe ? ', or in a three-way final between the two players who did not win it' : ''}`; el('third-text').textContent = thirdText(single && el('three').value === 'maybe'); el('next-third-text').textContent = thirdText(last === 'three');
             el('apart-text').textContent = groups ? 'Put players from the same group into different groups' : 'Keep players from the same group apart in round one';
             modeTexts(el('mode'), next, left);
@@ -5929,7 +6069,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 sets.dataset.kind = String(rr);
                 sets.value = [...sets.options].some(o => o.value === was) ? was : '3';
             }
-            el('ranking-text').textContent = rankingText(formRanking, el('diagonal').checked, teams, swiss || second && !groups);
+            el('ranking-text').textContent = rankingText(formRanking, el('diagonal').checked, isTeamLeague({ format }), swiss || second && !groups);
         }
         // The names are the ones of the draw on the Generate tab, unless that draw is already committed and another one is being announced
         function syncNames() {
@@ -6116,7 +6256,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 version: all(/^version:\s*(\d+)$/gim, m => m[1]),
                 apart: all(/^kept apart in (?:round one|the groups):\s*([A-P\- ]+?)\s*\(the group of each player, in list order\)$/gim, m => cleanApart(m[1])),
                 formatHash: all(/^format fingerprint:[\s`]*([0-9a-f]{64})\b/gim, sha),
-                format: all(/^(?:format:\s*(?:(round robin)|(double elimination)|(swiss)|(bo3 bracket)|(team bracket)|(team round robin)|(gauntlet)|(team swiss)|(team gauntlet))|bracket:\s*(?:not )?padded|maximum bye percentage:)/gim, m => m[1] ? 'rr' : m[2] ? 'double' : m[3] ? 'swiss' : m[4] ? 'bo3' : m[5] ? 'teams' : m[6] ? 'teamrr' : m[7] ? 'gauntlet' : m[8] ? 'teamswiss' : m[9] ? 'teamgauntlet' : 'bracket'), left: all(/^ends with:\s*(\d+) players left/gim, m => m[1]), three: all(/^final:\s*three-way/gim, () => 'yes'),
+                format: all(/^(?:format:\s*(?:(round robin)|(double elimination)|(swiss)|(bo3 bracket)|(team bracket)|(team round robin)(?! by division)|(gauntlet)|(team swiss)|(team gauntlet)|team round robin (by division))|bracket:\s*(?:not )?padded|maximum bye percentage:)/gim, m => m[1] ? 'rr' : m[2] ? 'double' : m[3] ? 'swiss' : m[4] ? 'bo3' : m[5] ? 'teams' : m[6] ? 'teamrr' : m[7] ? 'gauntlet' : m[8] ? 'teamswiss' : m[9] ? 'teamgauntlet' : m[10] ? 'teamdiv' : 'bracket'), left: all(/^ends with:\s*(\d+) players left/gim, m => m[1]), three: all(/^final:\s*three-way/gim, () => 'yes'),
                 swissRound: all(/^swiss round:\s*(\d+ of \d+)$/gim, m => m[1]), swissUntil: all(/^swiss ends at:\s*(.+)$/gim, m => m[1].match(/^(\d+) wins or \1 losses$/i)?.[1] ?? 'unread'), swissFrom: [],
                 decider: all(/^grand final:\s*(one set|a second set)/gim, m => m[1].toLowerCase() === 'one set' ? 'one set' : 'a second set'),
                 groups: all(/^groups:\s*(\d+)$/gim, m => m[1]),
@@ -6246,15 +6386,15 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const screen = isScreenCopy(raw, bb), vs = / vs\.? /i;
             const candidates = lines.filter(l => !subLines.has(l) && !listLines.has(l) && vs.test(l.text));
             // A round robin's headings are part of what is checked: they say which round a match is in
-            const heading = l => l.text.replace(/^\*\*(Group [A-P](?::|, round \d+| \(continued\))|Round \d+|Sits out:|Bye:)\*\*/, '$1');
+            const heading = l => l.text.replace(/^\*\*(Group (?:[1-9]|1[0-2])?[A-P](?::|, round \d+| \(continued\))|Round \d+|Sits out:|Bye:)\*\*/, '$1');
             // The line of two teams is bold, to stand out from the lines of their players
             if (all.format.some(f => isTeamLeague({ format: f })) && !bb) lines.forEach(l => { if (l.quote && /^\*\*(?:\\.|[^*\\])+\*\*$/.test(l.raw) && / vs /i.test(l.text)) l.text = l.text.slice(2, -2); });
-            if (all.format.includes('rr') || all.format.includes('teamrr') || !all.format.length && lines.some(l => /^Group [A-P](?:: .|, round \d+$| \(continued\)$)/.test(heading(l)))) {
+            if (all.format.includes('rr') || all.format.includes('teamrr') || all.format.includes('teamdiv') || !all.format.length && lines.some(l => /^Group [A-P](?:: .|, round \d+$| \(continued\)$)/.test(heading(l)))) {
                 res.format ??= 'rr';
                 lines.forEach(l => { if (!subLines.has(l) && !listLines.has(l) && RR_LABEL.test(heading(l))) { l.text = heading(l); if (!candidates.includes(l)) candidates.push(l); } });
                 candidates.sort((a, b) => lines.indexOf(a) - lines.indexOf(b));
                 // "Round 1" above the first group is a note by the host
-                const start = candidates.findIndex(l => /^Group [A-P]: /.test(l.text));
+                const start = candidates.findIndex(l => /^Group (?:[1-9]|1[0-2])?[A-P]: /.test(l.text));
                 for (let i = start - 1; i >= 0; i--) if (/^Round \d+$/.test(candidates[i].text)) candidates.splice(i, 1);
             }
             if (all.format.some(f => isSwiss({ format: f }))) {
@@ -6308,7 +6448,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             return [{ lines: [[{ b: 'Version:' }, ` ${versionOf(opts)}`], ...lines] }];
         }
 
-        const groupSettings = (d, size) => [...(isTeamRR(d) ? [[{ b: 'Format:' }, ' team round robin'], ...leagueLines(d, size)] : [[{ b: 'Format:' }, ' round robin']]), [{ b: 'Groups:' }, ` ${d.groups}`], [{ b: 'Maximum group size:' }, ` ${d.groupMax}`],
+        const groupSettings = (d, size) => [...(isTeamRR(d) ? [[{ b: 'Format:' }, ' team round robin'], ...leagueLines(d, size)] : isTeamDiv(d) ? [[{ b: 'Format:' }, ' team round robin by division'], [{ b: 'Players per team:' }, ` ${size}`], [{ b: 'Each division:' }, ` ${DIVISION_RULE}`]] : [[{ b: 'Format:' }, ' round robin']]), [{ b: 'Groups:' }, ` ${d.groups}`], [{ b: 'Maximum group size:' }, ` ${d.groupMax}`],
             [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(d.fcfs) * 100}%`]];
 
         const deciderText = reset => reset === false ? 'one set' : 'a second set if the player from the losers bracket wins the first';
@@ -6364,7 +6504,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 ] },
                 ...(swiss ? [] : isGauntlet(lastDraw) ? [{ h: 'Draw audit summary' }, { lines: [[hasTeams(lastDraw) ? 'Teams entering:' : 'Players entering:', lastDraw.pairs.length + 1], ['Matches:', lastDraw.pairs.length], ['Seeded entrants:', lastDraw.seededCount], ['Unseeded entrants:', lastDraw.admittedUnseeded.length]].map(([title, n]) => [{ b: title }, ` ${n}`]) }] : [{ h: 'Draw audit summary' },
                 { lines: [
-                    ...(rr ? [[{ b: 'Group sizes:' }, ` ${groupSizesText(plan.sizes)}`]] : [[{ b: 'Bracket slots:' }, ` ${lastDraw.bracketSize}`]]),
+                    ...(rr ? [[{ b: 'Group sizes:' }, ` ${groupSizesText(plan.sizes)}${plan.divisions ? ` in each of ${plan.divisions} divisions` : ''}`]] : [[{ b: 'Bracket slots:' }, ` ${lastDraw.bracketSize}`]]),
                     [{ b: hasTeams(lastDraw) ? 'Teams entering:' : 'Players entering:' }, ` ${lastDraw.seededCount + lastDraw.admittedUnseeded.length}`],
                     ...(rr ? [[{ b: 'Rounds:' }, ` ${plan.rounds}`], [{ b: 'Matches:' }, ` ${plan.matches}`]]
                         : [[{ b: 'Byes:' }, ` ${lastDraw.bracketSize - lastDraw.seededCount - lastDraw.admittedUnseeded.length}`]]),
@@ -6513,7 +6653,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         const isBBCode = text => /(^|[^\\])\[(?:\/(?:b|i|u|s|quote|list|code|icode|url|heading)|\*)\]/i.test(text);
         // Lines this page writes itself. They hold no player names, so a player called May or Bracket must not change them
         const OWN_LINE = new RegExp('^(?:(?:version|community|tournament|round|draw time|randomness|format|groups|kept apart in round one|kept apart in the groups|maximum group size|group sizes|rounds|matches|bracket|maximum bye percentage|first-come-first-serve percentage|drand quicknet round #\\d+'
-            + '|check it|verify|final|ends with|through|order|set points|grand final|each round|each match|players per team|teams entering|swiss round|ranking|walkovers and adjudged wins|going through from each group|places in the bracket|(?:places|groups|rounds|sets) in the second stage|going through from (?:each group of )?the second stage|sets in the bracket|format fingerprint|changed from the announced format|(?:contact )?deadline for [^:]+|contact deadline|battle deadline|(?:contact )?reminder|positions|line-ups|third-place match|swiss ends at|sets|list fingerprint|draw policy fingerprint|sha-256 fingerprint of this list|bracket slots|players entering|byes|seeded entrants|unseeded entrants'
+            + '|check it|verify|final|ends with|through|order|set points|grand final|each round|each match|each division|divisions|players per team|teams entering|swiss round|ranking|walkovers and adjudged wins|going through from each group|places in the bracket|(?:places|groups|rounds|sets) in the second stage|going through from (?:each group of )?the second stage|sets in the bracket|format fingerprint|changed from the announced format|(?:contact )?deadline for [^:]+|contact deadline|battle deadline|(?:contact )?reminder|positions|line-ups|third-place match|swiss ends at|sets|list fingerprint|draw policy fingerprint|sha-256 fingerprint of this list|bracket slots|players entering|byes|seeded entrants|unseeded entrants'
             + '|first-come-first-serve admissions|sha-256 admissions|substitutes|substitutes \\(priority order\\)(?:, continued)?|replacement procedure|name conversions):'
             + '|(?:final player list|standings before this round(?: \\(continued\\))?|format announcement|other rules(?: \\(continued\\))?|results so far|final results|withdrawals|pairings|pairings announcement|draw audit summary|unseeded admission audit|(?:seeded (?:players|teams) \\(in seed order\\)|unseeded (?:players|teams))(?: \\(continued\\))?|still to be played|not in touch yet|overdue|(?:player list|pairings|results|format announcement|reminder), part \\d+ of \\d+)$'
             + '|check the result at |ranked by |whoever is through comes first |contact your opponent |these rules are committed with |the draw policy is committed with |the final player list \\(including |the published bye limit and |the published draw settings \\()', 'i');
@@ -6542,7 +6682,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const changes = new Map();   // one entry per player, however often they are mentioned
             const literal = (t, lineStart, keep) => {
                 if (names && !keep) {
-                    const start = t.match(/^(?:Group [A-P](?::|, round \d+$| \(continued\)$)|Round \d+$|Sits out:|Bye:)/)?.[0].length || 0;   // a round robin's own headings
+                    const start = t.match(/^(?:Group (?:[1-9]|1[0-2])?[A-P](?::|, round \d+$| \(continued\)$)|Round \d+$|Sits out:|Bye:)/)?.[0].length || 0;   // a round robin's own headings
                     const end = STATUS.test(t) ? t.search(STATUS) : t.length, body = t.slice(start, end);
                     t = t.slice(0, start) + body.replace(names, (m, at) => {
                         if (isDate(m, body.slice(0, at), body.slice(at + m.length))) return m;
@@ -6811,7 +6951,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 document.getElementById('ver-left').value = leftOf(d.j) ? String(leftOf(d.j)) : '';
                 const version = OTHER_FORMATS.includes(d.k) || d.l === 3 || leftOf(d.j) ? '2' : d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
                 document.getElementById('ver-version').value = version;
-                document.getElementById('ver-apart').value = !['swiss', 'teamswiss', 'bo3', 'gauntlet', 'teamgauntlet'].includes(d.k) && version === '2' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
+                document.getElementById('ver-apart').value = !['swiss', 'teamswiss', 'bo3', 'gauntlet', 'teamgauntlet', 'teamdiv'].includes(d.k) && version === '2' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
                 document.getElementById('ver-rules').value = str(d.x);
                 document.getElementById('ver-groups').value = String(d.n ?? 1);
                 document.getElementById('ver-group-max').value = String(d.m ?? MAX_GROUP_SIZE);
@@ -7254,7 +7394,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const swiss = isSwiss({ format }) ? cleanSwiss(d.swiss, parsePlayers(d.players), isTeamSwiss({ format })) : undefined;
             if (swiss === null && !isAnnounced(d)) return null;
             const rulesHash = typeof d.rulesHash === 'string' && /^[0-9a-f]{64}$/.test(d.rulesHash) && typeof d.rules === 'string' && d.rules && d.rules.length <= 1e5 ? d.rulesHash : '';   // the announced format and its fingerprint
-            const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)), kind: [...OTHER_FORMATS, 'double1', 'round', 'three'].includes(w.kind) ? w.kind : 'bracket', settings: cleanStage(w.settings), ...(isSwiss({ format: w.kind }) ? { swiss: cleanSwiss(w.swiss, parsePlayers(w.players), w.kind === 'teamswiss'), carry: cleanPlay(w.carry || {}) } : {}) } : null;
+            const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)), kind: [...OTHER_FORMATS, 'double1', 'round', 'three', 'trio'].includes(w.kind) ? w.kind : 'bracket', settings: cleanStage(w.settings), ...(isSwiss({ format: w.kind }) ? { swiss: cleanSwiss(w.swiss, parsePlayers(w.players), w.kind === 'teamswiss'), carry: cleanPlay(w.carry || {}) } : {}) } : null;
             if (waiting && waiting.swiss === null) return null;
             return { ...(waiting ? { waiting } : {}), ...(swiss ? { swiss } : {}), id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
@@ -7303,7 +7443,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const people = d => [...parsePlayers(d.seeded), ...parsePlayers(d.players)], list = new Set(people(details));
             const first = !old && redrawOf && draws.find(d => d.id === redrawOf && d.format === details.format && sameNames(d.event, details.event) && people(d).filter(n => list.has(n)).length * 2 >= Math.max(list.size, people(d).length));
             // The bracket after a team round robin has the same positions
-            const league = !old && hasTeams(details) && draws.find(d => d.id === (stageFrom || announcement?.from) && isTeamLeague(d));
+            const league = !old && hasTeams(details) && draws.find(d => d.id === (stageFrom || announcement?.from) && (isTeamLeague(d) || isTeamDiv(d)));
             const sameRules = first && (first.rulesHash || '') === (details.rulesHash || '');
             const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from || first?.from, ...play, ...(league ? { labels: league.labels, swaps: league.swaps } : {}), ...(before ? { bestOf: before.bestOf } : {}), ...(sameRules ? { bestOf: first.bestOf, playAll: first.playAll, ranking: first.ranking, diagonal: first.diagonal, third: first.third, playoff: first.playoff, labels: first.labels, swaps: first.swaps } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, playoff: old ? old.playoff : isTeamLeague(details) && details.playoff, id });
             if (!draw) return;
@@ -7347,7 +7487,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             if (isOpenChallenge(d)) { const s = challengeState(d), day = new Date(d.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); return [`${OWN_NAME.includes(d.type) ? CHALLENGES[d.type] : `Open challenge, ${d.type}`} · ${s.champion ? `${s.champion} won` : s.about}`, `Started ${day}`]; }
             const when = new Date(Number(d.ts) * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
             if (isAnnounced(d)) return [Number(d.ts) * 1000 > Date.now() ? 'Announced · list not posted yet' : 'Announced · time passed, no list posted', `${when} UTC`];
-            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} ${hasTeams(d) ? 'teams' : 'players'}${isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : isDouble(d) ? ' · double elimination' : isBo3(d) ? ' · Bo3 bracket' : isTeams(d) ? ' · team bracket' : isGauntlet(d) ? ` · ${isTeamGauntlet(d) ? 'team ' : ''}gauntlet` : d.three ? ' · three-way final' : d.left ? ` · until ${d.left} are left` : isSwiss(d) ? ` · ${isTeamSwiss(d) ? 'team ' : ''}Swiss, round ${roundOf(d.swiss)}` : ''}${Object.keys(d.results).length ? ` · ${plural(Object.keys(d.results).length, 'result')}` : ''}${d.log.length ? ` · ${plural(d.log.length, 'withdrawal')}` : ''}${nextDeadline(d)}`, `${when} UTC`];
+            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} ${hasTeams(d) ? 'teams' : 'players'}${isTeamDiv(d) ? ` · by division, ${plural(d.groups, 'group')} each` : isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : isDouble(d) ? ' · double elimination' : isBo3(d) ? ' · Bo3 bracket' : isTeams(d) ? ' · team bracket' : isGauntlet(d) ? ` · ${isTeamGauntlet(d) ? 'team ' : ''}gauntlet` : d.three ? ' · three-way final' : d.left ? ` · until ${d.left} are left` : isSwiss(d) ? ` · ${isTeamSwiss(d) ? 'team ' : ''}Swiss, round ${roundOf(d.swiss)}` : ''}${Object.keys(d.results).length ? ` · ${plural(Object.keys(d.results).length, 'result')}` : ''}${d.log.length ? ` · ${plural(d.log.length, 'withdrawal')}` : ''}${nextDeadline(d)}`, `${when} UTC`];
         }
 
         function renderHistory() {
@@ -7662,9 +7802,10 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             get('play-labels-field').classList.toggle('hidden', !size);
             if (document.activeElement !== field || field.dataset.draw !== lastDraw.policyHash) field.value = state.labels.join(', ');
             field.dataset.draw = lastDraw.policyHash;
-            get('play-swaps-field').classList.toggle('hidden', !size);
+            get('play-swaps-field').classList.toggle('hidden', !size || isTeamDiv(lastDraw));
             get('play-swaps').value = state.swaps;
-            get('play-labels-note').textContent = size ? `Such as a tier for each of the ${size} positions, with a comma between them. They are shown with every match and in the post.` : '';
+            get('play-labels-text').textContent = labelsText(lastDraw);
+            get('play-labels-note').textContent = size ? `Such as a tier for each of the ${size} ${isTeamDiv(lastDraw) ? 'divisions' : 'positions'}, with a comma between them. They are shown with every match and in the post.` : '';
         }
 
         // Every match between two teams that are known, in the same shape for a group and a bracket: the first is the first to be played
@@ -7713,7 +7854,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 const { typed, size } = saveLabels(e.target) || {};
                 if (!typed) return;
                 e.target.value = typed.slice(0, size).join(', ');
-                if (typed.length > size) showToast(`A team has ${size} positions, so only the first ${size} labels are used.`, 'info');
+                if (typed.length > size) showToast(`A team has ${size} ${isTeamDiv(lastDraw) ? 'divisions' : 'positions'}, so only the first ${size} labels are used.`, 'info');
             });
 
             get('play-swaps').addEventListener('change', e => {
@@ -7932,7 +8073,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const title = touch ? 'Not in touch yet' : late ? 'Overdue' : 'Still to be played', several = state.groups?.length > 1;
             // With several groups or teams, every one of them has a list of its own
             const parts = new Map();
-            for (const m of open) { const key = m.duel ? `${several ? `Group ${m.key[0]}, ` : ''}${m.duel.names.join(' vs ')}` : several ? `Group ${m.key[0]}` : ''; parts.set(key, [...(parts.get(key) || []), m]); }
+            for (const m of open) { const key = m.duel ? `${several ? `Group ${m.key.split('.')[0]}, ` : ''}${m.duel.names.join(' vs ')}` : several ? `Group ${m.key.split('.')[0]}` : ''; parts.set(key, [...(parts.get(key) || []), m]); }
             blocks.push({ lines: [[{ b: title }]] });
             for (const [key, list] of parts) { if (key) blocks.push({ lines: [[key]] }); blocks.push({ list: 'ul', items: list.map(versus) }); }
             return blocks;
@@ -8091,10 +8232,13 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         // ============================================================
         const lastSavedDraw = () => loadHistory().find(d => d.id === lastDraw?.policyHash);
         const element = (tag, cls, ...content) => { const el = document.createElement(tag); if (cls) el.className = cls; el.append(...content); return el; };
-        const matchTitle = (state, m) => state.swiss ? `Round ${m.round}` : state.groups && !m.title ? `Group ${m.key[0]}, round ${m.round}` : m.title;
+        const matchTitle = (state, m) => state.swiss ? `Round ${m.round}` : state.groups && !m.title ? `Group ${m.key.split('.')[0]}, round ${m.round}` : m.title;
 
         // What the position of this match in the teams is for, if the host said so. A tiebreaker has none.
         const positionOf = (state, m) => m.place === undefined || m.part === 'T' ? '' : state.labels[m.place] || '';
+        // In a team round robin by division: the team of somebody by their place, and what a group is called, with what its division plays
+        const teamOf = (state, id) => { const line = state.pool && lastDraw.entrants.find(l => teamMembers(l).includes(id)); return line ? teamName(holder(state.log, line).name) : ''; };
+        const groupName = (state, g) => `Group ${g.letter}${state.pool && state.labels[g.division] ? `, ${state.labels[g.division]}` : ''}`;
         const withPosition = (state, m) => [matchTitle(state, m), positionOf(state, m)].filter(Boolean).join(', ');
 
         // The menu with the lengths of a set. In groups a set can also be a fixed number of battles.
@@ -8109,7 +8253,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             get('play-empty').classList.toggle('hidden', !!state);
             get('play-body').classList.toggle('hidden', !state);
             if (!state) return;
-            get('play-title').textContent = eventTitle(lastDraw.event, state.swiss ? 'Swiss' : state.groups ? 'Groups' : 'Bracket');
+            get('play-title').textContent = eventTitle(lastDraw.event, state.swiss ? 'Swiss' : state.pool ? 'Team round robin' : state.groups ? 'Groups' : 'Bracket');
             get('play-count').textContent = countsText(matchCounts(state.matches.map(m => m.result), state.groups ? { bestOf: state.bestOf, playAll: state.playAll } : null), state.total);
             const length = get('play-best-of'), kind = state.groups ? 'groups' : 'bracket';
             if (length.dataset.kind !== kind) {
@@ -8137,7 +8281,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             renderPlayLinks(state);
             const view = get('play-view'), left = view.scrollLeft;
             view.style.cssText = '';
-            view.replaceChildren(...(state.swiss ? [swissCard(state)] : state.groups ? groupCards(state) : state.knockout ? [clickableBracket(state), ...lineupButtons(state)] : [element('div', 'max-w-xl space-y-1', ...state.matches.map(m => matchRow(m, state)))]));
+            view.replaceChildren(...(state.swiss ? [swissCard(state)] : state.groups ? [...(state.pool ? [teamCard(state)] : []), ...groupCards(state)] : state.knockout ? [clickableBracket(state), ...lineupButtons(state)] : [element('div', 'max-w-xl space-y-1', ...state.matches.map(m => matchRow(m, state)))]));
             view.classList.toggle('grid', !!state.groups);
             view.classList.toggle('gap-4', !!state.groups);
             if (state.groups) view.style.gridTemplateColumns = state.swiss ? 'minmax(0, 1fr)' : `repeat(auto-fill, minmax(min(100%, ${Math.max(...state.groups.map(x => x.table.length)) <= 5 && rankingColumns(state.ranking).length <= 2 ? 26 : 60}rem), 1fr))`;
@@ -8200,18 +8344,18 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 const { g, table, matches } = ranked, [fill, ink] = groupColour(g.letter), ties = state.groups.some(hasTies), rows = groupRows(g, ranked), columns = rankingColumns(state.ranking).map(id => rankingRule(id, state.teams));
                 const card = element('section', 'min-w-0 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800');
                 card.style.setProperty('--group', fill);
-                const head = element('h3', 'px-4 py-1.5 font-title font-normal text-2xl leading-tight', `Group ${g.letter}`);
+                const head = element('h3', 'px-4 py-1.5 font-title font-normal text-2xl leading-tight', groupName(state, g));
                 Object.assign(head.style, { background: fill, color: ink });
                 const col = (text, label) => { const th = element('th', 'font-normal', text); th.scope = 'col'; if (label) th.setAttribute('aria-label', label); return th; };
                 const grid = element('table', 'group-grid', element('caption', 'sr-only', `Group ${g.letter}: standings and scores`),
                     element('thead', '', element('tr', 'text-slate-600 dark:text-slate-300', element('td', ''), ...rows.map((r, i) => col(String(i + 1), r.name)), col(ties ? 'W–T–L' : 'W–L', ties ? 'Won, tied and lost' : 'Won and lost'), ...columns.map(c => { const th = col(c.short, c.name); th.classList.add('px-2', 'whitespace-nowrap'); return th; }))),
                     element('tbody', '', ...rows.map(r => {
-                        const th = element('th', '', element('span', 'inline-block w-7 font-normal text-slate-600 dark:text-slate-300', r.gone ? '–' : `${r.pos}${r.level && ranked.played ? '=' : ''}`), r.gone ? element('s', 'font-normal text-slate-600 dark:text-slate-300', r.name) : r.name, ...(r.gone ? [element('span', 'sr-only', ' (withdrew)')] : []));
+                        const th = element('th', '', element('span', 'inline-block w-7 font-normal text-slate-600 dark:text-slate-300', r.gone ? '–' : `${r.pos}${r.level && ranked.played ? '=' : ''}`), r.gone ? element('s', 'font-normal text-slate-600 dark:text-slate-300', r.name) : r.name, ...(r.gone ? [element('span', 'sr-only', ' (withdrew)')] : []), ...(state.pool ? [element('span', 'ml-2 text-xs font-normal text-slate-600 dark:text-slate-300', ` ${teamOf(state, r.id)}`)] : []));
                         th.scope = 'row';
                         return element('tr', '', th, ...r.cells.map((box, b) => rows[b] === r ? element('td', 'self', element('span', '')) : element('td', box.state || 'open', box.text)),
                             element('td', 'px-2 font-bold whitespace-nowrap', recordText(r, ties)), ...columns.map(c => element('td', 'px-2', c.show(c.value(r)))));
                     })));
-                nameColumn(grid, rows.map(r => r.name));
+                nameColumn(grid, rows.map(r => state.pool ? `${r.name}  ${teamOf(state, r.id)}` : r.name));
                 const rounds = element('div', 'grid gap-x-6 gap-y-3');
                 rounds.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 17rem), 1fr))';
                 rounds.append(...shownRounds(g).map((r, i) => element('div', 'min-w-0', element('h4', 'px-2 text-xs font-bold text-slate-600 dark:text-slate-300', `Round ${i + 1}`),
@@ -8220,10 +8364,31 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 scroll.tabIndex = 0;
                 scroll.setAttribute('role', 'region');
                 scroll.setAttribute('aria-label', `Table of group ${g.letter}`);
-                card.append(head, element('div', 'p-3 space-y-4', scroll, ...(ranked.complete ? levelBoxes(g, table) : []), rounds));
+                card.append(head, element('div', 'p-3 space-y-4', scroll, ...(ranked.complete && !state.pool ? levelBoxes(g, table) : []), rounds));
                 return card;
             });
         }
+
+        // The table of all teams in a team round robin by division, with a box for every division
+        function teamCard(state) {
+            const ranked = state.pool, { g, table } = ranked, ties = hasTies(ranked), rows = divisionRows(g, ranked), columns = rankingColumns(state.ranking).map(id => rankingRule(id));
+            const card = element('section', 'min-w-0 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800'), head = element('h3', 'px-4 py-1.5 font-title font-normal text-2xl leading-tight bg-pp-blue text-white', 'Teams');
+            const col = (text, label) => { const th = element('th', 'font-normal px-2 whitespace-nowrap', text); th.scope = 'col'; if (label) th.setAttribute('aria-label', label); return th; };
+            const grid = element('table', 'group-grid', element('caption', 'sr-only', 'Table of all teams, with the sets won and lost in every division'),
+                element('thead', '', element('tr', 'text-slate-600 dark:text-slate-300', element('td', ''), ...Array.from({ length: g.divisions }, (_, p) => col(String(p + 1), `Division ${p + 1}${state.labels[p] ? `, ${state.labels[p]}` : ''}`)), col(ties ? 'W–T–L' : 'W–L', ties ? 'Won, tied and lost' : 'Won and lost'), ...columns.map(c => col(c.short, c.name)))),
+                element('tbody', '', ...rows.map(r => {
+                    const th = element('th', '', element('span', 'inline-block w-7 font-normal text-slate-600 dark:text-slate-300', r.gone ? '–' : `${r.pos}${r.level && ranked.played ? '=' : ''}`), r.gone ? element('s', 'font-normal text-slate-600 dark:text-slate-300', r.name) : r.name, ...(r.gone ? [element('span', 'sr-only', ' (withdrew)')] : []));
+                    th.scope = 'row';
+                    return element('tr', '', th, ...r.cells.map(c => element('td', c.state || 'open', c.text)), element('td', 'px-2 font-bold whitespace-nowrap', recordText(r, ties)), ...columns.map(c => element('td', 'px-2', c.show(c.value(r)))));
+                })));
+            nameColumn(grid, rows.map(r => r.name));
+            const scroll = element('div', 'overflow-x-auto', grid);
+            scroll.tabIndex = 0; scroll.setAttribute('role', 'region'); scroll.setAttribute('aria-label', 'Table of all teams');
+            card.style.gridColumn = '1 / -1';
+            card.append(head, element('div', 'p-3 space-y-4', scroll, ...(g.due ? [element('p', 'text-xs text-slate-600 dark:text-slate-300', UNEVEN_NOTE)] : []), ...(ranked.complete ? levelBoxes(g, table) : [])));
+            return card;
+        }
+        const UNEVEN_NOTE = 'Some teams have more matches than others, so points and differences are compared per match.';
 
         // Swiss: one table for everyone with a box per round, and the matches with the newest round first
         function swissCard(state) {
@@ -8289,7 +8454,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), ...label, ...[seed(m, 0), side(m, 0), ` ${scoreFor(m.result, 0, '-')} `, side(m, 1), seed(m, 1)].filter(Boolean), ...(why ? [` (${why})`] : [])];
             };
             const blocks = [{ h: state.complete && !state.goOn ? 'Final results' : 'Results so far' }];
-            const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner], ['Through:', state.goOn && state.complete ? stillIn(state).map(p => p.name).join(', ') : ''], ['Third place:', state.third], ['Positions:', state.labels.join(', ')], ['Line-ups:', SWAPS[state.swaps]], ['Sets:', setLength(state)]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
+            const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner], ['Through:', state.goOn && state.complete ? stillIn(state).map(p => p.name).join(', ') : ''], ['Third place:', state.third], [state.pool ? 'Divisions:' : 'Positions:', state.labels.join(', ')], ['Line-ups:', SWAPS[state.swaps]], ['Sets:', setLength(state)]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
             if (lastDraw.rulesHash) about.push([{ b: 'Format fingerprint:' }, ' ', { code: lastDraw.rulesHash }], ...changedLine(playChanges(readFormat(lastDraw.rules), { ...lastDraw, stage: drawStage(state) }, state)));
             if (about.length) blocks.push({ lines: about });
             const due = roundNames(state).flatMap(([round, name]) => [...(state.contacts[round] ? [[{ b: `Contact deadline for ${name.toLowerCase()}:` }, ` ${utcText(state.contacts[round])}`]] : []), ...(state.deadlines[round] ? [[{ b: `Deadline for ${name.toLowerCase()}:` }, ` ${utcText(state.deadlines[round])}`]] : [])]);
@@ -8303,8 +8468,12 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             if (state.groups) {
                 blocks.push({ lines: [[`${state.swiss?.until ? `${FATE_FIRST} ` : ''}${rankingText(state.ranking, state.diagonal, state.teams, !!state.swiss)}`]] });
                 const extra = r => { const parts = rankingColumns(state.ranking).map(id => `${rankingRule(id, state.teams).short} ${RANKINGS[id].show(RANKINGS[id].value(r))}`); return parts.length ? ` (${parts.join(', ')})` : ''; };
+                if (state.pool) {
+                    if (state.pool.g.due) blocks.push({ lines: [[UNEVEN_NOTE]] });
+                    blocks.push({ lines: [[{ b: 'Teams' }]] }, { list: 'ol', items: state.pool.table.map(r => [`${r.name}: ${recordText(r, hasTies(state.pool))}${extra(r)}${r.gone ? ', withdrew' : r.level ? ', level' : ''}`]) });
+                }
                 for (const { g, table, matches } of state.groups) {
-                    blocks.push({ lines: [[{ b: g.swiss ? `Standings after round ${roundOf({ round: g.rounds.length, rounds: g.total, until: g.until })}` : `Group ${g.letter}, standings` }]] }, { list: 'ol', items: table.map(r => [`${r.name}: ${recordText(r, ties)}${extra(r)}${r.gone ? ', withdrew' : `${r.fate ? `, ${r.fate}` : ''}${r.level ? ', level' : ''}`}`]) });
+                    blocks.push({ lines: [[{ b: g.swiss ? `Standings after round ${roundOf({ round: g.rounds.length, rounds: g.total, until: g.until })}` : `${groupName(state, g)}, standings` }]] }, { list: 'ol', items: table.map(r => [`${r.name}${state.pool ? ` (${teamOf(state, r.id)})` : ''}: ${recordText(r, ties)}${extra(r)}${r.gone ? ', withdrew' : `${r.fate ? `, ${r.fate}` : ''}${r.level ? ', level' : ''}`}`]) });
                     // A Swiss post has the newest round. The others were posted before.
                     if (g.swiss) {
                         const n = g.rounds.length, { rest } = g.rounds[n - 1], bye = rest === null ? [] : [[{ t: (g.rosters ? teamHolder(state.log, g.rosters[rest]) : holder(state.log, rest)).name, b: 1 }, ' has the bye']];
@@ -8315,7 +8484,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                         blocks.push({ lines: [[{ b: `Group ${g.letter}, round ${i + 1}` }]] });
                         matches.filter(x => x.round === i + 1 && !x.off).forEach(teamPart);
                     });
-                    else shownRounds(g).forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && !m.off)));
+                    else shownRounds(g).forEach((_, i) => part(`${groupName(state, g)}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && !m.off)));
                 }
             } else if (isTeamKind(state.knockout)) {
                 // Every match between two teams with its score, and the matches of their players under it
@@ -8497,7 +8666,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         // Substitutes who are not in yet, in the order they were drawn
         const freeSubstitutes = state => lastDraw.substitutes.map((name, i) => ({ name, number: i + 1 })).filter(s => !state.log.some(e => e.in === s.name));
         // The teams that can drop out or be replaced as a whole: at least one of their players still has a match to come, and none of their places is beyond filling
-        const allTeams = () => !lastDraw?.teamSize ? [] : lastDraw.drawn ? lastDraw.drawn.flatMap(g => g.players.map(n => g.rosters[n])) : lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(l => !isBye(l));
+        const allTeams = () => !lastDraw?.teamSize ? [] : lastDraw.entrants || (lastDraw.drawn ? lastDraw.drawn.flatMap(g => g.players.map(n => g.rosters[n])) : lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(l => !isBye(l)));
         const wholeTeams = state => !state ? [] : allTeams().map(id => ({ id, name: teamName(holder(state.log, id).name), gone: holder(state.log, id).gone, players: teamMembers(id).map(n => state.holders.find(h => h.id === n)) }))
             .filter(t => t.players.every(p => (p.gone ? state.empty : state.leavers).includes(p.name)));
         function setupWithdrawals() {
@@ -8507,9 +8676,9 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 get('wd-name-text').textContent = whole ? 'The new team, with its players' : 'Name of the new player';
                 get('wd-name').placeholder = whole ? 'Team Aqua: Archie, Shelly' : '';
                 get('wd-name-field').classList.toggle('hidden', choice !== 'other');
-                get('wd-rest-field').classList.toggle('hidden', choice !== 'none' || !state?.groups || !!state.swiss || !!lastDraw.teamSize && !whole);
+                get('wd-rest-field').classList.toggle('hidden', choice !== 'none' || !state?.groups || !!state.swiss || !!state.pool || !!lastDraw.teamSize && !whole);
                 get('wd-note').textContent = choice !== 'none' ? whole ? 'The new team takes over the place, with the results already in it. Its players come in for the old ones in the order you list them.' : 'The new player takes over the place, with the results already in it. Matches already played keep the old name.'
-                    : lastDraw?.teamSize ? whole ? state?.groups ? 'The team goes to the bottom of the group and cannot go through.' : 'Every match they still had to play is won by the other team.' : 'Their opponents win without playing. The rest of the team plays on.'
+                    : lastDraw?.teamSize ? whole ? state?.pool ? 'Their opponents win without playing. The team goes to the bottom of the table and cannot go through.' : state?.groups ? 'The team goes to the bottom of the group and cannot go through.' : 'Every match they still had to play is won by the other team.' : 'Their opponents win without playing. The rest of the team plays on.'
                     : state?.swiss ? 'Their opponent in this round wins without playing, and they are left out of the next rounds.' : state?.groups ? 'Someone who withdraws goes to the bottom of the group and cannot go through.' : 'Their opponent goes on without playing.';
                 get('wd-problem').textContent = '';
             };
@@ -8570,8 +8739,8 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 const kept = ids => line ? state.matches.filter(m => m.ids.some(x => ids.includes(x)) && m.result && !m.walkover).map(m => m.key) : [], note = cleanLabel(get('wd-reason').value), all = team.players.map(p => p.id);
                 const entries = team.players.flatMap((p, i) => p.gone && !line ? [] : [{ at, id: p.id, out: p.name, in: fresh[i] || '', kept: kept([p.id]), void: false, late: !!p.gone, note }]);
                 // The name on a match that was played stays: its first key stands for the whole match between the teams
-                const duels = [...new Set((state.all || state.matches).map(m => m.duel))].filter(d => d.teams.includes(id) && (d.done || d.side >= 0));
-                entries.unshift({ at, id, out: team.name, in: line, kept: line ? [...duels.map(d => d.key), ...(state.all || state.matches).filter(m => m.duel.teams.includes(id) && m.result && !m.walkover).map(m => `${m.key}*`)] : [], void: !line && !!state.groups && get('wd-rest').value === 'void', late: !!line && !!team.gone, note });
+                const duels = [...new Set((state.all || state.matches).map(m => m.duel))].filter(d => d && d.teams.includes(id) && (d.done || d.side >= 0));
+                entries.unshift({ at, id, out: team.name, in: line, kept: line ? [...duels.map(d => d.key), ...(state.all || state.matches).filter(m => m.duel?.teams.includes(id) && m.result && !m.walkover).map(m => `${m.key}*`)] : [], void: !line && !!state.groups && !state.pool && get('wd-rest').value === 'void', late: !!line && !!team.gone, note });
                 entries.forEach((e, i) => { if (i) e.more = true; });
                 if (!saveResults(d => ({ log: [...d.log, ...entries] }))) return;
                 closeWithdrawal();
@@ -8601,18 +8770,19 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         const STAGE_BYES = { byeCap: 'half-minus-one', fcfs: 1 };   // what a next stage starts with
         function stagePlan(state) {
             const get = id => document.getElementById(id), count = Number(get('stage-count').value), kind = get('stage-kind').value, bo3 = kind === 'bo3', line = isGauntlet({ format: kind }), groups = isRR({ format: kind }), swiss = isSwiss({ format: kind }), mode = swiss ? 'full' : get('stage-mode').value, fixed = mode === 'fixed' && !groups;
-            const tiers = state.groups ? qualifiers(state.groups, count, state.ranking) : [stillIn(state)], people = tiers.flat(), n = people.length;
+            const tables = state.tables, tiers = state.groups ? qualifiers(tables, count, state.ranking) : [stillIn(state)], people = tiers.flat(), n = people.length;
             const left = state.total - state.played, short = people.some(p => !p.id || p.gone), open = state.groups ? [] : state.matches.filter(m => m.result && m.side < 0 && m.result.how !== 'D');
             // A tie matters when it touches a place that goes through
-            const level = (state.groups || []).filter(({ table }) => table.some(r => r.level && r.set <= count)).map(({ g }) => g.letter);
+            const level = (tables || []).filter(({ table }) => table.some(r => r.level && r.set <= count)).map(({ g }) => g.letter);
             // A team goes on with the players it has now
-            if (state.teams) tiers.forEach(t => t.forEach(p => { p.entry = p.line && `${p.name}: ${teamMembers(p.line).map(n => holder(state.log, n).name).join(', ')}`; }));
+            const teams = state.teams || !!state.pool;
+            if (teams) tiers.forEach(t => t.forEach(p => { p.entry = p.line && `${p.name}: ${teamMembers(p.line).map(n => holder(state.log, n).name).join(', ')}`; }));
             const seeds = !tiers.length || mode === 'full' ? [] : mode === 'part' ? state.groups ? tiers[0] : people.filter(p => p.was) : line || groups || !state.groups ? people : fixedSeeds(tiers, bo3, kind === 'trio' || kind === 'three' && threeFits(n, 0, STAGE_BYES)), drawn = people.filter(p => !seeds.includes(p)), three = kind === 'trio' || kind === 'three' && threeFits(seeds.length, drawn.length, STAGE_BYES);
-            const canPart = !bo3 && !line && !swiss && !fixed && count > 1 && (state.groups?.length || 0) > 1, apart = canPart && get('stage-apart').checked;   // whether there is anybody to keep apart in a draw
+            const canPart = !bo3 && !line && !swiss && !fixed && count > 1 && (tables?.length || 0) > 1, apart = canPart && get('stage-apart').checked;   // whether there is anybody to keep apart in a draw
             const G = Number(get('stage-groups').value) || 1, settings = groups ? { groups: G, groupMax: Math.min(MAX_GROUP_SIZE, Math.max(3, Math.ceil(n / G))) } : swiss ? { rounds: Number(get('stage-rounds').value) || 1 } : {};
             const problem = count < 2 && state.swiss?.until && !left ? 'Fewer than 2 players are through.' : short ? 'Too many players withdrew from one of the groups.' : left ? `${plural(left, 'match', 'matches')} still to be played.`
-                : open.length ? `${open[0].sides.join(' and ')} tied. Click that match and choose who goes through.` : level.length ? `Players are level in ${level.length === 1 ? 'group' : 'groups'} ${listed(level)}. Choose who goes first there.` : n < 2 ? 'Fewer than 2 players are left.' : kind === 'trio' && n < 4 ? 'A three-way final needs at least 4 players.' : kind.startsWith('double') && n < 3 ? 'Double elimination needs at least 3 players.'
-                : groups && n < 3 ? 'Groups need at least 3 players.' : groups && n > MAX_GROUPS * MAX_GROUP_SIZE || swiss && n > MAX_SWISS_PLAYERS ? 'These are too many players for that.' : line ? gauntletProblem(people.map(p => p.entry || p.name), !!state.teams) : apart && groups ? groupsApartProblem([...seeds, ...drawn].map(p => p.letter), seeds.length, drawn.length, settings) : '';
+                : open.length ? `${open[0].sides.join(' and ')} tied. Click that match and choose who goes through.` : level.length ? state.pool ? 'Teams are level in the table. Choose who goes first there.' : `Players are level in ${level.length === 1 ? 'group' : 'groups'} ${listed(level)}. Choose who goes first there.` : n < 2 ? 'Fewer than 2 players are left.' : kind === 'trio' && n < 4 ? 'A three-way final needs at least 4 players.' : kind.startsWith('double') && n < 3 ? 'Double elimination needs at least 3 players.'
+                : groups && n < 3 ? 'Groups need at least 3 players.' : groups && n > MAX_GROUPS * MAX_GROUP_SIZE || swiss && n > MAX_SWISS_PLAYERS ? 'These are too many players for that.' : line ? gauntletProblem(people.map(p => p.entry || p.name), teams) : apart && groups ? groupsApartProblem([...seeds, ...drawn].map(p => p.letter), seeds.length, drawn.length, settings) : '';
             return { kind, three, mode, fixed, tiers, seeds, drawn, problem, settings, groups, swiss, canPart, apart };
         }
         // The number of groups and of Swiss rounds that can be chosen for that many players
@@ -8637,6 +8807,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         }
         function renderStage(state) {
             const get = id => document.getElementById(id);
+            const teams = !!state?.teams || !!state?.pool, oneTable = !!state?.swiss || !!state?.pool;
             const oneRound = isOneRound(state) && !!state.entry && lastDraw.pairs.length > 1;
             get('stage').classList.toggle('hidden', !(state?.groups && state.over) && !state?.goOn && !(oneRound && lastDraw.pairs.length > 2));
             get('next-round').classList.toggle('hidden', !oneRound && (!state?.swiss || state.over));
@@ -8652,7 +8823,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             if (state?.swiss && !state.over) {
                 const next = nextSwissRound(state);
                 get('next-round-title').textContent = `Next: round ${roundOf(next)}`;
-                get('next-round-note').textContent = next.problem ? '' : `${plural(next.names.length, state.teams ? 'team' : 'player')} go on. ${pointsText(state.teams ? next.names.map(teamName) : next.names, next)}`;
+                get('next-round-note').textContent = next.problem ? '' : `${plural(next.names.length, teams ? 'team' : 'player')} go on. ${pointsText(state.teams ? next.names.map(teamName) : next.names, next)}`;
                 get('next-round-problem').textContent = next.problem;
                 get('btn-next-round').textContent = `Set up round ${next.round}`;
                 get('btn-next-round').disabled = !!next.problem;
@@ -8660,7 +8831,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             }
             if (get('stage').classList.contains('hidden')) return;
             const was = state.swiss ? 'The Swiss rounds stay' : state.groups ? 'The groups stay' : oneRound ? 'This round stays' : 'The bracket stays', kinds = get('stage-kind');
-            showKinds(kinds, !!state.teams);
+            showKinds(kinds, teams);
             // It starts with what was announced for this stage
             const format = readFormat(state.entry?.rules), own = { ...lastDraw, stage: drawStage(state) }, announcedStage = announcedNext(format, own), isNew = get('stage').dataset.draw !== lastDraw.policyHash;
             get('stage').dataset.draw = lastDraw.policyHash;
@@ -8668,19 +8839,19 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             if (isNew && announcedStage) { kinds.value = announcedStage.kind; get('stage-mode').value = announcedStage.mode; get('stage-apart').checked = announcedStage.apart; }
             const again = isRankedKind(kinds.value), what = again ? 'another stage' : isGauntlet({ format: kinds.value }) ? 'a gauntlet' : 'a bracket';
             get('stage-title').textContent = oneRound ? 'Or go on with another kind of stage' : `Next stage: ${isRR({ format: kinds.value }) ? 'new groups' : isSwiss({ format: kinds.value }) ? 'Swiss' : what}`;
-            get('stage-about').textContent = `${!state.groups ? 'Everyone who is left goes' : state.swiss?.until ? 'Everyone who is through goes' : state.swiss ? `The best ${state.teams ? 'teams' : 'players'} go` : `The best ${state.teams ? 'teams' : 'players'} of each group go`} on to ${what}. ${was} in History as ${/stays$/.test(was) ? 'it is' : 'they are'}.`;
-            get('stage-count-label').textContent = state.swiss || !state.groups ? 'Going through' : 'Going through from each group';
+            get('stage-about').textContent = `${!state.groups ? 'Everyone who is left goes' : state.swiss?.until ? 'Everyone who is through goes' : oneTable ? `The best ${teams ? 'teams' : 'players'} go` : `The best ${teams ? 'teams' : 'players'} of each group go`} on to ${what}. ${was} in History as ${/stays$/.test(was) ? 'it is' : 'they are'}.`;
+            get('stage-count-label').textContent = oneTable || !state.groups ? 'Going through' : 'Going through from each group';
             const select = get('stage-count');
             if (!state.groups) { const n = stillIn(state).length; select.replaceChildren(new Option(`${n}: everyone who is left`, String(n))); }
             else {
-                const smallest = Math.min(256, ...state.groups.map(x => x.table.filter(r => !r.gone).length)), least = state.groups.length === 1 ? 2 : 1, before = isNew && announcedStage ? announcedStage.through : Number(select.value);
+                const smallest = Math.min(256, ...state.tables.map(x => x.table.filter(r => !r.gone).length)), least = state.tables.length === 1 ? 2 : 1, before = isNew && announcedStage ? announcedStage.through : Number(select.value);
                 const passed = state.swiss?.until ? state.groups[0].table.filter(r => r.fate === 'through').length : 0;   // then it is not a choice
                 if (state.swiss?.until) select.replaceChildren(new Option(`${passed}: everyone with ${state.swiss.until} wins`, String(passed)));
                 else select.replaceChildren(...Array.from({ length: Math.max(1, smallest - least + 1) }, (_, i) => new Option(String(i + least), String(i + least))));
-                if (!state.swiss?.until) select.value = String(before >= least && before <= smallest ? before : Math.min(smallest, state.groups.length === 1 ? 4 : 2));
+                if (!state.swiss?.until) select.value = String(before >= least && before <= smallest ? before : Math.min(smallest, state.tables.length === 1 ? 4 : 2));
             }
             modeTexts(get('stage-mode'), kinds.value, !state.groups);
-            const many = (state.groups ? state.groups.length : 1) * Number(select.value), sizeKey = `${many} ${kinds.value}`;
+            const many = (state.tables ? state.tables.length : 1) * Number(select.value), sizeKey = `${many} ${kinds.value}`;
             stageLengths(many, isNew || get('stage').dataset.size !== sizeKey ? { groups: isNew && announcedStage?.groups, rounds: isNew && announcedStage?.rounds } : null);
             get('stage').dataset.size = sizeKey;
             const { kind, three, mode, fixed, tiers, seeds, drawn, problem, canPart, apart, groups, swiss, settings } = stagePlan(state), players = tiers.flat().length, size = again || isGauntlet({ format: kind }) ? players : three ? 3 * 2 ** Math.max(1, Math.ceil(Math.log2(players / 3))) : 2 ** Math.ceil(Math.log2(players)), byes = size - players;
@@ -8692,12 +8863,12 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const changes = stageChanges(format, own, { kind, through: Number(select.value), mode: swiss ? announcedStage?.mode : mode, apart: get('stage-apart').checked, ...settings });
             formatBox('stage-format', changes.length > 0, changes.length ? `Different from the format you announced. ${changes.join('. ')}.` : announcedStage ? `This is the ${again ? 'stage' : 'bracket'} that you announced.` : '');
             const few = mode === 'part' && byes > seeds.length;
-            get('stage-note').textContent = `${plural(players, state.teams ? 'team' : 'player')}${groups ? `, in ${groupSizesText(groupPlan(0, Math.max(players, 2 * settings.groups), settings).sizes)}` : byes ? `, so ${mode === 'full' || few && !seeds.length ? `${byes} drawn at random` : few ? `the ${seeds.length} seeds and ${byes - seeds.length} drawn at random` : `the top ${byes}`} ${byes === 1 ? 'has' : 'have'} a bye in the first round` : ''}. ${kind === 'three' ? three ? 'It ends in a three-way final, because that means fewer byes. ' : 'It has one final match, because a three-way final would not mean fewer byes. ' : ''}` + (fixed
-                ? `Everyone's place follows from the ${state.groups ? 'groups' : 'seeds they have now'}, so there is nothing to draw. ` + (isGauntlet({ format: kind }) ? 'The best of them comes in last.' : state.groups ? 'Players from the same group only meet again as late as possible.' : '')
+            get('stage-note').textContent = `${plural(players, teams ? 'team' : 'player')}${groups ? `, in ${groupSizesText(groupPlan(0, Math.max(players, 2 * settings.groups), settings).sizes)}` : byes ? `, so ${mode === 'full' || few && !seeds.length ? `${byes} drawn at random` : few ? `the ${seeds.length} seeds and ${byes - seeds.length} drawn at random` : `the top ${byes}`} ${byes === 1 ? 'has' : 'have'} a bye in the first round` : ''}. ${kind === 'three' ? three ? 'It ends in a three-way final, because that means fewer byes. ' : 'It has one final match, because a three-way final would not mean fewer byes. ' : ''}` + (fixed
+                ? `Everyone's place follows from the ${state.pool ? 'table' : state.groups ? 'groups' : 'seeds they have now'}, so there is nothing to draw. ` + (isGauntlet({ format: kind }) ? 'The best of them comes in last.' : state.groups && !oneTable ? 'Players from the same group only meet again as late as possible.' : '')
                 : 'You announce a draw time and post the list as for any draw.' + (swiss ? ' Everyone starts again without points, and can meet anyone.' : groups ? `${seeds.length ? ' Seeds are spread over the groups.' : ''}${apart ? ' Players who come from the same group go to different groups, as far as there are enough of them.' : canPart ? ' Players from the same group can meet again.' : ''}`
                     : apart ? ' Every bracket in which nobody meets a player from their own group in the first round is equally likely.' : canPart || kind === 'bo3' && state.groups?.length > 1 && Number(select.value) > 1 ? ' Players from the same group can meet in the first round.' : ''));
             if (problem.startsWith('Too many')) { get('stage-players').replaceChildren(); get('stage-problem').textContent = problem; get('btn-stage').disabled = true; return; }
-            const tag = p => p.letter === '-' ? p.name : `${p.name} (${p.letter}${p.place})`, row = (title, list) => element('p', 'break-words', element('span', 'font-semibold', `${title}: `), list.map(tag).join(', '));
+            const tag = p => p.letter === '-' || state.pool ? p.name : `${p.name} (${p.letter}${p.place})`, row = (title, list) => element('p', 'break-words', element('span', 'font-semibold', `${title}: `), list.map(tag).join(', '));
             get('stage-players').replaceChildren(...(state.played ? [...(seeds.length ? [row('Seeds, in order', seeds)] : []), ...(drawn.length ? [row('To be drawn', drawn)] : [])] : []));
             get('stage-problem').textContent = state.played ? problem : '';
             get('btn-stage').disabled = !!problem;

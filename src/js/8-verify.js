@@ -171,7 +171,7 @@
                 document.getElementById('ver-left').value = leftOf(d.j) ? String(leftOf(d.j)) : '';
                 const version = OTHER_FORMATS.includes(d.k) || d.l === 3 || leftOf(d.j) ? '2' : d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
                 document.getElementById('ver-version').value = version;
-                document.getElementById('ver-apart').value = !['swiss', 'teamswiss', 'bo3', 'gauntlet', 'teamgauntlet'].includes(d.k) && version === '2' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
+                document.getElementById('ver-apart').value = !['swiss', 'teamswiss', 'bo3', 'gauntlet', 'teamgauntlet', 'teamdiv'].includes(d.k) && version === '2' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
                 document.getElementById('ver-rules').value = str(d.x);
                 document.getElementById('ver-groups').value = String(d.n ?? 1);
                 document.getElementById('ver-group-max').value = String(d.m ?? MAX_GROUP_SIZE);

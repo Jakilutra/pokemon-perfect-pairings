@@ -41,7 +41,7 @@
         function cleanResults(raw) {
             const out = {};
             if (raw && typeof raw === 'object' && !Array.isArray(raw)) for (const [key, value] of Object.entries(raw).slice(0, 1e5)) {
-                const r = /^(?:[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key) && cleanResult(value);
+                const r = /^(?:(?:[1-9]|1[0-2])?[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key) && cleanResult(value);
                 if (r) out[key] = r;
             }
             return out;
@@ -50,7 +50,7 @@
         const cleanDeadlines = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).filter(([r, at]) => /^[1-9]\d?$/.test(r) && unixTime(at)));
         // What the players of a match have arranged: {who: the two of them, as it no longer applies once somebody else plays it, at: when they will play, 0 if they have only been in touch}
         const cleanArranged = a => a && typeof a === 'object' && typeof a.who === 'string' && a.who.length < 500 && a.who.includes('\n') ? { who: a.who, at: unixTime(a.at) } : null;
-        const cleanAllArranged = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).slice(0, 1e5).filter(([key]) => /^(?:[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key)).map(([key, a]) => [key, cleanArranged(a)]).filter(([, a]) => a));
+        const cleanAllArranged = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).slice(0, 1e5).filter(([key]) => /^(?:(?:[1-9]|1[0-2])?[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key)).map(([key, a]) => [key, cleanArranged(a)]).filter(([, a]) => a));
         const arrangedFor = (a, sides) => a && a.who === sides.join('\n') ? a : null;
         const walkoverFor = (side, at) => ({ win: side, go: null, a: 0, b: 0, t: 0, how: 'W', at, note: '' });
         const goesOn = r => r ? r.win ?? r.go : null;   // the side that goes through
@@ -339,7 +339,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         }
         // Goes down the list of rules. Whenever one separates some players, those still level are compared again from the top among themselves.
         function standings(g, results = {}, order = [], ranking = DEFAULT_RANKING, log = [], bestOf = 3, diagonal = false, playAll = 0, lineups = {}, playoff = false) {
-            const matches = g.rosters ? teamMatches(g, results, log, lineups, playoff) : groupMatches(g, results, log), rules = activeRules(ranking);
+            const matches = g.pooled ? g.pooled : g.rosters ? teamMatches(g, results, log, lineups, playoff) : groupMatches(g, results, log), rules = activeRules(ranking);
             const rows = new Map(g.players.map(id => [id, { id, ...(g.rosters ? teamHolder(log, g.rosters[id]) : holder(log, id)), played: 0, won: 0, tied: 0, lost: 0, battlesWon: 0, battlesTied: 0, battlesLost: 0, battlesGiven: 0, setCut: 0, battleCut: 0, byes: 0, from: new Map() }]));
             for (const { ids, result, given: awards, owed } of matches) if (result) ids.forEach((id, side) => {
                 const x = rows.get(id), [own, other] = side ? [result.b ?? 0, result.a ?? 0] : [result.a ?? 0, result.b ?? 0], won = result.win === side, tied = result.win === null;
@@ -364,9 +364,9 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const separate = list => {
                 if (list.length < 2) return list.length ? [list] : [];
                 for (const rule of rules) {
-                    if (rule === 'headToHead' && g.swiss && !list.every(x => list.every(y => x === y || x.from.has(y.id)))) continue;   // only if they have all met each other
+                    if (rule === 'headToHead' && (g.swiss || g.pooled) && !list.every(x => list.every(y => x === y || x.from.has(y.id)))) continue;   // only if they have all met each other
                     const sets = new Map();
-                    list.forEach(x => { const v = rule === 'headToHead' ? list.reduce((n, y) => n + (x.from.get(y.id) || 0), 0) : RANKINGS[rule].value(x); sets.set(v, [...(sets.get(v) || []), x]); });
+                    list.forEach(x => { const v = rule === 'headToHead' ? list.reduce((n, y) => n + (x.from.get(y.id) || 0), 0) : g.due && RANKINGS[rule].perSet ? Math.round(RANKINGS[rule].value(x) / g.due.get(x.id) * 1e9) : RANKINGS[rule].value(x); sets.set(v, [...(sets.get(v) || []), x]); });
                     if (sets.size > 1) return [...sets].sort((a, b) => b[0] - a[0]).flatMap(s => separate(s[1]));
                 }
                 return [list];
@@ -387,7 +387,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 const pos = table.length + 1;
                 set.forEach((x, i) => table.push({ ...x, pos: decided ? pos + i : pos, level: set.length > 1 && !decided && !gone, decided, set: pos }));
             }
-            const counted = (g.rosters ? matches.flatMap(m => [...m.boards, ...m.ties]) : matches).filter(m => !m.off);
+            const counted = (g.rosters && !g.pooled ? matches.flatMap(m => [...m.boards, ...m.ties]) : matches).filter(m => !m.off);
             return { table, matches, played: counted.filter(m => m.result).length, total: counted.length, complete: counted.every(m => m.result) };
         }
 
@@ -404,10 +404,11 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 const groups = lastDraw.drawn.map(g => ({ g, ...standings(g, results, order[g.letter], ranking, log, bestOf, diagonal, playAll, lineups, playoff) })), total = groups.reduce((n, x) => n + x.total, 0), played = groups.reduce((n, x) => n + x.played, 0);
                 const over = !swiss || swiss.round >= swiss.rounds || !!swiss.until && played === total && !groups[0].table.some(r => !r.gone && !r.fate);   // no round is still to be drawn
                 // In a team round robin results are entered for the players, and they are who can drop out
-                const people = lastDraw.teamSize ? lastDraw.drawn.flatMap(g => g.players.flatMap(n => teamMembers(g.rosters[n]))).map(id => ({ id, ...holder(log, id) })) : null, boards = groups.flatMap(x => people ? x.matches.flatMap(m => [...m.boards, ...m.ties]) : x.matches);
+                const pool = lastDraw.entrants && isTeamDiv(lastDraw) ? teamTable(lastDraw.entrants, groups, order.A, ranking, log, bestOf, diagonal, playAll) : null, tables = pool ? [pool] : groups;   // tables: what decides who goes through
+                const people = lastDraw.teamSize && !pool ? lastDraw.drawn.flatMap(g => g.players.flatMap(n => teamMembers(g.rosters[n]))).map(id => ({ id, ...holder(log, id) })) : null, boards = groups.flatMap(x => people ? x.matches.flatMap(m => [...m.boards, ...m.ties]) : x.matches);
                 const teams = people && { teams: true, playoff, holders: people, empty: people.filter(x => x.gone).map(x => x.name), leavers: people.filter(x => !x.gone).map(x => x.name) };
-                const top = groups.length === 1 && over && !swiss?.until && groups[0].complete && !groups[0].table[0].level && !groups[0].table[0].gone ? groups[0].table[0].name : null;
-                return { entry, draw, labels, swaps, swiss, over, results, order, bestOf, playAll, log, ranking, diagonal, deadlines, contacts, arranged, groups, ...(teams ? teams : {}), matches: boards, prefixes: completionPrefixes(boards, deadlines), total, played, complete: played === total && over, winner: top, ...(teams ? {} : {
+                const top = tables.length === 1 && over && !swiss?.until && tables[0].complete && !tables[0].table[0].level && !tables[0].table[0].gone ? tables[0].table[0].name : null;
+                return { entry, draw, labels, swaps, swiss, over, results, order, bestOf, playAll, log, ranking, diagonal, deadlines, contacts, arranged, groups, pool, tables, ...(teams ? teams : {}), matches: boards, prefixes: completionPrefixes(boards, deadlines), total, played, complete: played === total && over, winner: top, ...(teams ? {} : {
                     holders: groups.flatMap(x => x.table), empty: groups.flatMap(x => x.table).filter(x => x.gone).map(x => x.name), leavers: groups.flatMap(x => x.table).filter(x => !x.gone).map(x => x.name) }) };
             }
             const knockout = bracketKind(draw), rounds = bracketRounds(lastDraw.pairs, results, knockout, log, lineups), all = rounds.flat(), matches = all.filter(m => !m.bye && !m.skip), played = matches.filter(m => m.result).length;

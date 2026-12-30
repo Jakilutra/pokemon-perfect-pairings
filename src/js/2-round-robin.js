@@ -3,14 +3,14 @@
         // ROUND ROBIN: groups, and a timetable for every group, all drawn from the drand randomness
         // ============================================================
         const MAX_GROUPS = 16, MAX_GROUP_SIZE = 20;
-        const isRR = opts => opts?.format === 'rr' || isTeamRR(opts);
+        const isRR = opts => opts?.format === 'rr' || isTeamRR(opts) || isTeamDiv(opts);
         const isTeamRR = opts => opts?.format === 'teamrr';   // the same draw with teams in place of players, see 2-teams.js
         const isDouble = opts => opts?.format === 'double';   // a bracket with a losers bracket. It is drawn like any other bracket.
         const isBo3 = opts => opts?.format === 'bo3';         // a bracket in which everyone has two opponents a round, and a tiebreaker if they win one of the two sets. The slots are drawn like those of any other bracket.
         const PADDED = ['double', 'bo3', 'teams', 'swiss', 'teamswiss', 'gauntlet', 'teamgauntlet'];   // the formats that do not ask whether the bracket is padded
         // The opponent of one of the better seeds in the second set: one seed away from the usual one. 1 v 16 and 2 v 15 are followed by 1 v 15 and 2 v 16.
         const secondOpponent = (seed, size) => size === 2 ? 3 - seed : seed % 2 ? size - seed : size + 2 - seed;
-        const OTHER_FORMATS = ['rr', 'teamrr', ...PADDED], formatOf = f => OTHER_FORMATS.includes(f) ? f : 'bracket';   // every format but single elimination
+        const OTHER_FORMATS = ['rr', 'teamrr', 'teamdiv', ...PADDED], formatOf = f => OTHER_FORMATS.includes(f) ? f : 'bracket';   // every format but single elimination
         const groupLetter = i => String.fromCharCode(65 + i);
         const plural = (n, one, many = one + 's') => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 
@@ -94,6 +94,7 @@
         }
 
         async function computeRoundRobin(randomness, seededPlayers, unseededPlayers, opts) {
+            if (isTeamDiv(opts)) return computeByDivision(randomness, seededPlayers, unseededPlayers, opts);
             const teams = isTeamRR(opts), problem = teams ? teamsProblem([...seededPlayers, ...unseededPlayers]) : '';
             if (problem) throw new Error(problem);
             const plan = groupPlan(seededPlayers.length, unseededPlayers.length, opts);
@@ -164,8 +165,8 @@
         // The names of teams never get an "@"
         const rrLine = (l, wrap = true, at = false) => l.pair ? l.pair.map(n => rrName(n, wrap, at && !l.teams)).join(' vs ')
             : l.players ? `${l.head} ${l.players.map(n => rrName(n, wrap, at && !l.teams)).join(', ')}` : l.head;
-        // The lines above that are not matches, and the bye of a Swiss round
-        const RR_LABEL = /^(?:Group [A-P](?::(?= )|, round \d+$)|Round \d+$|Sits out:(?= )|Bye:(?= ))/;
+        // The lines above that are not matches, and the bye of a Swiss round. A group by division has the division first: "Group 1A"
+        const RR_LABEL = /^(?:Group (?:[1-9]|1[0-2])?[A-P](?::(?= )|, round \d+$)|Round \d+$|Sits out:(?= )|Bye:(?= ))/;
         // Any way a host may write a line: with or without "@" and round brackets, and either player first
         const rrVariants = l => l.before ? [l.head, l.before] : (l.pair ? [l, { pair: [...l.pair].reverse() }] : [l]).flatMap(x =>
             [true, false].flatMap(w => [true, 'post', false].map(a => canon(rrLine(x, w, a)))));

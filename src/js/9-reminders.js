@@ -43,7 +43,7 @@
             const title = touch ? 'Not in touch yet' : late ? 'Overdue' : 'Still to be played', several = state.groups?.length > 1;
             // With several groups or teams, every one of them has a list of its own
             const parts = new Map();
-            for (const m of open) { const key = m.duel ? `${several ? `Group ${m.key[0]}, ` : ''}${m.duel.names.join(' vs ')}` : several ? `Group ${m.key[0]}` : ''; parts.set(key, [...(parts.get(key) || []), m]); }
+            for (const m of open) { const key = m.duel ? `${several ? `Group ${m.key.split('.')[0]}, ` : ''}${m.duel.names.join(' vs ')}` : several ? `Group ${m.key.split('.')[0]}` : ''; parts.set(key, [...(parts.get(key) || []), m]); }
             blocks.push({ lines: [[{ b: title }]] });
             for (const [key, list] of parts) { if (key) blocks.push({ lines: [[key]] }); blocks.push({ list: 'ul', items: list.map(versus) }); }
             return blocks;

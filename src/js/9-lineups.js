@@ -12,9 +12,10 @@
             get('play-labels-field').classList.toggle('hidden', !size);
             if (document.activeElement !== field || field.dataset.draw !== lastDraw.policyHash) field.value = state.labels.join(', ');
             field.dataset.draw = lastDraw.policyHash;
-            get('play-swaps-field').classList.toggle('hidden', !size);
+            get('play-swaps-field').classList.toggle('hidden', !size || isTeamDiv(lastDraw));
             get('play-swaps').value = state.swaps;
-            get('play-labels-note').textContent = size ? `Such as a tier for each of the ${size} positions, with a comma between them. They are shown with every match and in the post.` : '';
+            get('play-labels-text').textContent = labelsText(lastDraw);
+            get('play-labels-note').textContent = size ? `Such as a tier for each of the ${size} ${isTeamDiv(lastDraw) ? 'divisions' : 'positions'}, with a comma between them. They are shown with every match and in the post.` : '';
         }
 
         // Every match between two teams that are known, in the same shape for a group and a bracket: the first is the first to be played
@@ -63,7 +64,7 @@
                 const { typed, size } = saveLabels(e.target) || {};
                 if (!typed) return;
                 e.target.value = typed.slice(0, size).join(', ');
-                if (typed.length > size) showToast(`A team has ${size} positions, so only the first ${size} labels are used.`, 'info');
+                if (typed.length > size) showToast(`A team has ${size} ${isTeamDiv(lastDraw) ? 'divisions' : 'positions'}, so only the first ${size} labels are used.`, 'info');
             });
 
             get('play-swaps').addEventListener('change', e => {
