@@ -170,12 +170,12 @@
         // ---- the post ----
         const utcText = at => new Date(at * 1000).toUTCString().replace(/:\d\d GMT$/, ' UTC');
         function playDoc(state) {
-            const event = lastDraw.event, ties = !!state.groups?.some(hasTies), side = (m, i) => ({ t: m.sides[i], ...sideMarkup(m, i, !state.groups) });
+            const event = lastDraw.event, ties = !!state.groups?.some(hasTies), side = (m, i) => ({ t: m.sides[i], ...sideMarkup(m, i, !state.groups) }), seed = (m, i) => m.tags && lastDraw.tags !== false ? i ? ` [${m.tags[1]}]` : `[${m.tags[0]}] ` : '';
             // "[0.0] Ann 2-1 Bob (a short explanation)"
             const line = m => {
-                if (!m.result) return [side(m, 0), ' vs ', side(m, 1), ' (to be played)'];
+                if (!m.result) return [seed(m, 0), side(m, 0), ' vs ', side(m, 1), seed(m, 1), ' (to be played)'].filter(Boolean);
                 const why = m.result?.note || (m.walkover ? [`${m.sides[1 - m.result.win]} withdrew`, holderNote(state, m)].filter(Boolean).join(': ') : '');
-                return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), side(m, 0), ` ${scoreFor(m.result, 0, '-')} `, side(m, 1), ...(why ? [` (${why})`] : [])];
+                return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), ...[seed(m, 0), side(m, 0), ` ${scoreFor(m.result, 0, '-')} `, side(m, 1), seed(m, 1)].filter(Boolean), ...(why ? [` (${why})`] : [])];
             };
             const blocks = [{ h: state.complete ? 'Final results' : 'Results so far' }];
             const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner], ['Sets:', setLength(state)]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
@@ -195,7 +195,7 @@
                         blocks.push({ lines: [[{ b: `Round ${n}` }]] }, { list: 'ul', items: [...matches.filter(m => m.round === n && !m.off).map(line), ...bye] });
                     } else shownRounds(g).forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && !m.off)));
                 }
-            } else state.rounds.forEach(matches => part(matches[0].title, matches.filter(m => m.known)));
+            } else state.rounds.flatMap(matches => matches[0].part === 'A' ? [matches.filter(m => m.part === 'A'), matches.filter(m => m.part === 'B')] : [matches]).forEach(matches => part(matches[0].title, matches.filter(m => m.known)));
             if (state.log.length) blocks.push({ lines: [[{ b: 'Withdrawals' }]] }, { list: 'ul', items: state.log.map(e => [`${utcText(e.at)}: ${withdrawalText(e)}`]) });
             return blocks;
         }
@@ -208,7 +208,7 @@
             { lines: [[{ b: 'Relative completion prefixes' }]] },
             { list: 'ul', items: [['[0.0] before a match means it was the first match of its round to finish (0), within the deadline (0).'], ['[1.1] means it was the second to finish (1), after the deadline (1).']] },
             { lines: [[{ b: 'Player markup' }]] },
-            { list: 'ul', items: [[{ t: 'Bold', b: 1 }, ' means the player won the match.'], [{ t: 'Underlined', u: 1 }, ' means the player goes through although bold alone would not show it, or was subbed in.'], [{ t: 'Struck through', s: 1 }, ' means the player was eliminated.'], [{ t: 'Italic', i: 1 }, ' means the player tied.']] },
+            { list: 'ul', items: [[{ t: 'Bold', b: 1 }, ' means the player won the match.'], [{ t: 'Underlined', u: 1 }, ' means the player goes through although bold alone would not show it, or was subbed in.'], [{ t: 'Struck through', s: 1 }, ' means the player was eliminated.'], [{ t: 'Italic', i: 1 }, ' means the player tied, or won one of the two sets of a Bo3 bracket.']] },
             { lines: [[{ b: 'Score symbols' }]] },
             { list: 'ul', items: [[{ code: '*A' }, ' (adjudged): the host decided the match in favour of this player.'], [{ code: '*D' }, ' (dead): a tie, and no coin flip was needed for anyone to go through.'], [{ code: '*F' }, ' (flip): the host decided the match by a coin flip in favour of this player.'],
                 [{ code: '*F²' }, ' (weighted flip): the same, with a 75% to 25% chance.'], [{ code: '*W' }, ' (walkover): the opponent withdrew early, by choice or because of a ban.'], [{ code: 'U' }, ' (unknown): nobody can tell how many battles this player won.']] },
@@ -218,7 +218,7 @@
         // ---- deadlines ----
         // Every round with its number and name
         const roundNames = state => state.groups ? Array.from({ length: Math.max(...state.groups.map(x => shownRounds(x.g).length)) }, (_, i) => [i + 1, `Round ${i + 1}`])
-            : state.rounds.filter(matches => !matches.every(m => m.bye)).map(matches => [matches[0].round, matches[0].title]);
+            : state.rounds.filter(matches => !matches.every(m => m.bye)).map(matches => [matches[0].round, matches[0].phase || matches[0].title]);
         // Unix time to and from a date field, which has the time of this device
         const toField = at => { const d = new Date(at * 1000); return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); };
         const halfTyped = field => !!field.validity?.badInput;   // its value is empty then, as if nothing had been typed
@@ -418,8 +418,9 @@
             // A tie matters when it touches a place that goes through
             const level = state.groups.filter(({ table }) => table.some(r => r.level && r.set <= count)).map(({ g }) => g.letter);
             const problem = short ? 'Too many players withdrew from one of the groups.' : left ? `${plural(left, 'match', 'matches')} still to be played.` : level.length ? `Players are level in ${level.length === 1 ? 'group' : 'groups'} ${listed(level)}. Choose who goes first there.` : '';
-            const canPart = !fixed && count > 1 && state.groups.length > 1;   // whether there is anybody to keep apart in a draw
-            return { mode, fixed, tiers, seeds: fixed ? fixedSeeds(tiers) : mode === 'part' ? tiers[0] : [], drawn: fixed ? [] : tiers.slice(mode === 'part' ? 1 : 0).flat(), problem,
+            const bo3 = document.getElementById('stage-kind').value === 'bo3';
+            const canPart = !bo3 && !fixed && count > 1 && state.groups.length > 1;   // whether there is anybody to keep apart in a draw
+            return { mode, fixed, tiers, seeds: fixed ? fixedSeeds(tiers, bo3) : mode === 'part' ? tiers[0] : [], drawn: fixed ? [] : tiers.slice(mode === 'part' ? 1 : 0).flat(), problem,
                 canPart, apart: canPart && document.getElementById('stage-apart').checked };
         }
         const isOneRound = state => !!state && !state.groups && !state.knockout;   // a bracket that is not padded, so every round is a draw of its own
@@ -476,7 +477,7 @@
             formatBox('stage-format', changes.length > 0, changes.length ? `Different from the format you announced. ${changes.join('. ')}.` : format?.next ? 'This is the bracket that you announced.' : '');
             get('stage-note').textContent = `${players} players${byes ? `, so ${mode === 'full' ? `${byes} drawn at random` : mode === 'part' && byes > seeds.length ? `the ${seeds.length} seeds and ${byes - seeds.length} drawn at random` : `the top ${byes}`} ${byes === 1 ? 'has' : 'have'} a bye in the first round` : ''}. ` + (fixed
                 ? 'Everyone\'s place follows from the groups, so there is nothing to draw. Players from the same group only meet again as late as possible.'
-                : 'You announce a draw time and post the list as for any draw.' + (apart ? ' Every bracket in which nobody meets a player from their own group in the first round is equally likely.' : canPart ? ' Players from the same group can meet in the first round.' : ''));
+                : 'You announce a draw time and post the list as for any draw.' + (apart ? ' Every bracket in which nobody meets a player from their own group in the first round is equally likely.' : canPart || get('stage-kind').value === 'bo3' && state.groups.length > 1 && Number(select.value) > 1 ? ' Players from the same group can meet in the first round.' : ''));
             if (problem.startsWith('Too many')) { get('stage-players').replaceChildren(); get('stage-problem').textContent = problem; get('btn-stage').disabled = true; return; }
             const tag = p => `${p.name} (${p.letter}${p.place})`, row = (title, list) => element('p', 'break-words', element('span', 'font-semibold', `${title}: `), list.map(tag).join(', '));
             get('stage-players').replaceChildren(...(state.played ? [...(seeds.length ? [row('Seeds, in order', seeds)] : []), ...(drawn.length ? [row('To be drawn', drawn)] : [])] : []));

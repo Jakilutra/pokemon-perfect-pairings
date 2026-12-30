@@ -7,10 +7,10 @@
         const NO_FORMAT = { text: '', hash: '', keep: false };
         let announced = NO_FORMAT;     // the format that the draw on the Generate tab belongs to. keep: it does not depend on finding its announcement again
         let droppedFormat = null;      // the one that the host chose to leave out
-        const FIRST = { bracket: 'single elimination', double: 'double elimination', rr: 'round robin', swiss: 'Swiss' };
+        const FIRST = { bracket: 'single elimination', double: 'double elimination', bo3: 'Bo3 bracket', rr: 'round robin', swiss: 'Swiss' };
         // What comes after the groups. double1: double elimination with one set in the grand final
-        const NEXT = { '': '', bracket: ', then single elimination', double: ', then double elimination', double1: ', then double elimination' };
-        const nextKind = draw => !isDouble(draw) ? 'bracket' : draw.reset === false ? 'double1' : 'double';
+        const NEXT = { '': '', bracket: ', then single elimination', double: ', then double elimination', double1: ', then double elimination', bo3: ', then Bo3 bracket' };
+        const nextKind = draw => isBo3(draw) ? 'bo3' : !isDouble(draw) ? 'bracket' : draw.reset === false ? 'double1' : 'double';
         const PLACES = { full: 'fully drawn, nobody is seeded', part: 'part-drawn, only the group winners are seeded', fixed: 'fixed by the groups, nothing is drawn' };
         const APART = { true: ', players from the same group are kept apart in round one', false: ', players from the same group can meet in round one' };
         const UNDECIDED = 'decided when signups close', BY_HOST = 'decided by the host', OTHER_RULES = 'Other rules';
@@ -19,15 +19,15 @@
 
         // Every rule as [label, value]. groups: 0 means that signups decide it
         function formatRules(f) {
-            const swiss = f.format === 'swiss', rr = isRanked(f), two = f.format === 'double', next = rr ? f.next : '', names = activeRules(f.ranking).filter(id => swiss || !RANKINGS[id].swiss).map(id => RANKINGS[id].name.toLowerCase());
-            return [['Format', FIRST[f.format] + NEXT[next]], ...(two ? [['Grand final', deciderText(f.reset)]] : []),
+            const swiss = f.format === 'swiss', rr = isRanked(f), two = f.format === 'double', three = f.format === 'bo3', next = rr ? f.next : '', names = activeRules(f.ranking).filter(id => swiss || !RANKINGS[id].swiss).map(id => RANKINGS[id].name.toLowerCase());
+            return [['Format', FIRST[f.format] + NEXT[next]], ...(two ? [['Grand final', deciderText(f.reset)]] : three ? [['Each round', BO3_ROUNDS]] : []),
                 ...(swiss ? [['Rounds', f.rounds ? String(f.rounds) : UNDECIDED]] : rr ? [['Groups', f.groups ? String(f.groups) : UNDECIDED], ['Maximum group size', String(f.groupMax)]]
-                    : two ? [['Maximum bye percentage', byeText(f.byeCap)]] : [['Bracket', f.pad ? 'padded to a power of 2' : 'not padded to a power of 2 (first plays last)'], ...(f.pad ? [['Maximum bye percentage', byeText(f.byeCap)]] : [])]),
-                ...(!swiss && (rr || two || f.pad) ? [['First-Come-First-Serve percentage', `${f.fcfs * 100}%`]] : []),
+                    : two || three ? [['Maximum bye percentage', byeText(f.byeCap)]] : [['Bracket', f.pad ? 'padded to a power of 2' : 'not padded to a power of 2 (first plays last)'], ...(f.pad ? [['Maximum bye percentage', byeText(f.byeCap)]] : [])]),
+                ...(!swiss && (rr || two || three || f.pad) ? [['First-Come-First-Serve percentage', `${f.fcfs * 100}%`]] : []),
                 ['Sets', rr ? setLength(f) : firstTo(f.bestOf)],
                 ...(rr ? [['Ranking', names.length ? names.join(', then ') : BY_HOST], ['Walkovers and adjudged wins', POINTS[!!f.diagonal]]] : []),
-                ...(next ? [[swiss ? 'Going through' : 'Going through from each group', String(f.through)], ['Places in the bracket', PLACES[f.mode] + (!swiss && f.mode !== 'fixed' && f.through > 1 ? APART[!!f.apart] : '')],
-                    ...(next === 'bracket' ? [] : [['Grand final', deciderText(next === 'double')]]), ['Sets in the bracket', firstTo(f.nextBestOf)]] : [])];
+                ...(next ? [[swiss ? 'Going through' : 'Going through from each group', String(f.through)], ['Places in the bracket', PLACES[f.mode] + (!swiss && f.mode !== 'fixed' && f.through > 1 ? APART[!!f.apart && next !== 'bo3'] : '')],
+                    ...(next === 'bo3' ? [['Each round', BO3_ROUNDS]] : next === 'bracket' ? [] : [['Grand final', deciderText(next === 'double')]]), ['Sets in the bracket', firstTo(f.nextBestOf)]] : [])];
         }
         // Rules in the host's own words, one per line. Bullets are left out, because the post adds its own, and web addresses are written the way they can be posted.
         const WEB = /https?:\/\/[^\s<>]*[^\s<>.,;:!?'")\]]/g;
@@ -49,7 +49,7 @@
             const said = new Map(head.map(l => l.match(/^([^:]+): (.*)$/)).filter(Boolean).map(m => [m[1], m[2]]));
             const which = (options, value, write) => options.find(o => write(o) === value);
             const kind = said.get('Format') ?? '', first = Object.keys(FIRST).find(k => kind === FIRST[k] || kind.startsWith(`${FIRST[k]},`)), reset = said.get('Grand final') !== deciderText(false);
-            const next = which(['', 'bracket', reset ? 'double' : 'double1'], kind.slice(FIRST[first]?.length), n => NEXT[n]) ?? '';
+            const next = which(['', 'bracket', 'bo3', reset ? 'double' : 'double1'], kind.slice(FIRST[first]?.length), n => NEXT[n]) ?? '';
             const names = said.get('Ranking') ?? BY_HOST, places = said.get('Places in the bracket') ?? PLACES.part;
             const f = { format: first, next, reset, rounds: said.get('Rounds') === UNDECIDED ? 0 : Number(said.get('Rounds') ?? 5), pad: !/^not /.test(said.get('Bracket') ?? ''), byeCap: which(BYE_CAPS, said.get('Maximum bye percentage'), byeText) ?? BYE_CAPS[0],
                 groups: said.get('Groups') === UNDECIDED ? 0 : Number(said.get('Groups') ?? 1), groupMax: Number(said.get('Maximum group size') ?? MAX_GROUP_SIZE), fcfs: parseFloat(said.get('First-Come-First-Serve percentage') ?? '100') / 100,
@@ -107,7 +107,7 @@
 
         // Takes a format announcement out of pasted lines. Its own fingerprint is only what the post says; whoever checks it has to hash the text.
         const FORMAT_LINE = /^format fingerprint:[\s`]*([0-9a-f]{64})\b/i, FORMAT_PART = /^format announcement, part \d+ of \d+$/i;
-        const FORMAT_LABELS = /^(?:community|tournament|format|grand final|rounds|groups|maximum group size|bracket|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through|going through from each group|places in the bracket|sets in the bracket): /i;
+        const FORMAT_LABELS = /^(?:community|tournament|format|grand final|each round|rounds|groups|maximum group size|bracket|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through|going through from each group|places in the bracket|sets in the bracket): /i;
         // The lines that the page itself writes under the fingerprint, as they are read back
         let belowLines = null;
         function belowFormat() {
@@ -174,7 +174,8 @@
             if (!f) return;
             const el = id => document.getElementById(id);
             el('opt-format').value = f.format;
-            if (f.format === 'double') { el('opt-reset').checked = f.reset; el('opt-bye-cap').value = f.byeCap; }
+            if (f.format === 'bo3') el('opt-bye-cap').value = f.byeCap;
+            else if (f.format === 'double') { el('opt-reset').checked = f.reset; el('opt-bye-cap').value = f.byeCap; }
             else if (f.format === 'swiss') { if (f.rounds) el('opt-rounds').value = String(f.rounds); }
             else if (f.format === 'bracket') { el('opt-pad').checked = f.pad; el('opt-bye-cap').value = f.byeCap; }
             else { if (f.groups) el('opt-groups').value = String(f.groups); el('opt-group-max').value = String(f.groupMax); }
@@ -219,13 +220,13 @@
             showFormFields();
         }
         function showFormFields() {
-            const el = id => document.getElementById(`ann-${id}`), show = (id, on) => el(id).classList.toggle('hidden', !on), format = el('format').value, swiss = format === 'swiss', rr = isRanked({ format }), two = format === 'double', next = rr && el('next-kind').value, sets = el('sets');
+            const el = id => document.getElementById(`ann-${id}`), show = (id, on) => el(id).classList.toggle('hidden', !on), format = el('format').value, swiss = format === 'swiss', rr = isRanked({ format }), two = format === 'double', three = format === 'bo3', next = rr && el('next-kind').value, sets = el('sets');
             show('fields', formOn());
             show('rounds-field', swiss); show('groups-field', rr && !swiss); show('group-max-field', rr && !swiss); show('ranking-field', rr);
             show('next-kind-field', rr); show('reset-field', two);
-            show('pad-field', format === 'bracket'); show('bye-cap-field', two || !rr && el('pad').checked); show('fcfs-field', !swiss && (rr || two || el('pad').checked));
+            show('pad-field', format === 'bracket'); show('bye-cap-field', two || three || !rr && el('pad').checked); show('fcfs-field', !swiss && (rr || two || three || el('pad').checked));
             el('through-label').textContent = swiss ? 'Going through' : 'Going through from each group'; el('next-title').textContent = swiss ? 'The bracket after the Swiss rounds' : 'The bracket after the groups';
-            show('next', !!next); show('apart-field', !swiss && el('mode').value !== 'fixed' && Number(el('through').value) > 1);
+            show('next', !!next); show('apart-field', !swiss && next !== 'bo3' && el('mode').value !== 'fixed' && Number(el('through').value) > 1);
             if (sets.dataset.kind !== String(rr)) {
                 const was = sets.value;
                 sets.replaceChildren(...setOptions(rr));

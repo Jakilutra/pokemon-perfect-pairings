@@ -1,12 +1,12 @@
         function getOptions() {
-            const format = document.getElementById('opt-format').value, apart = ['rr', 'swiss'].includes(format) ? '' : apartLetters(),
+            const format = document.getElementById('opt-format').value, apart = ['rr', 'swiss', 'bo3'].includes(format) ? '' : apartLetters(),
                 swiss = format === 'swiss' ? swissOptions(parsePlayers(document.getElementById('gen-players').value), Number(document.getElementById('opt-rounds').value)) : undefined;
             return {
-                version: apart || ['double', 'swiss'].includes(format) ? VERSION : drawVersion, swiss,
+                version: apart || PADDED.includes(format) ? VERSION : drawVersion, swiss,
                 apart, format, rules: announced.text, rulesHash: announced.hash,
                 groups: Number(document.getElementById('opt-groups').value),
                 groupMax: Number(document.getElementById('opt-group-max').value),
-                pad: ['double', 'swiss'].includes(format) || document.getElementById('opt-pad').checked,
+                pad: PADDED.includes(format) || document.getElementById('opt-pad').checked,
                 reset: document.getElementById('opt-reset').checked,   // double elimination: a second set in the grand final if the player from the losers bracket wins the first
                 byeCap: document.getElementById('opt-bye-cap').value,
                 fcfs: Number(document.getElementById('opt-fcfs').value),
@@ -43,7 +43,7 @@
 
         // Without results only byes are known in advance: whoever has one is already in round two. Also returns where each match is, to click on.
         function bracketPicture(pairs, opts, event, caption, results = {}, log = []) {
-            const kind = bracketKind(opts) || true, two = isTwoLives(kind), played = bracketRounds(pairs, results, kind, log), hits = [];
+            const kind = bracketKind(opts) || true, two = isTwoLives(kind), three = kind === 'bo3', played = bracketRounds(pairs, results, kind, log), hits = [];
             const scoreOf = (m, side) => m.result ? scorePart(m.result, side) : '', scores = played.flat().flatMap(m => [scoreOf(m, 0), scoreOf(m, 1)]).filter(Boolean);
             const scoreRoom = scores.length ? Math.ceil(Math.max(14, ...scores.map(t => textWidth(t, 14, 700)))) + 10 : 0;
             const size = pairs.length * 2, rounds = Math.round(Math.log2(size)), cols = rounds * 2 - 1;
@@ -52,10 +52,11 @@
             const slots = new Map(pairs.flatMap(([a, b, ra, rb]) => [[a, slot(a, ra)], [b, slot(b, rb)]]));
             // The two sides of a match, with the score of each if it has a result
             const entriesOf = m => m.ids.map((id, side) => id === null ? null : { ...slots.get(id), ...(m.sides[side] === id ? {} : slot(m.sides[side], slots.get(id).rank)), ...(m.result ? { won: m.side === side, score: scoreOf(m, side) } : {}) });
-            const tagRoom = opts.tags === false ? 0 : textWidth(`[${size}]`, 10) + 8;
+            const tagRoom = opts.tags === false ? 0 : Math.max(...(three ? played.flat().flatMap(m => m.tags) : [size]).map(t => textWidth(`[${t}]`, 10))) + 8;
             const W = Math.ceil(Math.min(240, Math.max(128, ...[...slots.values(), ...log.filter(e => e.in).map(e => slot(e.in, null))].map(x => textWidth(x.name, 13, 600) + tagRoom + scoreRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
-            const half = Math.max(1, size / 4) * unit, columns = two ? played.at(-1)[0].part === 'S' ? cols + 1 : cols : cols, gap = 58;   // gap: between the two brackets of a double elimination
-            const width = Math.max(460, M * 2 + columns * W + (columns - 1) * G), height = two ? top + size * unit * 0.75 + gap + M : top + Math.max(half, unit * 2) + M;
+            const half = Math.max(1, size / 4) * unit, columns = two && played.at(-1)[0].part === 'S' ? cols + 1 : cols, gap = 58;   // gap: between the two brackets of a double elimination
+            const bands = three ? bo3Bands() : null;
+            const width = bands ? bands.width : Math.max(460, M * 2 + columns * W + (columns - 1) * G), height = bands ? bands.height : two ? top + size * unit * 0.75 + gap + M : top + Math.max(half, unit * 2) + M;
             const mid = top + (height - top - M) / 2, left = (width - columns * W - (columns - 1) * G) / 2;
             const { svg, add } = startPicture(width, height, `Bracket for ${size} slots`, eventTitle(event, 'Bracket'), caption);
             // Each quarter of the bracket has a colour, so a path to the final is easy to follow
@@ -74,6 +75,7 @@
             const line = (x1, y1, x2, y2, stroke) => add('path', { d: `M${x1} ${y1}H${(x1 + x2) / 2}V${y2}H${x2}`, fill: 'none', stroke, 'stroke-width': 1.5 });
             const colX = c => left + c * (W + G);
             const head = (c, text) => add('text', { x: colX(c) + W / 2, y: top - 12, 'font-size': 18, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#e2e8f0' }, text);
+            if (three) { drawBo3(); return { svg, hits }; }
             if (two) { drawTwoBrackets(); return { svg, hits }; }
             const centre = (r, i) => mid - half / 2 + (i + 0.5) * unit * 2 ** r;
             for (const side of [0, 1]) {
@@ -102,6 +104,42 @@
             box(colX(c), mid + H / 2, finalists[1], '#F6C927');
             champion(colX(c) + W / 2, mid - H - 12, final.winner, W + G * 2);
             return { svg, hits };
+
+            // A Bo3 bracket: one band for every round, with a card for every group of four: set 1, set 2 and the tiebreaker next to each other.
+            // A round has at most four cards on top of each other, so that a large bracket gets wider instead of endlessly long.
+            function bo3Bands() {
+                const pad = 10, gapX = 12, cardW = 3 * W + 2 * gapX + 2 * pad, across = Math.max(1, size / 16), list = [];
+                let y = top - 28;
+                for (let r = 0; r < rounds; r++) {
+                    const blocks = Math.max(1, (size >> r) / 4), inBlock = r === rounds - 1 ? 1 : 2, cols = Math.min(across, blocks), rows = Math.ceil(blocks / cols), cardH = inBlock * unit + 12;
+                    list.push({ blocks, inBlock, cols, y, cardH });
+                    y += 50 + rows * (cardH + G / 2) + 14;
+                }
+                return { list, pad, gapX, cardW, width: Math.max(460, M * 2 + across * cardW + (across - 1) * G), height: y + 44 };
+            }
+            function drawBo3() {
+                const { list, pad, gapX, cardW } = bands;
+                list.forEach(({ blocks, inBlock, cols, y, cardH }, r) => {
+                    const sets = played[2 * r], ties = played[2 * r + 1], last = r === rounds - 1, x0 = (width - cols * cardW - (cols - 1) * G) / 2;
+                    add('text', { x: width / 2, y: y + 18, 'font-size': 22, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: last ? '#F6C927' : '#e2e8f0' }, sets[0].phase);
+                    for (let c = 0; c < cols; c++) ['Set 1', 'Set 2', 'Tiebreaker'].forEach((text, n) => add('text', { x: x0 + c * (cardW + G) + pad + n * (W + gapX) + W / 2, y: y + 40, 'font-size': 12, 'font-weight': 600, 'text-anchor': 'middle', fill: '#94a3b8' }, text));
+                    for (let block = 0; block < blocks; block++) {
+                        const x = x0 + (block % cols) * (cardW + G), cy = y + 50 + Math.floor(block / cols) * (cardH + G / 2);
+                        const colour = last ? '#F6C927' : blocks > 1 ? GROUP_COLOURS[block % GROUP_COLOURS.length][0] : '#64748b';
+                        add('rect', { x, y: cy, width: cardW, height: cardH, rx: 8, fill: 'none', stroke: colour, 'stroke-opacity': 0.6 });
+                        const put = (m, col, mid) => {
+                            const left = x + pad + col * (W + gapX);
+                            entriesOf(m).forEach((entry, side) => box(left, mid + (side ? H / 2 : -H / 2), entry ? { ...entry, rank: entry.rank && m.tags[side] } : m.needless ? { name: 'Not needed', bye: true } : null, colour));
+                            hits.push({ m, x: left, y: mid - H, width: W, height: H * 2 });
+                        };
+                        const row = n => cy + 6 + (n + 0.5) * unit, middle = cy + cardH / 2;
+                        for (const [col, part] of [[0, 'A'], [1, 'B']]) sets.filter(m => m.part === part && m.block === block).sort((a, b) => a.seeds[0] - b.seeds[0]).forEach((m, n) => put(m, col, row(n)));
+                        const own = ties.filter(m => m.block === block), needed = own.filter(m => !m.skip);
+                        if (needed.length > 1) needed.forEach((m, n) => put(m, 2, row(n))); else put(needed[0] || own[0], 2, middle);
+                    }
+                });
+                champion(width / 2, height - 24, bracketWinner(played), width - 2 * M);
+            }
 
             // Double elimination: the winners bracket above the losers bracket, both from left to right, and then the grand final. Matches are numbered in the order of play,
             // so that a place in the losers bracket can say whose loser comes there.
@@ -144,12 +182,13 @@
         function showBoxes(pairs, opts = {}) {
             const tags = opts.tags !== false && !isSwiss(opts), pad = opts.pad !== false;
             const wrap = document.getElementById('pair-boxes');
-            wrap.replaceChildren(...pairs.map(([p1, p2, r1, r2], idx) => {
+            const half = isBo3(opts) ? pairs.length / 2 : 0;
+            wrap.replaceChildren(...pairs.flatMap(([p1, p2, r1, r2], idx) => {
                 const row = document.createElement('div');
                 row.className = 'contents text-sm';
                 const num = document.createElement('span');
                 num.className = 'text-xs text-slate-500 dark:text-slate-400 text-right';
-                num.textContent = idx + 1;
+                num.textContent = (half ? idx % half : idx) + 1;
                 row.append(num);
                 [[p1, r1], [p2, r2]].forEach(([name, rank], i) => {
                     if (i) {
@@ -173,9 +212,14 @@
                     }
                     row.append(box);
                 });
-                return row;
+                if (!half || idx % half) return [row];
+                const head = document.createElement('p');
+                head.className = 'text-sm font-bold text-slate-800 dark:text-slate-100' + (idx ? ' mt-3' : '');
+                head.style.gridColumn = '1 / -1';
+                head.textContent = `Set ${idx ? 2 : 1}`;
+                return [head, row];
             }));
-            document.getElementById('pair-note').textContent = isSwiss(opts) ? `Listed from the most points down.${opts.bye ? ` ${opts.bye} has the bye, which counts as a win.` : ''}${opts.rematches ? ` ${plural(opts.rematches, 'rematch', 'rematches')} could not be avoided.` : ''} Enter the results on the Results tab, and set up the next round from there.` : 'Row numbers are matches. ' + (tags ? '[n] is the slot in the seed order, where [1] is the top seed. ' : '') +
+            document.getElementById('pair-note').textContent = isBo3(opts) ? 'Everyone plays both sets, against different opponents. ' + (tags ? '[n] is the seed. ' : '') + 'Whoever wins one of the two plays a tiebreaker. Enter the results on the Results tab, which fills in the tiebreakers and the next rounds.' : isSwiss(opts) ? `Listed from the most points down.${opts.bye ? ` ${opts.bye} has the bye, which counts as a win.` : ''}${opts.rematches ? ` ${plural(opts.rematches, 'rematch', 'rematches')} could not be avoided.` : ''} Enter the results on the Results tab, and set up the next round from there.` : 'Row numbers are matches. ' + (tags ? '[n] is the slot in the seed order, where [1] is the top seed. ' : '') +
                 (pad ? `Winners of rows 1 and 2 meet, then rows 3 and 4, and so on.${isDouble(opts) ? ' Whoever loses goes on in the losers bracket, and is out after losing there.' : ''}`
                      : 'Players are paired first against last, second against second-last, and so on. There is no bracket beyond this round.');
         }

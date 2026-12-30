@@ -118,6 +118,11 @@ never "the draw is no longer fair".
 - A bracket without padding is drawn one round at a time. "Set up the next round" fills in the winners, keeps the seeds, counts the round up, and every round verifies.
 - In groups with an odd number of players everybody has exactly two matches in every round and nobody sits out. The draw is the same as before, so older posts with single rounds still verify, and saved results keep their matches.
 
+**bo3.test.js** (Bo3 bracket: two opponents a round, then a tiebreaker)
+- RBY World Championship 7, which was hosted by hand, comes out the same from its results: every pairing, tiebreaker and seed, in the same order.
+- 1500 random tournaments against a second implementation that was written from the words of the guide, and 5000 random corrections, withdrawals and substitutes.
+- The posts, parts, links, History, the Name Converter, a format announcement, and going on to one from groups. Changed posts never get a green pass.
+
 **double.test.js** (double elimination)
 - A second implementation written only from step 9 of the guide, compared on 2,000 tournaments played to the end, with byes and with one or two sets in the grand final.
 - **Golden table** of where losers drop in, and proof that rematches before the grand final are much rarer than with simple patterns.
@@ -199,6 +204,9 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
   A bracket after a group stage can also keep players from the same group apart in round one. The group of every player is then in the list post and in the draw policy fingerprint.
   Its slots are filled at random, starting again whenever two rivals would meet, so every bracket that keeps them apart is equally likely.
   Double elimination is drawn like any padded bracket. Its draw policy has two more lines, `elimination=double` and `secondSet=1` (or 0), so other draws did not change.
+- **Bo3 bracket.** Drawn like any padded bracket, with one more line in its draw policy: `elimination=bo3`. The posts list both sets of round one, and both are checked. In every round the seeds s, s + 1 and their usual
+  opponents are a group of four. Set 1 is the usual pairing and set 2 is one seed away. Two wins go through, two losses are out, and those at 1-1 play a tiebreaker, best seed against worst. The two who are left take over the
+  best two seeds of the four, and whoever needed no tiebreaker comes first. Sets 1 and 2 share a deadline and an order of finishing. It keeps no groups apart in round one.
   Swiss is drawn one round at a time. The list post gives the points, opponents and byes that the round is paired from, and the draw policy has them too, so other formats did not change.
   A host can also announce the format while signups are open: the settings, the length of a set, the ranking and rules of their own, with a SHA-256 fingerprint of that text.
   Draws that belong to it have one more line in the draw policy, `rules=<format fingerprint>`. Other draws do not have the line, so nothing changed for them.

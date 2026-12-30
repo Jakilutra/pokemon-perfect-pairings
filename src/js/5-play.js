@@ -86,8 +86,8 @@
 
         // ---- The matches of a bracket ----
         // What kind of bracket a draw is: false (one round only), true (single elimination), or double elimination:
-        // 'reset' if the player from the losers bracket has to win two sets in the grand final, 'double' if there is only one
-        const bracketKind = draw => isDouble(draw) ? draw.reset === false ? 'double' : 'reset' : draw.pad !== false;
+        // 'reset' if the player from the losers bracket has to win two sets in the grand final, 'double' if there is only one. Or 'bo3', see bo3Rounds.
+        const bracketKind = draw => isBo3(draw) ? 'bo3' : isDouble(draw) ? draw.reset === false ? 'double' : 'reset' : draw.pad !== false;
         const isTwoLives = kind => kind === 'double' || kind === 'reset';
         const bracketRoundName = (r, count) => count === 1 ? 'Final' : count === 2 ? 'Semifinals' : count === 4 ? 'Quarterfinals' : `Round of ${count * 2}`;
 
@@ -136,9 +136,73 @@
             return rounds;
         }
 
+        // One match between two places, with its result, or the walkover if somebody has left. decided: a tie only counts once somebody goes through.
+        function playedMatch(key, ids, since, results, log, decided) {
+            const bye = ids.some(n => n !== null && isBye(n)), known = !bye && ids.every(n => n !== null);
+            const now = ids.map(n => n === null || isBye(n) ? { name: n, gone: null } : holder(log, n, key));
+            const stored = known ? cleanResult(results[key]) : null, given = stored && (!decided || goesOn(stored) !== null) ? stored : null;
+            const walkover = known && !given ? walkoverIn(now, log, since) : null;
+            const result = given || walkover, side = bye ? (isBye(ids[0] ?? '') ? 1 : 0) : goesOn(result) ?? -1;
+            return { key, ids, sides: now.map(x => x.name), bye, known, result, walkover: !!walkover, at: result?.at || 0, since: result?.at || since, side,
+                through: side < 0 ? null : ids[side], dropped: side < 0 ? null : ids[1 - side], winner: side < 0 ? null : now[side].name };
+        }
+
+        // A Bo3 bracket. In every round the seeds i, i + 1 and their usual opponents S + 1 - i, S - i (i is odd, S the players in the round) are a group of four.
+        // Each of the two better seeds plays both of the others: first the usual opponent, then the other one. Two wins go through, two losses are out, and whoever is at 1-1 plays a tiebreaker:
+        // the best seed of them against the worst. That always leaves two of the four. They take over the seeds i and i + 1: whoever needed no tiebreaker first, then the better seed.
+        // In the final the same two play both sets, and the tiebreaker if it is needed.
+        // Both sets of a round belong together (one deadline, one order of finishing), and the tiebreakers are a round after them.
+        // Their matches have a few things more: tags: the seeds of both sides, as "10→8", block: the group of four, fate: what it means for each side: 'through', 'out', 'level' (1-1), or nothing yet
+        function bo3Rounds(pairs, results, log) {
+            const rounds = [];
+            let size = pairs.length * 2, seats = [];
+            for (const [a, b, ra, rb] of pairs) { seats[ra] = { id: a, tag: String(ra), at: 0 }; seats[rb] = { id: b, tag: String(rb), at: 0 }; }
+            for (let r = 0; size >= 2; r++, size /= 2) {
+                const name = bracketRoundName(r + 1, size / 2), tops = generateBracketOrder(size).filter((_, i) => i % 2 === 0), blockOf = seed => size === 2 ? 0 : (Math.min(seed, size + 1 - seed) - 1) >> 1;
+                const match = (round, i, part, title, a, b) => {
+                    const m = playedMatch(`${round}.${i + 1}`, [seats[a].id, seats[b].id], Math.max(seats[a].at, seats[b].at), results, log, true);
+                    return { ...m, round, part, title: `${name}, ${title}`, phase: part === 'T' ? `${name}, tiebreakers` : name, sources: null, seeds: [a, b], tags: [seats[a].tag, seats[b].tag], block: blockOf(a), fate: [null, null], out: false, skip: false };
+                };
+                const usual = seed => size + 1 - seed, sets = [usual, seed => secondOpponent(seed, size)].map((other, n) => tops.map((seed, i) => match(2 * r + 1, n * tops.length + i, n ? 'B' : 'A', `set ${n + 1}`, seed, other(seed))));
+                const deciders = [], next = [];
+                for (let block = 0; block < Math.max(1, size / 4); block++) {
+                    const top = 2 * block + 1, four = size === 2 ? [1, 2] : [top, top + 1, size - top, size + 1 - top];
+                    const own = seed => sets.map(list => list.find(m => m.seeds.includes(seed))), wins = seed => own(seed).filter(m => m.seeds[m.side] === seed).length;
+                    const all = sets.flat().filter(m => m.block === block), played = seed => own(seed).every(m => m.side >= 0), done = all.every(m => m.side >= 0);
+                    for (const seed of four) if (played(seed)) {
+                        const m = own(seed).findLast(x => !x.bye) || own(seed)[1];
+                        m.fate[m.seeds.indexOf(seed)] = ['out', 'level', 'through'][wins(seed)];
+                    }
+                    all.forEach(m => { m.out = m.side >= 0 && m.fate[1 - m.side] === 'out'; });
+                    const since = Math.max(...all.map(m => m.since)), level = done ? four.filter(seed => wins(seed) === 1) : [];
+                    const ties = Array.from({ length: size === 2 ? 1 : 2 }, (_, n) => {
+                        const two = n < level.length / 2 ? [level[n], level.at(-1 - n)] : null, i = 2 * block + n;
+                        const m = two ? match(2 * r + 2, i, 'T', 'tiebreaker', ...two) : { key: `${2 * r + 2}.${i + 1}`, ids: [null, null], sides: [null, null], bye: false, known: false, result: null, walkover: false, at: 0, since: 0, side: -1, through: null, dropped: null, winner: null,
+                            round: 2 * r + 2, part: 'T', title: `${name}, tiebreaker`, phase: `${name}, tiebreakers`, sources: null, seeds: [0, 0], tags: ['', ''], block, fate: [null, null], out: false, skip: true };
+                        if (two && !m.result) m.since = Math.max(m.since, since);
+                        if (m.side >= 0) { m.fate = m.side ? ['out', 'through'] : ['through', 'out']; m.out = true; }
+                        m.needless = done && !two;
+                        return m;
+                    });
+                    deciders.push(...ties);
+                    const through = done && ties.every(m => m.skip || m.side >= 0) ? [...four.filter(seed => wins(seed) === 2), ...ties.filter(m => !m.skip).map(m => m.seeds[m.side]).sort((a, b) => a - b)] : [];
+                    const from = Math.max(since, ...ties.map(m => m.since));
+                    (size === 2 ? [1] : [top, top + 1]).forEach((seed, n) => {
+                        const old = through[n];
+                        next[seed] = old ? { id: seats[old].id, tag: old === seed ? seats[old].tag : `${seats[old].tag}→${seed}`, at: from } : { id: null, tag: '', at: from };
+                    });
+                }
+                rounds.push(sets.flat(), deciders);
+                if (size === 2 && next[1].id !== null) deciders[0].champion = [deciders[0], ...sets.flat().reverse()].find(m => m.through === next[1].id).winner;
+                seats = next;
+            }
+            return rounds;
+        }
+
         // Every round of a bracket with its matches. A side is a name, a bye, or null while it is not known yet. "ids" are the places: the names as they were drawn.
         // out: whoever loses this match is out. skip: a second set of the grand final that is not needed, or not yet
         function bracketRounds(pairs, results = {}, kind = true, log = []) {
+            if (kind === 'bo3') return bo3Rounds(pairs, results, log);
             const rounds = [];
             for (const [r, { title, part, from }] of bracketShape(pairs.length * 2, kind).entries()) {
                 rounds.push(from.map((sources, i) => {
@@ -146,14 +210,9 @@
                     const pair = !sources ? pairs[i].slice(0, 2).map(id => ({ id, at: 0 })) : sources.map(([round, match, lost]) => { const m = rounds[round][match]; return { id: lost ? m.dropped : m.through, at: m.since }; });
                     if (part === 'S') { const first = rounds[r - 1][0]; if (first.side === 1) pair.reverse(); else pair.forEach(x => { x.id = null; }); }   // only if the player from the losers bracket won, and each keeps their side
                     const ids = pair.map(x => x.id), since = Math.max(...pair.map(x => x.at));
-                    const key = `${r + 1}.${i + 1}`, bye = ids.some(n => n !== null && isBye(n)), known = !bye && ids.every(n => n !== null);
-                    const now = ids.map(n => n === null || isBye(n) ? { name: n, gone: null } : holder(log, n, key));
-                    const stored = known ? cleanResult(results[key]) : null, given = stored && (!kind || goesOn(stored) !== null) ? stored : null;
-                    const walkover = known && !given ? walkoverIn(now, log, since) : null;
-                    const result = given || walkover, side = bye ? (isBye(ids[0] ?? '') ? 1 : 0) : goesOn(result) ?? -1;
-                    return { key, round: r + 1, title, part, sources, ids, sides: now.map(x => x.name), bye, known, result, walkover: !!walkover, at: result?.at || 0, since: result?.at || since, side,
-                        through: side < 0 ? null : ids[side], dropped: side < 0 ? null : ids[1 - side], winner: side < 0 ? null : now[side].name,
-                        out: !!kind && !(isTwoLives(kind) && (part === 'W' || (part === 'F' && kind === 'reset' && side === 1))), skip: part === 'S' && !known };
+                    const m = playedMatch(`${r + 1}.${i + 1}`, ids, since, results, log, !!kind);
+                    return { ...m, round: r + 1, title, part, sources,
+                        out: !!kind && !(isTwoLives(kind) && (part === 'W' || (part === 'F' && kind === 'reset' && m.side === 1))), skip: part === 'S' && !m.known };
                 }));
             }
             return rounds;
@@ -161,6 +220,7 @@
         // The one who won the bracket, or null
         function bracketWinner(rounds) {
             const last = rounds.at(-1)[0];
+            if (last.part === 'T') return last.champion ?? null;
             return last.part === 'S' && rounds.at(-2)[0].side === 0 ? rounds.at(-2)[0].winner : last.winner;
         }
         // Who meets whom in every match that is known so far
@@ -301,7 +361,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         // Bold: won. Italic: tied. Underlined: goes through although the score alone does not say so, or came in as a substitute. Struck through: out.
         function sideMarkup(m, side, knockout) {
             const r = m.result, tied = !!r && r.win === null;
-            return { b: !!r && r.win === side, i: tied, u: tied && r.go === side || m.sides[side] !== m.ids[side],
+            return { b: !!r && r.win === side, i: tied || m.fate?.[side] === 'level', u: tied && r.go === side || m.fate?.[side] === 'through' || m.sides[side] !== m.ids[side],
                 s: knockout ? !!r && m.out && m.side >= 0 && m.side !== side : !!m.walkover && r.win !== side };
         }
 
@@ -334,10 +394,11 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 .sort((a, b) => rules.reduce((d, id) => d || value(b, id) - value(a, id), 0) || (a.letter < b.letter ? -1 : 1)));
         }
         // Fixed places: the tiers in order, then players of one tier swap places until those from the same group meet as late as possible
-        function fixedSeeds(tiers) {
+        function fixedSeeds(tiers, bo3 = false) {
             const seeds = tiers.flat(), size = 2 ** Math.max(1, Math.ceil(Math.log2(seeds.length))), slots = generateBracketOrder(size), at = [];
             slots.forEach((seed, i) => { at[seed - 1] = i; });
-            const meet = (a, b) => 32 - Math.clz32(at[a] ^ at[b]);   // the round in which two seeds can meet
+            // The round in which two seeds can meet. In a Bo3 bracket that is where they are in the same group of four, if everybody keeps to their seed.
+            const meet = bo3 ? (a, b) => { let r = 1; for (let s = size, x = a, y = b; s > 2; s /= 2, r++) { [x, y] = [x, y].map(k => Math.min(k, s - 1 - k)); if (x >> 1 === y >> 1) break; } return r; } : (a, b) => 32 - Math.clz32(at[a] ^ at[b]);
             const cost = list => { let sum = 0; for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) if (list[a].letter === list[b].letter) sum += 64 ** -meet(a, b); return sum; };
             let best = cost(seeds);
             for (let better = true; better;) {
