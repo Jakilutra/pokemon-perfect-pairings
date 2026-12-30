@@ -99,8 +99,10 @@
         const carryOf = d => ({ results: Object.fromEntries(Object.entries(d.results).filter(([key]) => Number(key.split('.')[1]) < d.swiss.round)), log: d.log, deadlines: d.deadlines, contacts: d.contacts, bestOf: d.bestOf, playAll: d.playAll, ranking: d.ranking, diagonal: d.diagonal });
         // What is different in the list from the round before, for the host
         function swissChanges(names, { play }) {
-            const list = l => l.length > 5 ? `${l.slice(0, 5).join(', ')} and ${l.length - 5} more` : listed(l), played = new Set(play.past.flatMap(r => [...r.matches.flat(), r.rest])), fresh = names.filter((_, i) => !played.has(play.ids[i])), left = swissLeavers(play, cleanLog(swissFrom?.carry?.log)).map(x => x.name);
-            return [left.length && `Taken off the list: ${list(left)}. They count as having left the tournament.`, fresh.length && `New, with 0 points: ${list(fresh)}.`,
+            const list = l => l.length > 5 ? `${l.slice(0, 5).join(', ')} and ${l.length - 5} more` : listed(l), played = new Set(play.past.flatMap(r => [...r.matches.flat(), r.rest])), log = cleanLog(swissFrom?.carry?.log), left = swissLeavers(play, log).map(x => x.name);
+            // Whoever is through or out already is no newcomer, and has no place in the later rounds
+            const added = names.filter((_, i) => !played.has(play.ids[i])), done = (play.done || []).map(id => holder(log, id).name), back = added.filter(n => findDuplicateNames([n], done, true).length), fresh = added.filter(n => !back.includes(n));
+            return [back.length && `Already through or out: ${list(back)}. Take ${back.length > 1 ? 'them' : 'this name'} off the list, or ${back.length > 1 ? 'they start' : 'it starts'} again with 0 points.`, left.length && `Taken off the list: ${list(left)}. They count as having left the tournament.`, fresh.length && `New, with 0 points: ${list(fresh)}.`,
                 fresh.length && 'If that is a new spelling, a substitute or someone coming back, open the round before this one in History, log who came in on the Results tab, and set up this round again. Then the points and opponents stay with them.'].filter(Boolean).join(' ');
         }
         // The rounds so far with the new one, in the shape of one group, so that results, standings and withdrawals work as they do for groups

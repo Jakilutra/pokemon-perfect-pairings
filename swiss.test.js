@@ -336,6 +336,12 @@ describe('until a number of wins or losses', () => {
     if (!c.$('btn-stage').disabled) { c.$('btn-stage').click(); await settle(); assert.equal(c.$('opt-format').value, 'bracket'); assert.equal([...c.window.eval('parsePlayers')(`${c.$('gen-seeded').value}\n${c.$('gen-players').value}`)].length, through.length); }
   });
 
+  test('somebody who is through or out and is typed in again is pointed out, and is not called new', async () => {
+    const { c } = await start(names(8), 'w2'); playRound(c, () => 0); await next(c); playRound(c, () => 0); const t = table(c), through = t.find(r => r.fate === 'through').name, out = t.find(r => r.fate === 'out').name; c.$('btn-next-round').click(); await H.waitFor(() => c.$('gen-round').value === '3'); await settle();
+    const list = c.$('gen-players').value, note = extra => { c.$('gen-players').value = [list, ...extra].join('\n'); c.$('gen-players').dispatchEvent(new c.window.Event('input', { bubbles: true })); return c.$('opt-swiss-changes').textContent; }; assert.equal(note([]), '');
+    assert.equal(note([through]), `Already through or out: ${through}. Take this name off the list, or it starts again with 0 points.`); assert.match(note([through, `@${out}`]), /^Already through or out: .* and @.* Take them off/); const both = note([out, 'Zoe']); assert.match(both, new RegExp(`out: ${out}\\.`)); assert.match(both, /New, with 0 points: Zoe\./);
+  });
+
   test('ties: it stops after the last round, and whoever is neither through nor out does not go on', async () => {
     const { c } = await start(names(4), 'w2'); for (let round = 1; round < 3; round++) { playRound(c, () => null); assert.equal(HIT(c).over, false); await next(c); } playRound(c, () => null); assert.equal(HIT(c).over, true); assert.ok(table(c).every(r => r.fate === '')); assert.match(c.$('stage-problem').textContent, /Fewer than 2 players are through/); assert.equal(c.$('btn-stage').disabled, true);
   });
