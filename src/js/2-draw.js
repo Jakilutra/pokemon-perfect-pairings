@@ -107,6 +107,13 @@
         const planOf = (seeded, unseeded, opts) => bracketPlan(seeded, unseeded, opts.byeCap, endOf(opts), isThree(opts) || isLeft(opts) ? 2 * endOf(opts) : 2);
 
         async function computeDeterministicPairings(seed, seededPlayers, unseededPlayers, opts = {}) {
+            const draw = await computeDraw(seed, seededPlayers, unseededPlayers, opts);
+            if (!hasTiers(opts)) return draw;
+            const { tiers, rows } = await drawTiers(seed, opts);
+            return { ...draw, tiers, streams: [...(draw.streams || []), ...rows] };
+        }
+        async function computeDraw(seed, seededPlayers, unseededPlayers, opts) {
+            if (isOrder(opts)) return computeOrder(seed, seededPlayers, unseededPlayers, opts);
             if (isSwiss(opts)) return computeSwiss(seed, seededPlayers, unseededPlayers, opts);
             if (isGauntlet(opts)) return computeGauntlet(seed, seededPlayers, unseededPlayers, opts);
             if (isRR(opts)) return computeRoundRobin(seed, seededPlayers, unseededPlayers, opts);

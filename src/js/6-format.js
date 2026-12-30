@@ -31,9 +31,12 @@
 
         // The second stage of three, if there is one. A format has: next, through, mode and apart for what follows the first stage. If that is groups or Swiss again, second has
         // {groups, rounds, bestOf, playAll} for it and {next, through, mode, apart} for what follows. nextBestOf and third are for the bracket that ends it all.
-        const NO_SECOND = { groups: 0, rounds: 0, until: 0, bestOf: 3, playAll: 0, next: '', through: 2, mode: 'part', apart: true };
+        const NO_SECOND = { groups: 0, rounds: 0, until: 0, bestOf: 3, playAll: 0, next: '', through: 2, extra: 0, mode: 'part', apart: true };
         const secondOf = f => hasNext(f) && isRankedKind(f.next) ? { ...NO_SECOND, ...f.second } : null;
         const lastKind = f => { const second = secondOf(f); return second ? second.next : hasNext(f) ? f.next : ''; };
+        // The best of the next place who go through as well, such as the four best thirds
+        const extraRule = (groups, { extra, through }, where = '') => groups && extra ? [[`Best of the next place${where}`, `the best ${extra} of place ${Number(through) + 1} also go through, compared per match played`]] : [];
+        const TIERS_AGAIN = '. Every stage starts with the first one again, or with a draw of its own';
         // Every rule as [label, value]. groups: 0 means that signups decide it
         function formatRules(f) {
             const swiss = isSwiss(f), rr = isRanked(f), two = f.format === 'double', line = isGauntlet(f), three = ['bo3', 'teams'].includes(f.format), left = isLeft(f), next = hasNext(f) ? f.next : '', second = secondOf(f), last = lastKind(f), ranked = rr || !!second, opponents = swiss || second && isSwiss({ format: next });
@@ -45,13 +48,13 @@
                 ...(swiss ? [['Rounds', f.until ? `${UNTIL_START}${untilText(f.until)}, at most ${f.rounds}` : enough(f.rounds)]] : rr ? [['Groups', enough(f.groups)], ['Maximum group size', String(f.groupMax)]]
                     : line ? [] : two || three ? [['Maximum bye percentage', byeText(f.byeCap)]] : [['Bracket', f.pad ? slotsText(f) : 'not padded to a power of 2 (first plays last)'], ...(f.pad ? [['Maximum bye percentage', byeText(f.byeCap)], ...(maybe ? [['Final', THREE_MAYBE], ...third] : isThree(f) ? trio : left ? [['Ends with', leftText(f)]] : third)] : [])]),
                 ...(!swiss && !line && (rr || two || three || f.pad) ? [['First-Come-First-Serve percentage', `${f.fcfs * 100}%`]] : []),
-                ['Sets', rr ? setLength(f) : firstTo(f.bestOf)],
+                ['Sets', rr ? setLength(f) : firstTo(f.bestOf)], ...(rr || left ? [] : lengthRules(f.three === true ? 'trio' : f.format, f.format === 'bracket' && !f.pad ? {} : f.lengths)), ...(hasTiers(f) ? [['Tiers', `${tiersText(f)}${next ? TIERS_AGAIN : ''}`]] : []),
                 ...(ranked ? [['Ranking', names.length ? names.join(', then ') : BY_HOST], ['Walkovers and adjudged wins', POINTS[!!f.diagonal]]] : []),
-                ...(next && !left ? [[oneTable(f) ? 'Going through' : 'Going through from each group', swiss && f.until ? `everyone with ${f.until} wins` : String(f.through)]] : []),
+                ...(next && !left ? [[oneTable(f) ? 'Going through' : 'Going through from each group', swiss && f.until ? `everyone with ${f.until} wins` : String(f.through)], ...extraRule(isRR(f) && !oneTable(f), f)] : []),
                 ...(second ? [...(isRR({ format: next }) ? [['Places in the second stage', PLACES_GROUPS[f.mode] + (isRR(f) && !oneTable(f) && f.through > 1 ? APART_GROUPS[!!f.apart] : '')], ['Groups in the second stage', enough(second.groups)]] : [['Rounds in the second stage', enough(second.rounds)]]), ['Sets in the second stage', setLength(second)],
-                    ...(last ? [[isRR({ format: next }) ? 'Going through from each group of the second stage' : 'Going through from the second stage', String(second.through)]] : [])] : []),
+                    ...(last ? [[isRR({ format: next }) ? 'Going through from each group of the second stage' : 'Going through from the second stage', String(second.through)], ...extraRule(isRR({ format: next }), second, ' in the second stage')] : [])] : []),
                 ...(last ? [['Places in the bracket', (from.left ? PLACES_LEFT : PLACES)[from.mode] + (from.groups && from.mode !== 'fixed' && from.through > 1 ? APART[!!from.apart && !noneApart(last)] : '')],
-                    ...(last === 'bo3' ? [['Each round', BO3_ROUNDS], ...third] : last === 'bracket' ? third : last === 'three' ? [['Final', THREE_MAYBE], ...third] : last === 'trio' ? trio : last === 'gauntlet' ? [['Order', GAUNTLET_ORDER]] : last === 'teams' ? [['Each match in the bracket', teamsText(f.teamSize)], ...third] : last === 'teamgauntlet' ? [['Each match in the bracket', teamsText(f.teamSize)], ['Order', GAUNTLET_ORDER]] : [['Grand final', deciderText(last === 'double')]]), ['Sets in the bracket', firstTo(f.nextBestOf)]] : [])];
+                    ...(last === 'bo3' ? [['Each round', BO3_ROUNDS], ...third] : last === 'bracket' ? third : last === 'three' ? [['Final', THREE_MAYBE], ...third] : last === 'trio' ? trio : last === 'gauntlet' ? [['Order', GAUNTLET_ORDER]] : last === 'teams' ? [['Each match in the bracket', teamsText(f.teamSize)], ...third] : last === 'teamgauntlet' ? [['Each match in the bracket', teamsText(f.teamSize)], ['Order', GAUNTLET_ORDER]] : [['Grand final', deciderText(last === 'double')]]), ['Sets in the bracket', firstTo(f.nextBestOf)], ...lengthRules(last, f.lengths)] : [])];
         }
         // Rules in the host's own words, one per line. Bullets are left out, because the post adds its own, and web addresses are written the way they can be posted.
         const WEB = /https?:\/\/[^\s<>]*[^\s<>.,;:!?'")\]]/g;
@@ -76,13 +79,15 @@
             const kindOf = text => text === undefined ? '' : Object.keys(NEXT).find(k => k && k !== (reset ? 'double1' : 'double') && NEXT[k] === `, then ${text}`) ?? '', next = kindOf(kinds[1]), enough = v => v === UNDECIDED ? 0 : Number(v);
             const until = isSwiss({ format: first }) ? UNTIL.find(n => said.get('Rounds')?.startsWith(UNTIL_START + untilText(n))) ?? 0 : 0, left = leftOf(said.get('Ends with')?.match(/^\d+/)?.[0]);
             const placesOf = (value, texts) => Object.keys(texts).find(k => (value ?? '').startsWith(texts[k])) ?? 'part', setsOf = label => ({ bestOf: which(BEST_OF, said.get(label), firstTo) ?? 3, playAll: which(PLAY_ALL, said.get(label), n => setLength({ playAll: n })) ?? 0 });
+            const extraOf = where => Number(said.get(`Best of the next place${where}`)?.match(/^the best (\d+) /)?.[1] ?? 0);
+            const tiers = said.get('Tiers')?.replace(TIERS_AGAIN, '').match(/^(.*) \((.*)\)$/);
             const names = said.get('Ranking') ?? BY_HOST, places = said.get('Places in the bracket'), to = { mode: placesOf(places, left && !isRankedKind(next) ? PLACES_LEFT : PLACES), apart: !(places ?? '').endsWith(APART.false) };
-            const second = !isRankedKind(next) ? null : { ...NO_SECOND, groups: enough(said.get('Groups in the second stage') ?? 0), rounds: enough(said.get('Rounds in the second stage') ?? 0), ...setsOf('Sets in the second stage'), next: kindOf(kinds[2]), through: Number(said.get('Going through from each group of the second stage') ?? said.get('Going through from the second stage') ?? 2), ...to };
+            const second = !isRankedKind(next) ? null : { ...NO_SECOND, groups: enough(said.get('Groups in the second stage') ?? 0), rounds: enough(said.get('Rounds in the second stage') ?? 0), ...setsOf('Sets in the second stage'), next: kindOf(kinds[2]), through: Number(said.get('Going through from each group of the second stage') ?? said.get('Going through from the second stage') ?? 2), extra: extraOf(' in the second stage'), ...to };
             const before = second ? { mode: placesOf(said.get('Places in the second stage'), PLACES_GROUPS), apart: !(said.get('Places in the second stage') ?? '').endsWith(APART_GROUPS.false) } : to;
             const f = { format: first, next, ...(second ? { second } : {}), left, reset, teamSize: Number(said.get('Players per team') ?? 2), labels: (said.get('Positions') ?? said.get('Divisions'))?.split(', ') ?? [], swaps: Object.keys(SWAPS).find(k => SWAPS[k] === said.get('Line-ups')) ?? '', third: said.has(THIRD_PLACE), three: first === 'bracket' && !left && said.has('Final') && (said.get('Final') === THREE_MAYBE ? 'maybe' : true), playoff: isTeamLeague({ format: first }) && said.get('Each match') === TEAM_PLAYOFF, until, rounds: until ? mostRounds(until) : enough(said.get('Rounds') ?? 5), pad: !/^not /.test(said.get('Bracket') ?? ''), byeCap: which(BYE_CAPS, said.get('Maximum bye percentage'), byeText) ?? BYE_CAPS[0],
                 groups: enough(said.get('Groups') ?? 1), groupMax: Number(said.get('Maximum group size') ?? MAX_GROUP_SIZE), fcfs: parseFloat(said.get('First-Come-First-Serve percentage') ?? '100') / 100, ...setsOf('Sets'),
                 ranking: cleanRanking(names.split(', then ').map(n => ({ id: Object.keys(RANKINGS).find(id => rankingRule(id, isTeamLeague({ format: first })).name.toLowerCase() === n), on: true }))) ?? DEFAULT_RANKING.map(r => ({ ...r, on: false })),
-                diagonal: said.get('Walkovers and adjudged wins') === POINTS.true, through: until ? 2 : Number(said.get('Going through from each group') ?? said.get('Going through') ?? 2), ...before, nextBestOf: which(BEST_OF, said.get('Sets in the bracket'), firstTo) ?? 3, other };
+                diagonal: said.get('Walkovers and adjudged wins') === POINTS.true, through: until ? 2 : Number(said.get('Going through from each group') ?? said.get('Going through') ?? 2), ...before, nextBestOf: which(BEST_OF, said.get('Sets in the bracket'), firstTo) ?? 3, lengths: cleanLengths(Object.fromEntries(Object.entries(LENGTH_LABELS).filter(([l]) => said.has(l)).map(([l, k]) => [k, which(BEST_OF, said.get(l), firstTo)]))), extra: extraOf(''), tiers: tiers?.[1] ?? '', tierDraw: tiers?.[2] === TIERS_DRAWN, other };
             if (kinds.length > 3 || kinds[1] !== undefined && !next || kinds[2] !== undefined && !second?.next) return null;
             if (second && (!Number.isInteger(second.groups) || second.groups < 0 || second.groups > MAX_GROUPS || !Number.isInteger(second.rounds) || second.rounds < 0 || second.rounds > MAX_SWISS_ROUNDS || !Number.isInteger(second.through) || second.through < 1 || second.through > MAX_SWISS_PLAYERS)) return null;
             if (!Number.isInteger(f.teamSize) || f.teamSize < MIN_TEAM || f.teamSize > MAX_TEAM) return null;
@@ -105,6 +110,8 @@
                 ['Format', 'Players per team', 'Grand final', 'Rounds', 'Groups', 'Maximum group size', 'Bracket', 'Maximum bye percentage', 'First-Come-First-Serve percentage', 'Final', 'Ends with']) }];
             if (second) list.push({ part: 'second', number: 2, changes: changedRules(f, { ...f, next: nextKind(draw), second: { ...second, next: isRanked(draw) ? second.next : '', groups: Number(draw.groups), rounds: draw.swiss?.rounds ?? second.rounds } }, ['Format', 'Groups in the second stage', 'Rounds in the second stage']) });
             if (more && lastKind(f)) list.push({ part: 'last', number: second ? 3 : 2, changes: changedRules(f, second ? { ...f, second: { ...second, next: nextKind(draw, second.next) } } : { ...f, next: nextKind(draw, f.next) }, ['Format', 'Grand final']) });
+            // Every stage has the tiers. A later round of a Swiss tournament, or of single rounds, has them in the order that is known by then
+            if (canHaveTiers(f) && draw.tiers !== undefined) { const later = draw.swiss?.round > 1 || draw.pad === false, key = d => { const l = cleanTiers(d.tiers); return later ? l.sort().join() : tiersText(d); }, no = 'none', text = d => cleanTiers(d.tiers).length ? tiersText(d) : no; if (key(f) !== key(draw)) list.forEach(x => x.changes.push(`Tiers: ${text(draw)} (announced: ${text(f)})`)); }
             const alike = x => isRanked(draw) === (x.part === 'first' ? isRanked(f) : x.part === 'second');
             return list.find(x => x.number === draw.stage && alike(x)) || list.sort((a, b) => a.changes.length - b.changes.length || alike(b) - alike(a) || a.number - b.number)[0];
         }
@@ -113,15 +120,15 @@
         function playRules(f, draw) {
             if (!f) return {};
             const extras = { ...(canHaveThird(draw) ? { third: !!f.third } : {}), ...(hasTeams(draw) ? { labels: f.labels || [], swaps: f.swaps || '' } : {}), ...(isTeamLeague(draw) ? { playoff: !!f.playoff } : {}) }, { part } = stageIn(f, draw), ranked = { ranking: f.ranking, diagonal: f.diagonal };
-            if (part === 'last') return isRanked(draw) ? {} : { bestOf: f.nextBestOf, playAll: 0, ...extras };
+            if (part === 'last') return isRanked(draw) ? {} : { bestOf: f.nextBestOf, playAll: 0, lengths: { ...f.lengths }, ...extras };
             if (part === 'second') { const { bestOf, playAll } = secondOf(f); return draw.format === f.next ? { bestOf, playAll, ...ranked, ...extras } : {}; }
             if (isRanked(draw) ? draw.format !== f.format : isRanked(f)) return {};
-            return isRanked(draw) ? { bestOf: f.bestOf, playAll: f.playAll, ...ranked, ...extras } : { bestOf: f.bestOf, playAll: 0, ...extras };
+            return isRanked(draw) ? { bestOf: f.bestOf, playAll: f.playAll, ...ranked, ...extras } : { bestOf: f.bestOf, playAll: 0, ...(isLeft(draw) ? {} : { lengths: { ...f.lengths } }), ...extras };
         }
         function playChanges(f, draw, state) {
             if (!f || !Object.keys(playRules(f, draw)).length) return [];
             // Only what this draw can have: double elimination has no match for third place
-            const now = { ...f, ...('third' in playRules(f, draw) ? { third: hasThird(state.knockout) } : {}), ...(hasTeams(draw) ? { labels: state.labels, swaps: state.swaps } : {}), ...(isTeamLeague(draw) ? { playoff: state.playoff } : {}), ...(isRanked(draw) ? { ranking: state.ranking, diagonal: state.diagonal } : {}) }, more = ['Each match', 'Positions', 'Divisions', 'Line-ups', THIRD_PLACE], { part } = stageIn(f, draw), sets = { bestOf: state.bestOf, playAll: state.playAll };
+            const now = { ...f, ...(state.groups ? {} : { lengths: state.lengths }), ...('third' in playRules(f, draw) ? { third: hasThird(state.knockout) } : {}), ...(hasTeams(draw) ? { labels: state.labels, swaps: state.swaps } : {}), ...(isTeamLeague(draw) ? { playoff: state.playoff } : {}), ...(isRanked(draw) ? { ranking: state.ranking, diagonal: state.diagonal } : {}) }, more = ['Each match', 'Positions', 'Divisions', 'Line-ups', THIRD_PLACE, ...Object.keys(LENGTH_LABELS)], { part } = stageIn(f, draw), sets = { bestOf: state.bestOf, playAll: state.playAll };
             if (part === 'last') return changedRules(f, { ...now, nextBestOf: state.bestOf }, ['Sets in the bracket', ...more]);
             if (part === 'second') return changedRules(f, { ...now, second: { ...secondOf(f), ...sets } }, ['Sets in the second stage', 'Ranking', 'Walkovers and adjudged wins', ...more]);
             return changedRules(f, { ...now, ...sets }, ['Sets', 'Ranking', 'Walkovers and adjudged wins', ...more]);
@@ -130,13 +137,13 @@
         function announcedNext(f, draw) {
             if (!f) return null;
             const second = secondOf(f), { part } = stageIn(f, draw);
-            if (part === 'second') return second.next ? { kind: second.next, through: second.through, mode: second.mode, apart: second.apart, part } : null;
-            return part === 'first' && hasNext(f) && f.next ? { kind: f.next, through: f.through, mode: f.mode, apart: f.apart, groups: second?.groups, rounds: second?.rounds, part } : null;
+            if (part === 'second') return second.next ? { kind: second.next, through: second.through, extra: second.extra || 0, mode: second.mode, apart: second.apart, part } : null;
+            return part === 'first' && hasNext(f) && f.next ? { kind: f.next, through: f.through, extra: isRR(f) && !oneTable(f) && f.extra || 0, mode: f.mode, apart: f.apart, groups: second?.groups, rounds: second?.rounds, part } : null;
         }
         // now: the same as it is about to be set up
         function stageChanges(f, draw, now) {
             const was = announcedNext(f, draw); if (!was) return [];
-            const { kind, groups, rounds, ...rest } = now, second = secondOf(f), labels = ['Format', 'Going through', 'Going through from each group', 'Going through from the second stage', 'Going through from each group of the second stage', 'Places in the second stage', 'Groups in the second stage', 'Rounds in the second stage', 'Places in the bracket', 'Grand final'];
+            const { kind, groups, rounds, ...rest } = now, second = secondOf(f), labels = ['Format', 'Going through', 'Going through from each group', 'Going through from the second stage', 'Going through from each group of the second stage', 'Places in the second stage', 'Groups in the second stage', 'Rounds in the second stage', 'Places in the bracket', 'Grand final', 'Best of the next place', 'Best of the next place in the second stage'];
             if (was.part === 'second') return changedRules(f, { ...f, second: { ...second, next: isRankedKind(kind) ? '' : kind, ...rest } }, labels);
             return changedRules(f, { ...f, next: kind, ...rest, ...(isRankedKind(kind) ? { second: { ...NO_SECOND, ...second, ...(groups ? { groups } : {}), ...(rounds ? { rounds } : {}) } } : {}) }, labels);
         }
@@ -158,7 +165,7 @@
 
         // Takes a format announcement out of pasted lines. Its own fingerprint is only what the post says; whoever checks it has to hash the text.
         const FORMAT_LINE = /^format fingerprint:[\s`]*([0-9a-f]{64})\b/i, FORMAT_PART = /^format announcement, part \d+ of \d+$/i;
-        const FORMAT_LABELS = /^(?:community|tournament|format|final|order|grand final|each round|each match|each match in the bracket|players per team|positions|divisions|each division|line-ups|third-place match|rounds|groups|maximum group size|bracket|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through|going through from each group|places in the bracket|sets in the bracket|ends with|(?:places|groups|rounds|sets) in the second stage|going through from (?:each group of )?the second stage): /i;
+        const FORMAT_LABELS = /^(?:community|tournament|format|final|order|grand final|each round|each match|each match in the bracket|players per team|positions|divisions|tiers|each division|line-ups|third-place match|rounds|groups|maximum group size|bracket|best of the next place(?: in the second stage)?|sets in the (?:quarterfinals|semifinals|final|grand final|three-way final|winners final and losers final|last round before the three-way final)|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through|going through from each group|places in the bracket|sets in the bracket|ends with|(?:places|groups|rounds|sets) in the second stage|going through from (?:each group of )?the second stage): /i;
         // The lines that the page itself writes under the fingerprint, as they are read back
         let belowLines = null;
         function belowFormat() {
@@ -171,7 +178,7 @@
         function takeFormat(lines) {
             const start = lines.findIndex(l => !l.quote && /^format announcement$/i.test(l.text));
             if (start < 0) return { lines };
-            const after = from => lines.findIndex((l, i) => i > from && !l.quote && /^(?:final player list|pairings|pairings announcement|results so far|final results|format announcement|version: ?\d+)$/i.test(l.text));
+            const after = from => lines.findIndex((l, i) => i > from && !l.quote && /^(?:final player list|pairings|drawn order|pairings announcement|results so far|final results|format announcement|version: ?\d+)$/i.test(l.text));
             // Its own fingerprint comes before the next post. The version line under a heading is where that starts; a rule can be called "Pairings" too.
             const texts = lines.map(l => l.text), title = i => /^(?:final player list|pairings)$/i.test(texts.slice(0, i).filter(Boolean).pop() ?? '');
             const printed = texts.findIndex((t, i) => i > start && (FORMAT_LINE.test(t) || (/^version: ?\d+$/i.test(t) && title(i)))), own = printed > 0 && FORMAT_LINE.test(texts[printed]);
@@ -231,6 +238,7 @@
             else if (f.format === 'bracket') { el('opt-pad').checked = f.pad; setThree(!!f.three, f.three === true); el('opt-left').value = f.left ? String(f.left) : ''; el('opt-bye-cap').value = f.byeCap; }
             else if (!isGauntlet(f)) { if (f.groups) el('opt-groups').value = String(f.groups); el('opt-group-max').value = String(f.groupMax); el('opt-playoff').checked = !!f.playoff; }
             el('opt-fcfs').value = String(f.fcfs);
+            el('opt-tiers').value = f.tiers || ''; el('opt-tier-draw').checked = !!f.tierDraw;
             showFormat('opt');
         }
         // The stages that can follow: teams go on with teams, and players to any of the others. ranked: also those that are ranked again, and can lead to a bracket after that. The rarest is last.
@@ -279,10 +287,10 @@
         function readForm() {
             const v = id => document.getElementById(`ann-${id}`).value, on = id => document.getElementById(`ann-${id}`).checked, setsIn = value => ({ bestOf: value.startsWith('all ') ? 3 : Number(value), playAll: value.startsWith('all ') ? Number(value.slice(4)) : 0 }), sets = v('sets');
             const three = v('format') === 'bracket' && on('pad') ? { yes: true, maybe: 'maybe' }[v('three')] || false : false, left = v('format') === 'bracket' && on('pad') && !three ? leftOf(v('left')) : 0, next = isRankedKind(v('format')) || left ? v('next-kind') : '';
-            const second = isRankedKind(next) ? { ...NO_SECOND, groups: Number(v('second-groups')), rounds: Number(v('second-rounds')), ...setsIn(v('second-sets')), next: v('then-kind'), through: Number(v('then-through')), mode: v('then-mode'), apart: on('then-apart') } : null, last = second ? second.next : next;
+            const second = isRankedKind(next) ? { ...NO_SECOND, groups: Number(v('second-groups')), rounds: Number(v('second-rounds')), ...setsIn(v('second-sets')), next: v('then-kind'), through: Number(v('then-through')), extra: Number(v('then-extra')), mode: v('then-mode'), apart: on('then-apart') } : null, last = second ? second.next : next;
             return { format: v('format'), left, next, ...(second ? { second } : {}), ...swissLength(v('rounds')), teamSize: Number(v('team-size')), reset: on('reset'), pad: on('pad'), byeCap: v('bye-cap'), groups: Number(v('groups')), groupMax: Number(v('group-max')), fcfs: Number(v('fcfs')),
-                bestOf: sets.startsWith('all ') ? 3 : Number(sets), playAll: isRanked({ format: v('format') }) && sets.startsWith('all ') ? Number(sets.slice(4)) : 0, ranking: formRanking, diagonal: on('diagonal'),
-                through: Number(v('through')), mode: v('mode'), apart: on('apart'), nextBestOf: Number(v('next-sets')), labels: hasTeams({ format: v('format') }) ? cleanLabels(v('labels'), Number(v('team-size'))) : [], swaps: hasTeams({ format: v('format') }) && !isTeamDiv({ format: v('format') }) ? cleanSwaps(v('swaps')) : '', third: ['bracket', 'bo3', 'teams'].includes(v('format')) && !left ? (v('format') !== 'bracket' || on('pad') && three !== true) && on('third') : ['bracket', 'three', 'bo3', 'teams'].includes(last) && on('next-third'), playoff: isTeamLeague({ format: v('format') }) && on('playoff'), three, other: ownRules(v('other')) };
+                tiers: hasTeams({ format: v('format') }) ? '' : cleanTiers(v('tiers')).join(', '), tierDraw: on('tier-draw') && !hasTeams({ format: v('format') }) && cleanTiers(v('tiers')).length > 1, bestOf: sets.startsWith('all ') ? 3 : Number(sets), playAll: isRanked({ format: v('format') }) && sets.startsWith('all ') ? Number(sets.slice(4)) : 0, ranking: formRanking, diagonal: on('diagonal'),
+                through: Number(v('through')), extra: Number(v('extra')), lengths: last ? readLengths('ann-next', last) : isRankedKind(v('format')) || left ? {} : readLengths('ann', v('format')), mode: v('mode'), apart: on('apart'), nextBestOf: Number(v('next-sets')), labels: hasTeams({ format: v('format') }) ? cleanLabels(v('labels'), Number(v('team-size'))) : [], swaps: hasTeams({ format: v('format') }) && !isTeamDiv({ format: v('format') }) ? cleanSwaps(v('swaps')) : '', third: ['bracket', 'bo3', 'teams'].includes(v('format')) && !left ? (v('format') !== 'bracket' || on('pad') && three !== true) && on('third') : ['bracket', 'three', 'bo3', 'teams'].includes(last) && on('next-third'), playoff: isTeamLeague({ format: v('format') }) && on('playoff'), three, other: ownRules(v('other')) };
         }
         function fillFormatForm(f, on) {
             const el = id => document.getElementById(`ann-${id}`);
@@ -290,7 +298,8 @@
             if (f) {
                 if (f.format === 'rr+') f = { ...f, format: 'rr', next: 'bracket' };   // how the first version kept it
                 choose('format', f.format); showFormFields(); oldTrio(el('next-kind'), f.next); oldTrio(el('then-kind'), f.second?.next); oldChoice(el('three'), 'yes', f.three === true ? 'yes' : '', 'Three-way final'); choose('next-kind', f.next); showFormFields();
-                for (const [id, value] of [['bye-cap', f.byeCap], ['groups', f.groups], ['swaps', cleanSwaps(f.swaps)], ['rounds', lengthValue({ ...f, rounds: f.rounds ?? 0 })], ['team-size', f.teamSize], ['group-max', f.groupMax], ['fcfs', f.fcfs], ['sets', f.playAll ? `all ${f.playAll}` : f.bestOf], ['through', f.through], ['mode', f.mode], ['next-sets', f.nextBestOf], ['second-groups', f.second?.groups ?? 0], ['second-rounds', f.second?.rounds ?? 0], ['second-sets', f.second?.playAll ? `all ${f.second.playAll}` : f.second?.bestOf ?? 3], ['then-kind', f.second?.next ?? ''], ['then-through', f.second?.through ?? 2], ['then-mode', f.second?.mode ?? 'part']]) choose(id, value);
+                for (const [id, value] of [['bye-cap', f.byeCap], ['groups', f.groups], ['swaps', cleanSwaps(f.swaps)], ['rounds', lengthValue({ ...f, rounds: f.rounds ?? 0 })], ['team-size', f.teamSize], ['group-max', f.groupMax], ['fcfs', f.fcfs], ['sets', f.playAll ? `all ${f.playAll}` : f.bestOf], ['through', f.through], ['mode', f.mode], ['next-sets', f.nextBestOf], ['second-groups', f.second?.groups ?? 0], ['second-rounds', f.second?.rounds ?? 0], ['second-sets', f.second?.playAll ? `all ${f.second.playAll}` : f.second?.bestOf ?? 3], ['then-kind', f.second?.next ?? ''], ['then-through', f.second?.through ?? 2], ['extra', f.extra ?? 0], ['then-extra', f.second?.extra ?? 0], ['then-mode', f.second?.mode ?? 'part']]) choose(id, value);
+                el('tiers').value = typeof f.tiers === 'string' ? f.tiers : ''; el('tier-draw').checked = f.tierDraw === true; fillLengths('ann', f.lengths); fillLengths('ann-next', f.lengths);
                 el('three').value = f.three === 'maybe' ? 'maybe' : f.three ? 'yes' : '';
                 el('left').value = leftOf(f.left) ? String(f.left) : ''; el('then-apart').checked = f.second?.apart !== false; showFormFields(); choose('next-kind', f.next); showFormFields(); choose('then-kind', f.second?.next ?? '');
                 for (const id of ['pad', 'reset', 'diagonal', 'apart', 'playoff']) if (typeof f[id] === 'boolean') el(id).checked = f[id];
@@ -310,8 +319,10 @@
             showKinds(el('next-kind'), teams, [['', 'Nothing, the table decides']]); showKinds(el('then-kind'), teams, [['', 'Nothing, the table decides']], false);
             el('next-kind').options[0].textContent = left ? 'Decided later' : 'Nothing, the table decides';
             const second = !!next && isRankedKind(next), groups = second && isRR({ format: next }), last = second ? el('then-kind').value : next;
-            show('team-size-field', hasTeams({ format })); show('labels-field', hasTeams({ format })); show('playoff-field', isTeamLeague({ format })); show('swaps-field', hasTeams({ format }) && !isTeamDiv({ format })); el('groups-text').textContent = isTeamDiv({ format }) ? 'Groups per division' : 'Groups'; el('labels-text').textContent = labelsText({ format }); show('three-field', single); show('left-field', single && !el('three').value); show('third-field', single && el('three').value !== 'yes' && !left || three); show('next-third-field', ['bracket', 'three', 'bo3', 'teams'].includes(last)); show('rounds-field', swiss); show('groups-field', rr && !swiss); show('group-max-field', rr && !swiss); show('ranking-field', rr || second);
+            show('team-size-field', hasTeams({ format })); show('labels-field', hasTeams({ format })); show('playoff-field', isTeamLeague({ format })); show('tiers-field', !hasTeams({ format })); show('swaps-field', hasTeams({ format }) && !isTeamDiv({ format })); el('groups-text').textContent = isTeamDiv({ format }) ? 'Groups per division' : 'Groups'; el('labels-text').textContent = labelsText({ format }); show('three-field', single); show('left-field', single && !el('three').value); show('third-field', single && el('three').value !== 'yes' && !left || three); show('next-third-field', ['bracket', 'three', 'bo3', 'teams'].includes(last)); show('rounds-field', swiss); show('groups-field', rr && !swiss); show('group-max-field', rr && !swiss); show('ranking-field', rr || second);
             show('next-kind-field', rr || left); show('reset-field', two);
+            showLengths('ann', !rr && !left && (format !== 'bracket' || el('pad').checked) && format); showLengths('ann-next', last);
+            const extraText = through => `Also the best of place ${Number(el(through).value) + 1}`; el('extra-label').textContent = extraText('through'); el('then-extra-label').textContent = extraText('then-through'); show('extra-field', isRR({ format }) && !oneTable({ format })); show('then-extra-field', groups);
             show('pad-field', format === 'bracket'); show('bye-cap-field', two || three || !rr && !line && el('pad').checked); show('fcfs-field', !swiss && !line && (rr || two || three || el('pad').checked));
             el('through-label').textContent = oneTable({ format }) ? 'Going through' : 'Going through from each group'; el('next-title').textContent = `${second ? 'The second stage' : 'The bracket'} after the ${swiss ? 'Swiss rounds' : left ? 'first bracket' : 'groups'}`;
             const many = id => Number(el(id).value) > 1, apart = kind => kind !== 'bo3' && !isGauntlet({ format: kind });
@@ -364,6 +375,8 @@
             add('ann-second-groups', [...el('ann-groups').options].map(o => new Option(o.textContent, o.value))); add('ann-second-rounds', [new Option('Decided when signups close', '0'), ...Array.from({ length: MAX_SWISS_ROUNDS }, (_, i) => new Option(plural(i + 1, 'round'), String(i + 1)))]);
             add('ann-then-through', [...el('ann-through').options].map(o => new Option(o.textContent, o.value))); add('ann-second-sets', setOptions(true)); add('ann-then-mode', [...el('stage-mode').options].map(o => new Option(o.textContent, o.value, o.defaultSelected)));
             el('ann-then-through').value = '2'; el('ann-second-sets').value = '3'; el('ann-then-mode').value = 'part';
+            for (const id of ['ann-extra', 'ann-then-extra']) add(id, [new Option('Nobody', '0'), ...Array.from({ length: MAX_GROUPS - 1 }, (_, i) => new Option(`The best ${i + 1}`, String(i + 1)))]);
+            ['ann', 'ann-next'].forEach(lengthMenus);
             add('ann-next-sets', BEST_OF.map(n => new Option(firstTo(n), String(n))));
             for (const [to, from] of [['ann-bye-cap', 'opt-bye-cap'], ['ann-fcfs', 'opt-fcfs'], ['ann-mode', 'stage-mode']]) add(to, [...el(from).options].map(o => new Option(o.textContent, o.value, o.defaultSelected)));
             let saved = {};

@@ -123,6 +123,14 @@ never "the draw is no longer fair".
 - 300 random draws, whether every two teams are equally likely to meet, and the table of the teams against a count by hand.
 - From the announcement to the team bracket after it, checked by a player.
 
+**places-lengths.test.js** (the best of the next place, and longer sets in later rounds)
+- The best thirds and so on against a count by hand, for 400 random group stages with groups of different sizes, and with players who are exactly level.
+- Which matches the longer sets are for in every kind of bracket.
+
+**tiers-order.test.js** (a tier for every round, and drawing only an order)
+- The lines in the draw policy, the shuffle of the tiers against one written from the guide, and which round has which tier in every kind of bracket.
+- 200 random orders, and that every place is equally likely.
+
 **finals.test.js** (the drawn gauntlet and the three-way final)
 - Both draws and their policy texts against a second implementation written from the calculation guide, in 250 random draws, with byes, limits and substitutes.
 - The numbers under "Possible draws" for small lists by trying every one, and that every order of a small gauntlet comes up equally often.
@@ -280,6 +288,10 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
 - **Deadlines and reminders.** Every round can have a contact deadline and a battle deadline. The page warns the host from 24 hours before each of them for as long as it is open, has posts to copy, and a calendar file with an alarm 24 hours before. The host can mark a match as in touch or scheduled: the contact reminder only has the others, and the battle reminder says when a match is.
   On the Challenges tab every challenge has its own deadlines, a number of days from when it was locked in (in king of the hill and an open gauntlet from their turn). It cannot send anything by itself (`9-reminders.js`).
 - **Seeds.** In every bracket whoever wins takes over the better seed of the two, and whoever loses is left with the other one, so in the losers bracket no seed is there twice. The results show it as `[10→7]`. It is only shown: who meets whom is the same.
+- **The best of the next place.** The best thirds of a group stage, for example, can go through as well. They are compared per match played, because groups can differ in size. If players are exactly level for the last place, the host picks.
+- **Longer sets.** A bracket can have another set length from the quarterfinals, the semifinals or the final on (`5-lengths.js`). It belongs to the results, and can be announced.
+- **A tier for every round.** In the order of the list, or in one that is drawn. The list is in the draw policy as `tiers=`, and `tierOrder=drawn` if the order is drawn, only when it is used (`2-order.js`). A later round of a Swiss tournament goes on with the order that was drawn for the first.
+- **Only an order.** For a draft order or a giveaway: the list in the order of `SHA-256("order|randomness|name")`, with `format=order` in the draw policy, and the same posts and checks as any other draw.
 - **Third-place match.** In single elimination, Bo3 and team brackets the losers of the semifinals can play for third place. It is a setting of the results too, and it comes after the final. In a Bo3 bracket it is played like the final: both sets, and the tiebreaker if it is needed. Teams meet with all their players, and the winners play on if it is level.
 - **Bo3 bracket.** Drawn like any padded bracket, with one more line in its draw policy: `elimination=bo3`. The posts list both sets of round one, and both are checked. In every round the seeds s, s + 1 and their usual
   opponents are a group of four. Set 1 is the usual pairing and set 2 is one seed away. Two wins go through, two losses are out, and those at 1-1 play a tiebreaker, best seed against worst. The two who are left take over the

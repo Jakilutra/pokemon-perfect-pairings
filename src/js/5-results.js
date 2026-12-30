@@ -2,14 +2,14 @@
         const setThree = (on, always = false) => { const box = document.getElementById('opt-three'); box.checked = on; box.dataset.always = on && always ? '1' : ''; };
         const alwaysThree = () => document.getElementById('opt-three').dataset.always === '1';
         function getOptions() {
-            const format = document.getElementById('opt-format').value, apart = ['swiss', 'teamswiss', 'bo3', 'gauntlet', 'teamgauntlet', 'teamdiv'].includes(format) ? '' : apartLetters(),
+            const format = document.getElementById('opt-format').value, apart = ['swiss', 'teamswiss', 'bo3', 'gauntlet', 'teamgauntlet', 'teamdiv', 'order'].includes(format) ? '' : apartLetters(),
                 wish = isThree({ format, pad: document.getElementById('opt-pad').checked, three: document.getElementById('opt-three').checked }), byeCap = document.getElementById('opt-bye-cap').value, fcfs = Number(document.getElementById('opt-fcfs').value),
                 // It is only used if it means fewer byes, except in a draw that was posted or announced as one (setThree)
                 three = wish && (alwaysThree() || threeFits(...['gen-seeded', 'gen-players'].map(id => parsePlayers(document.getElementById(id).value).length), { byeCap, fcfs })),
                 left = !wish && isLeft({ format, pad: document.getElementById('opt-pad').checked, left: document.getElementById('opt-left').value }) ? leftOf(document.getElementById('opt-left').value) : 0,
                 swiss = isSwiss({ format }) ? swissOptions(parsePlayers(document.getElementById('gen-players').value), swissLength(document.getElementById('opt-rounds').value), isTeamSwiss({ format })) : undefined;
             return {
-                version: apart || three || left || PADDED.includes(format) ? VERSION : drawVersion, swiss,
+                version: apart || three || left || hasTiers({ format, tiers: document.getElementById('opt-tiers').value }) || PADDED.includes(format) ? VERSION : drawVersion, swiss,
                 apart, format, teamSize: hasTeams({ format }) ? teamSizeOf(['gen-seeded', 'gen-players'].flatMap(id => parsePlayers(document.getElementById(id).value))) : 0, rules: announced.text, rulesHash: announced.hash,
                 groups: Number(document.getElementById('opt-groups').value),
                 groupMax: Number(document.getElementById('opt-group-max').value),
@@ -19,6 +19,7 @@
                 left,   // the bracket stops when this many players are left
                 playoff: isTeamLeague({ format }) && document.getElementById('opt-playoff').checked,   // what a level match between two teams leads to; it changes nothing about the draw
                 byeCap, fcfs,
+                tiers: canHaveTiers({ format }) ? cleanTiers(document.getElementById('opt-tiers').value).join(', ') : '', tierDraw: canHaveTiers({ format }) && document.getElementById('opt-tier-draw').checked && cleanTiers(document.getElementById('opt-tiers').value).length > 1,   // a tier for every round
                 at: document.getElementById('opt-at').checked,
                 tags: document.getElementById('opt-tags').checked
             };
@@ -90,6 +91,7 @@
             const champion = (x, y, name, room) => { if (name) add('text', { x, y, 'font-size': 26, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#F6C927' }, shorten(name, room, 26, 400, TITLE_FONT)); };
             const link = (x1, y1, x2, y2, stroke) => add('path', { d: `M${x1} ${y1}H${(x1 + x2) / 2}V${y2}H${x2}`, fill: 'none', stroke, 'stroke-width': 1.5 });
             const colX = c => left + c * (W + G);
+            const tierIn = r => tierNumber(opts.tierOrder, tierIndex(kind, played, played[r][0]));
             const head = (c, text) => add('text', { x: colX(c) + W / 2, y: top - 12, 'font-size': 18, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#e2e8f0' }, text);
             if (line) { drawGauntlet(); return { svg, hits }; }
             if (trio) { drawTrio(); return { svg, hits }; }
@@ -100,7 +102,7 @@
             for (const side of [0, 1]) {
                 for (let r = 0; r < rounds - 1; r++) {
                     const col = side ? cols - 1 - r : r, count = size >> (r + 2);
-                    head(col, label(r));
+                    head(col, withTier(label(r), tierIn(r)));
                     for (let i = 0; i < count; i++) {
                         const n = side * count + i, y = centre(r, i);
                         const m = played[r][n], entries = entriesOf(m);
@@ -116,7 +118,7 @@
                 }
             }
             const c = rounds - 1;
-            head(c, 'Final');
+            head(c, withTier('Final', tierIn(rounds - 1)));
             const final = played[rounds - 1][0], finalists = entriesOf(final);
             hits.push({ m: final, x: colX(c), y: mid - H, width: W, height: H * 2 });
             box(colX(c), mid - H / 2, finalists[0], '#F6C927');
@@ -124,7 +126,7 @@
             champion(colX(c) + W / 2, mid - H - 12, final.winner, W + G * 2);
             if (third) {
                 const m = played.at(-1)[0], y = mid + 84;
-                add('text', { x: colX(c) + W / 2, y: y - H - 10, 'font-size': 18, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#e2e8f0' }, 'Third place');
+                add('text', { x: colX(c) + W / 2, y: y - H - 10, 'font-size': 18, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#e2e8f0' }, withTier('Third place', tierIn(rounds)));
                 hits.push({ m, x: colX(c), y: y - H, width: W, height: H * 2 });
                 entriesOf(m).forEach((entry, side) => box(colX(c), y + (side ? H / 2 : -H / 2), entry, '#cd7f32'));
             }
@@ -137,6 +139,7 @@
                     const x = M + k * step, y = low - k * rise, last = k === pairs.length - 1, colour = last ? '#F6C927' : '#64748b';
                     if (!last) add('path', { d: `M${x + W - 14} ${y}V${y - 22}`, fill: 'none', stroke: colour, 'stroke-width': 1.5 });
                     hits.push({ m, x, y, width: W, height: H * 2 });
+                    if (tierIn(k)) add('text', { x: x + 2, y: y - 5, 'font-size': 11, fill: '#94a3b8' }, shorten(tierIn(k), W - 24, 11));
                     entriesOf(m).forEach((entry, side) => box(x, y + (side + 0.5) * H, entry, colour));
                 });
                 champion(Math.min(Math.max(M + (pairs.length - 1) * step + W / 2, width * 0.3), width * 0.7), top + 8, bracketWinner(played), width * 0.6);
@@ -151,7 +154,7 @@
                 }
                 played.forEach((list, r) => {
                     const final = r >= rounds, x = colX(r);
-                    if (final) add('text', { x: x + W / 2, y: FY(0) - H - 18, 'font-size': 18, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#F6C927' }, r === rounds ? THREE_FINAL : `Replay ${r - rounds}`); else head(r, bracketRoundName(r + 1, list.length));
+                    if (final) add('text', { x: x + W / 2, y: FY(0) - H - 18, 'font-size': 18, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#F6C927' }, r === rounds ? withTier(THREE_FINAL, tierIn(r)) : `Replay ${r - rounds}`); else head(r, withTier(bracketRoundName(r + 1, list.length), tierIn(r)));
                     if (final) add('rect', { x: x - 8, y: FY(0) - H - 8, width: W + 16, height: 2 * unit + 2 * H + 16, rx: 8, fill: 'none', stroke: '#F6C927', 'stroke-opacity': 0.6 });
                     list.forEach((m, i) => {
                         const y = final ? FY(i) : at(r, i), colour = final ? '#F6C927' : GROUP_COLOURS[Math.floor(i * 3 / list.length)][0];
@@ -235,7 +238,7 @@
                 const { list, pad, gapX, cardW } = bands;
                 list.forEach(({ blocks, inBlock, cols, y, cardH }, r) => {
                     const sets = played[2 * r], ties = played[2 * r + 1], last = r === rounds - 1, x0 = (width - cols * cardW - (cols - 1) * G) / 2;
-                    add('text', { x: width / 2, y: y + 18, 'font-size': 22, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: last ? '#F6C927' : '#e2e8f0' }, r === rounds ? 'Third place' : sets[0].phase);
+                    add('text', { x: width / 2, y: y + 18, 'font-size': 22, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: last ? '#F6C927' : '#e2e8f0' }, withTier(r === rounds ? 'Third place' : sets[0].phase, tierNumber(opts.tierOrder, r - (r === rounds ? 1 : 0))));
                     for (let c = 0; c < cols; c++) ['Set 1', 'Set 2', 'Tiebreaker'].forEach((text, n) => add('text', { x: x0 + c * (cardW + G) + pad + n * (W + gapX) + W / 2, y: y + 40, 'font-size': 12, 'font-weight': 600, 'text-anchor': 'middle', fill: '#94a3b8' }, text));
                     for (let block = 0; block < blocks; block++) {
                         const x = x0 + (block % cols) * (cardW + G), cy = y + 50 + Math.floor(block / cols) * (cardH + G / 2);
@@ -271,7 +274,7 @@
                 for (const matches of played) {
                     const { col } = where(matches[0]), { part } = matches[0], up = part === 'W' ? top : part === 'L' ? low : where(matches[0]).y - H;
                     if (matches.every(empty)) continue;
-                    add('text', { x: colX(col) + W / 2, y: up - (part === 'W' || part === 'L' ? 12 : 16), 'font-size': 18, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#e2e8f0' }, part === 'S' ? 'Second set' : matches[0].title);
+                    add('text', { x: colX(col) + W / 2, y: up - (part === 'W' || part === 'L' ? 12 : 16), 'font-size': 18, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#e2e8f0' }, part === 'S' ? 'Second set' : withTier(matches[0].title, tierNumber(opts.tierOrder, tierIndex(kind, played, matches[0]))));
                     matches.forEach((m, i) => {
                         if (empty(m)) return;
                         const { y } = where(m), x = colX(col), final = part === 'F' || part === 'S', colour = final ? '#F6C927' : part === 'W' && matches.length >= 4 ? GROUP_COLOURS[Math.floor(i * 4 / matches.length)][0] : '#64748b';
@@ -298,6 +301,7 @@
             const wrap = document.getElementById('pair-boxes');
             const half = isBo3(opts) ? pairs.length / 2 : 0, teams = isTeams(opts) || isTeamSwiss(opts) || isTeamGauntlet(opts);
             let count = 0;
+            if (opts.order) { document.getElementById('pair-note').textContent = 'This is the whole result. The first name comes first.'; const list = document.createElement('ol'); list.className = 'list-decimal pl-10 space-y-1 text-sm font-semibold'; list.style.gridColumn = '1 / -1'; list.append(...opts.order.map(n => { const li = document.createElement('li'); li.className = 'break-words'; li.textContent = n; return li; })); wrap.replaceChildren(list); return; }
             wrap.replaceChildren(...pairs.flatMap(([p1, p2, r1, r2], idx) => {
                 const row = document.createElement('div');
                 row.className = 'contents text-sm';

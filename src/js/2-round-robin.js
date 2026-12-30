@@ -7,7 +7,7 @@
         const isTeamRR = opts => opts?.format === 'teamrr';   // the same draw with teams in place of players, see 2-teams.js
         const isDouble = opts => opts?.format === 'double';   // a bracket with a losers bracket. It is drawn like any other bracket.
         const isBo3 = opts => opts?.format === 'bo3';         // a bracket in which everyone has two opponents a round, and a tiebreaker if they win one of the two sets. The slots are drawn like those of any other bracket.
-        const PADDED = ['double', 'bo3', 'teams', 'swiss', 'teamswiss', 'gauntlet', 'teamgauntlet'];   // the formats that do not ask whether the bracket is padded
+        const PADDED = ['double', 'bo3', 'teams', 'swiss', 'teamswiss', 'gauntlet', 'teamgauntlet', 'order'];   // the formats that do not ask whether the bracket is padded
         // The opponent of one of the better seeds in the second set: one seed away from the usual one. 1 v 16 and 2 v 15 are followed by 1 v 15 and 2 v 16.
         const secondOpponent = (seed, size) => size === 2 ? 3 - seed : seed % 2 ? size - seed : size + 2 - seed;
         const OTHER_FORMATS = ['rr', 'teamrr', 'teamdiv', ...PADDED], formatOf = f => OTHER_FORMATS.includes(f) ? f : 'bracket';   // every format but single elimination
@@ -177,7 +177,7 @@
             return big === small ? part(sizes.length, big) : `${part(bigs, big)} and ${part(sizes.length - bigs, small)}`;
         };
 
-        function showGroups(groups) {
+        function showGroups(groups, tiers = []) {
             const make = (tag, cls, ...content) => { const el = document.createElement(tag); if (cls) el.className = cls; el.append(...content); return el; };
             const most = Math.max(0, ...groups.map(g => g.players.length)), view = document.getElementById('group-view');
             // Small groups sit side by side. The rounds of a large one do.
@@ -200,7 +200,7 @@
                 const rounds = make('div', 'grid gap-x-6 gap-y-3');
                 rounds.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 13rem), 1fr))';
                 rounds.append(...shownRounds(g).map((r, i) => {
-                    const round = make('div', 'min-w-0 space-y-0.5', make('h5', 'text-xs font-bold text-slate-600 dark:text-slate-300', `Round ${i + 1}`));
+                    const round = make('div', 'min-w-0 space-y-0.5', make('h5', 'text-xs font-bold text-slate-600 dark:text-slate-300', withTier(`Round ${i + 1}`, tierNumber(tiers, i))));
                     r.matches.forEach(([a, b]) => round.append(make('div', 'text-sm break-words', make('span', 'font-semibold', a), make('span', 'text-slate-600 dark:text-slate-300', ' vs '), make('span', 'font-semibold', b)), ...(g.rosters ? teamBoards(g, [a, b]).map(([x, y]) => make('div', 'pl-4 text-xs text-slate-600 dark:text-slate-300 break-words', `${x} vs ${y}`)) : [])));
                     if (r.rest !== null) round.append(make('div', 'text-xs text-slate-600 dark:text-slate-300 break-words', `Sits out: ${r.rest}`));
                     return round;

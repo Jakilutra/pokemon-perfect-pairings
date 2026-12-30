@@ -192,7 +192,8 @@ describe('the Results tab', () => {
     const first = [...c.document.querySelectorAll('#play-view [data-order]')].find(b => b.textContent === 'Cy');
     assert.match(first.closest('div.space-y-2').textContent, /Ann, Bob and Cy are level on everything/);
     click(c, first);
-    assert.deepEqual(rows(), ['1Cy 1–1 0', '2Ann 1–1 0', '3Bob 1–1 0']);
+    assert.deepEqual(rows(), ['1Cy 1–1 0', '2=Ann 1–1 0', '2=Bob 1–1 0'], 'the others are still level');
+    assert.match(c.$('stage-problem').textContent, /level in group A/); click(c, [...c.document.querySelectorAll('#play-view [data-order]')].find(b => b.textContent === 'Bob')); assert.deepEqual(rows(), ['1Cy 1–1 0', '2Bob 1–1 0', '3Ann 1–1 0']);
     assert.equal(c.$('play-winner').textContent, 'Winner: Cy');
     assert.match(c.$('btn-stage').disabled ? 'off' : 'on', /on/);
   });

@@ -58,7 +58,7 @@
         function cleanOrder(raw) {
             const out = {};
             if (raw && typeof raw === 'object') for (const [letter, names] of Object.entries(raw))
-                if (/^[A-P]$/.test(letter) && Array.isArray(names) && names.length <= 5000 && names.every(n => typeof n === 'string')) out[letter] = [...names];
+                if (/^[A-PX]$/.test(letter) && Array.isArray(names) && names.length <= 5000 && names.every(n => typeof n === 'string')) out[letter] = [...names];
             return out;
         }
 
@@ -337,6 +337,11 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const { name, gone } = holder(log, line), players = teamMembers(line).map(n => holder(log, n));
             return { line, name: teamName(name), gone: gone || (players.every(p => p.gone) ? { ...players[0].gone, void: false } : null) };
         }
+        // The order the host chose for level players: first the ones who were picked, then an empty text, and then the others who were level with them. In lists without it, all were picked.
+        // It only counts while everyone who is level now is in the list, so a choice between two says nothing about a third.
+        const pickedOf = (list = []) => { const at = list.indexOf(''); return at < 0 ? list : list.slice(0, at); };
+        const pickedIn = (list = [], ids) => ids.length > 1 && ids.every(id => list.includes(id)) ? pickedOf(list).filter(id => ids.includes(id)) : [];
+        const pickNext = (list = [], id, others) => { const picked = [...pickedOf(list).filter(n => n !== id), id]; return [...picked, '', ...new Set([...list.slice(pickedOf(list).length + 1), ...others])].filter((n, i) => i <= picked.length || !picked.includes(n)); };
         // Goes down the list of rules. Whenever one separates some players, those still level are compared again from the top among themselves.
         function standings(g, results = {}, order = [], ranking = DEFAULT_RANKING, log = [], bestOf = 3, diagonal = false, playAll = 0, lineups = {}, playoff = false) {
             const matches = g.pooled ? g.pooled : g.rosters ? teamMatches(g, results, log, lineups, playoff) : groupMatches(g, results, log), rules = activeRules(ranking);
@@ -382,10 +387,12 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const byFate = list => { if (!g.until) return separate(list); const sets = new Map(), worth = x => ({ through: 1e4, out: -1e4 }[x.fate] || 0) + x.won + (x.byes || 0) - x.lost; list.forEach(x => sets.set(worth(x), [...(sets.get(worth(x)) || []), x])); return [...sets].sort((a, b) => b[0] - a[0]).flatMap(s => separate(s[1])); };
             // Someone who left without a substitute cannot go through, so they come after everyone who is still there
             for (const set of [...byFate(all.filter(x => !x.gone)), ...separate(all.filter(x => x.gone))]) {
-                const gone = !!set[0].gone, decided = set.length > 1 && !gone && set.every(x => order.includes(x.id));
-                if (decided) set.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+                // The host picks them one by one. Whoever is picked comes first, and the others are still level until one is left.
+                const gone = !!set[0].gone, picked = gone ? [] : pickedIn(order, set.map(x => x.id)).map(id => set.find(x => x.id === id)), rest = set.filter(x => !picked.includes(x));
+                if (picked.length && rest.length === 1) picked.push(rest.pop());
+                picked.forEach(x => table.push({ ...x, pos: table.length + 1, level: false, decided: true, set: table.length + 1 }));
                 const pos = table.length + 1;
-                set.forEach((x, i) => table.push({ ...x, pos: decided ? pos + i : pos, level: set.length > 1 && !decided && !gone, decided, set: pos }));
+                rest.forEach(x => table.push({ ...x, pos, level: rest.length > 1 && !gone, decided: false, set: pos }));
             }
             const counted = (g.rosters && !g.pooled ? matches.flatMap(m => [...m.boards, ...m.ties]) : matches).filter(m => !m.off);
             return { table, matches, played: counted.filter(m => m.result).length, total: counted.length, complete: counted.every(m => m.result) };
@@ -394,8 +401,8 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         // Where everything stands: the open draw with its saved results
         function playState() {
             const entry = lastDraw && lastSavedDraw();
-            if (!lastDraw) return null;
-            const results = entry?.results || {}, order = entry?.order || {}, bestOf = entry?.bestOf || 3, playAll = lastDraw.drawn && entry?.playAll || 0, log = entry?.log || [], deadlines = entry?.deadlines || {}, contacts = entry?.contacts || {}, arranged = entry?.arranged || {}, labels = lastDraw.teamSize ? cleanLabels(entry?.labels || [], lastDraw.teamSize) : [], lineups = entry?.lineups || {}, playoff = !!entry?.playoff && isTeamLeague(lastDraw), swaps = lastDraw.teamSize ? entry?.swaps || '' : '';
+            if (!lastDraw || isOrder(lastDraw)) return null;
+            const results = entry?.results || {}, order = entry?.order || {}, bestOf = entry?.bestOf || 3, playAll = lastDraw.drawn && entry?.playAll || 0, log = entry?.log || [], deadlines = entry?.deadlines || {}, contacts = entry?.contacts || {}, arranged = entry?.arranged || {}, lengths = entry?.lengths || {}, labels = lastDraw.teamSize ? cleanLabels(entry?.labels || [], lastDraw.teamSize) : [], lineups = entry?.lineups || {}, playoff = !!entry?.playoff && isTeamLeague(lastDraw), swaps = lastDraw.teamSize ? entry?.swaps || '' : '';
             const draw = { ...lastDraw, third: !!entry?.third, labels, lineups };   // with what the results add to it
             const diagonal = entry?.diagonal ?? (!Object.keys(results).length && usualDiagonal());
             const swiss = lastDraw.drawn?.[0].swiss ? { round: lastDraw.drawn[0].rounds.length, rounds: lastDraw.drawn[0].total, until: lastDraw.drawn[0].until } : null;
@@ -424,7 +431,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const goOn = !isLeftKind(knockout) ? null : [...rounds.at(-1)].filter(m => m.through !== null).sort((a, b) => a.after[0].seed - b.after[0].seed).map(m => m.through);
             const settled = !!winner && (trio ? played === matches.length : !third || !!thirdWinner);   // nobody has anything left to play
             const done = new Set(knockout ? [] : matches.filter(m => m.result).flatMap(m => m.ids));
-            return { entry, draw, labels, swaps, goOn, third: thirdWinner, results, order, bestOf, playAll, log, ranking, deadlines, contacts, arranged, rounds, knockout, matches, all, prefixes: completionPrefixes(all, deadlines), total: matches.length, played, complete: played === matches.length, winner,
+            return { entry, draw, labels, swaps, lengths, goOn, third: thirdWinner, results, order, bestOf, playAll, log, ranking, deadlines, contacts, arranged, rounds, knockout, matches, all, prefixes: completionPrefixes(all, deadlines), total: matches.length, played, complete: played === matches.length, winner,
                 holders, empty: settled ? [] : holders.filter(x => x.gone && fillable(x.id)).map(x => x.name), leavers: settled ? [] : holders.filter(x => !x.gone && !out.has(x.id) && !done.has(x.id)).map(x => x.name) };
         }
 
@@ -475,10 +482,20 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         // ---- From groups to a bracket ----
         // The best of each group, in tiers: all winners, then all runners-up, and so on. Inside a tier players from different groups are compared by the same rules,
         // without head-to-head and per set played, because groups can differ in size. Then the group letter.
+        const acrossGroups = ranking => activeRules(ranking).filter(id => id !== 'headToHead');
+        // Rounded, so that 3 x 1.4 points in 3 sets is level with 1.4 in 1
+        const perMatch = (x, id) => Math.round(RANKINGS[id].value(x) / (RANKINGS[id].perSet ? x.played || 1 : 1) * 1e9);
+        // The best "extra" of one place, such as the best thirds. level: who is exactly level around the last of these places, until the host has picked enough of them (picked: the list with those)
+        function bestOfPlace(groups, place, extra, ranking = DEFAULT_RANKING, picked = []) {
+            const rules = acrossGroups(ranking), all = groups.map(({ g, table }) => table[place - 1] && !table[place - 1].gone ? { ...table[place - 1], letter: g.letter, place } : null).filter(Boolean);
+            all.sort((a, b) => rules.reduce((d, id) => d || perMatch(b, id) - perMatch(a, id), 0) || (a.letter < b.letter ? -1 : 1));
+            const same = (a, b) => rules.every(id => perMatch(a, id) === perMatch(b, id)), last = all[extra - 1], next = all[extra];
+            if (!last || !next || !same(last, next)) return { through: all.slice(0, extra), level: [], tied: [], places: 0, chosen: false };
+            const tied = all.filter(x => same(x, last)), first = all.indexOf(tied[0]), places = extra - first, chosen = pickedIn(picked, tied.map(x => x.id)).map(id => tied.find(x => x.id === id));
+            return { through: [...all.slice(0, first), ...chosen, ...tied.filter(x => !chosen.includes(x))].slice(0, extra), level: chosen.length >= places ? [] : tied.filter(x => !chosen.includes(x)), tied: tied.map(x => x.id), places: places - chosen.length, chosen: chosen.length > 0 };
+        }
         function qualifiers(groups, count, ranking = DEFAULT_RANKING) {
-            const rules = activeRules(ranking).filter(id => id !== 'headToHead');
-            // Rounded, so that 3 x 1.4 points in 3 sets is level with 1.4 in 1
-            const value = (x, id) => Math.round(RANKINGS[id].value(x) / (RANKINGS[id].perSet ? x.played || 1 : 1) * 1e9);
+            const rules = acrossGroups(ranking), value = perMatch;
             return Array.from({ length: count }, (_, t) => groups.map(({ g, table }) => ({ ...table[t], letter: g.letter, place: t + 1 }))
                 .sort((a, b) => rules.reduce((d, id) => d || value(b, id) - value(a, id), 0) || (a.letter < b.letter ? -1 : 1)));
         }

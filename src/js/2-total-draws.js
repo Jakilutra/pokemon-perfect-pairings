@@ -58,6 +58,7 @@
 
         function bracketCounts(seeded, unseeded, opts) {
             // The last two places can be swapped without a change to the matches, unless a seed has one of them
+            if (isOrder(opts)) return orderProblem(seeded, unseeded) ? null : countSteps([['The order', 'Every way to put the list in order.', factorial(unseeded)]]);
             if (isGauntlet(opts)) return countSteps([
                 ['The order', 'Who starts, and who comes in after them.', factorial(unseeded) / (unseeded > 1 ? 2n : 1n), 'Different gauntlets so far'],
                 unseeded > 1 && ['Order of the first two', 'Who is written first in the first match.', 2n]

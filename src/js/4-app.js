@@ -173,7 +173,7 @@
 
             // Output options: remembered, and applied straight away to a draw that is already on screen
             const optIds = { pad: 'opt-pad', reset: 'opt-reset', three: 'opt-three', playoff: 'opt-playoff', at: 'opt-at', tags: 'opt-tags' };
-            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify({ ...getOptions(), pad: document.getElementById('opt-pad').checked, three: document.getElementById('opt-three').checked, left: undefined, apart: undefined, rules: undefined, rulesHash: undefined, swiss: undefined, rounds: document.getElementById('opt-rounds').value })); } catch (e) {} };
+            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify({ ...getOptions(), pad: document.getElementById('opt-pad').checked, three: document.getElementById('opt-three').checked, left: undefined, tiers: undefined, tierDraw: undefined, apart: undefined, rules: undefined, rulesHash: undefined, swiss: undefined, rounds: document.getElementById('opt-rounds').value })); } catch (e) {} };
             restoreOptions = () => { try {
                 const saved = JSON.parse(localStorage.getItem('pp-options') || '{}');
                 Object.entries(optIds).forEach(([k, id]) => { if (typeof saved[k] === 'boolean') document.getElementById(id).checked = saved[k]; }); setThree(document.getElementById('opt-three').checked);
@@ -205,7 +205,8 @@
                     regenQuiet = false;
                 }
             };
-            [...Object.values(optIds), 'opt-left', 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max', 'opt-rounds'].forEach(id => document.getElementById(id).addEventListener('change', onOptionChange));
+            document.getElementById('opt-tiers').addEventListener('input', updatePlayerCounts);
+            [...Object.values(optIds), 'opt-left', 'opt-tiers', 'opt-tier-draw', 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max', 'opt-rounds'].forEach(id => document.getElementById(id).addEventListener('change', onOptionChange));
             // Teams can be typed or pasted with their players under them
             const tidy = () => {
                 if (generateLocked() || !hasTeams({ format: document.getElementById('opt-format').value })) return;
@@ -369,7 +370,7 @@
             // What History keeps about the draw on this tab
             const drawInputs = opts => ({ ts: genTsInput.value.trim(), event: opts.event, author: document.getElementById('gen-author').value,
                 seeded: document.getElementById('gen-seeded').value, players: document.getElementById('gen-players').value,
-                pad: opts.pad, reset: opts.reset, three: opts.three, left: opts.left, playoff: opts.playoff, byeCap: opts.byeCap, fcfs: opts.fcfs, at: opts.at, tags: opts.tags, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, swiss: opts.swiss });
+                pad: opts.pad, reset: opts.reset, three: opts.three, left: opts.left, playoff: opts.playoff, byeCap: opts.byeCap, fcfs: opts.fcfs, at: opts.at, tags: opts.tags, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, swiss: opts.swiss, tiers: opts.tiers, tierDraw: opts.tierDraw });
             const runGenerate = async quiet => {
                 const validationError = inputError('gen', false);
                 if (validationError) {
@@ -392,30 +393,31 @@
                 setPolicyLock(true);
                 const event = eventFrom('gen');
                 try {
-                    const { matches, pairs, second, posted, proof, substitutes, admittedUnseeded, bracketSize, groups, plan, entrants, streams = [], bye, rematches } = await computeDeterministicPairings(seed, seeded, unseeded, opts);
+                    const { matches, pairs, second, posted, proof, substitutes, admittedUnseeded, bracketSize, groups, plan, entrants, order, tiers, streams = [], bye, rematches } = await computeDeterministicPairings(seed, seeded, unseeded, opts);
                     const tsVal = genTsInput.value.trim();
                     const fingerprint = await listHash(seeded, unseeded, tsVal, event, versionOf(opts));
                     const policyFingerprint = await drawPolicyHash(seeded, unseeded, { ...opts, event }, tsVal);
                     // In a round robin, an empty line sets the groups apart
                     document.getElementById('plain-text-output').value = groups
                         ? groups.map(g => groupLines(g).map(l => rrLine(l, true, opts.at && 'post')).join('\n')).join('\n\n') : second ? [matches.slice(0, pairs.length), matches.slice(pairs.length)].map(set => set.join('\n')).join('\n\n') : isTeams(opts) || isTeamSwiss(opts) || isTeamGauntlet(opts) ? [...byTeamMatch(matches.slice(0, posted.length), posted), ...(matches.length > posted.length ? [matches.slice(posted.length)] : [])].map(l => l.join('\n')).join('\n\n') : matches.join('\n');
-                    showGroups(groups || []);
-                    showBoxes(posted || pairs, { ...opts, bye, rematches });
+                    document.getElementById('results-title').textContent = order ? 'The Order' : 'Pairings Output'; document.getElementById('plain-title').textContent = order ? 'Order' : 'Pairings';
+                    showGroups(groups || [], tiers);
+                    showBoxes(posted || pairs, { ...opts, bye, rematches, order, tiers });
                     ['pair-boxes', 'pair-note'].forEach(id => document.getElementById(id).classList.toggle('hidden', !!groups));
                     ['group-view', 'group-tools'].forEach(id => document.getElementById(id).classList.toggle('hidden', !groups));
                     const subWrap = document.getElementById('substitute-output');
                     const subList = document.getElementById('substitute-list');
                     subList.replaceChildren(...substitutes.map(name => { const li = document.createElement('li'); li.textContent = name; return li; }));
                     subWrap.classList.toggle('hidden', substitutes.length === 0);
-                    document.getElementById('results-match-count').textContent = plural(plan ? plan.matches : pairs.length + (second?.length || 0), 'match', 'matches');
+                    document.getElementById('results-match-count').textContent = order ? plural(order.length, 'name') : plural(plan ? plan.matches : pairs.length + (second?.length || 0), 'match', 'matches');
                     document.getElementById('results-ts-display').textContent = seed;
                     lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, reset: opts.reset, three: opts.three, left: opts.left, playoff: opts.playoff, byeCap: opts.byeCap, fcfs: opts.fcfs,
-                        version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, swiss: opts.swiss, bye, plan, entrants, drawn: isSwiss(opts) ? [swissGroup(opts.swiss, { pairs, bye }, unseeded)] : groups, pairs, second, posted, teamSize: hasTeams(opts) ? teamSizeOf([...seeded, ...unseeded]) : 0, tags: opts.tags, at: opts.at,
+                        version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, swiss: opts.swiss, tiers: opts.tiers, tierDraw: opts.tierDraw, tierOrder: tiers, order, bye, plan, entrants, drawn: isSwiss(opts) ? [swissGroup(opts.swiss, { pairs, bye }, unseeded)] : groups, pairs, second, posted, teamSize: hasTeams(opts) ? teamSizeOf([...seeded, ...unseeded]) : 0, tags: opts.tags, at: opts.at,
                         seeded: document.getElementById('gen-seeded').value,
                         players: document.getElementById('gen-players').value, substitutes, proof, admittedUnseeded, bracketSize,
                         seededCount: seeded.length, admissionRecords: proof.filter(x => x.status) };
                     setPreview('res-preview', resultsDoc());
-                    renderBracket(pairs, opts, event, pictureCaption(lastDraw));
+                    renderBracket(pairs, { ...opts, tierOrder: tiers }, event, pictureCaption(lastDraw));
                     document.getElementById('results-draw-info').textContent =
                         `Draw time: ${new Date(Number(lastDraw.ts) * 1000).toUTCString()} · drand quicknet round #${roundFor(Number(lastDraw.ts)).round}`;
 
@@ -623,11 +625,11 @@
 
                 const verifyOpts = { version: Number(document.getElementById('ver-version').value), apart: cleanApart(document.getElementById('ver-apart').value), format: document.getElementById('ver-format').value, groups: Number(document.getElementById('ver-groups').value), groupMax: Number(document.getElementById('ver-group-max').value),
                     pad: PADDED.includes(document.getElementById('ver-format').value) || document.getElementById('ver-pad').checked, reset: document.getElementById('ver-reset').checked, three: document.getElementById('ver-three').checked, left: leftOf(document.getElementById('ver-left').value), byeCap: document.getElementById('ver-bye-cap').value, fcfs: Number(document.getElementById('ver-fcfs').value),
-                    swiss: swissFields(), rulesHash: document.getElementById('ver-rules').value.trim().toLowerCase(), event: eventFrom('ver') };
+                    swiss: swissFields(), tiers: document.getElementById('ver-tiers').value, tierDraw: document.getElementById('ver-tier-draw').checked, rulesHash: document.getElementById('ver-rules').value.trim().toLowerCase(), event: eventFrom('ver') };
                 const rr = isRR(verifyOpts), swiss = isSwiss(verifyOpts);
                 if (!swiss && versionOf(verifyOpts) > 1 && !verifyOpts.apart && document.getElementById('ver-apart').value.trim()) { showToast('The kept-apart groups can only hold the letters A to P and hyphens. Copy them from the host\'s post.', 'error'); return; }
-                let matches, pairs, posted, substitutes, proof, admittedUnseeded, bracketSize, lines, singleLines, plan;
-                try { ({ matches, pairs, posted, substitutes, proof, admittedUnseeded, bracketSize, lines, singleLines, plan } = await computeDeterministicPairings(seed, seeded, unseeded, verifyOpts)); }
+                let matches, pairs, posted, substitutes, proof, admittedUnseeded, bracketSize, lines, singleLines, plan, order, tiers;
+                try { ({ matches, pairs, posted, substitutes, proof, admittedUnseeded, bracketSize, lines, singleLines, plan, order, tiers } = await computeDeterministicPairings(seed, seeded, unseeded, verifyOpts)); }
                 catch (err) { showToast(err.message, 'error'); return; }
                 // Round robins used to be posted with every round of an odd group on its own. That is the same draw.
                 if (singleLines?.length === claimedLines.length) { lines = singleLines; matches = lines.map(l => rrLine(l)); }
@@ -635,12 +637,12 @@
                 const computedText = matches.join('\n');
                 const claimedText = claimedLines.join('\n');
                 // Seed numbers, round brackets and @ are optional in the host's lines, but seed numbers must be right if present
-                const variants = rr || swiss ? lines.map(rrVariants) : pairs.map(([p1, p2, r1, r2]) => {
+                const variants = order ? order.map(orderVariants) : rr || swiss ? lines.map(rrVariants) : pairs.map(([p1, p2, r1, r2]) => {
                     const out = [];
                     for (const t of [true, false]) for (const w of [true, false]) for (const a of [true, 'post', false]) out.push(canon(formatMatch(p1, p2, r1, r2, t, w, a)));
                     return out;
                 });
-                const swappedVariants = rr || swiss ? variants : pairs.map(([p1, p2, r1, r2]) => {
+                const swappedVariants = order || rr || swiss ? variants : pairs.map(([p1, p2, r1, r2]) => {
                     const out = [];
                     for (const t of [true, false]) for (const w of [true, false]) for (const a of [true, 'post', false]) out.push(canon(formatMatch(p2, p1, r2, r1, t, w, a)));
                     return out;
@@ -688,18 +690,19 @@
                     ? `<p class="text-xs mt-2 break-all">No published draw policy fingerprint was supplied. Computed policy fingerprint: ${policyFp}</p>`
                     : policyMatches
                         ? `<p class="text-xs mt-2 break-all">✅ Draw policy fingerprint matches.<br>${policyFp}</p>`
-                        : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The ${isGauntlet(verifyOpts) ? 'format' : swiss ? 'round, points, opponents' : rr ? 'group' : apartOf(verifyOpts) ? 'bracket, bye-limit, kept-apart' : 'bracket, bye-limit'}${isGauntlet(verifyOpts) ? ' or format fingerprint differs' : `${swiss ? ' or byes' : ' and First-Come-First-Serve settings'} differ`} from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}${format.note}`;
+                        : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The ${isBare(verifyOpts) ? 'format' : swiss ? 'round, points, opponents' : rr ? 'group' : apartOf(verifyOpts) ? 'bracket, bye-limit, kept-apart' : 'bracket, bye-limit'}${isBare(verifyOpts) ? ' or format fingerprint differs' : `${swiss ? ' or byes' : ' and First-Come-First-Serve settings'} differ`} from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}${format.note}`;
                 const banner = document.getElementById('verify-status-banner');
                 // Fingerprints only cover one set of event names, so posts that disagree never earn a green pass
                 const conflicts = [...new Set([...(parsePost(document.getElementById('ver-paste').value).conflicts || []), ...verifyContext.conflicts])];
-                const conflictText = [conflicts.length && `The host's posts give a different ${listed(conflicts.map(k => COMMITTED[k]))}.`, format.problem].filter(Boolean).join(' ');
+                const claimedTiers = cleanTiers(document.getElementById('ver-tier-order').value), tierProblem = tiers && verifyOpts.tierDraw && claimedTiers.length && claimedTiers.join() !== tiers.join() ? `The host's order of the tiers is not the one that was drawn, which is ${tiers.join(', ')}.` : '';
+                const conflictText = [conflicts.length && `The host's posts give a different ${listed(conflicts.map(k => COMMITTED[k]))}.`, tierProblem, format.problem].filter(Boolean).join(' ');
                 const conflictNote = conflictText ? `<p class="text-xs mt-2 font-semibold">⚠️ ${conflictText}</p>` : '';
                 if (isMatch && conflictText && !fingerprintMismatch && !policyMismatch) {
                     banner.className = 'p-5 rounded-2xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-4';
                     banner.innerHTML = `
                         <div class="text-2xl leading-none">⚠️</div>
                         <div>
-                            <h3 class="font-bold text-base">PAIRINGS MATCH — ${conflicts.length ? 'Posts Disagree' : 'Check The Format Announcement'}</h3>
+                            <h3 class="font-bold text-base">PAIRINGS MATCH — ${conflicts.length ? 'Posts Disagree' : tierProblem ? 'The Order Of The Tiers Does Not' : 'Check The Format Announcement'}</h3>
                             <p class="text-xs sm:text-sm mt-1">${conflictText} Ask the host which is right before relying on this draw.</p>
                             ${roundNote}${fpNote}
                         </div>
@@ -731,7 +734,7 @@
                         ${sealSvg()}
                         <div class="min-w-0">
                             <h3 class="font-title font-normal text-4xl sm:text-5xl leading-none text-emerald-800 dark:text-emerald-200">VERIFIED <span class="sr-only">— </span><span class="block font-sans font-bold text-base mt-1">Exact Match!</span></h3>
-                            <p class="text-xs sm:text-sm mt-1">The pairings, player-list fingerprint and draw-policy fingerprint all match. ${isGauntlet(verifyOpts) ? 'The format is committed: a gauntlet, with the seeds first.' : swiss ? 'The round is committed, with the points, opponents and byes it was paired from. Compare those with the results of the earlier rounds.' : `${rr ? 'The number of groups, the largest group size' : `The selected bracket, bye limit${apartOf(verifyOpts) ? ', groups kept apart' : ''}`} and First-Come-First-Serve policy are committed.`}</p>
+                            <p class="text-xs sm:text-sm mt-1">The pairings, player-list fingerprint and draw-policy fingerprint all match. ${order ? 'The order is the one that the randomness gives for this list.' : isGauntlet(verifyOpts) ? 'The format is committed: a gauntlet, with the seeds first.' : swiss ? 'The round is committed, with the points, opponents and byes it was paired from. Compare those with the results of the earlier rounds.' : `${rr ? 'The number of groups, the largest group size' : `The selected bracket, bye limit${apartOf(verifyOpts) ? ', groups kept apart' : ''}`} and First-Come-First-Serve policy are committed.`}</p>
                             ${roundNote}${fpNote}
                         </div>
                     `;
@@ -755,7 +758,7 @@
                         ? 'The pairings reproduce from drand, but neither the supplied list fingerprint nor the draw policy fingerprint matches this timestamp, player list, and settings.'
                         : fingerprintMismatch
                             ? 'The pairings reproduce from drand, but the supplied list fingerprint does not match this timestamp and player list.'
-                            : `The pairings reproduce from drand, but the supplied draw policy fingerprint does not match the timestamp, player list, and selected ${isGauntlet(verifyOpts) ? 'format' : swiss ? 'round, points, opponents and byes' : rr ? 'groups' : `bracket padding, bye limit${apartOf(verifyOpts) ? ', groups kept apart' : ''}`}${swiss || isGauntlet(verifyOpts) ? '' : ' and First-Come-First-Serve settings'}.`;
+                            : `The pairings reproduce from drand, but the supplied draw policy fingerprint does not match the timestamp, player list, and selected ${isBare(verifyOpts) ? 'format' : swiss ? 'round, points, opponents and byes' : rr ? 'groups' : `bracket padding, bye limit${apartOf(verifyOpts) ? ', groups kept apart' : ''}`}${swiss || isBare(verifyOpts) ? '' : ' and First-Come-First-Serve settings'}.`;
                     banner.className = 'p-5 rounded-2xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-4';
                     banner.innerHTML = `
                         <div class="text-2xl leading-none">⚠️</div>
@@ -778,7 +781,7 @@
                 }
 
                 const admittedRows = proof.filter(x => x.status && x.status.startsWith('Admitted'));
-                const auditText = swiss ? '' : `\n\nDRAW AUDIT SUMMARY\n${rr ? `Group sizes: ${groupSizesText(plan.sizes)}\nPlayers entering: ${plan.places}\nRounds: ${plan.rounds}\nMatches: ${plan.matches}` : `Bracket slots: ${bracketSize}\nPlayers entering: ${seeded.length + admittedUnseeded.length}\nByes: ${bracketSize - seeded.length - admittedUnseeded.length}`}\nSeeded entrants: ${seeded.length}\nUnseeded entrants: ${admittedUnseeded.length}\nFirst-Come-First-Serve admissions: ${!rr && verifyOpts.pad === false ? 'N/A' : admittedRows.filter(x => x.status === 'Admitted (First-Come-First-Serve)').length}\nSHA-256 admissions: ${!rr && verifyOpts.pad === false ? 'N/A' : admittedRows.filter(x => x.status === 'Admitted (SHA-256)').length}\nSubstitutes: ${substitutes.length}`;
+                const auditText = swiss || order ? '' : `\n\nDRAW AUDIT SUMMARY\n${rr ? `Group sizes: ${groupSizesText(plan.sizes)}\nPlayers entering: ${plan.places}\nRounds: ${plan.rounds}\nMatches: ${plan.matches}` : `Bracket slots: ${bracketSize}\nPlayers entering: ${seeded.length + admittedUnseeded.length}\nByes: ${bracketSize - seeded.length - admittedUnseeded.length}`}\nSeeded entrants: ${seeded.length}\nUnseeded entrants: ${admittedUnseeded.length}\nFirst-Come-First-Serve admissions: ${!rr && verifyOpts.pad === false ? 'N/A' : admittedRows.filter(x => x.status === 'Admitted (First-Come-First-Serve)').length}\nSHA-256 admissions: ${!rr && verifyOpts.pad === false ? 'N/A' : admittedRows.filter(x => x.status === 'Admitted (SHA-256)').length}\nSubstitutes: ${substitutes.length}`;
                 const admissionText = proof.some(x => x.status) ? `\n\nUNSEEDED ADMISSION AUDIT\n${proof.filter(x => x.status).map(x => `${x.name} — ${x.status}`).join('\n')}` : '';
                 const substituteText = substitutes.length ? `\n\nSubstitutes (priority order):\n${substitutes.map((n, i) => `${i + 1}. ${n}`).join('\n')}\nReplacement procedure: before the tournament begins, the highest-priority available substitute replaces a withdrawing entrant. Mark the substitute as used on the post.` : '';
                 document.getElementById('verify-computed-out').textContent = computedText + auditText + admissionText + substituteText;
@@ -809,7 +812,8 @@
             });
 
             document.getElementById('btn-clear-verify').addEventListener('click', () => {
-                ['ver-paste', 'ver-timestamp', 'ver-seeded', 'ver-players', 'ver-claimed', 'ver-subs', 'ver-listhash', 'ver-policyhash', 'ver-community', 'ver-tournament', 'ver-round', 'ver-apart', 'ver-rules'].forEach(id => document.getElementById(id).value = '');
+                ['ver-paste', 'ver-timestamp', 'ver-seeded', 'ver-players', 'ver-claimed', 'ver-subs', 'ver-listhash', 'ver-policyhash', 'ver-community', 'ver-tournament', 'ver-round', 'ver-apart', 'ver-rules', 'ver-tiers', 'ver-tier-order'].forEach(id => document.getElementById(id).value = '');
+                document.getElementById('ver-tier-draw').checked = false;
                 document.getElementById('ver-pad').checked = true;
                 document.getElementById('ver-reset').checked = true;
                 document.getElementById('ver-three').checked = false;

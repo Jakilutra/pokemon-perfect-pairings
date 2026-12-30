@@ -123,7 +123,7 @@ describe('on the page', () => {
 
   test('the page says how well the players fit, and a gauntlet is last in every list', async () => {
     const c = await boot(), plan = (n, three) => { change(c, 'gen-players', names(n).join('\n')); change(c, 'opt-three', three); return c.$('group-plan').textContent; }; assert.equal(plan(16, true), '16 players: one final match, 16 slots, 0 byes. With a three-way final: 24 slots, 8 byes.'); assert.equal(plan(12, true), '12 players: three-way final, 12 slots, 0 byes. With one final match: 16 slots, 4 byes.'); assert.equal(plan(16, false), ''); assert.equal(plan(10, false), 'A three-way final would fit 10 players better: 2 byes instead of 6.'); change(c, 'opt-left', '4'); assert.match(plan(9, false), /^9 players: 16 slots, 7 byes\./); assert.equal(plan(3, true), '3 players: one final match, 4 slots, 1 bye.');
-    for (const id of ['opt-format', 'ann-format', 'ver-format']) assert.deepEqual([...c.$(id).options].map(o => o.value).slice(-2), ['gauntlet', 'teamgauntlet']); change(c, 'ann-format', 'rr'); assert.equal([...c.$('ann-next-kind').options].at(-1).value, 'gauntlet');
+    for (const id of ['opt-format', 'ann-format', 'ver-format']) assert.deepEqual([...c.$(id).options].map(o => o.value).filter(v => v !== 'order').slice(-2), ['gauntlet', 'teamgauntlet']); change(c, 'ann-format', 'rr'); assert.equal([...c.$('ann-next-kind').options].at(-1).value, 'gauntlet');
   });
 
   test('an announced format can leave it to the number of signups, and everyone can check that it was settled like that', async () => {

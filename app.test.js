@@ -537,11 +537,11 @@ describe('the calculation guide is formatted, and still copies as plain text', (
     assert.deepEqual(flatten(c.$('hash-guide-body')), sourceLines(c));
   });
 
-  test('it has the fifteen numbered headings, code blocks for formats and examples, and a tip callout', async () => {
+  test('it has the seventeen numbered headings, code blocks for formats and examples, and a tip callout', async () => {
     const c = await boot();
     const body = c.$('hash-guide-body');
     const heads = [...body.querySelectorAll('h3')].map(h => h.textContent);
-    assert.equal(heads.length, 15);
+    assert.equal(heads.length, 17);
     heads.forEach((h, i) => assert.match(h, new RegExp(`^${i + 1}\\. \\S`)));
     assert.ok(body.querySelectorAll('pre').length >= 12, 'formats and examples are code blocks');
     const tip = [...body.querySelectorAll('p')].find(p => p.textContent.startsWith('Tip for checking with a chatbot'));

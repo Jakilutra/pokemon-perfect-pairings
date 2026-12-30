@@ -7,7 +7,7 @@
         const rivals = (a, b) => a === b && a !== '-' && a !== undefined;
         const cleanApart = v => { const s = String(v ?? '').replace(/\s+/g, '').toUpperCase(); return /^[A-P-]+$/.test(s) ? s : ''; };
         // The letters a draw is made with, or nothing if it keeps nobody apart. Version 1, round robins and Bo3 brackets never do.
-        const apartOf = opts => isSwiss(opts) || isBo3(opts) || isGauntlet(opts) || isTeamDiv(opts) || versionOf(opts) < 2 ? '' : cleanApart(opts.apart);
+        const apartOf = opts => isSwiss(opts) || isBo3(opts) || isBare(opts) || isTeamDiv(opts) || versionOf(opts) < 2 ? '' : cleanApart(opts.apart);
         // Written in fives, so it can be counted: "ABCD BCDAD A"
         const apartText = (apart, seeded) => [apart.slice(0, seeded), ...(apart.slice(seeded).match(/.{1,5}/g) || [])].filter(Boolean).join(' ');
 

@@ -32,7 +32,7 @@
 
         const labelled = (label, value) => [{ b: `${label}:` }, ' ', value];
         function reminderDoc(state, round, at, now = nowUnix(), kind = 'battle') {
-            const open = toRemind(state, round, kind), name = roundNames(state).find(([r]) => r === round)?.[1], touch = kind === 'contact';
+            const open = toRemind(state, round, kind), name = withTier(roundNames(state).find(([r]) => r === round)?.[1], open.length ? tierOf(state, open[0]) : ''), touch = kind === 'contact';
             if (!open.length || !name) return null;
             const contact = state.contacts[round], battle = state.deadlines[round], late = !touch && battle && battle <= now, { community, tournament, round: stage } = lastDraw.event;
             const player = n => atSign(n, at && 'post') + n, versus = m => { const a = arrangedOf(state, m); return [`${positionOf(state, m) ? `${positionOf(state, m)}: ` : ''}${player(m.sides[0])} vs ${player(m.sides[1])}`, ...(a?.at ? [', scheduled for ', { time: a.at }] : [])]; };

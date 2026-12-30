@@ -1,0 +1,76 @@
+'use strict';
+// The best of the next place going through as well, and longer sets in the later rounds of a bracket.
+const { describe, test, after } = require('node:test');
+const assert = require('node:assert/strict');
+const H = require('./helpers');
+const { boot, closeAll, page, plain, mulberry32 } = H;
+after(closeAll);
+
+const rnd = mulberry32(90210), R = n => Math.floor(rnd() * n), names = n => Array.from({ length: n }, (_, i) => `P${i + 1}`);
+const settle = () => H.sleep(40), state = c => c.window.eval('playState')(), stored = c => JSON.parse(c.window.localStorage.getItem('pp-history') || '[]'), visible = (c, id) => !c.$(id).classList.contains('hidden');
+const res = (win, more = {}) => ({ win, go: null, a: win ? 0 : 2, b: win ? 2 : 0, t: 0, how: '', at: 0, note: '', ...more }), set = (c, key, r) => c.window.eval('setResult')(key, r);
+const change = (c, id, v) => { const e = c.$(id); if (typeof v === 'boolean') e.checked = v; else { e.value = v; assert.equal(e.value, String(v), `${id} can be ${v}`); } for (const t of ['input', 'change']) e.dispatchEvent(new c.window.Event(t, { bubbles: true })); };
+const source = c => c.window.eval(`renderDoc(document.getElementById('play-preview')._blocks, 'md')`);
+const check = async posts => { const v = await H.verifierFrom(posts), r = await H.runVerify(v); return { v, text: r.banner || r.toast }; };
+const announce = async (c, fields) => { c.window.eval(`Date.now = () => ${Number(H.TS) * 1000 - 3600e3}`); for (const [k, v] of Object.entries({ 'ann-on': true, 'ann-tournament': 'Cup', ...fields })) change(c, k, v); c.$('tp-output').textContent = H.TS; await c.window.eval('renderAnnouncement()'); await settle(); const post = await H.copyThrough(c, 'btn-copy-announcement'); await settle(); return post; };
+// In every group the lower number wins, by a margin that depends on both
+const ranked = c => { for (const m of [...state(c).matches]) { const [x, y] = m.ids.map(n => Number(n.slice(1))), win = x < y ? 0 : 1, lost = (x + y) % 2; set(c, m.key, res(win, win ? { a: lost, b: 2 } : { a: 2, b: lost })); } };
+
+describe('the best of the next place', () => {
+  test('against a count by hand for 400 random group stages, also with groups of different sizes', async () => {
+    const P = page(await boot()), rule = P.get('RANKINGS'), ranking = P.get('DEFAULT_RANKING'); let tied = 0;
+    for (let i = 0; i < 400; i++) {
+      const G = 2 + R(6), groups = Array.from({ length: G }, (_, g) => { const n = 3 + R(3), players = Array.from({ length: n }, (_, j) => `${'ABCDEFGH'[g]}${j}`), rounds = [], results = {}; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { rounds.push({ matches: [[players[a], players[b]]], rest: null }); results[`${'ABCDEFGH'[g]}.${rounds.length}.1`] = res(R(8) ? 0 : 1, { a: 2, b: 0 }); } const gr = { letter: 'ABCDEFGH'[g], players, rounds: n % 2 ? [{ matches: rounds.flatMap(r => r.matches), rest: null }] : rounds }; if (n % 2) Object.keys(results).forEach((k, x) => { results[`${gr.letter}.1.${x + 1}`] = results[k]; if (k !== `${gr.letter}.1.${x + 1}`) delete results[k]; }); for (const [k, r] of Object.entries(results)) if (r.win) Object.assign(r, { a: 0, b: 2 }); return { g: { ...gr, swiss: undefined }, ...P.call('standings', { ...gr, rounds: gr.rounds }, results, [], ranking) }; });
+      const place = 2 + R(2), extra = 1 + R(G - 1), got = P.call('bestOfPlace', groups, place, extra, ranking), worth = x => ['setPoints', 'battlePoints', 'setRatio', 'battleRatio', 'battleDiff'].map(id => Math.round(rule[id].value(x) / (rule[id].perSet ? x.played : 1) * 1e9)), more = (a, b) => { const [x, y] = [worth(a), worth(b)], k = x.findIndex((v, j) => v !== y[j]); return k < 0 ? 0 : x[k] - y[k]; }, all = groups.map(x => x.table[place - 1]);
+      assert.equal(got.through.length, extra); const inn = new Set([...got.through].map(x => x.id)), out = all.filter(x => !inn.has(x.id)); for (const a of got.through) for (const b of out) assert.ok(more(a, b) >= 0, 'nobody better stays out');
+      const level = [...got.through].some(a => out.some(b => more(a, b) === 0)); assert.equal(got.level.length > 0, level); if (!level) continue; tied++;
+      let list = []; for (let guard = 0; guard < 9; guard++) { const now = P.call('bestOfPlace', groups, place, extra, ranking, list); if (!now.level.length) break; const id = [...now.level].at(-1).id; list = P.call('pickNext', list, id, [...now.tied].filter(x => x !== id)); assert.ok([...P.call('bestOfPlace', groups, place, extra, ranking, list).through].some(x => x.id === id), 'whoever is picked goes through'); } assert.equal(P.call('bestOfPlace', groups, place, extra, ranking, list).level.length, 0);
+    }
+    assert.ok(tied > 40, `${tied}`);
+  });
+
+  test('6 groups of 4 into a bracket of 16: announced, followed, drawn and checked, with rivals kept apart', async () => {
+    const c = await boot(), post = await announce(c, { 'ann-format': 'rr', 'ann-groups': '6', 'ann-group-max': '4', 'ann-next-kind': 'bracket', 'ann-through': '2', 'ann-extra': '4' }); assert.equal(c.$('ann-extra-label').textContent, 'Also the best of place 3'); assert.match(post, /\*\*Best of the next place:\*\* the best 4 of place 3 also go through, compared per match played/);
+    const posts = await H.hostDraw(c, { format: 'rr', groups: 6, groupMax: 4, players: names(24).join('\n') }); assert.doesNotMatch(posts.listPost, /Changed from/); c.$('tab-play').click(); ranked(c); assert.equal(visible(c, 'stage-extra-field'), true); assert.equal(c.$('stage-extra').value, '4'); assert.equal(c.$('stage-extra-label').textContent, 'Also the best of place 3'); assert.match(c.$('stage-format').textContent, /This is the bracket that you announced/); change(c, 'stage-extra', '3'); assert.match(c.$('stage-format').textContent, /Best of the next place: the best 3 .*announced: the best 4/); change(c, 'stage-extra', '4');
+    for (let i = 0; i < 9; i++) c.$('stage-level').querySelector('[data-pick]')?.textContent !== 'Choose again' && c.$('stage-level').querySelector('[data-pick]')?.click(); assert.equal(c.$('stage-problem').textContent, ''); assert.match(c.$('stage-note').textContent, /^16 players\. /, 'no byes'); const plan = c.window.eval('stagePlan')(state(c)); assert.equal([...plan.tiers].at(-1).length, 4); assert.ok([...[...plan.tiers].at(-1)].every(p => p.place === 3));
+    c.$('btn-stage').click(); await settle(); assert.ok(c.window.eval('getOptions')().apart); change(c, 'gen-timestamp', H.TS); await H.fetchDrand(c); const list = await H.copyThrough(c, 'btn-copy-listpost'); await H.generate(c); const result = await H.copyThrough(c, 'btn-copy-results'); assert.doesNotMatch(list, /Changed from/); assert.match((await check([post, list, result])).text, /VERIFIED/); const d = stored(c)[0]; assert.equal((d.seeded + '\n' + d.players).split('\n').length, 16);
+  });
+
+  test('exactly level for the last place: the host picks, can pick again, and a new result makes it open again', async () => {
+    const c = await boot(); await H.hostDraw(c, { format: 'rr', groups: 3, players: names(9).join('\n') }); c.$('tab-play').click(); for (const x of [...state(c).groups]) for (const m of [...x.matches]) { const at = n => [...x.g.players].indexOf(n); set(c, m.key, res(at(m.ids[0]) < at(m.ids[1]) ? 0 : 1)); }
+    change(c, 'stage-count', '1'); change(c, 'stage-extra', '1'); assert.match(c.$('stage-problem').textContent, /, .* and .* are exactly level for the last place/); assert.equal(c.$('btn-stage').disabled, true); const picks = () => [...c.$('stage-level').querySelectorAll('[data-pick]')]; assert.equal(picks().length, 3); const name = picks()[1].textContent.split(' ')[0]; picks()[1].click(); assert.equal(c.$('stage-problem').textContent, ''); assert.match(c.$('stage-players').textContent, new RegExp(`${name} \\([ABC]2\\)`)); assert.deepEqual(picks().map(b => b.textContent), ['Choose again']); picks()[0].click(); assert.equal(picks().length, 3); picks()[2].click(); assert.equal(c.$('btn-stage').disabled, false);
+    change(c, 'stage-mode', 'fixed'); c.$('btn-stage').click(); await H.waitFor(() => stored(c).some(d => d.format === 'bracket' && d.seed)); assert.equal(stored(c).find(d => d.format === 'bracket').seeded.split('\n').length, 4);
+    const one = await boot(); await H.hostDraw(one, { format: 'rr', groups: 1, players: names(5).join('\n') }); one.$('tab-play').click(); ranked(one); assert.equal(visible(one, 'stage-extra-field'), false, 'one group has no other groups to compare with');
+  });
+});
+
+describe('longer sets in the later rounds', () => {
+  test('which matches they are for, in every kind of bracket', async () => {
+    for (const [d, extra, want] of [[{ players: names(16).join('\n') }, { third: true }, { 5: 8, 7: 4, 9: 4, 11: 1 - 1 + 1 }], [{ format: 'double', players: names(8).join('\n') }, {}, { 7: 2, 11: 1 }], [{ format: 'gauntlet', players: names(5).join('\n') }, {}, { 5: 3, 11: 1 }], [{ format: 'bo3', players: names(8).join('\n') }, {}, null], [{ format: 'teams', players: Array.from({ length: 8 }, (_, i) => `T${i}: a${i}, b${i}, c${i}`).join('\n') }, {}, null], [{ players: names(12).join('\n'), three: true }, {}, null]]) {
+      const c = await boot(); if (d.three) change(c, 'opt-three', true); await H.hostDraw(c, d); c.$('tab-play').click(); c.window.eval('saveResults')(() => ({ bestOf: 5, lengths: { 4: 7, 2: 9, 1: 11 }, ...extra }));
+      for (let i = 0; i < 90; i++) { const m = [...state(c).matches].find(x => x.known && !x.result); if (!m) break; const need = (c.window.eval('setOf')(state(c), m).bestOf + 1) / 2; set(c, m.key, res(0, { a: need, b: 0 })); }
+      const s = state(c), by = {}; for (const m of s.matches) { const n = c.window.eval('setOf')(s, m).bestOf; (by[n] ||= []).push(m); } assert.equal(c.$('play-misfits').textContent, '');
+      if (!d.format && !d.three) { assert.deepEqual(Object.fromEntries(Object.entries(by).map(([k, l]) => [k, l.length])), { 5: 8, 7: 4, 9: 3, 11: 1 }); assert.ok(by[9].some(m => m.part === 'P'), 'third place like the semifinals'); }
+      else if (d.format === 'double') { assert.equal(by[9].map(m => m.title).sort().join(), 'Losers final,Winners final'); assert.ok(by[11].every(m => /^Grand final/.test(m.title))); }
+      else if (d.format === 'gauntlet') assert.deepEqual([by[5].length, by[11].length], [3, 1]);
+      else if (d.format === 'bo3') { assert.ok(by[7].every(m => /^Round 1/.test(m.title)) && by[9].every(m => /^Round 2/.test(m.title)) && by[11].every(m => /^Final/i.test(m.title))); assert.equal(by[5], undefined); }
+      else if (d.format === 'teams') { assert.equal(by[7].length >= 8, true); assert.ok(by[9].every(m => /^Round 2/.test(m.title)) && by[11].every(m => /^Final/i.test(m.title))); }
+      else { assert.ok(by[11].every(m => /^Three-way/.test(m.title))); assert.equal(by[7].length, 3); assert.equal(by[5].length, 6); }
+    }
+  });
+
+  test('on the page: the menus, the buttons for a score, a score that does not fit, the post, and a shared file', async () => {
+    const c = await boot(); await H.hostDraw(c, { players: names(8).join('\n') }); c.$('tab-play').click(); assert.equal(visible(c, 'play-length-4-field'), false, 'the quarterfinals are the first round'); assert.equal(visible(c, 'play-length-2-field') && visible(c, 'play-length-1-field'), true); change(c, 'play-length-2', '5'); change(c, 'play-length-1', '7'); assert.deepEqual(stored(c)[0].lengths, { 1: 7, 2: 5 });
+    const open = key => { c.document.querySelector(`#play-view [data-match="${key}"]`).dispatchEvent(new c.window.MouseEvent('click', { bubbles: true })); return [...c.$('match-sides').querySelectorAll('button')].map(b => b.textContent).filter(t => /^\d/.test(t)); }; assert.deepEqual(open('1.1').slice(0, 2), ['2–0', '2–1']); c.$('match-cancel').click(); for (const k of [1, 2, 3, 4]) set(c, `1.${k}`, res(0)); assert.deepEqual(open('2.1').slice(0, 3), ['3–0', '3–1', '3–2']); c.$('match-cancel').click(); set(c, '2.1', res(0)); assert.match(c.$('play-misfits').textContent, /1 result does not fit the length of the set/); set(c, '2.1', res(0, { a: 3 })); assert.equal(c.$('play-misfits').textContent, '');
+    assert.match(source(c), /\*\*Sets:\*\* First-to-2-wins .*\n\*\*Sets in the semifinals:\*\* First-to-3-wins .*\n\*\*Sets in the final:\*\* First-to-4-wins/); change(c, 'play-length-2', ''); assert.deepEqual(stored(c)[0].lengths, { 1: 7 }); assert.doesNotMatch(source(c), /semifinals:\*\*/);
+    const P = page(c); assert.deepEqual(plain(P.call('cleanLengths', { 4: 5, 2: 6, 1: 'x', 8: 3 })), { 4: 5 }); const plainGroups = await boot(); await H.hostDraw(plainGroups, { format: 'rr', groups: 1, players: names(4).join('\n') }); plainGroups.$('tab-play').click(); assert.equal(visible(plainGroups, 'play-lengths'), false);
+  });
+
+  test('announced and followed: for a bracket, and for the one after the groups', async () => {
+    const c = await boot(), post = await announce(c, { 'ann-format': 'bracket', 'ann-length-2': '5', 'ann-length-1': '7' }); assert.match(post, /\*\*Sets:\*\* .*\n\*\*Sets in the semifinals:\*\* First-to-3.*\n\*\*Sets in the final:\*\* First-to-4/); await H.hostDraw(c, { players: names(8).join('\n') }); assert.deepEqual(stored(c).find(d => d.seed).lengths, { 1: 7, 2: 5 }); c.$('tab-play').click(); assert.match(c.$('play-format').textContent, /Played by the format you announced/); change(c, 'play-length-1', '3'); assert.match(c.$('play-format').textContent, /Sets in the final: First-to-2.*announced: First-to-4/); c.$('btn-play-format').click(); assert.equal(c.$('play-length-1').value, '7');
+    const g = await boot(), two = await announce(g, { 'ann-format': 'rr', 'ann-groups': '2', 'ann-next-kind': 'double', 'ann-next-length-1': '9' }); assert.equal(visible(g, 'ann-lengths'), false); assert.match(two, /\*\*Sets in the grand final:\*\* First-to-5/); await H.hostDraw(g, { format: 'rr', groups: 2, players: names(8).join('\n') }); g.$('tab-play').click(); ranked(g); change(g, 'stage-mode', 'fixed'); assert.equal(g.$('stage-problem').textContent, ''); g.$('btn-stage').click(); await H.waitFor(() => stored(g).some(d => d.format === 'double' && d.seed)); assert.deepEqual(stored(g).find(d => d.format === 'double').lengths, { 1: 9 });
+    const P = page(await boot()), base = { format: 'bracket', next: '', reset: true, pad: true, byeCap: '0', fcfs: 1, groups: 2, groupMax: 6, rounds: 0, teamSize: 3, bestOf: 3, playAll: 0, ranking: [{ id: 'setPoints', on: true }], diagonal: false, through: 2, mode: 'part', apart: true, nextBestOf: 3, other: [] };
+    for (const f of [{}, { three: 'maybe' }, { three: true }, { format: 'double' }, { format: 'bo3' }, { format: 'teams' }, { format: 'gauntlet' }, { format: 'teamgauntlet' }, ...['bracket', 'three', 'trio', 'double', 'double1', 'bo3', 'gauntlet'].map(next => ({ format: 'rr', next, reset: next !== 'double1', extra: 1, through: 1 + R(4) }))]) { const kind = f.next || (f.three === true ? 'trio' : f.format || 'bracket'), lengths = P.call('lengthsIn', kind, { 4: 5, 2: 7, 1: 9 }), t = P.call('formatText', { ...base, ...f, lengths }, {}), r = P.call('readFormat', t); assert.ok(r, t); assert.deepEqual(plain(r.lengths), plain(lengths), t); assert.equal(r.extra, f.extra || 0); assert.equal(P.call('formatText', r, {}), t); }
+    assert.doesNotMatch(P.call('formatText', { ...base, left: 4, lengths: { 1: 7 } }, {}), /Sets in/);
+  });
+});
