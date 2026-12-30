@@ -1,5 +1,5 @@
 'use strict';
-// King of the hill, gym challenge and gauntlet: the formats on the Challenge tab with rules of their own.
+// King of the hill, gym challenge and gauntlet: the formats on the Challenges tab with rules of their own.
 const { describe, test, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./helpers');
@@ -87,12 +87,13 @@ describe('gym challenge', () => {
   });
 });
 
-describe('on the Challenge tab', () => {
+describe('on the Challenges tab', () => {
   const fire = (c, id, e) => c.$(id).dispatchEvent(new c.window.Event(e, { bubbles: true, cancelable: true })), type = (c, id, v) => { if (typeof v === 'boolean') c.$(id).checked = v; else c.$(id).value = String(v); fire(c, id, 'input'); fire(c, id, 'change'); };
   const fill = async (kind, players, more = {}) => { const c = await boot(); c.$('tab-challenge').click(); type(c, 'ch-type', kind); type(c, 'ch-players', players.join('\n')); type(c, 'ch-lock', 'auto'); for (const [k, v] of Object.entries(more)) type(c, k, v); fire(c, 'ch-setup', 'submit'); return c; };
   const options = (c, id) => [...c.$(id).options].map(o => o.textContent), pending = c => [...c.document.querySelectorAll('#ch-pending li')].map(li => li.firstChild.textContent.replace('Locked in', '')), source = c => c.window.eval(`renderDoc(document.getElementById('ch-preview')._blocks, 'md')`);
   const ask = (c, a, b) => { c.$('ch-a').value = a; fire(c, 'ch-a', 'change'); c.$('ch-b').value = b; assert.equal(c.$('ch-b').value, b); fire(c, 'ch-new-form', 'submit'); }, enter = (c, x, y, i = 0) => { c.document.querySelectorAll('#ch-pending [data-result]')[i].click(); type(c, 'ch-score-a', x); type(c, 'ch-score-b', y); fire(c, 'ch-form', 'submit'); assert.equal(c.$('ch-problem').textContent, ''); };
 
+  test('the tab is called Challenges', async () => { const c = await boot(); assert.equal(c.$('tab-challenge').textContent.trim(), 'Challenges'); assert.match(c.$('guide-steps').textContent, /Challenges tab: no pairings at all/); });
   test('points is what it starts with, and every type shows its own settings', async () => {
     const c = await boot(); c.$('tab-challenge').click(); assert.equal(c.$('ch-type').value, 'points'); const fields = ['ch-points-fields', 'ch-king-fields', 'ch-gym-fields', 'ch-lock-field'];
     for (const [t, on] of [['points', [1, 0, 0, 1]], ['possession', [0, 0, 0, 1]], ['king', [0, 1, 0, 1]], ['gym', [0, 0, 1, 1]], ['gauntlet', [0, 0, 0, 0]]]) { type(c, 'ch-type', t); assert.deepEqual(fields.map(f => Number(visible(c, f))), on, t); } assert.match(c.$('ch-players-label').textContent, /seed order/); type(c, 'ch-type', 'king'); type(c, 'ch-wins', ''); assert.match(c.$('ch-setup-rules').textContent, /goes on until the host/);

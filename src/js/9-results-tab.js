@@ -23,8 +23,7 @@
             get('play-body').classList.toggle('hidden', !state);
             if (!state) return;
             get('play-title').textContent = eventTitle(lastDraw.event, state.swiss ? 'Swiss' : state.groups ? 'Groups' : 'Bracket');
-            const broken = (state.all || state.matches).filter(incomplete).length;
-            get('play-count').textContent = `${state.played} of ${plural(state.total, 'match', 'matches')} played${broken ? `, ${broken} not completed` : ''}`;
+            get('play-count').textContent = countsText(matchCounts(state.matches.map(m => m.result), state.groups ? { bestOf: state.bestOf, playAll: state.playAll } : null), state.total);
             const length = get('play-best-of'), kind = state.groups ? 'groups' : 'bracket';
             if (length.dataset.kind !== kind) {
                 length.replaceChildren(...setOptions(!!state.groups));

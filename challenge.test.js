@@ -112,7 +112,7 @@ describe('what comes from a file is not trusted', () => {
   });
 });
 
-describe('the Challenge tab', () => {
+describe('the Challenges tab', () => {
   const stored = c => JSON.parse(c.window.localStorage.getItem('pp-history') || '[]'), fire = (c, id, e) => c.$(id).dispatchEvent(new c.window.Event(e, { bubbles: true, cancelable: true })), type = (c, id, v) => { c.$(id).value = String(v); fire(c, id, 'input'); }, choose = (c, id, v) => { c.$(id).value = v; assert.equal(c.$(id).value, v, `${v} can be chosen`); fire(c, id, 'change'); };
   const start = async ({ kind = 'possession', lock = 'accept', players = ['Ash', 'Brock', 'Misty', 'Gary'], from = 30, limit = 0, c = null } = {}) => { c ||= await boot(); c.$('tab-challenge').click(); type(c, 'ch-tournament', 'Cup'); type(c, 'ch-players', players.join('\n')); c.$('ch-type').value = kind; fire(c, 'ch-type', 'input'); c.$('ch-lock').value = lock; fire(c, 'ch-lock', 'input'); if (kind === 'points') { type(c, 'ch-start', from); type(c, 'ch-limit', limit); } fire(c, 'ch-setup', 'submit'); return c; };
   const ask = (c, a, b) => { choose(c, 'ch-a', a); choose(c, 'ch-b', b); fire(c, 'ch-new-form', 'submit'); }, button = (c, text) => [...c.document.querySelectorAll('#ch-pending button')].find(b => b.textContent === text);
@@ -133,7 +133,7 @@ describe('the Challenge tab', () => {
   });
 
   test('from the first challenge to the winner, with what came of every battle', async () => {
-    const c = await start({ players: ['Ash', 'Brock', 'Misty'], lock: 'auto' }); fight(c, 'Ash', 'Brock', 2, 0); fight(c, 'Brock', 'Misty', 2, 1); assert.match(H.toastText(c), /Ash had everyone/); assert.match(c.$('ch-count').textContent, /3 of 3 still in · 2 battles played/);
+    const c = await start({ players: ['Ash', 'Brock', 'Misty'], lock: 'auto' }); fight(c, 'Ash', 'Brock', 2, 0); fight(c, 'Brock', 'Misty', 2, 1); assert.match(H.toastText(c), /Ash had everyone/); assert.match(c.$('ch-count').textContent, /3 of 3 still in · 2 matches processed: 2 played, 2 completed/);
     fight(c, 'Misty', 'Brock', 2, 0); fight(c, 'Ash', 'Brock', 2, 0); assert.match(c.$('ch-final').textContent, /^$/); fight(c, 'Misty', 'Ash', 2, 0); fight(c, 'Misty', 'Ash', 2, 1); assert.match(c.$('ch-final').textContent, /The final: Misty vs Ash\. Misty needs one win, Ash needs two\./); fight(c, 'Ash', 'Misty', 2, 1); assert.match(c.$('ch-final').textContent, /the next one decides it/); fight(c, 'Ash', 'Misty', 2, 1);
     assert.equal(c.$('ch-winner').textContent, 'Winner: Ash'); assert.equal(visible(c, 'ch-new'), false); assert.equal(visible(c, 'ch-leave-card'), false); assert.equal(log(c)[0], 'Ash 2-1 Misty: Misty is out, Ash wins'); assert.match(source(c), /\*\*Winner:\*\* Ash/); assert.match(source(c), /4\. \*\*Ash\*\* 2-0 Brock: Brock is out/);
     const t = [...c.document.querySelectorAll('#ch-view svg text')].map(x => x.textContent); assert.ok(t.includes('Winner: Ash') && t.includes('Ash') && t.some(x => /^Out: Misty, Brock/.test(x)));

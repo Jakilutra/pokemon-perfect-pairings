@@ -208,7 +208,7 @@
                                 <li><strong class="text-slate-800 dark:text-slate-100">At the draw time: Fetch drand, then Generate.</strong> Once the time has passed, click <strong class="text-slate-800 dark:text-slate-100">Fetch drand</strong> to get the random number (it asks three public drand servers and only accepts matching answers), then <strong class="text-slate-800 dark:text-slate-100">Generate Pairings</strong>. Click <strong class="text-slate-800 dark:text-slate-100">Copy pairings post</strong> and publish it.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">Verify Pairings tab: anyone can check.</strong> Paste the player list post published before the draw time, along with the pairings post, click <strong class="text-slate-800 dark:text-slate-100">Fill fields from post</strong>, then <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed. A pairings post or verify link on its own never earns it, because the host writes those after the draw.</li>
                             </ol>
-                            <p class="mt-3"><strong class="text-slate-800 dark:text-slate-100">Challenge tab: no pairings at all.</strong> For tournaments in which players challenge whoever they like. Choose Points (battles trade points), Possession (whoever loses goes under the winner), King of the hill, a Gym challenge or a Gauntlet, then log the challenges and results. Nothing is drawn, so the steps above do not apply.</p>
+                            <p class="mt-3"><strong class="text-slate-800 dark:text-slate-100">Challenges tab: no pairings at all.</strong> For tournaments in which players challenge whoever they like. Choose Points (battles trade points), Possession (whoever loses goes under the winner), King of the hill, a Gym challenge or a Gauntlet, then log the challenges and results. Nothing is drawn, so the steps above do not apply.</p>
                             <p class="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Hosts: each draw is saved under History, at the top left of the page, when you copy its announcement or list post, or generate it. You can close the page and open the draw again later, even before its draw time. During the tournament, enter the scores on the Results tab: it fills in the bracket, ranks the groups, can make a bracket from the group winners, and sets up the next round of a Swiss tournament. A match for third place, tiers for the positions in a team, and weekly line-ups are set there too. So are the deadlines of every round, with reminders to copy for matches that are still to be played. If a post is too long for one Discord message, buttons to copy it in parts appear under it. When checking a draw, paste all of its parts together.</p>
                         </div>
                     </details>
@@ -588,7 +588,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             </button>
             <button id="tab-challenge" type="button" class="flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 flex items-center justify-center gap-2">
                 <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
-                Challenge
+                Challenges
             </button>
             <button id="tab-names" type="button" class="flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 flex items-center justify-center gap-2">
                 <svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h13m0 0l-4-4m4 4l-4 4M17 17H4m0 0l4 4m-4-4l4-4"/></svg>
@@ -3953,11 +3953,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 battle(w, l, said) { matches.push({ low: climber, high: waiting.pop(), winner: w.name }); goOut(l); climber = w.name; if (waiting.length) said.push(`${climber} meets ${waiting.at(-1)} next`); settle(said); },
                 leave(x, said) { goOut(x); if (x.name === climber) climber = waiting.pop(); else waiting.splice(waiting.indexOf(x.name), 1); settle(said); } });
             steps.filter(s => s.event.r && !s.problem).forEach((s, i) => { matches[i].r = s.event.r; matches[i].flip = s.event.a !== matches[i].low; });
-            const next = champion ? null : { low: climber, high: waiting.at(-1) }, played = matches.length;
+            const next = champion ? null : { low: climber, high: waiting.at(-1) };
             // Those that are still to come, with only the one who is waiting known
             const plan = [...matches, ...(next ? [next, ...waiting.slice(0, -1).reverse().map(high => ({ low: null, high }))] : [])];
             const table = [...players.values()].sort((p, q) => p.out - q.out || (p.out ? p.place - q.place : p.seed - q.seed));
-            return { players, table, next, plan, champion, over: !!champion, left: alive().length, steps, problem, about: `${played} of ${plural(plan.length, 'match', 'matches')} played`, note: next ? `Next: ${next.low} vs ${next.high}.` : '' };
+            return { players, table, next, plan, champion, over: !!champion, left: alive().length, steps, problem, about: countsText(matchCounts(matches.map(m => m.r)), plan.length), note: next ? `Next: ${next.low} vs ${next.high}.` : '' };
         }
 
         // Gym challenge: players challenge gym leaders and get a badge for every one they beat. Both have a record.
@@ -4083,7 +4083,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         // The picture: a card for everyone who is free, with whoever is under them, or the table of points
         function challengePicture(d, state = challengeState(d)) {
-            const M = 16, title = eventTitle(d.event, challengeName(d)), names = parsePlayers(d.players), out = state.table.filter(x => x.out).map(x => x.name), caption = [OWN_NAME.includes(d.type) ? CHALLENGES[d.type] : `Open challenge, ${d.type}`, state.champion && (state.over || d.type !== 'gym') ? `Winner: ${state.champion}` : `${state.about}${d.type === 'gauntlet' ? '' : `, ${plural(d.events.filter(e => e.out === undefined).length, 'battle')} played`}`], titleW = Math.min(640, 2 * M + 1 + Math.ceil(textWidth(title, 30, 400, TITLE_FONT)));
+            const M = 16, title = eventTitle(d.event, challengeName(d)), names = parsePlayers(d.players), out = state.table.filter(x => x.out).map(x => x.name), caption = [OWN_NAME.includes(d.type) ? CHALLENGES[d.type] : `Open challenge, ${d.type}`, state.champion && (state.over || d.type !== 'gym') ? `Winner: ${state.champion}` : `${state.about}${d.type === 'gauntlet' ? '' : `, ${plural(challengeCounts(state).processed, 'match', 'matches')} processed`}`], titleW = Math.min(640, 2 * M + 1 + Math.ceil(textWidth(title, 30, 400, TITLE_FONT)));
             const colourOf = name => GROUP_COLOURS[names.indexOf(name) % GROUP_COLOURS.length], top = 62 + caption.length * 15;
             const finish = (svg, add, y, width, lines) => lines.forEach((line, i) => add('text', { x: M, y: y + 14 + i * 16, 'font-size': 12, fill: '#94a3b8' }, line));
             const room = n => out.length ? wrapText(`Out: ${out.join(', ')}`, n - 2 * M, 12) : [];
@@ -4206,6 +4206,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             if (d.events.length && (d.type !== 'gauntlet' || d.events.some(e => e.out !== undefined || e.r.note))) blocks.push({ lines: [[{ b: 'So far' }]] }, { list: 'ol', items: state.steps.map(s => challengeLine(d, s)) });
             return blocks;
         }
+        const challengeCounts = state => matchCounts(state.steps.filter(s => s.event.r && !s.problem).map(s => s.event.r));   // of everything that counts
         const challengeScore = r => r.a === null && r.b === null && !r.how ? r.win === 0 ? 'beat' : r.win === 1 ? 'lost to' : 'tied with' : scoreFor(r, 0, '-');
         // One thing that happened: who, the score, the points, and what came of it
         function challengeLine(d, { event: e, problem, said }) {
@@ -4800,7 +4801,14 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         }
 
         const signed = n => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
-        const incomplete = m => !!m.result?.how;   // not played to the end, whatever the reason
+        // What became of the matches. processed: it has an outcome. played: at least one battle was fought, as far as anybody knows. completed: the battles decided it, so there is no "*" in its score.
+        // length: the length of a set in a group, where a score that stops short of it is not completed either. In a bracket single rounds can have another length, so there it is not compared.
+        function matchCounts(results, length = null) {
+            const done = results.filter(Boolean), fought = r => r.a === null || r.b === null || r.a + r.b + r.t > 0;
+            const whole = r => !r.how && fought(r) && (!length || r.a === null || r.b === null || (length.playAll ? r.a + r.b + r.t >= length.playAll : Math.max(r.a, r.b) >= battlesToWin(length.bestOf)));
+            return { processed: done.length, played: done.filter(fought).length, completed: done.filter(whole).length };
+        }
+        const countsText = ({ processed, played, completed }, total = null) => `${total === null ? plural(processed, 'match', 'matches') : `${processed} of ${plural(total, 'match', 'matches')}`} processed${processed ? `: ${played} played, ${completed} completed` : ''}`;
 
         // One player's part of a score: the battles won with the symbol, such as "*W1". A symbol on its own means no battles, and U that nobody knows.
         // There is one "*" in the score of every match that was not completed, so they can be counted. A dead match has its "*" with the player written first.
@@ -6377,7 +6385,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
     
 
         // ============================================================
-        // THE CHALLENGE TAB: an open challenge from its start to its winner
+        // THE CHALLENGES TAB: an open challenge from its start to its winner
         // ============================================================
         let challengeId = null;                    // the entry in History that is open here
         let challengeEdit = null;                  // the battle whose result is being entered: {pending: its place} or {event: its place}
@@ -6402,9 +6410,9 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const get = id => document.getElementById(id), d = openChallengeEntry(), show = (id, on) => get(id).classList.toggle('hidden', !on);
             show('ch-setup', !d); show('ch-live', !!d);
             if (!d) { showChallengeFields(); setPreview('ch-preview', null); return; }
-            const state = challengeState(d), battles = d.events.filter(e => e.out === undefined).length;
+            const state = challengeState(d);
             get('ch-title').textContent = eventTitle(d.event, challengeName(d));
-            get('ch-count').textContent = [...(d.event.community || d.event.tournament || !OWN_NAME.includes(d.type) ? [CHALLENGES[d.type]] : []), state.about, ...(d.type === 'gauntlet' ? [] : [`${plural(battles, 'battle')} played`])].join(' · ');
+            get('ch-count').textContent = [...(d.event.community || d.event.tournament || !OWN_NAME.includes(d.type) ? [CHALLENGES[d.type]] : []), state.about, ...(d.type === 'gauntlet' ? [] : [countsText(challengeCounts(state))])].join(' · ');
             get('ch-sets').value = String(d.bestOf); get('ch-auto').value = d.auto ? 'auto' : 'accept';
             show('ch-winner', !!state.champion); get('ch-winner').textContent = state.champion ? `${d.type === 'gym' && !state.over ? 'First to finish' : 'Winner'}: ${state.champion}` : '';
             show('ch-auto-field', d.type !== 'gauntlet');
@@ -7346,7 +7354,8 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             return blocks;
         }
 
-        // The deadlines that are still to come as a calendar file (RFC 5545), each with an alarm 24 hours before
+        // The deadlines that are still to come as a calendar file (RFC 5545), each with an alarm 24 hours before.
+        // SEQUENCE goes up with every download, so that a deadline that was moved replaces the one from an earlier file.
         function deadlineCalendar(state, now = nowUnix()) {
             const stamp = t => new Date(t * 1000).toISOString().replace(/[-:]|\.\d+/g, ''), safe = t => t.replace(/\\/g, '\\\\').replace(/[;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
             // A line has at most 75 bytes, and goes on in the next one after a space
@@ -7354,7 +7363,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const event = [lastDraw.event.community, lastDraw.event.tournament, state.swiss ? '' : lastDraw.event.round].filter(Boolean).join(', ') || 'Tournament';
             const items = roundNames(state).flatMap(([round, name]) => [['contact', 'contact deadline', state.contacts[round]], ['battle', 'battle deadline', state.deadlines[round]]].filter(([, , at]) => at > now).map(([kind, text, at]) => ({ id: `${lastDraw.policyHash.slice(0, 16)}-${round}-${kind}`, text: `${event}: ${text} for ${name.toLowerCase()}`, at })));
             if (!items.length) return '';
-            return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pokemon Perfect//Pairings//EN', ...items.flatMap(x => ['BEGIN:VEVENT', `UID:${x.id}@pokemon-perfect-pairings`, `DTSTAMP:${stamp(now)}`, `SEQUENCE:${Math.floor(now / 60) % 1e9}`, `DTSTART:${stamp(x.at)}`, `SUMMARY:${safe(x.text)}`, 'TRANSP:TRANSPARENT',
+            return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pokemon Perfect//Pairings//EN', ...items.flatMap(x => ['BEGIN:VEVENT', `UID:${x.id}@pokemon-perfect-pairings`, `DTSTAMP:${stamp(now)}`, `SEQUENCE:${Math.max(0, now - 1.7e9)}`, `DTSTART:${stamp(x.at)}`, `SUMMARY:${safe(x.text)}`, 'TRANSP:TRANSPARENT',
                 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-P1D', `DESCRIPTION:${safe(`24 hours left. ${x.text}`)}`, 'END:VALARM', 'END:VEVENT']), 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
         }
 
@@ -7415,7 +7424,9 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 setTimeout(() => URL.revokeObjectURL(url), 1000);
             });
             // Time goes on while the page is open
-            setInterval(() => { if (activeTab === 'play' && !document.hidden) { const state = playState(); if (state) renderDueSoon(state); } }, 30e3);
+            const tick = () => { if (activeTab === 'play' && !document.hidden) { const state = playState(); if (state) renderDueSoon(state); } };
+            setInterval(tick, 30e3);
+            document.addEventListener('visibilitychange', tick);   // back on this page: at once
         }
 
         // ============================================================
@@ -7442,8 +7453,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             get('play-body').classList.toggle('hidden', !state);
             if (!state) return;
             get('play-title').textContent = eventTitle(lastDraw.event, state.swiss ? 'Swiss' : state.groups ? 'Groups' : 'Bracket');
-            const broken = (state.all || state.matches).filter(incomplete).length;
-            get('play-count').textContent = `${state.played} of ${plural(state.total, 'match', 'matches')} played${broken ? `, ${broken} not completed` : ''}`;
+            get('play-count').textContent = countsText(matchCounts(state.matches.map(m => m.result), state.groups ? { bestOf: state.bestOf, playAll: state.playAll } : null), state.total);
             const length = get('play-best-of'), kind = state.groups ? 'groups' : 'bracket';
             if (length.dataset.kind !== kind) {
                 length.replaceChildren(...setOptions(!!state.groups));

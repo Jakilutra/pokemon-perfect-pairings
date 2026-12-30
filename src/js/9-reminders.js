@@ -42,7 +42,8 @@
             return blocks;
         }
 
-        // The deadlines that are still to come as a calendar file (RFC 5545), each with an alarm 24 hours before
+        // The deadlines that are still to come as a calendar file (RFC 5545), each with an alarm 24 hours before.
+        // SEQUENCE goes up with every download, so that a deadline that was moved replaces the one from an earlier file.
         function deadlineCalendar(state, now = nowUnix()) {
             const stamp = t => new Date(t * 1000).toISOString().replace(/[-:]|\.\d+/g, ''), safe = t => t.replace(/\\/g, '\\\\').replace(/[;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
             // A line has at most 75 bytes, and goes on in the next one after a space
@@ -50,7 +51,7 @@
             const event = [lastDraw.event.community, lastDraw.event.tournament, state.swiss ? '' : lastDraw.event.round].filter(Boolean).join(', ') || 'Tournament';
             const items = roundNames(state).flatMap(([round, name]) => [['contact', 'contact deadline', state.contacts[round]], ['battle', 'battle deadline', state.deadlines[round]]].filter(([, , at]) => at > now).map(([kind, text, at]) => ({ id: `${lastDraw.policyHash.slice(0, 16)}-${round}-${kind}`, text: `${event}: ${text} for ${name.toLowerCase()}`, at })));
             if (!items.length) return '';
-            return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pokemon Perfect//Pairings//EN', ...items.flatMap(x => ['BEGIN:VEVENT', `UID:${x.id}@pokemon-perfect-pairings`, `DTSTAMP:${stamp(now)}`, `SEQUENCE:${Math.floor(now / 60) % 1e9}`, `DTSTART:${stamp(x.at)}`, `SUMMARY:${safe(x.text)}`, 'TRANSP:TRANSPARENT',
+            return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pokemon Perfect//Pairings//EN', ...items.flatMap(x => ['BEGIN:VEVENT', `UID:${x.id}@pokemon-perfect-pairings`, `DTSTAMP:${stamp(now)}`, `SEQUENCE:${Math.max(0, now - 1.7e9)}`, `DTSTART:${stamp(x.at)}`, `SUMMARY:${safe(x.text)}`, 'TRANSP:TRANSPARENT',
                 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-P1D', `DESCRIPTION:${safe(`24 hours left. ${x.text}`)}`, 'END:VALARM', 'END:VEVENT']), 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
         }
 
@@ -111,5 +112,7 @@
                 setTimeout(() => URL.revokeObjectURL(url), 1000);
             });
             // Time goes on while the page is open
-            setInterval(() => { if (activeTab === 'play' && !document.hidden) { const state = playState(); if (state) renderDueSoon(state); } }, 30e3);
+            const tick = () => { if (activeTab === 'play' && !document.hidden) { const state = playState(); if (state) renderDueSoon(state); } };
+            setInterval(tick, 30e3);
+            document.addEventListener('visibilitychange', tick);   // back on this page: at once
         }

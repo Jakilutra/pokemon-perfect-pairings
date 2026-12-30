@@ -1,6 +1,6 @@
 
         // ============================================================
-        // THE CHALLENGE TAB: an open challenge from its start to its winner
+        // THE CHALLENGES TAB: an open challenge from its start to its winner
         // ============================================================
         let challengeId = null;                    // the entry in History that is open here
         let challengeEdit = null;                  // the battle whose result is being entered: {pending: its place} or {event: its place}
@@ -25,9 +25,9 @@
             const get = id => document.getElementById(id), d = openChallengeEntry(), show = (id, on) => get(id).classList.toggle('hidden', !on);
             show('ch-setup', !d); show('ch-live', !!d);
             if (!d) { showChallengeFields(); setPreview('ch-preview', null); return; }
-            const state = challengeState(d), battles = d.events.filter(e => e.out === undefined).length;
+            const state = challengeState(d);
             get('ch-title').textContent = eventTitle(d.event, challengeName(d));
-            get('ch-count').textContent = [...(d.event.community || d.event.tournament || !OWN_NAME.includes(d.type) ? [CHALLENGES[d.type]] : []), state.about, ...(d.type === 'gauntlet' ? [] : [`${plural(battles, 'battle')} played`])].join(' · ');
+            get('ch-count').textContent = [...(d.event.community || d.event.tournament || !OWN_NAME.includes(d.type) ? [CHALLENGES[d.type]] : []), state.about, ...(d.type === 'gauntlet' ? [] : [countsText(challengeCounts(state))])].join(' · ');
             get('ch-sets').value = String(d.bestOf); get('ch-auto').value = d.auto ? 'auto' : 'accept';
             show('ch-winner', !!state.champion); get('ch-winner').textContent = state.champion ? `${d.type === 'gym' && !state.over ? 'First to finish' : 'Winner'}: ${state.champion}` : '';
             show('ch-auto-field', d.type !== 'gauntlet');

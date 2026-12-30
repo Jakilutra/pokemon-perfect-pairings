@@ -125,7 +125,7 @@ describe('the Results tab', () => {
 
   test('a bracket: click a match, pick a score, and the winner moves on, to the end', async () => {
     const { c } = await drawn({ players: names(4).join('\n') });
-    assert.equal(c.$('play-count').textContent, '0 of 3 matches played');
+    assert.equal(c.$('play-count').textContent, '0 of 3 matches processed');
     assert.equal(matchOf(c, '2.1'), null, 'the final has no players yet');
     const sides = key => P.call('bracketRounds', c.window.eval('lastDraw.pairs'), stored(c)[0].results).flat().find(m => m.key === key).sides;
     const [a, b] = sides('1.1'), [x] = sides('1.2');
@@ -137,7 +137,7 @@ describe('the Results tab', () => {
     enter(c, '1.2', `${x} wins, no score`);
     enter(c, '2.1', `${b} wins 2–0`);
     assert.equal(c.$('play-winner').textContent, `Winner: ${b}`);
-    assert.equal(c.$('play-count').textContent, '3 of 3 matches played');
+    assert.equal(c.$('play-count').textContent, '3 of 3 matches processed: 3 played, 3 completed');
     assert.match([...c.document.querySelectorAll('#progress-steps li')].at(-1).textContent, /Played \(done\)/);
     // The other semifinalist after all: the final never happened
     enter(c, '1.1', `${a} wins 2–0`);
@@ -385,6 +385,15 @@ describe('ties, decided matches and the results markup', () => {
     assert.equal(score(full(0, 2, null)), '2-U');
   });
 
+  test('processed, played and completed are counted apart', async () => {
+    const P = H.page(await boot()), r = (a, b, how = '', t = 0, win = a > b ? 0 : a < b ? 1 : null) => ({ win, go: null, a, b, t, how, at: 0, note: '' }), count = (list, length) => H.plain(P.call('matchCounts', list, length)), bo3 = { bestOf: 3, playAll: 0 };
+    const all = { 'a full set': [r(2, 1), [1, 1, 1]], 'a walkover before it began': [r(0, 0, 'W', 0, 0), [1, 0, 0]], 'a walkover after one battle': [r(0, 1, 'W', 0, 0), [1, 1, 0]], 'adjudged at 1-1': [r(1, 1, 'A', 0, 1), [1, 1, 0]], 'a coin flip without a battle': [r(0, 0, 'F', 0, 1), [1, 0, 0]], 'dead after a tied battle': [r(0, 0, 'D', 1), [1, 1, 0]], 'won, battles not known': [r(null, null, '', 0, 0), [1, 1, 1]], 'no result': [null, [0, 0, 0]] };
+    for (const [what, [x, want]] of Object.entries(all)) for (const length of [null, bo3]) assert.deepEqual(Object.values(count([x], length)), want, what); assert.deepEqual(count(Object.values(all).map(x => x[0])), { processed: 7, played: 5, completed: 2 });
+    // In a group a score that stops short of the set is not completed. In a bracket another length can be right for that round.
+    assert.equal(count([r(1, 0)], bo3).completed, 0); assert.equal(count([r(1, 0)]).completed, 1); assert.equal(count([r(2, 1)], { bestOf: 3, playAll: 4 }).completed, 0); assert.equal(count([r(2, 1, '', 1)], { bestOf: 3, playAll: 4 }).completed, 1); assert.equal(count([r(1, 1)], { bestOf: 3, playAll: 2 }).completed, 1);
+    assert.equal(P.call('countsText', { processed: 3, played: 3, completed: 2 }, 6), '3 of 6 matches processed: 3 played, 2 completed'); assert.equal(P.call('countsText', { processed: 1, played: 0, completed: 0 }), '1 match processed: 0 played, 0 completed'); assert.equal(P.call('countsText', { processed: 0, played: 0, completed: 0 }, 1), '0 of 1 match processed');
+  });
+
   test('every match that was not completed has exactly one "*", from either side', () => {
     for (const how of ['A', 'F', 'F2', 'W', 'D']) for (const win of how === 'D' ? [null] : [0, 1]) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [null, null]]) for (const side of [0, 1])
       assert.equal(score(full(win, a, b, { how }), side).split('*').length, 2, `${how} ${win} ${a} ${b}`);
@@ -539,7 +548,7 @@ describe('ties, decided matches and the results markup', () => {
     has('**Deadline for quarterfinals:** Sun, 03 Jan 2027');
     has('Newt came in (banned)');
     assert.equal((md.match(/\\\*/g) || []).length, 2, 'the stars count the matches that were not completed');
-    assert.match(c.$('play-count').textContent, /4 of 7 matches played, 2 not completed/);
+    assert.match(c.$('play-count').textContent, /^4 of 7 matches processed: 3 played, 2 completed$/);
     const fmt = c.document.querySelector('.fmt-select'); fmt.value = 'bb'; fmt.dispatchEvent(new c.window.Event('change'));
     const bb = await H.copyThrough(c, 'btn-copy-play');
     assert.ok(bb.includes(`[*][1.0] [S][I]${sides[0][0]}[/I][/S] 1-1 [U][I]${sides[0][1]}[/I][/U]`), bb);
@@ -701,10 +710,10 @@ describe('the withdrawal log', () => {
     leave(c, a, 'none');
     assert.equal(at('1.1').winner, b);
     assert.match(matchOf(c, '1.1').getAttribute('aria-label'), new RegExp(`${b} goes on without playing, because ${a} withdrew`));
-    assert.equal(c.$('play-count').textContent, '1 of 7 matches played, 1 not completed');
+    assert.equal(c.$('play-count').textContent, '1 of 7 matches processed: 0 played, 0 completed');
     leave(c, b, 'none');
     assert.equal(at('1.1').winner, b, 'the walkover was won before that');
-    assert.equal(c.$('play-count').textContent, '1 of 7 matches played, 1 not completed');
+    assert.equal(c.$('play-count').textContent, '1 of 7 matches processed: 0 played, 0 completed');
     enter(c, '1.2', `${x} wins 2–0`);
     assert.equal(at('2.1').winner, x, 'straight through to the final');
     undo(c);
@@ -960,7 +969,7 @@ describe('from groups to a bracket', () => {
     assert.ok(child);
     assert.equal(child.event.round, 'Knockout');
     assert.match(c.$('play-bracket').textContent, /Every player is seeded, so nothing was left to a draw/);
-    assert.equal(c.$('play-count').textContent, '0 of 7 matches played');
+    assert.equal(c.$('play-count').textContent, '0 of 7 matches processed');
     c.$('tab-generate').click();
     c.$('btn-send-to-verify').click();
     assert.match((await H.runVerify(c)).banner, /VERIFIED/);

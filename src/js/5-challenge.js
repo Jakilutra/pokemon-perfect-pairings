@@ -90,11 +90,11 @@
                 battle(w, l, said) { matches.push({ low: climber, high: waiting.pop(), winner: w.name }); goOut(l); climber = w.name; if (waiting.length) said.push(`${climber} meets ${waiting.at(-1)} next`); settle(said); },
                 leave(x, said) { goOut(x); if (x.name === climber) climber = waiting.pop(); else waiting.splice(waiting.indexOf(x.name), 1); settle(said); } });
             steps.filter(s => s.event.r && !s.problem).forEach((s, i) => { matches[i].r = s.event.r; matches[i].flip = s.event.a !== matches[i].low; });
-            const next = champion ? null : { low: climber, high: waiting.at(-1) }, played = matches.length;
+            const next = champion ? null : { low: climber, high: waiting.at(-1) };
             // Those that are still to come, with only the one who is waiting known
             const plan = [...matches, ...(next ? [next, ...waiting.slice(0, -1).reverse().map(high => ({ low: null, high }))] : [])];
             const table = [...players.values()].sort((p, q) => p.out - q.out || (p.out ? p.place - q.place : p.seed - q.seed));
-            return { players, table, next, plan, champion, over: !!champion, left: alive().length, steps, problem, about: `${played} of ${plural(plan.length, 'match', 'matches')} played`, note: next ? `Next: ${next.low} vs ${next.high}.` : '' };
+            return { players, table, next, plan, champion, over: !!champion, left: alive().length, steps, problem, about: countsText(matchCounts(matches.map(m => m.r)), plan.length), note: next ? `Next: ${next.low} vs ${next.high}.` : '' };
         }
 
         // Gym challenge: players challenge gym leaders and get a badge for every one they beat. Both have a record.
@@ -220,7 +220,7 @@
 
         // The picture: a card for everyone who is free, with whoever is under them, or the table of points
         function challengePicture(d, state = challengeState(d)) {
-            const M = 16, title = eventTitle(d.event, challengeName(d)), names = parsePlayers(d.players), out = state.table.filter(x => x.out).map(x => x.name), caption = [OWN_NAME.includes(d.type) ? CHALLENGES[d.type] : `Open challenge, ${d.type}`, state.champion && (state.over || d.type !== 'gym') ? `Winner: ${state.champion}` : `${state.about}${d.type === 'gauntlet' ? '' : `, ${plural(d.events.filter(e => e.out === undefined).length, 'battle')} played`}`], titleW = Math.min(640, 2 * M + 1 + Math.ceil(textWidth(title, 30, 400, TITLE_FONT)));
+            const M = 16, title = eventTitle(d.event, challengeName(d)), names = parsePlayers(d.players), out = state.table.filter(x => x.out).map(x => x.name), caption = [OWN_NAME.includes(d.type) ? CHALLENGES[d.type] : `Open challenge, ${d.type}`, state.champion && (state.over || d.type !== 'gym') ? `Winner: ${state.champion}` : `${state.about}${d.type === 'gauntlet' ? '' : `, ${plural(challengeCounts(state).processed, 'match', 'matches')} processed`}`], titleW = Math.min(640, 2 * M + 1 + Math.ceil(textWidth(title, 30, 400, TITLE_FONT)));
             const colourOf = name => GROUP_COLOURS[names.indexOf(name) % GROUP_COLOURS.length], top = 62 + caption.length * 15;
             const finish = (svg, add, y, width, lines) => lines.forEach((line, i) => add('text', { x: M, y: y + 14 + i * 16, 'font-size': 12, fill: '#94a3b8' }, line));
             const room = n => out.length ? wrapText(`Out: ${out.join(', ')}`, n - 2 * M, 12) : [];
@@ -343,6 +343,7 @@
             if (d.events.length && (d.type !== 'gauntlet' || d.events.some(e => e.out !== undefined || e.r.note))) blocks.push({ lines: [[{ b: 'So far' }]] }, { list: 'ol', items: state.steps.map(s => challengeLine(d, s)) });
             return blocks;
         }
+        const challengeCounts = state => matchCounts(state.steps.filter(s => s.event.r && !s.problem).map(s => s.event.r));   // of everything that counts
         const challengeScore = r => r.a === null && r.b === null && !r.how ? r.win === 0 ? 'beat' : r.win === 1 ? 'lost to' : 'tied with' : scoreFor(r, 0, '-');
         // One thing that happened: who, the score, the points, and what came of it
         function challengeLine(d, { event: e, problem, said }) {

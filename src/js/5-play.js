@@ -387,7 +387,14 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         }
 
         const signed = n => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
-        const incomplete = m => !!m.result?.how;   // not played to the end, whatever the reason
+        // What became of the matches. processed: it has an outcome. played: at least one battle was fought, as far as anybody knows. completed: the battles decided it, so there is no "*" in its score.
+        // length: the length of a set in a group, where a score that stops short of it is not completed either. In a bracket single rounds can have another length, so there it is not compared.
+        function matchCounts(results, length = null) {
+            const done = results.filter(Boolean), fought = r => r.a === null || r.b === null || r.a + r.b + r.t > 0;
+            const whole = r => !r.how && fought(r) && (!length || r.a === null || r.b === null || (length.playAll ? r.a + r.b + r.t >= length.playAll : Math.max(r.a, r.b) >= battlesToWin(length.bestOf)));
+            return { processed: done.length, played: done.filter(fought).length, completed: done.filter(whole).length };
+        }
+        const countsText = ({ processed, played, completed }, total = null) => `${total === null ? plural(processed, 'match', 'matches') : `${processed} of ${plural(total, 'match', 'matches')}`} processed${processed ? `: ${played} played, ${completed} completed` : ''}`;
 
         // One player's part of a score: the battles won with the symbol, such as "*W1". A symbol on its own means no battles, and U that nobody knows.
         // There is one "*" in the score of every match that was not completed, so they can be counted. A dead match has its "*" with the player written first.
