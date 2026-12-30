@@ -46,7 +46,7 @@
 
         // The settings that a text stands for, or null if this page would not have written it like that
         function readFormat(text) {
-            const [lines, other] = splitFormat(String(text ?? '')), head = lines.map(l => l.replace(/^(Format: (?:.*, then )?)(?:a )?bracket$/, '$1single elimination'));   // as it was called at first
+            const [lines, other] = splitFormat(String(text ?? '')), head = lines.map(l => l.replace(/^(Format: (?:.*, then )?)(?:a )?bracket$/, '$1single elimination')).map(l => l === `Final: ${THREE_RULE_FIRST}` ? `Final: ${THREE_RULE}` : l);   // as they were written at first
             text = [...head, ...(other.length ? [OTHER_RULES, ...other] : [])].join('\n');
             const said = new Map(head.map(l => l.match(/^([^:]+): (.*)$/)).filter(Boolean).map(m => [m[1], m[2]]));
             const which = (options, value, write) => options.find(o => write(o) === value);

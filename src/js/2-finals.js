@@ -12,7 +12,8 @@
         // Three-way final: single elimination down to three players instead of two. It has 6, 12, 24 or another 3 x 2^n slots. The last three play a round robin, again and again until one of them
         // has more set points than the others: a set always has a winner here, so either somebody wins both of theirs, or everybody has won one.
         const isThree = opts => !!opts?.three && (opts.format || 'bracket') === 'bracket' && opts.pad !== false;
-        const THREE_FINAL = 'Three-way final', THREE_RULE = 'three-way. The last 3 players play a round robin, and play it again until somebody has the most set points';
+        const THREE_FINAL = 'Three-way final', THREE_RULE = 'three-way. The last 3 players play a round robin, repeated until one of them wins both matches in a round';
+        const THREE_RULE_FIRST = 'three-way. The last 3 players play a round robin, and play it again until somebody has the most set points';   // how the first announcements put it
         const slotsText = opts => isThree(opts) ? 'padded to 3 times a power of 2' : 'padded to a power of 2';
 
         // Places are given like the slots of a bracket: by the placement hash, lowest first. One pair for every match: the first two, and then whoever comes in, with nobody yet as the opponent.
