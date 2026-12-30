@@ -245,6 +245,8 @@
             { h: 'Key to the results' },
             { lines: [[{ b: 'Relative completion prefixes' }]] },
             { list: 'ul', items: [['[0.0] before a match means it was the first match of its round to finish (0), within the deadline (0).'], ['[1.1] means it was the second to finish (1), after the deadline (1).']] },
+            { lines: [[{ b: 'Seeds in a bracket' }]] },
+            { list: 'ul', items: [['[7] is the seed. Whoever wins takes over the better seed of the two: [10→7] started as 10 and has beaten 7.']] },
             { lines: [[{ b: 'Player markup' }]] },
             { list: 'ul', items: [[{ t: 'Bold', b: 1 }, ' means the player won the match.'], [{ t: 'Underlined', u: 1 }, ' means the player goes through although bold alone would not show it, or was subbed in.'], [{ t: 'Struck through', s: 1 }, ' means the player was eliminated.'], [{ t: 'Italic', i: 1 }, ' means the player tied, or won one of the two sets of a Bo3 bracket.']] },
             { lines: [[{ b: 'Score symbols' }]] },

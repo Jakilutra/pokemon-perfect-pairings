@@ -383,6 +383,8 @@ Read the final list in consecutive pairs. For B = 8 the matches are:
   1 v 8,  4 v 5,  2 v 7,  3 v 6
 The player in slot k plays the player in slot B + 1 - k, so "~BYE 1" is the opponent of seed 1.
 
+Whoever wins takes over the better seed of the two, and whoever loses is left with the other one. The posts with results show it: "[10→7]" started as 10 and has beaten 7. It does not change who meets whom, because the winners meet in the order of this list anyway.
+
 If the bracket is not padded: every unseeded signup plays, placed after the seeds in the order of step 8. An odd number of players gets one extra "~BYE 1". With n slots (the player count rounded up to an even number) the matches are 1 v n, 2 v n-1, 3 v n-2 and so on.
 
 Double elimination is drawn exactly like a padded bracket, which is its winners bracket. Its posts say "Format: double elimination", and its draw policy has two more lines, after the line apart= if there is one and before the line rules= if there is one:
@@ -870,7 +872,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     <p id="opt-teams-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Write every team on one line, like "Team Rocket: Jessie, James", or paste the players under the name of their team. All teams need the same number of players, from 2 to 12, and they meet in the order you list them. If you allow it on the Results tab, line-ups can change from match to match.</p>
                     <p id="opt-teams-bracket-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">The team that wins more matches goes through. With an even number it can be level: then the winners from both teams play each other. An odd number needs no tiebreaker.</p>
                     <p id="opt-teamrr-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">When two teams meet, the one that wins more matches gets 2 points. With an even number it can be level, and then both get 1. An odd number is never level, unless a match between two players is a tie. Teams with the same points are separated by the matches their players won.</p>
-                    <p id="opt-bracket-note" class="sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Seeded players are always guaranteed a place. First-Come-First-Serve determines how many unseeded places are reserved in signup order; remaining places are selected by SHA-256. Bracket positions are set by a separate SHA-256 hash, so how a player got in never earns a better or worse slot. Players not selected become substitutes.</p>
+                    <p id="opt-bracket-note" class="sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Seeded players are always guaranteed a place. First-Come-First-Serve determines how many unseeded places are reserved in signup order; remaining places are selected by SHA-256. Bracket positions are set by a separate SHA-256 hash, so how a player got in never earns a better or worse slot. Players not selected become substitutes. Whoever wins takes over the better seed of the two.</p>
                     <p id="opt-apart-note" class="sm:col-span-2 text-xs font-semibold text-slate-700 dark:text-slate-200 break-words empty:hidden"></p>
                     </div>
                     <details id="draw-count" class="hidden pp-details">
@@ -2509,11 +2511,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
 
         // The rounds of a team bracket. Every match between two teams is made of the matches between their players, and those are what results are kept for. Then there are two kinds of rounds:
         // all players, and after that the winners' matches for teams that are level. A level team of 4 has two winners on each side. If those are level again, the two winners of that meet, and so on.
-        // Every player match has: duel: {teams: the two places, names: as they are called now, ranks: their slots, side: which team goes through or -1, score: matches won, gone: the players of the team that is out}
+        // Every player match has: duel: {teams: the two places, names: as they are called now, ranks: their seeds, with the ones they took over, side: which team goes through or -1, score: matches won, gone: the players of the team that is out}
         function teamRounds(pairs, results, log, lineups = {}) {
             const rounds = [], size = teamSizeOf(pairs.flatMap(p => p.slice(0, 2)).filter(l => !isBye(l)));
             let extra = 0; for (let k = size; k && k % 2 === 0; k /= 2) extra += k / 2;   // the most matches that a level score can lead to
-            let seats = pairs.flatMap(([a, b, ra, rb]) => [{ id: a, rank: ra, at: 0 }, { id: b, rank: rb, at: 0 }]);
+            let seats = pairs.flatMap(([a, b, ra, rb]) => [[a, ra], [b, rb]].map(([id, seed]) => ({ id, at: 0, seat: { seed, tag: String(seed) } })));
             for (let r = 0; seats.length > 1; r++) {
                 const name = bracketRoundName(r + 1, seats.length / 2), first = [], after = [], next = [];
                 for (let i = 0; i < seats.length / 2; i++) {
@@ -2534,13 +2536,13 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         more.push(...now);
                     }
                     const names = two.map(t => t.id === null ? null : isBye(t.id) ? t.id : teamName(holder(log, t.id, all[0].key).name));
-                    const duel = { key: all[0].key, teams: two.map(t => t.id), holds: holds.map(h => h && h.name), lineup, names, ranks: two.map(t => t.rank ?? 0), side, bye, score: [0, 1].map(s => won([...all, ...more], s).length), gone: side < 0 || bye ? [] : teamMembers(two[1 - side].id), started: !bye && [...all, ...more].some(m => m.result) };
+                    const duel = { key: all[0].key, teams: two.map(t => t.id), holds: holds.map(h => h && h.name), lineup, names, ranks: two.map(t => t.seat?.tag ?? ''), side, bye, score: [0, 1].map(s => won([...all, ...more], s).length), gone: side < 0 || bye ? [] : teamMembers(two[1 - side].id), started: !bye && [...all, ...more].some(m => m.result) };
                     const versus = names.every(Boolean) ? `: ${names.join(' vs ')}` : '';
                     // Once a team is through, what was not played is not needed
                     const about = (m, tie) => ({ ...m, round: 2 * r + 1 + tie, part: tie ? 'T' : 'M', title: `${name}${versus}${tie ? ', tiebreaker' : ''}`, phase: tie ? `${name}, tiebreakers` : name, sources: null, duel, out: false, skip: !m.known && !m.bye && !!tie || side >= 0 && m.known && !m.result });
                     first.push(...all.map(m => about(m, 0)));
                     for (let n = 0; n < extra; n++) after.push(about(more[n] || { key: `${2 * r + 2}.${i * extra + n + 1}`, ids: [null, null], sides: [null, null], bye: false, known: false, result: null, walkover: false, at: 0, since: 0, side: -1, through: null, dropped: null, winner: null }, 1));
-                    next.push(side < 0 ? { id: null, at } : { ...two[side], at: Math.max(at, ...[...all, ...more].map(m => m.since)) });
+                    next.push(side < 0 ? { id: null, at } : { id: two[side].id, seat: seatsAfter(two.map(t => t.seat), side)[0], at: Math.max(at, ...[...all, ...more].map(m => m.since)) });
                     if (seats.length === 2) (after[0] || first[0]).champion = side < 0 ? null : names[side];
                 }
                 rounds.push(first); if (extra) rounds.push(after);
@@ -4616,6 +4618,10 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             return rounds;
         }
 
+        // Whoever wins takes over the better seed of the two, and whoever loses is left with the other one, which counts in the losers bracket and for third place. So no two players ever have the same seed.
+        // It does not change who meets whom: the winner of a match already has the place of the better seed. A seat is {seed: the one they have now, tag: with the ones they had before, as "10→7"}.
+        const takeSeed = (seat, seed) => seat.seed === seed ? seat : { seed, tag: `${seat.tag}→${seed}` };
+        const seatsAfter = (seats, side) => side < 0 || seats.some(s => !s) ? [null, null] : [takeSeed(seats[side], Math.min(seats[0].seed, seats[1].seed)), takeSeed(seats[1 - side], Math.max(seats[0].seed, seats[1].seed))];
         // Every round of a bracket with its matches. A side is a name, a bye, or null while it is not known yet. "ids" are the places: the names as they were drawn.
         // out: whoever loses this match is out. skip: a second set of the grand final that is not needed, or not yet
         function bracketRounds(pairs, results = {}, kind = true, log = [], lineups = {}) {
@@ -4625,11 +4631,12 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             for (const [r, { title, part, from }] of bracketShape(pairs.length * 2, kind).entries()) {
                 rounds.push(from.map((sources, i) => {
                     // Who comes from where, and since when that is known
-                    const pair = !sources ? pairs[i].slice(0, 2).map(id => ({ id, at: 0 })) : sources.map(([round, match, lost]) => { const m = rounds[round][match]; return { id: lost ? m.dropped : m.through, at: m.since }; });
-                    if (part === 'S') { const first = rounds[r - 1][0]; if (first.side === 1) pair.reverse(); else pair.forEach(x => { x.id = null; }); }   // only if the player from the losers bracket won, and each keeps their side
+                    const pair = !sources ? pairs[i].slice(0, 2).map((id, s) => ({ id, at: 0, seat: { seed: pairs[i][2 + s], tag: String(pairs[i][2 + s]) } })) : sources.map(([round, match, lost]) => { const m = rounds[round][match]; return { id: lost ? m.dropped : m.through, at: m.since, seat: m.after[lost ? 1 : 0] }; });
+                    if (part === 'S') { const first = rounds[r - 1][0]; pair.forEach((x, s) => { x.seat = first.side < 0 ? null : first.seats[s ? 1 - first.side : first.side]; }); if (first.side === 1) pair.reverse(); else pair.forEach(x => { x.id = null; }); }   // only if the player from the losers bracket won, and each keeps their side
                     const ids = pair.map(x => x.id), since = Math.max(...pair.map(x => x.at));
                     const m = playedMatch(`${r + 1}.${i + 1}`, ids, since, results, log, !!kind);
-                    return { ...m, round: r + 1, title, part, sources,
+                    const seats = pair.map(x => x.id === null ? null : x.seat);
+                    return { ...m, round: r + 1, title, part, sources, seats, after: seatsAfter(seats, m.side), tags: seats.map(s => s ? s.tag : ''),
                         out: !!kind && !(isTwoLives(kind) && (part === 'W' || (part === 'F' && kind === 'reset' && m.side === 1))) && !(kind === 'third' && r === Math.log2(pairs.length) - 1), skip: part === 'S' && !m.known };
                 }));
             }
@@ -4929,10 +4936,12 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const slot = (name, rank) => ({ name: atSign(name, opts.at && 'post') + name,
                 rank: opts.tags !== false && !isBye(name) ? rank : null, bye: isBye(name) });
             const slots = new Map(pairs.flatMap(([a, b, ra, rb]) => teams ? [a, b].flatMap(l => isBye(l) ? [[l, slot(l, null)]] : teamMembers(l).map(n => [n, slot(n, null)])) : [[a, slot(a, ra)], [b, slot(b, rb)]]));
+            // A long way through a losers bracket would leave no room for the names. The post has all of it.
+            const shortTag = t => { const all = t.split('→'); return all.length > 4 ? `${all[0]}→…→${all.at(-1)}` : t; };
             const teamRow = l => ({ name: teamName(l), rank: null });
             // The two sides of a match, with the score of each if it has a result
-            const entriesOf = m => m.ids.map((id, side) => id === null ? null : { ...(slots.get(id) || slot(id, null)), ...(m.sides[side] === id ? {} : slot(m.sides[side], slots.get(id)?.rank ?? null)), ...(m.result ? { won: m.side === side, score: scoreOf(m, side) } : {}) });
-            const tagRoom = opts.tags === false ? 0 : Math.max(...(three ? played.flat().flatMap(m => m.tags) : [size]).map(t => textWidth(`[${t}]`, 10))) + 8;
+            const entriesOf = m => m.ids.map((id, side) => id === null ? null : { ...(slots.get(id) || slot(id, null)), ...(m.sides[side] === id ? {} : slot(m.sides[side], slots.get(id)?.rank ?? null)), ...(m.tags && slots.get(id)?.rank ? { rank: shortTag(m.tags[side]) } : {}), ...(m.result ? { won: m.side === side, score: scoreOf(m, side) } : {}) });
+            const tagRoom = opts.tags === false ? 0 : Math.max(...(teams ? [size] : played.flat().flatMap(m => m.tags.map(shortTag))).map(t => textWidth(`[${t}]`, 10))) + 8;
             const W = Math.ceil(Math.min(240, Math.max(128, ...[...slots.values(), ...(teams ? pairs.flatMap(p => p.slice(0, 2)).map(teamRow) : []), ...(teams ? played.flat().flatMap(m => m.sides).filter(Boolean).map(n => slot(n, null)) : []), ...log.filter(e => e.in).map(e => teams ? teamRow(e.in) : slot(e.in, null))].map(x => textWidth(x.name, 13, 600) + tagRoom + scoreRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
             const half = Math.max(1, size / 4) * unit, columns = two && played.at(-1)[0].part === 'S' ? cols + 1 : cols, gap = 58;   // gap: between the two brackets of a double elimination
             const labels = teams && opts.labels || [], tierW = labels.length ? Math.ceil(Math.min(130, Math.max(...labels.map(t => textWidth(t, 11, 600))))) + 10 : 0;   // a column for what each position is for
@@ -5065,7 +5074,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                         add('rect', { x, y: cy, width: cardW, height: cardH, rx: 8, fill: 'none', stroke: colour, 'stroke-opacity': 0.6 });
                         const put = (m, col, mid) => {
                             const left = x + pad + col * (W + gapX);
-                            entriesOf(m).forEach((entry, side) => box(left, mid + (side ? H / 2 : -H / 2), entry ? { ...entry, rank: entry.rank && m.tags[side] } : m.needless ? { name: 'Not needed', bye: true } : null, colour));
+                            entriesOf(m).forEach((entry, side) => box(left, mid + (side ? H / 2 : -H / 2), entry ? { ...entry, rank: entry.rank && shortTag(m.tags[side]) } : m.needless ? { name: 'Not needed', bye: true } : null, colour));
                             hits.push({ m, x: left, y: mid - H, width: W, height: H * 2 });
                         };
                         const row = n => cy + 6 + (n + 0.5) * unit, middle = cy + cardH / 2;
@@ -7675,6 +7684,8 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             { h: 'Key to the results' },
             { lines: [[{ b: 'Relative completion prefixes' }]] },
             { list: 'ul', items: [['[0.0] before a match means it was the first match of its round to finish (0), within the deadline (0).'], ['[1.1] means it was the second to finish (1), after the deadline (1).']] },
+            { lines: [[{ b: 'Seeds in a bracket' }]] },
+            { list: 'ul', items: [['[7] is the seed. Whoever wins takes over the better seed of the two: [10→7] started as 10 and has beaten 7.']] },
             { lines: [[{ b: 'Player markup' }]] },
             { list: 'ul', items: [[{ t: 'Bold', b: 1 }, ' means the player won the match.'], [{ t: 'Underlined', u: 1 }, ' means the player goes through although bold alone would not show it, or was subbed in.'], [{ t: 'Struck through', s: 1 }, ' means the player was eliminated.'], [{ t: 'Italic', i: 1 }, ' means the player tied, or won one of the two sets of a Bo3 bracket.']] },
             { lines: [[{ b: 'Score symbols' }]] },

@@ -283,6 +283,8 @@ Read the final list in consecutive pairs. For B = 8 the matches are:
   1 v 8,  4 v 5,  2 v 7,  3 v 6
 The player in slot k plays the player in slot B + 1 - k, so "~BYE 1" is the opponent of seed 1.
 
+Whoever wins takes over the better seed of the two, and whoever loses is left with the other one. The posts with results show it: "[10→7]" started as 10 and has beaten 7. It does not change who meets whom, because the winners meet in the order of this list anyway.
+
 If the bracket is not padded: every unseeded signup plays, placed after the seeds in the order of step 8. An odd number of players gets one extra "~BYE 1". With n slots (the player count rounded up to an even number) the matches are 1 v n, 2 v n-1, 3 v n-2 and so on.
 
 Double elimination is drawn exactly like a padded bracket, which is its winners bracket. Its posts say "Format: double elimination", and its draw policy has two more lines, after the line apart= if there is one and before the line rules= if there is one:
@@ -770,7 +772,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     <p id="opt-teams-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Write every team on one line, like "Team Rocket: Jessie, James", or paste the players under the name of their team. All teams need the same number of players, from 2 to 12, and they meet in the order you list them. If you allow it on the Results tab, line-ups can change from match to match.</p>
                     <p id="opt-teams-bracket-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">The team that wins more matches goes through. With an even number it can be level: then the winners from both teams play each other. An odd number needs no tiebreaker.</p>
                     <p id="opt-teamrr-note" class="hidden sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">When two teams meet, the one that wins more matches gets 2 points. With an even number it can be level, and then both get 1. An odd number is never level, unless a match between two players is a tie. Teams with the same points are separated by the matches their players won.</p>
-                    <p id="opt-bracket-note" class="sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Seeded players are always guaranteed a place. First-Come-First-Serve determines how many unseeded places are reserved in signup order; remaining places are selected by SHA-256. Bracket positions are set by a separate SHA-256 hash, so how a player got in never earns a better or worse slot. Players not selected become substitutes.</p>
+                    <p id="opt-bracket-note" class="sm:col-span-2 text-xs text-slate-500 dark:text-slate-400">Seeded players are always guaranteed a place. First-Come-First-Serve determines how many unseeded places are reserved in signup order; remaining places are selected by SHA-256. Bracket positions are set by a separate SHA-256 hash, so how a player got in never earns a better or worse slot. Players not selected become substitutes. Whoever wins takes over the better seed of the two.</p>
                     <p id="opt-apart-note" class="sm:col-span-2 text-xs font-semibold text-slate-700 dark:text-slate-200 break-words empty:hidden"></p>
                     </div>
                     <details id="draw-count" class="hidden pp-details">

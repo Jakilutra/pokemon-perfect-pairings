@@ -540,18 +540,18 @@ describe('ties, decided matches and the results markup', () => {
     c.$('wd-open').click(); set(c, 'wd-out', sides[0][1]); set(c, 'wd-in', 'other'); c.$('wd-name').value = 'Newt'; c.$('wd-reason').value = 'banned';
     c.$('wd-form').dispatchEvent(new c.window.Event('submit', { bubbles: true, cancelable: true }));
     const md = await H.copyThrough(c, 'btn-copy-play'), has = x => assert.ok(md.includes(x), `${x}\n${md}`);
-    has(`- \\[1.0\\] ~~*${sides[0][0]}*~~ 1-1 __*${sides[0][1]}*__\n`);
-    has(`- \\[0.0\\] **${sides[1][0]}** \\*W1-0 ~~${sides[1][1]}~~ (connection lost)`);
-    has(`- \\[2.1\\] ~~${sides[2][0]}~~ 0-\\*F² **${sides[2][1]}**`);
-    has(`- \\[3.1\\] **${sides[3][0]}** 3-1-2 ~~${sides[3][1]}~~`);
-    has(`- __Newt__ vs ${sides[1][0]} (to be played)`);
+    has(`- \\[1.0\\] \\[1\\] ~~*${sides[0][0]}*~~ 1-1 __*${sides[0][1]}*__ \\[8\\]\n`);
+    has(`- \\[0.0\\] \\[4\\] **${sides[1][0]}** \\*W1-0 ~~${sides[1][1]}~~ \\[5\\] (connection lost)`);
+    has(`- \\[2.1\\] \\[2\\] ~~${sides[2][0]}~~ 0-\\*F² **${sides[2][1]}** \\[7\\]`);
+    has(`- \\[3.1\\] \\[3\\] **${sides[3][0]}** 3-1-2 ~~${sides[3][1]}~~ \\[6\\]`);
+    has(`- \\[8→1\\] __Newt__ vs ${sides[1][0]} \\[4\\] (to be played)`);
     has('**Deadline for quarterfinals:** Sun, 03 Jan 2027');
     has('Newt came in (banned)');
     assert.equal((md.match(/\\\*/g) || []).length, 2, 'the stars count the matches that were not completed');
     assert.match(c.$('play-count').textContent, /^4 of 7 matches processed: 3 played, 2 completed$/);
     const fmt = c.document.querySelector('.fmt-select'); fmt.value = 'bb'; fmt.dispatchEvent(new c.window.Event('change'));
     const bb = await H.copyThrough(c, 'btn-copy-play');
-    assert.ok(bb.includes(`[*][1.0] [S][I]${sides[0][0]}[/I][/S] 1-1 [U][I]${sides[0][1]}[/I][/U]`), bb);
+    assert.ok(bb.includes(`[*][1.0] [1] [S][I]${sides[0][0]}[/I][/S] 1-1 [U][I]${sides[0][1]}[/I][/U] [8]`), bb);
     // The converter turns one into the other, both ways, and swaps names inside the markup
     const conv = (t, from = [], to = []) => P.call('convertPost', t, from, to).text;
     assert.equal(conv(md).trim(), bb.trim());
@@ -878,7 +878,7 @@ describe('the withdrawal log', () => {
     enter(c, '1.3', `${y} wins 2–0`); enter(c, '1.4', `${z} wins 2–0`); enter(c, '2.2', `${z} wins 2–0`);
     assert.equal(at('3.1').winner, z);
     const md = await H.copyThrough(c, 'btn-copy-play');
-    assert.ok(md.includes(`~~${a}~~ 0-\\*W **${b}** (${a} withdrew)`) && md.includes(`**${b}** 2-1 ~~${x}~~`) && md.includes(`~~${b}~~ 0-\\*W **${z}** (${b} withdrew)`), md);
+    assert.ok(md.includes(`\\[1\\] ~~${a}~~ 0-\\*W **${b}** \\[8\\] (${a} withdrew)`) && md.includes(`\\[8→1\\] **${b}** 2-1 ~~${x}~~ \\[4\\]`) && md.includes(`\\[8→1\\] ~~${b}~~ 0-\\*W **${z}** \\[3→2\\] (${b} withdrew)`), md);
   });
 
   test('random tournaments with withdrawals always end, and only someone who is still there wins (400 brackets)', () => {

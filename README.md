@@ -124,6 +124,9 @@ never "the draw is no longer fair".
 **reminders.test.js** (contact deadlines, warnings, reminders and the calendar file)
 - When a warning starts and ends, which matches a reminder has in every format, names that could notify a whole server, parts for Discord, and the calendar file read back by its rules.
 
+**seeds.test.js** (seeds that are taken over)
+- Single and double elimination, team brackets and third place, played at random: the seeds of every round are the usual ones, nobody has the same seed as somebody else, and picture and post show where they come from.
+
 **teams-random.test.js** (teams, played at random)
 - 40 team brackets and leagues with results, line-ups, substitutes and replaced teams in any order, entered through the forms. After every step, who is in every match is compared with a separate model.
 
@@ -243,6 +246,7 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
 - **Positions and line-ups.** The host can say what each position in a team plays, such as its tier. For both team formats the host also decides whether line-ups are fixed, can change in order from match to match, or can have substitutes from outside too.
   Both belong to the results, like withdrawals, so the draw and its fingerprints never depend on them. A line-up names places in the team, so the withdrawal log goes on applying to it (`2-teams.js`, `9-lineups.js`).
 - **Deadlines and reminders.** Every round can have a contact deadline and a battle deadline. The page warns the host from 24 hours before each of them for as long as it is open, has a post with the matches still to be played, and a calendar file with an alarm 24 hours before. It cannot send anything by itself (`9-reminders.js`).
+- **Seeds.** In every bracket whoever wins takes over the better seed of the two, and whoever loses is left with the other one, so in the losers bracket no seed is there twice. The results show it as `[10→7]`. It is only shown: who meets whom is the same.
 - **Third-place match.** In single elimination the losers of the semifinals can play for third place. It is a setting of the results too, and its match comes after the final.
 - **Bo3 bracket.** Drawn like any padded bracket, with one more line in its draw policy: `elimination=bo3`. The posts list both sets of round one, and both are checked. In every round the seeds s, s + 1 and their usual
   opponents are a group of four. Set 1 is the usual pairing and set 2 is one seed away. Two wins go through, two losses are out, and those at 1-1 play a tiebreaker, best seed against worst. The two who are left take over the

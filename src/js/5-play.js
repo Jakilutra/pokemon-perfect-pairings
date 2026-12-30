@@ -202,6 +202,10 @@
             return rounds;
         }
 
+        // Whoever wins takes over the better seed of the two, and whoever loses is left with the other one, which counts in the losers bracket and for third place. So no two players ever have the same seed.
+        // It does not change who meets whom: the winner of a match already has the place of the better seed. A seat is {seed: the one they have now, tag: with the ones they had before, as "10→7"}.
+        const takeSeed = (seat, seed) => seat.seed === seed ? seat : { seed, tag: `${seat.tag}→${seed}` };
+        const seatsAfter = (seats, side) => side < 0 || seats.some(s => !s) ? [null, null] : [takeSeed(seats[side], Math.min(seats[0].seed, seats[1].seed)), takeSeed(seats[1 - side], Math.max(seats[0].seed, seats[1].seed))];
         // Every round of a bracket with its matches. A side is a name, a bye, or null while it is not known yet. "ids" are the places: the names as they were drawn.
         // out: whoever loses this match is out. skip: a second set of the grand final that is not needed, or not yet
         function bracketRounds(pairs, results = {}, kind = true, log = [], lineups = {}) {
@@ -211,11 +215,12 @@
             for (const [r, { title, part, from }] of bracketShape(pairs.length * 2, kind).entries()) {
                 rounds.push(from.map((sources, i) => {
                     // Who comes from where, and since when that is known
-                    const pair = !sources ? pairs[i].slice(0, 2).map(id => ({ id, at: 0 })) : sources.map(([round, match, lost]) => { const m = rounds[round][match]; return { id: lost ? m.dropped : m.through, at: m.since }; });
-                    if (part === 'S') { const first = rounds[r - 1][0]; if (first.side === 1) pair.reverse(); else pair.forEach(x => { x.id = null; }); }   // only if the player from the losers bracket won, and each keeps their side
+                    const pair = !sources ? pairs[i].slice(0, 2).map((id, s) => ({ id, at: 0, seat: { seed: pairs[i][2 + s], tag: String(pairs[i][2 + s]) } })) : sources.map(([round, match, lost]) => { const m = rounds[round][match]; return { id: lost ? m.dropped : m.through, at: m.since, seat: m.after[lost ? 1 : 0] }; });
+                    if (part === 'S') { const first = rounds[r - 1][0]; pair.forEach((x, s) => { x.seat = first.side < 0 ? null : first.seats[s ? 1 - first.side : first.side]; }); if (first.side === 1) pair.reverse(); else pair.forEach(x => { x.id = null; }); }   // only if the player from the losers bracket won, and each keeps their side
                     const ids = pair.map(x => x.id), since = Math.max(...pair.map(x => x.at));
                     const m = playedMatch(`${r + 1}.${i + 1}`, ids, since, results, log, !!kind);
-                    return { ...m, round: r + 1, title, part, sources,
+                    const seats = pair.map(x => x.id === null ? null : x.seat);
+                    return { ...m, round: r + 1, title, part, sources, seats, after: seatsAfter(seats, m.side), tags: seats.map(s => s ? s.tag : ''),
                         out: !!kind && !(isTwoLives(kind) && (part === 'W' || (part === 'F' && kind === 'reset' && m.side === 1))) && !(kind === 'third' && r === Math.log2(pairs.length) - 1), skip: part === 'S' && !m.known };
                 }));
             }
