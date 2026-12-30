@@ -41,8 +41,9 @@
                 streams: placed.map((p, i) => ({ ...p, status: `Placed in slot ${seededPlayers.length + i + 1}` })), substitutes: [], admittedUnseeded: placed.map(p => p.name), bracketSize: n };
         }
 
+        // third: whoever has won it still leaves the other two to play each other, for third place. Without that, their match is not needed any more.
         // The rounds of a three-way final. three: who is in it, as {id, at, seat}, in the order of their seeds. first: the number of its first round
-        function threeWayRounds(three, first, results, log) {
+        function threeWayRounds(three, first, results, log, third = false) {
             const rounds = [], names = three.map(x => x.id);
             for (let n = 0; ; n++) {
                 const title = n ? `${THREE_FINAL}, replay ${n}` : THREE_FINAL, at = Math.max(...(n ? rounds[n - 1].map(m => m.since) : [0]));
@@ -52,6 +53,7 @@
                 });
                 rounds.push(list);
                 const wins = names.map(id => id === null ? 0 : list.filter(m => m.through === id).length), best = wins.indexOf(2), done = list.every(m => m.side >= 0);
+                if (best >= 0 && !third) list.filter(m => !m.result).forEach(m => { m.skip = true; m.known = false; });
                 const called = id => { const m = list.findLast(m => m.ids.includes(id)); return m.sides[m.ids.indexOf(id)]; };
                 list[0].points = names.map((id, i) => [id === null ? null : called(id), 2 * wins[i]]);
                 Object.assign(list[0], best < 0 ? { champion: null } : { champion: called(names[best]), championId: names[best] }, { last: done && best >= 0 ? called(names[wins.indexOf(0)]) : null });

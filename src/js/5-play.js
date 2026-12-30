@@ -93,12 +93,12 @@
         // 'third' if the losers of the semifinals play for third place. For double elimination:
         // 'reset' if the player from the losers bracket has to win two sets in the grand final, 'double' if there is only one. Or 'bo3', see bo3Rounds, or 'teams', see teamRounds.
         // 'gauntlet', or 'three' if the last three players play a round robin, see 2-finals.js.
-        // Those two are 'bo3-third' and 'teams-third' if there is a match for third place.
-        const bracketKind = draw => isBo3(draw) ? draw.third ? 'bo3-third' : 'bo3' : isTeams(draw) ? draw.third ? 'teams-third' : 'teams' : isDouble(draw) ? draw.reset === false ? 'double' : 'reset' : isTeamGauntlet(draw) ? 'teams-gauntlet' : isGauntlet(draw) ? 'gauntlet' : isThree(draw) ? 'three' : isLeft(draw) ? `left ${leftOf(draw.left)}` : draw.pad !== false && (draw.third ? 'third' : true);
+        // With a match for third place it is 'bo3-third', 'teams-third' or 'three-third'. In a three-way final that is the match between the two who did not win it.
+        const bracketKind = draw => isBo3(draw) ? draw.third ? 'bo3-third' : 'bo3' : isTeams(draw) ? draw.third ? 'teams-third' : 'teams' : isDouble(draw) ? draw.reset === false ? 'double' : 'reset' : isTeamGauntlet(draw) ? 'teams-gauntlet' : isGauntlet(draw) ? 'gauntlet' : isThree(draw) ? draw.third ? 'three-third' : 'three' : isLeft(draw) ? `left ${leftOf(draw.left)}` : draw.pad !== false && (draw.third ? 'third' : true);
         const THIRD_PLACE = 'Third-place match';
-        const hasThird = kind => /third$/.test(kind), isBo3Kind = kind => /^bo3/.test(kind), isTeamKind = kind => /^teams/.test(kind);
+        const hasThird = kind => /third$/.test(kind), isBo3Kind = kind => /^bo3/.test(kind), isTeamKind = kind => /^teams/.test(kind), isThreeKind = kind => /^three/.test(kind);
         const canHaveThird = draw => !isRanked(draw) && hasThird(bracketKind({ ...draw, third: true }));
-        const isLeftKind = kind => /^left/.test(kind), endOfKind = kind => kind === 'three' ? 3 : Number(String(kind).slice(5));   // 'left 8': it stops when 8 are left
+        const isLeftKind = kind => /^left/.test(kind), endOfKind = kind => isThreeKind(kind) ? 3 : Number(String(kind).slice(5));   // 'left 8': it stops when 8 are left
         const isTwoLives = kind => kind === 'double' || kind === 'reset';
         // r counts from 1, and count is the number of matches in the round. The first two rounds are always called Round 1 and Round 2, unless one of them is the final.
         // After those, the last ones are the quarterfinals and semifinals: with 16 players it is Round 1, Round 2, Semifinals, Final.
@@ -136,7 +136,7 @@
                 for (let r = 1; r <= size / 2; r++) add(r === size / 2 ? 'Final' : `Match ${r}`, 'W', [r === 1 ? null : [[r - 1], [r - 2, 0]]]);
                 return rounds;
             }
-            if (kind === 'three' || isLeftKind(kind)) {
+            if (isThreeKind(kind) || isLeftKind(kind)) {
                 for (let r = 1; size >> r >= endOfKind(kind); r++) add(`Round ${r}`, 'W', all(size >> r).map(i => r === 1 ? null : [[r - 2, 2 * i], [r - 2, 2 * i + 1]]));
                 return rounds;   // and then the three-way final, for as many rounds as it takes
             }
@@ -252,7 +252,7 @@
                         out: !!kind && !(isTwoLives(kind) && (part === 'W' || (part === 'F' && kind === 'reset' && m.side === 1))) && !(kind === 'third' && r === Math.log2(pairs.length) - 1), skip: part === 'S' && !m.known };
                 }));
             }
-            if (kind === 'three') rounds.push(...threeWayRounds(rounds.at(-1).map(m => ({ id: m.through, at: m.since, seat: m.after[0] })), rounds.length + 1, results, log));
+            if (isThreeKind(kind)) rounds.push(...threeWayRounds(rounds.at(-1).map(m => ({ id: m.through, at: m.since, seat: m.after[0] })), rounds.length + 1, results, log, hasThird(kind)));
             return rounds;
         }
         // The one who won the bracket, or null. The rounds for third place come after the others.
@@ -413,15 +413,15 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const knockout = bracketKind(draw), rounds = bracketRounds(lastDraw.pairs, results, knockout, log, lineups), all = rounds.flat(), matches = all.filter(m => !m.bye && !m.skip), played = matches.filter(m => m.result).length;
             const winner = isLeftKind(knockout) ? null : knockout ? bracketWinner(rounds) : lastDraw.pairs.length === 1 ? rounds[0][0].winner : null, holders = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(n => !isBye(n)).flatMap(l => isTeamKind(knockout) ? teamMembers(l) : [l]).map(id => ({ id, ...holder(log, id) }));
             const loser = m => m.ids[1 - m.side], out = new Set(isTeamKind(knockout) ? all.flatMap(m => m.duel.gone) : all.filter(m => m.result && m.side >= 0 && (m.out || !knockout)).map(loser));   // whoever is out has no more matches to drop out of
-            const third = hasThird(knockout) && lastDraw.pairs.length > 1, thirdWinner = third ? thirdPlace(rounds) : knockout === 'three' ? rounds.at(-1)[0].last : null;
+            const third = hasThird(knockout) && lastDraw.pairs.length > 1, trio = isThreeKind(knockout), thirdWinner = trio ? rounds.at(-1)[0].last : third ? thirdPlace(rounds) : null;
             // The champion has nothing left to play, although third place is still open
-            const last = (third || knockout === 'three') && winner ? rounds.findLast(r => !isForThird(r))[0] : null;
+            const last = (third || trio) && winner ? rounds.findLast(r => !isForThird(r))[0] : null;
             if (last) (isTeamKind(knockout) ? teamMembers(last.championId) : [last.championId ?? last.through]).forEach(id => out.add(id));
             // An empty place can still be filled, unless that would undo results that were entered since
             const fillable = id => { const kept = matches.filter(m => m.ids.includes(id) && m.result && !m.walkover).map(m => m.key); return Object.keys(unaffectedResults(lastDraw.pairs, results, knockout, log, [...log, { id, in: '?', kept }], lineups)).length === Object.keys(results).length; };
             // Who goes on, if the bracket stops before there is a winner: the places, by the seeds they have now
             const goOn = !isLeftKind(knockout) ? null : [...rounds.at(-1)].filter(m => m.through !== null).sort((a, b) => a.after[0].seed - b.after[0].seed).map(m => m.through);
-            const settled = !!winner && (!third || !!thirdWinner) && (knockout !== 'three' || played === matches.length);   // nobody has anything left to play
+            const settled = !!winner && (trio ? played === matches.length : !third || !!thirdWinner);   // nobody has anything left to play
             const done = new Set(knockout ? [] : matches.filter(m => m.result).flatMap(m => m.ids));
             return { entry, draw, labels, swaps, goOn, third: thirdWinner, results, order, bestOf, playAll, log, ranking, deadlines, contacts, arranged, rounds, knockout, matches, all, prefixes: completionPrefixes(all, deadlines), total: matches.length, played, complete: played === matches.length, winner,
                 holders, empty: settled ? [] : holders.filter(x => x.gone && fillable(x.id)).map(x => x.name), leavers: settled ? [] : holders.filter(x => !x.gone && !out.has(x.id) && !done.has(x.id)).map(x => x.name) };

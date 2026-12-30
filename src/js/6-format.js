@@ -23,7 +23,8 @@
         const PLACES_GROUPS = { full: 'fully drawn, nobody is seeded', part: 'part-drawn, only the best of the stage before are seeded', fixed: 'everyone is seeded by their place in the stage before, and then drawn' };
         const APART_GROUPS = { true: ', players from the same group go to different groups', false: ', players from the same group can meet again' };
         const UNDECIDED = 'decided when signups close', BY_HOST = 'decided by the host', OTHER_RULES = 'Other rules';
-        const THIRD_RULE = 'played by the losers of the semifinals';
+        // With a three-way final it is the match that is left once somebody has won it
+        const THIRD_RULE = 'played by the losers of the semifinals', THIRD_RULE_MAYBE = `${THIRD_RULE}, or in a three-way final by the two players who did not win it`;
         const UNTIL_START = 'until everyone has ';
         const BYE_CAPS = ['half-minus-one', '0.25', '0.10', '0'], byeText = cap => cap === 'half-minus-one' ? '50% [-1]' : `${Number(cap) * 100}%`;
         const POINTS = { true: `${DIAGONAL} of the points for whatever was not played`, false: 'full points' };
@@ -36,7 +37,7 @@
         // Every rule as [label, value]. groups: 0 means that signups decide it
         function formatRules(f) {
             const swiss = isSwiss(f), rr = isRanked(f), two = f.format === 'double', line = isGauntlet(f), three = ['bo3', 'teams'].includes(f.format), left = isLeft(f), next = hasNext(f) ? f.next : '', second = secondOf(f), last = lastKind(f), ranked = rr || !!second, opponents = swiss || second && isSwiss({ format: next });
-            const names = activeRules(f.ranking).filter(id => opponents || !RANKINGS[id].swiss).map(id => rankingRule(id, isTeamLeague(f)).name.toLowerCase()), places = [...(f.labels?.length ? [['Positions', f.labels.join(', ')]] : []), ...(f.swaps ? [['Line-ups', SWAPS[f.swaps]]] : [])], third = f.third ? [[THIRD_PLACE, THIRD_RULE]] : [], trio = [['Final', THREE_RULE]], maybe = !rr && f.format === 'bracket' && f.three === 'maybe';
+            const names = activeRules(f.ranking).filter(id => opponents || !RANKINGS[id].swiss).map(id => rankingRule(id, isTeamLeague(f)).name.toLowerCase()), places = [...(f.labels?.length ? [['Positions', f.labels.join(', ')]] : []), ...(f.swaps ? [['Line-ups', SWAPS[f.swaps]]] : [])], third = f.third ? [[THIRD_PLACE, last === 'three' || !rr && f.format === 'bracket' && !left && f.three === 'maybe' ? THIRD_RULE_MAYBE : THIRD_RULE]] : [], trio = [['Final', THREE_RULE]], maybe = !rr && f.format === 'bracket' && f.three === 'maybe';
             const enough = n => n ? String(n) : UNDECIDED, noneApart = kind => kind === 'bo3' || isGauntlet({ format: kind });
             // What comes before the last bracket: the groups or the bracket of the first stage, or the second stage
             const from = second ? { ...second, groups: isRR({ format: next }), left: false } : { mode: f.mode, through: f.through, apart: f.apart, groups: isRR(f), left };
@@ -67,7 +68,7 @@
 
         // The settings that a text stands for, or null if this page would not have written it like that
         function readFormat(text) {
-            const [lines, other] = splitFormat(String(text ?? '')), head = lines.map(l => l.replace(/^(Format: (?:.*, then )?)(?:a )?bracket$/, '$1single elimination')).map(l => l === `Final: ${THREE_RULE_FIRST}` ? `Final: ${THREE_RULE}` : l);   // as they were written at first
+            const [lines, other] = splitFormat(String(text ?? '')), head = lines.map(l => l.replace(/^(Format: (?:.*, then )?)(?:a )?bracket$/, '$1single elimination')).map(l => l === `Final: ${THREE_RULE_FIRST}` ? `Final: ${THREE_RULE}` : l === `${THIRD_PLACE}: ${THIRD_RULE}` && lines.includes(`Final: ${THREE_MAYBE}`) ? `${THIRD_PLACE}: ${THIRD_RULE_MAYBE}` : l);   // as they were written at first
             text = [...head, ...(other.length ? [OTHER_RULES, ...other] : [])].join('\n');
             const said = new Map(head.map(l => l.match(/^([^:]+): (.*)$/)).filter(Boolean).map(m => [m[1], m[2]]));
             const which = (options, value, write) => options.find(o => write(o) === value);
@@ -314,6 +315,7 @@
             el('through-label').textContent = swiss ? 'Going through' : 'Going through from each group'; el('next-title').textContent = `${second ? 'The second stage' : 'The bracket'} after the ${swiss ? 'Swiss rounds' : left ? 'first bracket' : 'groups'}`;
             const many = id => Number(el(id).value) > 1, apart = kind => kind !== 'bo3' && !isGauntlet({ format: kind });
             show('next', !!next); show('through-field', !left && !(swiss && el('rounds').value.startsWith('w'))); show('mode-field', !second || groups); show('apart-field', isRR({ format }) && many('through') && (groups || !second && apart(next) && el('mode').value !== 'fixed'));
+            const thirdText = maybe => `A match for third place between the losers of the semifinals${maybe ? ', or in a three-way final between the two players who did not win it' : ''}`; el('third-text').textContent = thirdText(single && el('three').value === 'maybe'); el('next-third-text').textContent = thirdText(last === 'three');
             el('apart-text').textContent = groups ? 'Put players from the same group into different groups' : 'Keep players from the same group apart in round one';
             modeTexts(el('mode'), next, left);
             show('second', second); show('second-groups-field', groups); show('second-rounds-field', second && !groups); show('then', second && !!last); show('next-sets-field', !!last);

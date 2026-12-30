@@ -6,7 +6,7 @@
             const get = id => document.getElementById(id), size = lastDraw.teamSize, field = get('play-labels');
             get('play-third-field').classList.toggle('hidden', !canHaveThird(lastDraw) || lastDraw.pairs.length < 2);
             get('play-third').checked = hasThird(state.knockout);
-            get('play-third-text').textContent = `A match for third place between the ${isTeams(lastDraw) ? 'teams that lose' : 'losers of'} the semifinals`;
+            get('play-third-text').textContent = `A match for third place between the ${isThree(lastDraw) ? 'two players who did not win' : isTeams(lastDraw) ? 'teams that lose' : 'losers of'} the ${isThree(lastDraw) ? 'three-way final' : 'semifinals'}`;
             get('play-playoff-field').classList.toggle('hidden', !isTeamLeague(lastDraw));
             get('play-playoff').checked = !!state.playoff;
             get('play-labels-field').classList.toggle('hidden', !size);

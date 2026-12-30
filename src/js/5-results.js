@@ -57,7 +57,7 @@
             const kind = bracketKind(opts) || true, two = isTwoLives(kind), third = hasThird(kind) && pairs.length > 1, three = isBo3Kind(kind), teams = isTeamKind(kind), played = bracketRounds(pairs, results, kind, log, opts.lineups), hits = [];
             const scoreOf = (m, side) => m.result ? scorePart(m.result, side) : '', scores = played.flat().flatMap(m => [scoreOf(m, 0), scoreOf(m, 1)]).filter(Boolean);
             const scoreRoom = scores.length ? Math.ceil(Math.max(14, ...scores.map(t => textWidth(t, 14, 700)))) + 10 : 0;
-            const line = kind === 'gauntlet', open = isLeftKind(kind), trio = kind === 'three' || open, size = pairs.length * 2, rounds = Math.round(Math.log2(trio ? size / endOfKind(kind) : size)), cols = trio ? played.length + (open ? 1 : 0) : rounds * 2 - 1;
+            const line = kind === 'gauntlet', open = isLeftKind(kind), trio = isThreeKind(kind) || open, size = pairs.length * 2, rounds = Math.round(Math.log2(trio ? size / endOfKind(kind) : size)), cols = trio ? played.length + (open ? 1 : 0) : rounds * 2 - 1;
             const slot = (name, rank) => ({ name: atSign(name, opts.at && 'post') + name,
                 rank: opts.tags !== false && !isBye(name) ? rank : null, bye: isBye(name) });
             const slots = new Map(pairs.flatMap(([a, b, ra, rb]) => teams ? [a, b].flatMap(l => isBye(l) ? [[l, slot(l, null)]] : teamMembers(l).map(n => [n, slot(n, null)])) : [[a, slot(a, ra)], [b, slot(b, rb)]]));
@@ -156,7 +156,7 @@
                     list.forEach((m, i) => {
                         const y = final ? FY(i) : at(r, i), colour = final ? '#F6C927' : GROUP_COLOURS[Math.floor(i * 3 / list.length)][0];
                         hits.push({ m, x, y: y - H, width: W, height: H * 2 });
-                        entriesOf(m).forEach((entry, side) => box(x, y + (side ? H / 2 : -H / 2), entry, colour));
+                        entriesOf(m).forEach((entry, side) => box(x, y + (side ? H / 2 : -H / 2), m.skip ? { name: 'Not needed', bye: true } : entry, colour));
                         if (r < rounds) link(x + W, y, r === rounds - 1 && !open ? colX(r + 1) - 8 : colX(r + 1), r === rounds - 1 ? open ? y : FY(i) : at(r + 1, i >> 1) + (i % 2 ? H / 2 : -H / 2), colour);
                     });
                     if (final && list.some(m => m.result)) [...list[0].points].sort((a, b) => b[1] - a[1]).forEach(([name, n], i) => {
