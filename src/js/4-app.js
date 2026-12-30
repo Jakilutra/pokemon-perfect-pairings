@@ -558,6 +558,7 @@
                 document.getElementById('ver-pad').checked = lastDraw.pad !== false;
                 document.getElementById('ver-reset').checked = lastDraw.reset !== false;
                 document.getElementById('ver-three').checked = isThree(lastDraw);
+                document.getElementById('ver-tiers').value = lastDraw.tiers || ''; document.getElementById('ver-tier-draw').checked = !!lastDraw.tierDraw; document.getElementById('ver-tier-order').value = lastDraw.tierDraw ? lastDraw.tierOrder.join(', ') : '';
                 document.getElementById('ver-left').value = isLeft(lastDraw) ? String(lastDraw.left) : '';
                 document.getElementById('ver-subs').value = lastDraw.substitutes.join('\n');
                 ['community', 'tournament', 'round'].forEach(k => { document.getElementById(`ver-${k}`).value = lastDraw.event[k]; });
@@ -695,6 +696,8 @@
                 // Fingerprints only cover one set of event names, so posts that disagree never earn a green pass
                 const conflicts = [...new Set([...(parsePost(document.getElementById('ver-paste').value).conflicts || []), ...verifyContext.conflicts])];
                 const claimedTiers = cleanTiers(document.getElementById('ver-tier-order').value), tierProblem = tiers && verifyOpts.tierDraw && claimedTiers.length && claimedTiers.join() !== tiers.join() ? `The host's order of the tiers is not the one that was drawn, which is ${tiers.join(', ')}.` : '';
+                // The fingerprints cover the list, and that its order is drawn, but not which order the host says that was
+                const tiersUnchecked = !!tiers && verifyOpts.tierDraw && !claimedTiers.length, tiersNote = tiers && verifyOpts.tierDraw ? `<p class="text-xs mt-2 font-semibold">The order of the tiers that was drawn: ${escapeHtml(tiers.join(', '))}.</p>` : '';
                 const conflictText = [conflicts.length && `The host's posts give a different ${listed(conflicts.map(k => COMMITTED[k]))}.`, tierProblem, format.problem].filter(Boolean).join(' ');
                 const conflictNote = conflictText ? `<p class="text-xs mt-2 font-semibold">⚠️ ${conflictText}</p>` : '';
                 if (isMatch && conflictText && !fingerprintMismatch && !policyMismatch) {
@@ -717,6 +720,16 @@
                             ${roundNote}${fpNote}
                         </div>
                     `;
+                } else if (isMatch && tiersUnchecked && !fingerprintMismatch && !policyMismatch) {
+                    banner.className = 'p-5 rounded-2xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-4';
+                    banner.innerHTML = `
+                        <div class="text-2xl leading-none">⚠️</div>
+                        <div>
+                            <h3 class="font-bold text-base">PAIRINGS MATCH — Order Of The Tiers Not Checked</h3>
+                            <p class="text-xs sm:text-sm mt-1">The order of the tiers was drawn, but the host's posts do not say what came out. Paste the whole pairings post, or compare the order below with the one that is played.</p>
+                            ${tiersNote}${roundNote}${fpNote}
+                        </div>
+                    `;
                 } else if (isMatch && commitmentsMatch && verifyContext.unconfirmed.size) {
                     banner.className = 'p-5 rounded-2xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-4';
                     banner.innerHTML = `
@@ -735,7 +748,7 @@
                         <div class="min-w-0">
                             <h3 class="font-title font-normal text-4xl sm:text-5xl leading-none text-emerald-800 dark:text-emerald-200">VERIFIED <span class="sr-only">— </span><span class="block font-sans font-bold text-base mt-1">Exact Match!</span></h3>
                             <p class="text-xs sm:text-sm mt-1">The pairings, player-list fingerprint and draw-policy fingerprint all match. ${order ? 'The order is the one that the randomness gives for this list.' : isGauntlet(verifyOpts) ? 'The format is committed: a gauntlet, with the seeds first.' : swiss ? 'The round is committed, with the points, opponents and byes it was paired from. Compare those with the results of the earlier rounds.' : `${rr ? 'The number of groups, the largest group size' : `The selected bracket, bye limit${apartOf(verifyOpts) ? ', groups kept apart' : ''}`} and First-Come-First-Serve policy are committed.`}</p>
-                            ${roundNote}${fpNote}
+                            ${tiersNote}${roundNote}${fpNote}
                         </div>
                     `;
                 } else if (isMatch && !fingerprintMismatch && !policyMismatch && (!hasFingerprint || !hasPolicyFingerprint)) {

@@ -4007,6 +4007,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 document.getElementById('ver-pad').checked = lastDraw.pad !== false;
                 document.getElementById('ver-reset').checked = lastDraw.reset !== false;
                 document.getElementById('ver-three').checked = isThree(lastDraw);
+                document.getElementById('ver-tiers').value = lastDraw.tiers || ''; document.getElementById('ver-tier-draw').checked = !!lastDraw.tierDraw; document.getElementById('ver-tier-order').value = lastDraw.tierDraw ? lastDraw.tierOrder.join(', ') : '';
                 document.getElementById('ver-left').value = isLeft(lastDraw) ? String(lastDraw.left) : '';
                 document.getElementById('ver-subs').value = lastDraw.substitutes.join('\n');
                 ['community', 'tournament', 'round'].forEach(k => { document.getElementById(`ver-${k}`).value = lastDraw.event[k]; });
@@ -4144,6 +4145,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 // Fingerprints only cover one set of event names, so posts that disagree never earn a green pass
                 const conflicts = [...new Set([...(parsePost(document.getElementById('ver-paste').value).conflicts || []), ...verifyContext.conflicts])];
                 const claimedTiers = cleanTiers(document.getElementById('ver-tier-order').value), tierProblem = tiers && verifyOpts.tierDraw && claimedTiers.length && claimedTiers.join() !== tiers.join() ? `The host's order of the tiers is not the one that was drawn, which is ${tiers.join(', ')}.` : '';
+                // The fingerprints cover the list, and that its order is drawn, but not which order the host says that was
+                const tiersUnchecked = !!tiers && verifyOpts.tierDraw && !claimedTiers.length, tiersNote = tiers && verifyOpts.tierDraw ? `<p class="text-xs mt-2 font-semibold">The order of the tiers that was drawn: ${escapeHtml(tiers.join(', '))}.</p>` : '';
                 const conflictText = [conflicts.length && `The host's posts give a different ${listed(conflicts.map(k => COMMITTED[k]))}.`, tierProblem, format.problem].filter(Boolean).join(' ');
                 const conflictNote = conflictText ? `<p class="text-xs mt-2 font-semibold">⚠️ ${conflictText}</p>` : '';
                 if (isMatch && conflictText && !fingerprintMismatch && !policyMismatch) {
@@ -4166,6 +4169,16 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                             ${roundNote}${fpNote}
                         </div>
                     `;
+                } else if (isMatch && tiersUnchecked && !fingerprintMismatch && !policyMismatch) {
+                    banner.className = 'p-5 rounded-2xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-4';
+                    banner.innerHTML = `
+                        <div class="text-2xl leading-none">⚠️</div>
+                        <div>
+                            <h3 class="font-bold text-base">PAIRINGS MATCH — Order Of The Tiers Not Checked</h3>
+                            <p class="text-xs sm:text-sm mt-1">The order of the tiers was drawn, but the host's posts do not say what came out. Paste the whole pairings post, or compare the order below with the one that is played.</p>
+                            ${tiersNote}${roundNote}${fpNote}
+                        </div>
+                    `;
                 } else if (isMatch && commitmentsMatch && verifyContext.unconfirmed.size) {
                     banner.className = 'p-5 rounded-2xl border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 flex items-start gap-4';
                     banner.innerHTML = `
@@ -4184,7 +4197,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                         <div class="min-w-0">
                             <h3 class="font-title font-normal text-4xl sm:text-5xl leading-none text-emerald-800 dark:text-emerald-200">VERIFIED <span class="sr-only">— </span><span class="block font-sans font-bold text-base mt-1">Exact Match!</span></h3>
                             <p class="text-xs sm:text-sm mt-1">The pairings, player-list fingerprint and draw-policy fingerprint all match. ${order ? 'The order is the one that the randomness gives for this list.' : isGauntlet(verifyOpts) ? 'The format is committed: a gauntlet, with the seeds first.' : swiss ? 'The round is committed, with the points, opponents and byes it was paired from. Compare those with the results of the earlier rounds.' : `${rr ? 'The number of groups, the largest group size' : `The selected bracket, bye limit${apartOf(verifyOpts) ? ', groups kept apart' : ''}`} and First-Come-First-Serve policy are committed.`}</p>
-                            ${roundNote}${fpNote}
+                            ${tiersNote}${roundNote}${fpNote}
                         </div>
                     `;
                 } else if (isMatch && !fingerprintMismatch && !policyMismatch && (!hasFingerprint || !hasPolicyFingerprint)) {
@@ -6008,6 +6021,13 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             if (kind) labels = labels.filter(k => k === kind);   // the rest follows from it
             return labels.filter(k => was.get(k) !== is.get(k) && was.get(k) !== UNDECIDED).map(k => `${k}: ${is.get(k) ?? 'none'} (announced: ${was.get(k) ?? 'none'})`);
         }
+        // Whether the tiers of a later round are still the announced ones. In a set order they stay as they are in Swiss, and rounds that are drawn one by one start with the tier they have come to.
+        // If the order was to be drawn, only the first round knows it, so then it can be any order of the same tiers.
+        function laterTiers(f, draw) {
+            const was = cleanTiers(f.tiers), is = cleanTiers(draw.tiers), same = (a, b) => a.length === b.length && a.every((t, i) => t === b[i]);
+            if (f.tierDraw) return same([...was].sort(), [...is].sort());
+            return !draw.tierDraw && (draw.swiss ? same(was, is) : same(was, is) || was.some((_, i) => same([...was.slice(i), ...was.slice(0, i)], is)));
+        }
         // Which stage of the format a draw is, and what it does differently: {part: 'first', 'second' or 'last', changes}. Its number says so if it is known (draw.stage).
         // Otherwise, as on the Verify tab, it is the one that it differs from the least.
         function stageIn(f, draw) {
@@ -6016,7 +6036,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             if (second) list.push({ part: 'second', number: 2, changes: changedRules(f, { ...f, next: nextKind(draw), second: { ...second, next: isRanked(draw) ? second.next : '', groups: Number(draw.groups), rounds: draw.swiss?.rounds ?? second.rounds } }, ['Format', 'Groups in the second stage', 'Rounds in the second stage']) });
             if (more && lastKind(f)) list.push({ part: 'last', number: second ? 3 : 2, changes: changedRules(f, second ? { ...f, second: { ...second, next: nextKind(draw, second.next) } } : { ...f, next: nextKind(draw, f.next) }, ['Format', 'Grand final']) });
             // Every stage has the tiers. A later round of a Swiss tournament, or of single rounds, has them in the order that is known by then
-            if (canHaveTiers(f) && draw.tiers !== undefined) { const later = draw.swiss?.round > 1 || draw.pad === false, key = d => { const l = cleanTiers(d.tiers); return later ? l.sort().join() : tiersText(d); }, no = 'none', text = d => cleanTiers(d.tiers).length ? tiersText(d) : no; if (key(f) !== key(draw)) list.forEach(x => x.changes.push(`Tiers: ${text(draw)} (announced: ${text(f)})`)); }
+            if (canHaveTiers(f) && draw.tiers !== undefined) { const later = draw.swiss?.round > 1 || draw.pad === false, no = 'none', text = d => cleanTiers(d.tiers).length ? tiersText(d) : no; if (!(later ? laterTiers(f, draw) : tiersText(f) === tiersText(draw))) list.forEach(x => x.changes.push(`Tiers: ${text(draw)} (announced: ${text(f)})`)); }
             const alike = x => isRanked(draw) === (x.part === 'first' ? isRanked(f) : x.part === 'second');
             return list.find(x => x.number === draw.stage && alike(x)) || list.sort((a, b) => a.changes.length - b.changes.length || alike(b) - alike(a) || a.number - b.number)[0];
         }
@@ -6412,7 +6432,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         }
 
         // The parts of a draw that a post can state. The host writes every post, so they must not contradict each other
-        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', version: 'version', apart: 'list of kept-apart groups', formatHash: 'format fingerprint', format: 'format', groups: 'number of groups', groupMax: 'maximum group size', swissRound: 'Swiss round', swissUntil: 'number of wins or losses that ends it', three: 'three-way final', left: 'number of players left at the end', tiers: 'list of tiers', swissFrom: 'points, opponents or byes', decider: 'grand final', pad: 'bracket setting', byeCap: 'bye limit',
+        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', version: 'version', apart: 'list of kept-apart groups', formatHash: 'format fingerprint', format: 'format', groups: 'number of groups', groupMax: 'maximum group size', swissRound: 'Swiss round', swissUntil: 'number of wins or losses that ends it', three: 'three-way final', left: 'number of players left at the end', tiers: 'list of tiers', tierOrder: 'order of the tiers', swissFrom: 'points, opponents or byes', decider: 'grand final', pad: 'bracket setting', byeCap: 'bye limit',
             fcfs: 'First-Come-First-Serve percentage', community: 'community', tournament: 'tournament', round: 'round' };
         const EVENT_KEYS = ['community', 'tournament', 'round'];
         const listed = items => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items.join('');
@@ -6499,7 +6519,6 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 if ((silent || key === 'formatHash') && own && different.size && !own[key].length) different.add('');
                 if (different.size > 1) (res.conflicts = res.conflicts || []).push(key);
             }
-            if (all.tierOrder.length) res.tierOrder = all.tierOrder[0];
             if (all.ts.length) {
                 res.timestamps = all.ts;
                 res.ambiguousTs = all.ts.length > 1;
@@ -7145,7 +7164,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
                 verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version,
                     ...(isSwiss({ format: d.k }) ? { format: d.k, swissRound: `${w.round} of ${w.rounds}`, swissUntil: w.until ? String(w.until) : '', ...(w.points ? { swissFrom: JSON.stringify([w.points, w.met, w.byes]) } : {}) } : isRR({ format: d.k }) ? { format: d.k, groups: String(d.n), groupMax: String(d.m), apart: cleanApart(d.a) } : isBare({ format: d.k }) ? { format: d.k } : { format: formatOf(d.k), three: d.l === 3 ? 'yes' : '', left: leftOf(d.j) ? String(leftOf(d.j)) : '', ...(d.k === 'double' ? { decider: d.e === 1 ? 'one set' : 'a second set' } : {}), pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
-                    tiers: y[0] ? tiersText({ tiers: str(y[0]), tierDraw: y[1] === 1 }) : '', formatHash: str(d.x), fcfs: d.f === undefined || isBare({ format: d.k }) ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
+                    tiers: y[0] ? tiersText({ tiers: str(y[0]), tierDraw: y[1] === 1 }) : '', tierOrder: cleanTiers(str(y[2])).join(', '), formatHash: str(d.x), fcfs: d.f === undefined || isBare({ format: d.k }) ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
                 invalidateVerifyResult();
                 switchTab('verify');
                 document.getElementById('btn-verify').click();

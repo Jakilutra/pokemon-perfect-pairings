@@ -185,7 +185,7 @@
                 ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
                 verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version,
                     ...(isSwiss({ format: d.k }) ? { format: d.k, swissRound: `${w.round} of ${w.rounds}`, swissUntil: w.until ? String(w.until) : '', ...(w.points ? { swissFrom: JSON.stringify([w.points, w.met, w.byes]) } : {}) } : isRR({ format: d.k }) ? { format: d.k, groups: String(d.n), groupMax: String(d.m), apart: cleanApart(d.a) } : isBare({ format: d.k }) ? { format: d.k } : { format: formatOf(d.k), three: d.l === 3 ? 'yes' : '', left: leftOf(d.j) ? String(leftOf(d.j)) : '', ...(d.k === 'double' ? { decider: d.e === 1 ? 'one set' : 'a second set' } : {}), pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
-                    tiers: y[0] ? tiersText({ tiers: str(y[0]), tierDraw: y[1] === 1 }) : '', formatHash: str(d.x), fcfs: d.f === undefined || isBare({ format: d.k }) ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
+                    tiers: y[0] ? tiersText({ tiers: str(y[0]), tierDraw: y[1] === 1 }) : '', tierOrder: cleanTiers(str(y[2])).join(', '), formatHash: str(d.x), fcfs: d.f === undefined || isBare({ format: d.k }) ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
                 invalidateVerifyResult();
                 switchTab('verify');
                 document.getElementById('btn-verify').click();

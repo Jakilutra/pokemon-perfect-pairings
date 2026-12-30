@@ -103,6 +103,13 @@
             if (kind) labels = labels.filter(k => k === kind);   // the rest follows from it
             return labels.filter(k => was.get(k) !== is.get(k) && was.get(k) !== UNDECIDED).map(k => `${k}: ${is.get(k) ?? 'none'} (announced: ${was.get(k) ?? 'none'})`);
         }
+        // Whether the tiers of a later round are still the announced ones. In a set order they stay as they are in Swiss, and rounds that are drawn one by one start with the tier they have come to.
+        // If the order was to be drawn, only the first round knows it, so then it can be any order of the same tiers.
+        function laterTiers(f, draw) {
+            const was = cleanTiers(f.tiers), is = cleanTiers(draw.tiers), same = (a, b) => a.length === b.length && a.every((t, i) => t === b[i]);
+            if (f.tierDraw) return same([...was].sort(), [...is].sort());
+            return !draw.tierDraw && (draw.swiss ? same(was, is) : same(was, is) || was.some((_, i) => same([...was.slice(i), ...was.slice(0, i)], is)));
+        }
         // Which stage of the format a draw is, and what it does differently: {part: 'first', 'second' or 'last', changes}. Its number says so if it is known (draw.stage).
         // Otherwise, as on the Verify tab, it is the one that it differs from the least.
         function stageIn(f, draw) {
@@ -111,7 +118,7 @@
             if (second) list.push({ part: 'second', number: 2, changes: changedRules(f, { ...f, next: nextKind(draw), second: { ...second, next: isRanked(draw) ? second.next : '', groups: Number(draw.groups), rounds: draw.swiss?.rounds ?? second.rounds } }, ['Format', 'Groups in the second stage', 'Rounds in the second stage']) });
             if (more && lastKind(f)) list.push({ part: 'last', number: second ? 3 : 2, changes: changedRules(f, second ? { ...f, second: { ...second, next: nextKind(draw, second.next) } } : { ...f, next: nextKind(draw, f.next) }, ['Format', 'Grand final']) });
             // Every stage has the tiers. A later round of a Swiss tournament, or of single rounds, has them in the order that is known by then
-            if (canHaveTiers(f) && draw.tiers !== undefined) { const later = draw.swiss?.round > 1 || draw.pad === false, key = d => { const l = cleanTiers(d.tiers); return later ? l.sort().join() : tiersText(d); }, no = 'none', text = d => cleanTiers(d.tiers).length ? tiersText(d) : no; if (key(f) !== key(draw)) list.forEach(x => x.changes.push(`Tiers: ${text(draw)} (announced: ${text(f)})`)); }
+            if (canHaveTiers(f) && draw.tiers !== undefined) { const later = draw.swiss?.round > 1 || draw.pad === false, no = 'none', text = d => cleanTiers(d.tiers).length ? tiersText(d) : no; if (!(later ? laterTiers(f, draw) : tiersText(f) === tiersText(draw))) list.forEach(x => x.changes.push(`Tiers: ${text(draw)} (announced: ${text(f)})`)); }
             const alike = x => isRanked(draw) === (x.part === 'first' ? isRanked(f) : x.part === 'second');
             return list.find(x => x.number === draw.stage && alike(x)) || list.sort((a, b) => a.changes.length - b.changes.length || alike(b) - alike(a) || a.number - b.number)[0];
         }

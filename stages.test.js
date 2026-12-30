@@ -162,6 +162,16 @@ describe('formats with several stages', () => {
     change(c, 'play-best-of', '3'); assert.match(c.$('play-format').textContent, /Sets in the bracket: First-to-2/);
   });
 
+  test('every stage of every announced format is recognised, also without its number', async () => {
+    const P = page(await boot()), ends = ['bracket', 'three', 'double', 'double1', 'bo3', 'gauntlet'], ranked = ['rr', 'swiss'], teamEnds = ['teams', 'teamgauntlet'], teamRanked = ['teamrr', 'teamswiss']; let count = 0;
+    const draw = (k, o = {}) => ({ version: 2, format: k === 'double1' ? 'double' : k === 'three' ? 'bracket' : k, pad: true, reset: k !== 'double1', three: !!o.three, left: 0, byeCap: 'half-minus-one', fcfs: 1, groups: o.groups ?? 4, groupMax: 4, teamSize: 3, ...(/swiss/.test(k) ? { swiss: { round: 1, rounds: o.rounds ?? 3, until: 0 } } : {}), counts: [0, o.n || 8] });
+    for (const [first, then, last] of [[ranked, ranked, ends], [teamRanked, teamRanked, teamEnds], [['teamdiv'], teamRanked, teamEnds]]) for (const a of first) for (const b of [...then, ...last]) for (const z of then.includes(b) ? ['', ...last] : ['-']) {
+      const f = { ...base, rounds: 3, format: a, next: b, reset: b !== 'double1' && z !== 'double1', ...(then.includes(b) ? { second: { groups: 2, rounds: 4, until: 0, bestOf: 3, playAll: 0, next: z, through: 2, mode: 'part', apart: true } } : {}) }, end = z === '-' ? b : z, list = [['first', draw(a)]]; if (then.includes(b)) list.push(['second', draw(b, { groups: 2, rounds: 4 })]); if (end) for (const n of end === 'three' ? [6, 8] : [8]) list.push(['last', draw(end, { n, three: end === 'three' && n === 6 })]);
+      for (const [want, d] of list) { const got = P.call('stageIn', f, d); assert.equal(got.part, want, `${a} ${b} ${z}`); assert.deepEqual([...got.changes], [], `${a} ${b} ${z} ${want}`); count++; }
+    }
+    assert.ok(count > 150);
+  });
+
   test('a bracket that stops, then groups, in one announcement', async () => {
     const c = await boot(); c.window.eval(`Date.now = () => ${Number(H.TS) * 1000 - 3600e3}`); for (const [k, v] of Object.entries({ 'ann-on': true, 'ann-tournament': 'Cup', 'ann-format': 'bracket', 'ann-left': '4', 'ann-next-kind': 'rr', 'ann-second-groups': '1' })) change(c, k, v); assert.equal(visible(c, 'ann-through-field'), false); assert.equal(visible(c, 'ann-third-field'), false); c.$('tp-output').textContent = H.TS; await c.window.eval('renderAnnouncement()'); await settle(); const post = await H.copyThrough(c, 'btn-copy-announcement'); await settle(); assert.match(post, /\*\*Ends with:\*\* 4 players left/); assert.match(post, /single elimination, then round robin/);
     const posts = await H.hostDraw(c, { players: names(9).join('\n') }); assert.equal(stored(c).find(d => d.seed).left, 4); assert.doesNotMatch(posts.listPost, /Changed from/); c.$('tab-play').click(); playAll(c); assert.equal(c.$('stage-kind').value, 'rr'); assert.match(c.$('stage-format').textContent, /that you announced/); const next = await go(c); assert.doesNotMatch(next[0], /Changed from/); assert.match((await check([post, ...next])).text, /VERIFIED/);
