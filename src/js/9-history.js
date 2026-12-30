@@ -30,6 +30,7 @@
             third: d.third === true, playoff: d.playoff === true, labels: cleanLabels(Array.isArray(d.labels) ? d.labels : []), lineups: cleanLineups(d.lineups), swaps: d.swaps === undefined && Object.keys(cleanLineups(d.lineups)).length ? 'subs' : cleanSwaps(d.swaps) });
         // One saved draw, or null if it is not usable. Everything may come from an imported file, so nothing is taken on trust.
         // The id is the draw policy fingerprint, which covers the lists, the draw time, the event names and the settings.
+        const cleanStage = s => ({ groups: Number.isInteger(s?.groups) && s.groups >= 1 && s.groups <= MAX_GROUPS ? s.groups : 1, groupMax: Number.isInteger(s?.groupMax) && s.groupMax >= 3 && s.groupMax <= MAX_GROUP_SIZE ? s.groupMax : MAX_GROUP_SIZE, left: leftOf(s?.left) });
         function cleanDraw(d) {
             if (isOpenChallenge(d)) return cleanChallenge(d);
             const text = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
@@ -40,22 +41,22 @@
             const format = formatOf(d.format), groups = Number(d.groups ?? 1), groupMax = Number(d.groupMax ?? MAX_GROUP_SIZE);   // draws saved before round robins have none of these
             if (![groups, groupMax].every(Number.isInteger) || groups < 1 || groups > MAX_GROUPS || groupMax < 3 || groupMax > MAX_GROUP_SIZE) return null;
             if (isAnnounced(d) && (d.seeded || d.players || d.seed)) return null;
-            const event = d.event || {}, three = isThree({ format, pad: d.pad !== false, three: d.three === true }), version = format !== 'bracket' || three || d.version === 2 ? 2 : 1, apart = version === 2 && !isRanked({ format }) && format !== 'gauntlet' ? cleanApart(text(d.apart, 1e4)) : '';
-            const swiss = format === 'swiss' ? cleanSwiss(d.swiss, parsePlayers(d.players)) : undefined;
+            const event = d.event || {}, three = isThree({ format, pad: d.pad !== false, three: d.three === true }), version = format !== 'bracket' || three || isLeft({ ...d, format, three }) || d.version === 2 ? 2 : 1, left = isLeft({ ...d, format, three, pad: d.pad !== false }) ? leftOf(d.left) : 0, apart = version === 2 && !isSwiss({ format }) && !isGauntlet({ format }) ? cleanApart(text(d.apart, 1e4)) : '';
+            const swiss = isSwiss({ format }) ? cleanSwiss(d.swiss, parsePlayers(d.players), isTeamSwiss({ format })) : undefined;
             if (swiss === null && !isAnnounced(d)) return null;
             const rulesHash = typeof d.rulesHash === 'string' && /^[0-9a-f]{64}$/.test(d.rulesHash) && typeof d.rules === 'string' && d.rules && d.rules.length <= 1e5 ? d.rulesHash : '';   // the announced format and its fingerprint
-            const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)), kind: ['double', 'double1', 'bo3', 'teams', 'swiss', 'round', 'three', 'gauntlet'].includes(w.kind) ? w.kind : 'bracket', ...(w.kind === 'swiss' ? { swiss: cleanSwiss(w.swiss, parsePlayers(w.players)), carry: cleanPlay(w.carry || {}) } : {}) } : null;
+            const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)), kind: [...OTHER_FORMATS, 'double1', 'round', 'three'].includes(w.kind) ? w.kind : 'bracket', settings: cleanStage(w.settings), ...(isSwiss({ format: w.kind }) ? { swiss: cleanSwiss(w.swiss, parsePlayers(w.players), w.kind === 'teamswiss'), carry: cleanPlay(w.carry || {}) } : {}) } : null;
             if (waiting && waiting.swiss === null) return null;
             return { ...(waiting ? { waiting } : {}), ...(swiss ? { swiss } : {}), id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
-                author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false || PADDED.includes(format), reset: d.reset !== false, three, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version, apart, rules: rulesHash && d.rules, rulesHash,
+                author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false || PADDED.includes(format), reset: d.reset !== false, three, left, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version, apart, rules: rulesHash && d.rules, rulesHash,
                 at: d.at === true, tags: d.tags !== false, seed: typeof d.seed === 'string' && /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
                 unchecked: d.unchecked === true,   // the random number came from a file, and has not been compared with drand yet
                 announced: d.announced !== false, listed: d.listed !== false, verified: d.verified === true,
                 ...cleanPlay(d),
-                from: typeof d.from === 'string' && /^[0-9a-f]{64}$/.test(d.from) ? d.from : '' };   // the group stage a bracket was made from
+                from: typeof d.from === 'string' && (/^[0-9a-f]{64}$/.test(d.from) || isOpenChallenge({ id: d.from })) ? d.from : '' };   // the group stage a bracket was made from
         }
-        const drawId = async d => isOpenChallenge(d) ? d.id : d.rulesHash && await sha256Hex(d.rules) !== d.rulesHash ? '' : isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, reset: d.reset, three: d.three, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, apart: d.apart, rulesHash: d.rulesHash, swiss: d.swiss, event: d.event }, d.ts);
+        const drawId = async d => isOpenChallenge(d) ? d.id : d.rulesHash && await sha256Hex(d.rules) !== d.rulesHash ? '' : isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, reset: d.reset, three: d.three, left: d.left, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, apart: d.apart, rulesHash: d.rulesHash, swiss: d.swiss, event: d.event }, d.ts);
 
         // Always read afresh: another tab may have saved something since
         function loadHistory() {
@@ -85,7 +86,7 @@
             const draws = loadHistory(), old = draws.find(d => d.id === id), now = Date.now();
             const announcement = old || isAnnounced({ id, ts: details.ts }) ? undefined : findAnnouncement(draws, details.ts, details.event);
             // A new draw starts with the set length and the ranking that were announced for it
-            const play = !old && details.rulesHash && !isAnnounced({ id, ts: details.ts }) ? playRules(readFormat(details.rules), details) : {};
+            const play = !old && details.rulesHash && !isAnnounced({ id, ts: details.ts }) ? playRules(readFormat(details.rules), { ...details, stage: stageFrom || announcement?.from ? stageNumber(stageFrom || announcement.from, details, draws) : undefined }) : {};
             // The next round of a bracket is played like the round before
             const before = !old && details.format === 'bracket' && details.pad === false && draws.find(d => d.id === (stageFrom || announcement?.from) && d.format === 'bracket');
             // A draw that is made again still follows the same round or group stage, and is played like it was going to be unless other rules were announced since.
@@ -93,9 +94,9 @@
             const people = d => [...parsePlayers(d.seeded), ...parsePlayers(d.players)], list = new Set(people(details));
             const first = !old && redrawOf && draws.find(d => d.id === redrawOf && d.format === details.format && sameNames(d.event, details.event) && people(d).filter(n => list.has(n)).length * 2 >= Math.max(list.size, people(d).length));
             // The bracket after a team round robin has the same positions
-            const league = !old && isTeams(details) && draws.find(d => d.id === (stageFrom || announcement?.from) && isTeamRR(d));
+            const league = !old && hasTeams(details) && draws.find(d => d.id === (stageFrom || announcement?.from) && isTeamLeague(d));
             const sameRules = first && (first.rulesHash || '') === (details.rulesHash || '');
-            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from || first?.from, ...play, ...(league ? { labels: league.labels, swaps: league.swaps } : {}), ...(before ? { bestOf: before.bestOf } : {}), ...(sameRules ? { bestOf: first.bestOf, playAll: first.playAll, ranking: first.ranking, diagonal: first.diagonal, third: first.third, playoff: first.playoff, labels: first.labels, swaps: first.swaps } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, playoff: old ? old.playoff : isTeamRR(details) && details.playoff, id });
+            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from || first?.from, ...play, ...(league ? { labels: league.labels, swaps: league.swaps } : {}), ...(before ? { bestOf: before.bestOf } : {}), ...(sameRules ? { bestOf: first.bestOf, playAll: first.playAll, ranking: first.ranking, diagonal: first.diagonal, third: first.third, playoff: first.playoff, labels: first.labels, swaps: first.swaps } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, playoff: old ? old.playoff : isTeamLeague(details) && details.playoff, id });
             if (!draw) return;
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;
@@ -115,8 +116,8 @@
                 from: !other && stageFrom || old?.from || '',
                 // The players of a next stage are known already, so they are kept for when the announcement is opened again
                 waiting: !other && stageFrom ? { seeded: document.getElementById('gen-seeded').value, players: document.getElementById('gen-players').value, apart: apartLetters(),
-                    ...(swissFrom ? { swiss: getOptions().swiss, carry: swissFrom.carry } : {}),
-                    kind: swissFrom ? 'swiss' : isBo3(getOptions()) || isTeams(getOptions()) || isGauntlet(getOptions()) ? getOptions().format : getOptions().three ? 'three' : isDouble(getOptions()) ? getOptions().reset ? 'double' : 'double1' : getOptions().pad ? 'bracket' : 'round' } : old?.waiting });
+                    ...(isSwiss(getOptions()) ? { swiss: getOptions().swiss, carry: swissFrom?.carry } : {}), settings: { groups: getOptions().groups, groupMax: getOptions().groupMax, left: getOptions().left },
+                    kind: OTHER_FORMATS.includes(getOptions().format) && !isDouble(getOptions()) ? getOptions().format : !isDouble(getOptions()) && getOptions().pad && document.getElementById('opt-three').checked ? alwaysThree() ? 'trio' : 'three' : isDouble(getOptions()) ? getOptions().reset ? 'double' : 'double1' : getOptions().pad ? 'bracket' : 'round' } : old?.waiting });
             if (other) { openDrawId = open; renderHistory(); }
             else { droppedFormat = null; updateFingerprint(); }
             return true;
@@ -137,7 +138,7 @@
             if (isOpenChallenge(d)) { const s = challengeState(d), day = new Date(d.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); return [`${OWN_NAME.includes(d.type) ? CHALLENGES[d.type] : `Open challenge, ${d.type}`} · ${s.champion ? `${s.champion} won` : s.about}`, `Started ${day}`]; }
             const when = new Date(Number(d.ts) * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
             if (isAnnounced(d)) return [Number(d.ts) * 1000 > Date.now() ? 'Announced · list not posted yet' : 'Announced · time passed, no list posted', `${when} UTC`];
-            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} ${hasTeams(d) ? 'teams' : 'players'}${isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : isDouble(d) ? ' · double elimination' : isBo3(d) ? ' · Bo3 bracket' : isTeams(d) ? ' · team bracket' : isGauntlet(d) ? ' · gauntlet' : d.three ? ' · three-way final' : isSwiss(d) ? ` · Swiss, round ${roundOf(d.swiss)}` : ''}${Object.keys(d.results).length ? ` · ${plural(Object.keys(d.results).length, 'result')}` : ''}${d.log.length ? ` · ${plural(d.log.length, 'withdrawal')}` : ''}${nextDeadline(d)}`, `${when} UTC`];
+            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} ${hasTeams(d) ? 'teams' : 'players'}${isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : isDouble(d) ? ' · double elimination' : isBo3(d) ? ' · Bo3 bracket' : isTeams(d) ? ' · team bracket' : isGauntlet(d) ? ` · ${isTeamGauntlet(d) ? 'team ' : ''}gauntlet` : d.three ? ' · three-way final' : d.left ? ` · until ${d.left} are left` : isSwiss(d) ? ` · ${isTeamSwiss(d) ? 'team ' : ''}Swiss, round ${roundOf(d.swiss)}` : ''}${Object.keys(d.results).length ? ` · ${plural(Object.keys(d.results).length, 'result')}` : ''}${d.log.length ? ` · ${plural(d.log.length, 'withdrawal')}` : ''}${nextDeadline(d)}`, `${when} UTC`];
         }
 
         function renderHistory() {
@@ -239,6 +240,7 @@
                 resetCommitment();
                 groupOf = null;
                 swissFrom = null;
+                el('opt-left').value = '';
                 el('gen-timestamp').value = d.ts;
                 el('gen-seeded').value = d.seeded;
                 el('gen-players').value = d.players;
@@ -259,7 +261,7 @@
                 showToast('New draw started. Your other draws are in History.', 'info');
             });
             // 'round': a bracket of one round
-            const stageSettings = (kind = 'bracket') => { el('opt-format').value = kind === 'round' ? 'bracket' : ['bracket', 'swiss', 'bo3', 'teams', 'gauntlet'].includes(kind) ? kind : kind === 'three' ? 'bracket' : 'double'; el('opt-three').checked = kind === 'three'; if (kind === 'swiss') el('opt-rounds').value = lengthValue(swissFrom); el('opt-reset').checked = kind !== 'double1'; el('opt-pad').checked = kind !== 'round'; el('opt-bye-cap').value = 'half-minus-one'; el('opt-fcfs').value = '1'; };
+            const stageSettings = (kind = 'bracket', { groups, groupMax, rounds, left } = {}) => { el('opt-format').value = kind === 'double1' ? 'double' : formatOf(kind); el('opt-left').value = left ? String(left) : ''; if (groups) { el('opt-groups').value = String(groups); el('opt-group-max').value = String(groupMax); } if (rounds) el('opt-rounds').value = String(rounds); setThree(['three', 'trio'].includes(kind), kind === 'trio'); if (isSwiss({ format: kind }) && swissFrom) { el('opt-rounds').value = lengthValue(swissFrom); el('opt-playoff').checked = !!swissFrom.carry?.playoff; } el('opt-reset').checked = kind !== 'double1'; el('opt-pad').checked = kind !== 'round'; el('opt-bye-cap').value = 'half-minus-one'; el('opt-fcfs').value = '1'; };
             const openDraw = inOrder(async id => {
                 const d = loadHistory().find(x => x.id === id);
                 if (!d) { showToast('That draw is no longer in History.', 'error'); return; }
@@ -276,8 +278,9 @@
                         el('gen-seeded').value = d.waiting.seeded; el('gen-players').value = d.waiting.players;
                         groupOf = groupsFrom([...parsePlayers(d.waiting.seeded), ...parsePlayers(d.waiting.players)], d.waiting.apart);
                         stageFrom = d.from;
-                        if (d.waiting.swiss) swissFrom = { names: parsePlayers(d.waiting.players), ...d.waiting.swiss, carry: d.waiting.carry };
-                        stageSettings(d.waiting.kind);
+                        if (d.waiting.swiss?.round > 1) swissFrom = { names: parsePlayers(d.waiting.players), ...d.waiting.swiss, carry: d.waiting.carry };
+                        stageSettings(d.waiting.kind, { ...d.waiting.settings, ...(d.waiting.swiss?.round === 1 && !d.waiting.swiss.until ? { rounds: d.waiting.swiss.rounds } : {}) });
+                        if (d.waiting.swiss?.round === 1) el('opt-rounds').value = lengthValue(d.waiting.swiss);
                     }
                     // The form shows what was posted: its format, or only a draw time
                     const own = hasFormat(d) && !(d.from && loadHistory().find(x => x.id === d.from)?.rulesHash === d.rulesHash);
@@ -287,7 +290,7 @@
                     showToast(`Opened "${drawTitle(d)}". Its player list has not been posted yet: ${d.waiting ? 'the players are' : 'add the players'} on the Generate tab.`, 'success');
                     return;
                 }
-                el('opt-pad').checked = d.pad; el('opt-reset').checked = d.reset; el('opt-three').checked = d.three; el('opt-playoff').checked = d.playoff; el('opt-at').checked = d.at; el('opt-tags').checked = d.tags;
+                el('opt-pad').checked = d.pad; el('opt-reset').checked = d.reset; setThree(d.three, true); el('opt-left').value = d.left ? String(d.left) : ''; el('opt-playoff').checked = d.playoff; el('opt-at').checked = d.at; el('opt-tags').checked = d.tags;
                 el('opt-bye-cap').value = d.byeCap; el('opt-fcfs').value = String(d.fcfs);
                 drawVersion = d.version === 1 ? 1 : VERSION;   // a list posted under version 1 is still drawn that way
                 groupOf = groupsFrom([...parsePlayers(d.seeded), ...parsePlayers(d.players)], d.apart);
@@ -323,7 +326,7 @@
             });
             openSavedDraw = openDraw;
             // Puts the players of the next stage on the Generate tab. With fixed places nothing is left to chance, so it is drawn at once.
-            startStage = inOrder(async ({ from, seeded, players, event, author, fixed, groups, rules, rulesHash, kind, swiss }) => {
+            startStage = inOrder(async ({ from, seeded, players, event, author, fixed, groups, rules, rulesHash, kind, swiss, settings }) => {
                 fillForm({ ts: '', seeded: seeded.join('\n'), players: players.join('\n'), event });
                 stageFrom = from;
                 groupOf = groups;
@@ -331,7 +334,7 @@
                 el('gen-community').value = event.community;
                 el('gen-author').value = author;
                 if (swiss) swissFrom = swiss;
-                stageSettings(kind);
+                stageSettings(kind, settings);
                 setPicker();
                 if (!fixed) {
                     showSettings();

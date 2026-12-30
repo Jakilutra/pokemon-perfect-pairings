@@ -7,7 +7,7 @@
         const rivals = (a, b) => a === b && a !== '-' && a !== undefined;
         const cleanApart = v => { const s = String(v ?? '').replace(/\s+/g, '').toUpperCase(); return /^[A-P-]+$/.test(s) ? s : ''; };
         // The letters a draw is made with, or nothing if it keeps nobody apart. Version 1, round robins and Bo3 brackets never do.
-        const apartOf = opts => isRanked(opts) || isBo3(opts) || isGauntlet(opts) || versionOf(opts) < 2 ? '' : cleanApart(opts.apart);
+        const apartOf = opts => isSwiss(opts) || isBo3(opts) || isGauntlet(opts) || versionOf(opts) < 2 ? '' : cleanApart(opts.apart);
         // Written in fives, so it can be counted: "ABCD BCDAD A"
         const apartText = (apart, seeded) => [apart.slice(0, seeded), ...(apart.slice(seeded).match(/.{1,5}/g) || [])].filter(Boolean).join(' ');
 
@@ -60,11 +60,42 @@
         // Whether the settings on the Generate tab leave no way to keep the groups apart
         function apartProblem(opts, seeded, unseeded) {
             if (!apartOf(opts)) return '';
+            if (isRR(opts)) return groupsApartProblem([...apartOf(opts)], seeded, unseeded, opts);
             let plan;
-            try { plan = opts.pad === false ? { admitted: unseeded, bracketSize: seeded + unseeded + (seeded + unseeded) % 2 } : bracketPlan(seeded, unseeded, opts.byeCap, isThree(opts)); } catch (e) { return ''; }
+            try { plan = opts.pad === false ? { admitted: unseeded, bracketSize: seeded + unseeded + (seeded + unseeded) % 2 } : planOf(seeded, unseeded, opts); } catch (e) { return ''; }
             if (plan.admitted < unseeded) return 'With these settings not everyone from the groups gets in. Choose the bye limit 50% [-1].';
-            const letters = [...apartOf(opts)], order = opts.pad === false ? generateFoldOrder(plan.bracketSize) : generateBracketOrder(plan.bracketSize);
+            const letters = [...apartOf(opts)], order = opts.pad === false ? generateFoldOrder(plan.bracketSize) : generateBracketOrder(plan.bracketSize, endOf(opts));
             return apartWays(letters.slice(0, seeded), letters.slice(seeded), order) ? '' : 'Players from the same group cannot be kept apart in round one with this list.';
+        }
+
+        // ---- in the groups of a second stage ----
+        // Players from the same group go to different new groups. With more of them than there are groups, they are spread as evenly as that allows.
+        // The groups are drawn like any others, and drawn again whenever they break this, so every way to do it is as likely as in an ordinary draw that happens to fit.
+        const GROUP_TRIES = 1e5;
+        // The most players of one letter that a new group may have
+        const mostOf = (letters, groups) => { const n = {}; letters.forEach(l => { if (l !== '-') n[l] = (n[l] || 0) + 1; }); return Object.fromEntries(Object.entries(n).map(([l, k]) => [l, Math.ceil(k / groups)])); };
+        // Puts one more row into the groups. false: somebody is in a group with too many of their own
+        function fitsRow(row, counts, most) {
+            return row.every((l, g) => l === '-' || (counts[g][l] = (counts[g][l] || 0) + 1) <= most[l]);
+        }
+        // Whether such groups come up often enough to be drawn like that, by trying it out. No draw depends on this, so it uses numbers of its own.
+        let lastTried = {};
+        function groupsApartProblem(letters, seeded, unseeded, opts) {
+            let plan; try { plan = groupPlan(seeded, unseeded, opts); } catch (e) { return ''; }
+            if (plan.admitted < unseeded) return 'With these settings not everyone gets in. Choose more or larger groups.';
+            const key = [letters.join(''), seeded, plan.groups].join('|');
+            if (lastTried.key !== key) {
+                let x = 1, found = 0; const G = plan.groups, most = mostOf(letters, G), pick = m => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return Math.floor(x / 2 ** 32 * m); };
+                const mix = list => { for (let i = list.length - 1; i > 0; i--) { const j = pick(i + 1); [list[i], list[j]] = [list[j], list[i]]; } return list; };
+                for (let t = 0; t < 4000 && found < 3; t++) {
+                    const line = [...letters.slice(0, seeded), ...mix(letters.slice(seeded))], counts = Array.from({ length: G }, () => ({}));
+                    let ok = true;
+                    for (let i = 0; ok && i < line.length; i += G) ok = fitsRow(mix(line.slice(i, i + G)), counts, most);
+                    if (ok) found++;
+                }
+                lastTried = { key, found };
+            }
+            return lastTried.found >= 3 ? '' : 'With this many players from each group, hardly any draw keeps them apart. Choose another number of groups, or do not keep them apart.';
         }
 
         // Fills the first-round matches from the top down, each open slot with a random player of those left. As soon as two players of one group are in the same match,

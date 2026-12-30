@@ -54,7 +54,41 @@
             const inn = [...state.table, ...(state.leaders || [])].filter(x => !x.out).map(x => x.name), leaving = get('ch-out'), was = leaving.value;
             show('ch-leave-card', !state.over);
             leaving.replaceChildren(...inn.map(n => new Option(n, n))); if (inn.includes(was)) leaving.value = was;
+            renderChallengeStage(d, state);
             setPreview('ch-preview', challengeDoc(d, state));
+        }
+
+        // The next stage: the best of the standings go on to a bracket, a gauntlet, groups or Swiss. Whoever dropped out does not, but whoever was beaten can.
+        function challengeStage(d, state) {
+            const get = id => document.getElementById(`ch-stage-${id}`), gone = new Set(d.events.filter(e => e.out !== undefined).map(e => e.out)), table = state.table.filter(x => !gone.has(x.name)), kind = get('kind').value, groups = isRR({ format: kind }), swiss = isSwiss({ format: kind }), line = isGauntlet({ format: kind });
+            const people = table.slice(0, Number(get('count').value)), n = people.length, seeded = !swiss && get('mode').value === 'fixed', G = Number(get('groups').value) || 1;
+            const settings = groups ? { groups: G, groupMax: Math.min(MAX_GROUP_SIZE, Math.max(3, Math.ceil(n / G))) } : swiss ? { rounds: Number(get('rounds').value) || 1 } : {};
+            const problem = kind.startsWith('double') && n < 3 ? 'Double elimination needs at least 3 players.' : groups && n < 3 ? 'Groups need at least 3 players.' : line ? gauntletProblem(people.map(x => x.name)) : '';
+            // Who is level on the last place that goes on, so that the order of the list decided it
+            const worth = x => d.type === 'points' ? x.points : d.type === 'gym' ? x.badges.length : null, last = people.at(-1), next = table[n], level = last && next && !last.out && !next.out && !last.finished && worth(last) !== null && worth(last) === worth(next) ? table.filter(x => !x.out && !x.finished && worth(x) === worth(last)).map(x => x.name) : [];
+            return { kind, table, people, seeded, fixed: seeded && !groups, settings, problem, groups, swiss, level };
+        }
+        function renderChallengeStage(d, state) {
+            const get = id => document.getElementById(`ch-stage-${id}`), show = (id, on) => get(id).classList.toggle('hidden', !on), kinds = get('kind'), select = get('count');
+            showKinds(kinds, false);
+            const size = challengeStage(d, state).table.length, was = get('card').dataset.of === d.id ? Number(select.value) : 0;
+            document.getElementById('ch-stage-card').classList.toggle('hidden', size < 2 || !d.events.length);
+            if (size < 2) return;
+            select.replaceChildren(...Array.from({ length: size - 1 }, (_, i) => new Option(String(i + 2), String(i + 2))));
+            select.value = String(was >= 2 && was <= size ? was : Math.min(size, 8));
+            get('card').dataset.of = d.id;
+            const again = isRankedKind(kinds.value), key = `${select.value} ${kinds.value}`;
+            get('mode').options[0].textContent = again ? 'Everyone seeded by where they stand, then drawn' : 'Everyone seeded by where they stand, no draw';
+            stageLengths(Number(select.value), get('card').dataset.size !== key ? {} : null, 'ch-stage'); get('card').dataset.size = key;
+            const { kind, people, fixed, problem, groups, swiss, level, seeded } = challengeStage(d, state), name = get('name');
+            show('groups-field', groups); show('rounds-field', swiss); show('mode-field', !swiss);
+            if (['Knockout', 'Second stage', 'Gauntlet'].includes(name.value) && document.activeElement !== name) name.value = again ? 'Second stage' : isGauntlet({ format: kind }) ? 'Gauntlet' : 'Knockout';
+            get('note').textContent = [!state.over && 'It is still going on, so this goes by where everyone stands now.', level.length && `${listed(level)} are level for the last place. You can change who is in on the Generate tab before the draw${fixed ? ', if you choose one that is drawn' : ''}.`, fixed ? 'The seeds follow from the standings, so there is nothing to draw.' : 'You announce a draw time and post the list as for any draw.'].filter(Boolean).join(' ');
+            get('players').textContent = `${seeded ? 'Seeds, in order' : 'To be drawn'}: ${people.map(x => x.name).join(', ')}`;
+            get('problem').textContent = problem;
+            get('go').disabled = !!problem;
+            get('go').textContent = `Set up the ${groups ? 'groups' : swiss ? 'Swiss rounds' : isGauntlet({ format: kind }) ? 'gauntlet' : 'bracket'}`;
+            get('links').replaceChildren(...loadHistory().filter(x => x.from === d.id).map(x => stageLink(`Open the ${isRanked(x) || isRankedKind(x.waiting?.kind) ? 'next stage' : isGauntlet(x) || x.waiting?.kind === 'gauntlet' ? 'gauntlet' : 'bracket'}: ${drawTitle(x)}`, x)));
         }
 
         // Who can be challenged by the player who is chosen
@@ -134,6 +168,13 @@
             for (const [id, key] of [['ch-community', 'pp-community'], ['ch-author', 'pp-author']]) { try { get(id).value = localStorage.getItem(key) || ''; } catch (e) { /* storage blocked */ } }
             try { challengeId = localStorage.getItem('pp-challenge'); } catch (e) { /* storage blocked */ }
             get('tab-challenge').addEventListener('click', () => switchTab('challenge'));
+            for (const id of ['count', 'kind', 'mode', 'groups', 'rounds']) get(`ch-stage-${id}`).addEventListener('change', () => { const d = openChallengeEntry(); if (d) renderChallengeStage(d, challengeState(d)); });
+            get('ch-stage-go').addEventListener('click', () => {
+                const d = openChallengeEntry(), plan = d && challengeStage(d, challengeState(d));
+                if (!plan || plan.problem || plan.people.length < 2) return;
+                const names = plan.people.map(x => x.name);
+                startStage({ from: d.id, kind: plan.kind, settings: plan.settings, fixed: plan.fixed, seeded: plan.seeded ? names : [], players: plan.seeded ? [] : names, author: d.author, groups: null, event: { community: d.event.community, tournament: d.event.tournament, round: cleanLabel(get('ch-stage-name').value) } });
+            });
             // From the Generate tab, with whatever was typed there
             get('btn-open-challenge').addEventListener('click', () => {
                 if (openChallengeEntry()) rememberChallenge(null);

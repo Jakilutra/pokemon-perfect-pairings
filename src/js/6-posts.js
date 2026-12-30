@@ -93,7 +93,7 @@
         }
 
         // The parts of a draw that a post can state. The host writes every post, so they must not contradict each other
-        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', version: 'version', apart: 'list of kept-apart groups', formatHash: 'format fingerprint', format: 'format', groups: 'number of groups', groupMax: 'maximum group size', swissRound: 'Swiss round', swissUntil: 'number of wins or losses that ends it', three: 'three-way final', swissFrom: 'points, opponents or byes', decider: 'grand final', pad: 'bracket setting', byeCap: 'bye limit',
+        const COMMITTED = { ts: 'draw time', hash: 'list fingerprint', policyHash: 'policy fingerprint', version: 'version', apart: 'list of kept-apart groups', formatHash: 'format fingerprint', format: 'format', groups: 'number of groups', groupMax: 'maximum group size', swissRound: 'Swiss round', swissUntil: 'number of wins or losses that ends it', three: 'three-way final', left: 'number of players left at the end', swissFrom: 'points, opponents or byes', decider: 'grand final', pad: 'bracket setting', byeCap: 'bye limit',
             fcfs: 'First-Come-First-Serve percentage', community: 'community', tournament: 'tournament', round: 'round' };
         const EVENT_KEYS = ['community', 'tournament', 'round'];
         const listed = items => items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items.join('');
@@ -111,9 +111,9 @@
                 hash: all(/fingerprint[^\n]*?\b([0-9a-f]{64})\b/gi, sha, plain.replace(/(?:draw policy|format) fingerprint[^\n]*/gi, '')),
                 policyHash: all(/draw policy fingerprint[^\n]*?\b([0-9a-f]{64})\b/gi, sha),
                 version: all(/^version:\s*(\d+)$/gim, m => m[1]),
-                apart: all(/^kept apart in round one:\s*([A-P\- ]+?)\s*\(the group of each player/gim, m => cleanApart(m[1])),
+                apart: all(/^kept apart in (?:round one|the groups):\s*([A-P\- ]+?)\s*\(the group of each player, in list order\)$/gim, m => cleanApart(m[1])),
                 formatHash: all(/^format fingerprint:[\s`]*([0-9a-f]{64})\b/gim, sha),
-                format: all(/^(?:format:\s*(?:(round robin)|(double elimination)|(swiss)|(bo3 bracket)|(team bracket)|(team round robin)|(gauntlet))|bracket:\s*(?:not )?padded|maximum bye percentage:)/gim, m => m[1] ? 'rr' : m[2] ? 'double' : m[3] ? 'swiss' : m[4] ? 'bo3' : m[5] ? 'teams' : m[6] ? 'teamrr' : m[7] ? 'gauntlet' : 'bracket'), three: all(/^final:\s*three-way/gim, () => 'yes'),
+                format: all(/^(?:format:\s*(?:(round robin)|(double elimination)|(swiss)|(bo3 bracket)|(team bracket)|(team round robin)|(gauntlet)|(team swiss)|(team gauntlet))|bracket:\s*(?:not )?padded|maximum bye percentage:)/gim, m => m[1] ? 'rr' : m[2] ? 'double' : m[3] ? 'swiss' : m[4] ? 'bo3' : m[5] ? 'teams' : m[6] ? 'teamrr' : m[7] ? 'gauntlet' : m[8] ? 'teamswiss' : m[9] ? 'teamgauntlet' : 'bracket'), left: all(/^ends with:\s*(\d+) players left/gim, m => m[1]), three: all(/^final:\s*three-way/gim, () => 'yes'),
                 swissRound: all(/^swiss round:\s*(\d+ of \d+)$/gim, m => m[1]), swissUntil: all(/^swiss ends at:\s*(.+)$/gim, m => m[1].match(/^(\d+) wins or \1 losses$/i)?.[1] ?? 'unread'), swissFrom: [],
                 decider: all(/^grand final:\s*(one set|a second set)/gim, m => m[1].toLowerCase() === 'one set' ? 'one set' : 'a second set'),
                 groups: all(/^groups:\s*(\d+)$/gim, m => m[1]),
@@ -163,15 +163,15 @@
             const res = { listPost: !!listPart };
             if (announcement) res.announcement = announcement;
             // Whether it says that groups are kept apart, even if the letters cannot be read. A whole bracket list post that does not say so keeps nobody apart.
-            res.keepsApart = (listPart ?? lines).some(l => /^kept apart in round one:|^the draw policy is committed\b.*\bthe groups kept apart\b/i.test(l.text));
-            const nobodyApart = !!own?.ts.length && ['bracket', 'double', 'bo3', 'teams', 'gauntlet'].includes(own.format[0]) && !res.keepsApart;
+            res.keepsApart = (listPart ?? lines).some(l => /^kept apart in (?:round one|the groups):|^the draw policy is committed\b.*\bthe groups kept apart\b/i.test(l.text));
+            const nobodyApart = !!own?.ts.length && !isSwiss({ format: own.format[0] }) && !res.keepsApart;
             // The same goes for the fingerprint of an announced format
             res.formatUnread = !own?.formatHash.length && (listPart ?? lines).some(l => /^format fingerprint\b/i.test(l.text)) && !all.formatHash.length;
             const noFormat = !!own?.ts.length && !(listPart ?? []).some(l => /^format fingerprint\b/i.test(l.text));
             for (const key of Object.keys(COMMITTED)) {
                 const eventName = EVENT_KEYS.includes(key);
                 // The list post wins. Its fingerprints and event names are the commitment, so nothing posted later may fill a gap in them
-                const silent = eventName || (key === 'apart' && nobodyApart) || (key === 'formatHash' && noFormat) || (key === 'three' && !!own?.ts.length) || (key === 'swissUntil' && !!own?.ts.length && own.format[0] === 'swiss');   // the list post not giving it means something too
+                const silent = eventName || (key === 'apart' && nobodyApart) || (key === 'formatHash' && noFormat) || (['three', 'left'].includes(key) && !!own?.ts.length) || (key === 'swissUntil' && !!own?.ts.length && isSwiss({ format: own.format[0] }));   // the list post not giving it means something too
                 const value = own && (own[key].length || silent || key === 'hash' || key === 'policyHash') ? own[key][0] : all[key][0];
                 if (value !== undefined) res[key] = value;
                 const different = new Set(all[key]);
@@ -217,7 +217,7 @@
             }
 
             // The points that a Swiss round was paired from
-            if (listPart && res.format === 'swiss' && res.swissRound && !/^1 of/.test(res.swissRound)) {
+            if (listPart && isSwiss(res) && res.swissRound && !/^1 of/.test(res.swissRound)) {
                 const start = listPart.findIndex(l => /^standings before this round/i.test(l.text)), items = [];
                 for (const l of start < 0 ? [] : listPart.slice(start + 1)) {
                     if (!l.text || /^standings before this round/i.test(l.text)) continue;
@@ -225,7 +225,7 @@
                     const text = l.text.match(LIST_ITEM)?.[1].trim() ?? l.text;
                     if (SWISS_LINE.test(text)) { items.push(text); listLines.add(l); }
                 }
-                res.swissFrom = readSwissLines(items, res.unseeded) || 'unread';
+                res.swissFrom = readSwissLines(items, isTeamSwiss(res) ? res.unseeded?.map(teamName) : res.unseeded) || 'unread';
             }
 
             // The substitute quote box is read on its own, so its names are never mistaken for pairings
@@ -245,7 +245,7 @@
             // A round robin's headings are part of what is checked: they say which round a match is in
             const heading = l => l.text.replace(/^\*\*(Group [A-P](?::|, round \d+| \(continued\))|Round \d+|Sits out:|Bye:)\*\*/, '$1');
             // The line of two teams is bold, to stand out from the lines of their players
-            if (all.format.includes('teamrr') && !bb) lines.forEach(l => { if (l.quote && /^\*\*(?:\\.|[^*\\])+\*\*$/.test(l.raw) && / vs /i.test(l.text)) l.text = l.text.slice(2, -2); });
+            if (all.format.some(f => isTeamLeague({ format: f })) && !bb) lines.forEach(l => { if (l.quote && /^\*\*(?:\\.|[^*\\])+\*\*$/.test(l.raw) && / vs /i.test(l.text)) l.text = l.text.slice(2, -2); });
             if (all.format.includes('rr') || all.format.includes('teamrr') || !all.format.length && lines.some(l => /^Group [A-P](?:: .|, round \d+$| \(continued\)$)/.test(heading(l)))) {
                 res.format ??= 'rr';
                 lines.forEach(l => { if (!subLines.has(l) && !listLines.has(l) && RR_LABEL.test(heading(l))) { l.text = heading(l); if (!candidates.includes(l)) candidates.push(l); } });
@@ -254,7 +254,7 @@
                 const start = candidates.findIndex(l => /^Group [A-P]: /.test(l.text));
                 for (let i = start - 1; i >= 0; i--) if (/^Round \d+$/.test(candidates[i].text)) candidates.splice(i, 1);
             }
-            if (all.format.includes('swiss')) {
+            if (all.format.some(f => isSwiss({ format: f }))) {
                 lines.forEach(l => { if (!subLines.has(l) && !listLines.has(l) && (l.quote || screen) && /^Bye: /.test(heading(l))) { l.text = heading(l); if (!candidates.includes(l)) candidates.push(l); } });
                 candidates.sort((a, b) => lines.indexOf(a) - lines.indexOf(b));
             }
@@ -305,14 +305,15 @@
             return [{ lines: [[{ b: 'Version:' }, ` ${versionOf(opts)}`], ...lines] }];
         }
 
-        const groupSettings = (d, size) => [...(isTeamRR(d) ? [[{ b: 'Format:' }, ' team round robin'], [{ b: 'Players per team:' }, ` ${size}`], [{ b: 'Each match:' }, ` ${teamPoints(d.playoff)}`]] : [[{ b: 'Format:' }, ' round robin']]), [{ b: 'Groups:' }, ` ${d.groups}`], [{ b: 'Maximum group size:' }, ` ${d.groupMax}`],
+        const groupSettings = (d, size) => [...(isTeamRR(d) ? [[{ b: 'Format:' }, ' team round robin'], ...leagueLines(d, size)] : [[{ b: 'Format:' }, ' round robin']]), [{ b: 'Groups:' }, ` ${d.groups}`], [{ b: 'Maximum group size:' }, ` ${d.groupMax}`],
             [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(d.fcfs) * 100}%`]];
 
         const deciderText = reset => reset === false ? 'one set' : 'a second set if the player from the losers bracket wins the first';
         const BO3_ROUNDS = 'two sets against different opponents, then a tiebreaker for whoever is at 1-1';
-        const doubleLines = (d, size) => isGauntlet(d) ? [[{ b: 'Format:' }, ' gauntlet'], [{ b: 'Order:' }, ` ${GAUNTLET_ORDER}`]] : isThree(d) ? [[{ b: 'Final:' }, ` ${THREE_RULE}`]] : isTeams(d) ? [[{ b: 'Format:' }, ' team bracket'], [{ b: 'Players per team:' }, ` ${size}`], [{ b: 'Each match:' }, ` ${teamsText(size)}`]] : isBo3(d) ? [[{ b: 'Format:' }, ' Bo3 bracket'], [{ b: 'Each round:' }, ` ${BO3_ROUNDS}`]] : isDouble(d) ? [[{ b: 'Format:' }, ' double elimination'], [{ b: 'Grand final:' }, ` ${deciderText(d.reset)}`]] : [];
-        const swissSettings = d => [[{ b: 'Format:' }, ' Swiss'], [{ b: 'Swiss round:' }, ` ${d.swiss.round} of ${d.swiss.rounds}`], ...(d.swiss.until ? [[{ b: 'Swiss ends at:' }, ` ${untilText(d.swiss.until)}`]] : [])];
-        const apartLine = (opts, seeded) => apartOf(opts) ? [[{ b: 'Kept apart in round one:' }, ` ${apartText(apartOf(opts), seeded)} (the group of each player, in list order)`]] : [];
+        const doubleLines = (d, size) => isGauntlet(d) ? [[{ b: 'Format:' }, isTeamGauntlet(d) ? ' team gauntlet' : ' gauntlet'], ...(isTeamGauntlet(d) ? [[{ b: 'Players per team:' }, ` ${size}`], [{ b: 'Each match:' }, ` ${teamsText(size)}`]] : []), [{ b: 'Order:' }, ` ${GAUNTLET_ORDER}`]] : isThree(d) ? [[{ b: 'Final:' }, ` ${THREE_RULE}`]] : isLeft(d) ? [[{ b: 'Ends with:' }, ` ${leftText(d)}`]] : isTeams(d) ? [[{ b: 'Format:' }, ' team bracket'], [{ b: 'Players per team:' }, ` ${size}`], [{ b: 'Each match:' }, ` ${teamsText(size)}`]] : isBo3(d) ? [[{ b: 'Format:' }, ' Bo3 bracket'], [{ b: 'Each round:' }, ` ${BO3_ROUNDS}`]] : isDouble(d) ? [[{ b: 'Format:' }, ' double elimination'], [{ b: 'Grand final:' }, ` ${deciderText(d.reset)}`]] : [];
+        const leagueLines = (d, size) => [[{ b: 'Players per team:' }, ` ${size}`], [{ b: 'Each match:' }, ` ${teamPoints(d.playoff)}`]];
+        const swissSettings = (d, size) => [...(isTeamSwiss(d) ? [[{ b: 'Format:' }, ' team Swiss'], ...leagueLines(d, size)] : [[{ b: 'Format:' }, ' Swiss']]), [{ b: 'Swiss round:' }, ` ${d.swiss.round} of ${d.swiss.rounds}`], ...(d.swiss.until ? [[{ b: 'Swiss ends at:' }, ` ${untilText(d.swiss.until)}`]] : [])];
+        const apartLine = (opts, seeded) => apartOf(opts) ? [[{ b: isRR(opts) ? 'Kept apart in the groups:' : 'Kept apart in round one:' }, ` ${apartText(apartOf(opts), seeded)} (the group of each player, in list order)`]] : [];
 
         function listPostDoc(ts, seeded, unseeded, hash, policyFingerprint, opts) {
             const blocks = [
@@ -321,17 +322,17 @@
                 { lines: [
                     [{ b: 'Draw time:' }, ` ${new Date(ts * 1000).toUTCString()} (Unix timestamp `, { code: String(ts) }, ')'],
                     ...doubleLines(opts, teamSizeOf([...seeded, ...unseeded])),
-                    ...(isSwiss(opts) ? swissSettings(opts) : isRR(opts) ? groupSettings(opts, teamSizeOf([...seeded, ...unseeded])) : isGauntlet(opts) ? [] : [[{ b: 'Bracket:' }, opts.pad === false ? ' not padded to a power of 2 (first plays last)' : ` ${slotsText(opts)}`]]),
+                    ...(isSwiss(opts) ? swissSettings(opts, teamSizeOf(unseeded)) : isRR(opts) ? groupSettings(opts, teamSizeOf([...seeded, ...unseeded])) : isGauntlet(opts) ? [] : [[{ b: 'Bracket:' }, opts.pad === false ? ' not padded to a power of 2 (first plays last)' : ` ${slotsText(opts)}`]]),
                     ...(isRanked(opts) || isGauntlet(opts) || opts.pad === false ? [] : [[{ b: 'Maximum bye percentage:' }, ` ${opts.byeCap === 'half-minus-one' ? '50% [-1]' : Number(opts.byeCap) * 100 + '%'}`], [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(opts.fcfs) * 100}%`]]),
                     ...apartLine(opts, seeded.length),
-                    ...(opts.rulesHash ? changedLine(drawChanges(readFormat(opts.rules), opts)) : [])
+                    ...(opts.rulesHash ? changedLine(drawChanges(readFormat(opts.rules), { ...opts, stage: stageNow(), counts: [seeded.length, unseeded.length] })) : [])
                 ] }
             ];
             if (seeded.length) blocks.push({ lines: [[{ b: `Seeded ${hasTeams(opts) ? 'teams' : 'players'} (in seed order)` }]] }, { list: 'ol', items: seeded.map(n => [n]) });
             if (unseeded.length) blocks.push({ lines: [[{ b: `Unseeded ${hasTeams(opts) ? 'teams' : 'players'}` }]] }, { list: isSwiss(opts) ? 'ol' : 'ul', items: unseeded.map(n => [n]) });
-            if (isSwiss(opts) && opts.swiss.round > 1) blocks.push({ lines: [[{ b: 'Standings before this round' }]] }, { list: 'ol', items: swissLines(unseeded, opts.swiss).map(l => [l]) });
+            if (isSwiss(opts) && opts.swiss.round > 1) blocks.push({ lines: [[{ b: 'Standings before this round' }]] }, { list: 'ol', items: swissLines(isTeamSwiss(opts) ? unseeded.map(teamName) : unseeded, opts.swiss).map(l => [l]) });
             blocks.push({ quote: true, lines: [['SHA-256 fingerprint of this list: ', { code: hash }], ['Draw policy fingerprint: ', { code: policyFingerprint }], ...(opts.rulesHash ? [['Format fingerprint: ', { code: opts.rulesHash }]] : [])] });
-            blocks.push({ quote: true, lines: [['The draw policy is committed with this fingerprint. ' + (isGauntlet(opts) ? `Changing the format${opts.rulesHash ? ' or the format announcement' : ''}` : '') + (isGauntlet(opts) ? '' : (isSwiss(opts) ? 'Changing the round, the points, who already met, who had a bye' : isRR(opts) ? 'Changing the format, the number of groups, the maximum group size' : `Changing ${isDouble(opts) ? 'the format, the grand final' : isBo3(opts) || isTeams(opts) ? 'the format' : isThree(opts) ? 'bracket padding, the three-way final' : 'bracket padding'}, the maximum bye percentage` + (apartOf(opts) ? ', the groups kept apart' : '')) + (opts.rulesHash ? ', the format announcement' : '') + (isSwiss(opts) ? ' or the number of rounds' : ' or the First-Come-First-Serve percentage')) + ' changes the policy fingerprint. Publish a new commitment if any setting must change.']] });
+            blocks.push({ quote: true, lines: [['The draw policy is committed with this fingerprint. ' + (isGauntlet(opts) ? `Changing the format${opts.rulesHash ? ' or the format announcement' : ''}` : '') + (isGauntlet(opts) ? '' : (isSwiss(opts) ? 'Changing the round, the points, who already met, who had a bye' : isRR(opts) ? `Changing the format, the number of groups, the maximum group size${apartOf(opts) ? ', the groups kept apart' : ''}` : `Changing ${isDouble(opts) ? 'the format, the grand final' : isBo3(opts) || isTeams(opts) ? 'the format' : isThree(opts) ? 'bracket padding, the three-way final' : isLeft(opts) ? 'bracket padding, the number of players left' : 'bracket padding'}, the maximum bye percentage` + (apartOf(opts) ? ', the groups kept apart' : '')) + (opts.rulesHash ? ', the format announcement' : '') + (isSwiss(opts) ? ' or the number of rounds' : ' or the First-Come-First-Serve percentage')) + ' changes the policy fingerprint. Publish a new commitment if any setting must change.']] });
             if (pageUrl()) blocks.push({ lines: [['Check the result at ', { a: pageUrl(), t: pageUrl() }]] });
             return blocks;
         }
@@ -353,12 +354,12 @@
                     [{ b: 'Check it:' }, ' ', { a: drandUrl(round), t: drandUrl(round) }],
                     [{ b: 'List fingerprint:' }, ' ', { code: lastDraw.hash }],
                     ...doubleLines(lastDraw, lastDraw.teamSize),
-                    ...(swiss ? swissSettings(lastDraw) : rr ? groupSettings(lastDraw, lastDraw.teamSize) : isGauntlet(lastDraw) ? [] : lastDraw.pad === false ? [[{ b: 'Bracket:' }, ' not padded to a power of 2 (first plays last)']] : [[{ b: 'Maximum bye percentage:' }, ` ${lastDraw.byeCap === 'half-minus-one' ? '50% [-1]' : Number(lastDraw.byeCap) * 100 + '%'}`], [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(lastDraw.fcfs) * 100}%`]]),
+                    ...(swiss ? swissSettings(lastDraw, lastDraw.teamSize) : rr ? groupSettings(lastDraw, lastDraw.teamSize) : isGauntlet(lastDraw) ? [] : lastDraw.pad === false ? [[{ b: 'Bracket:' }, ' not padded to a power of 2 (first plays last)']] : [[{ b: 'Maximum bye percentage:' }, ` ${lastDraw.byeCap === 'half-minus-one' ? '50% [-1]' : Number(lastDraw.byeCap) * 100 + '%'}`], [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(lastDraw.fcfs) * 100}%`]]),
                     ...apartLine(lastDraw, lastDraw.seededCount),
                     [{ b: 'Draw policy fingerprint:' }, ' ', { code: lastDraw.policyHash }],
                     ...(lastDraw.rulesHash ? [[{ b: 'Format fingerprint:' }, ' ', { code: lastDraw.rulesHash }]] : [])
                 ] },
-                ...(swiss ? [] : isGauntlet(lastDraw) ? [{ h: 'Draw audit summary' }, { lines: [['Players entering:', lastDraw.pairs.length + 1], ['Matches:', lastDraw.pairs.length], ['Seeded entrants:', lastDraw.seededCount], ['Unseeded entrants:', lastDraw.admittedUnseeded.length]].map(([title, n]) => [{ b: title }, ` ${n}`]) }] : [{ h: 'Draw audit summary' },
+                ...(swiss ? [] : isGauntlet(lastDraw) ? [{ h: 'Draw audit summary' }, { lines: [[hasTeams(lastDraw) ? 'Teams entering:' : 'Players entering:', lastDraw.pairs.length + 1], ['Matches:', lastDraw.pairs.length], ['Seeded entrants:', lastDraw.seededCount], ['Unseeded entrants:', lastDraw.admittedUnseeded.length]].map(([title, n]) => [{ b: title }, ` ${n}`]) }] : [{ h: 'Draw audit summary' },
                 { lines: [
                     ...(rr ? [[{ b: 'Group sizes:' }, ` ${groupSizesText(plan.sizes)}`]] : [[{ b: 'Bracket slots:' }, ` ${lastDraw.bracketSize}`]]),
                     [{ b: hasTeams(lastDraw) ? 'Teams entering:' : 'Players entering:' }, ` ${lastDraw.seededCount + lastDraw.admittedUnseeded.length}`],
@@ -372,11 +373,11 @@
                 ] }]),
                 // How each player got in only says something when somebody did not
                 ...(lastDraw.substitutes.length ? [{ h: 'Unseeded admission audit' }, { list: 'ul', items: lastDraw.admissionRecords.map(x => [`${x.name} — ${x.status}`]) }] : []),
-                ...(isTeams(lastDraw) ? byTeamMatch(pairings, lastDraw.posted).map(lines => ({ quote: true, lines: lines.map(l => [l]) })) : rr ? lastDraw.drawn.map(g => ({ quote: true, rounds: true, again: [{ b: `Group ${g.letter} (continued)` }], lines: groupLines(g).map(postLine) })) : lastDraw.second ? [{ quote: true, lines: [[{ b: 'Set 1' }], ...pairings.slice(0, lastDraw.pairs.length).map(l => [l])] }, { quote: true, lines: [[{ b: 'Set 2' }], ...pairings.slice(lastDraw.pairs.length).map(l => [l])] }] : [{ quote: true, lines: pairings.map(l => swiss && l.startsWith('Bye: ') && !lastDraw.pairs.some(([a]) => l.startsWith(`${a} vs `)) ? [{ b: 'Bye:' }, l.slice(4)] : [l]) }]),
+                ...(isTeamSwiss(lastDraw) ? [...byTeamMatch(pairings.slice(0, lastDraw.posted.length), lastDraw.posted).map(lines => ({ quote: true, lines: lines.map((l, i) => [i ? l : { b: l }]) })), ...pairings.slice(lastDraw.posted.length).map(l => ({ quote: true, lines: [[{ b: 'Bye:' }, l.slice(4)]] }))] : isTeams(lastDraw) || isTeamGauntlet(lastDraw) ? byTeamMatch(pairings, lastDraw.posted).map(lines => ({ quote: true, lines: lines.map(l => [l]) })) : rr ? lastDraw.drawn.map(g => ({ quote: true, rounds: true, again: [{ b: `Group ${g.letter} (continued)` }], lines: groupLines(g).map(postLine) })) : lastDraw.second ? [{ quote: true, lines: [[{ b: 'Set 1' }], ...pairings.slice(0, lastDraw.pairs.length).map(l => [l])] }, { quote: true, lines: [[{ b: 'Set 2' }], ...pairings.slice(lastDraw.pairs.length).map(l => [l])] }] : [{ quote: true, lines: pairings.map(l => swiss && l.startsWith('Bye: ') && !lastDraw.pairs.some(([a]) => l.startsWith(`${a} vs `)) ? [{ b: 'Bye:' }, l.slice(4)] : [l]) }]),
                 ...(lastDraw.substitutes?.length ? [{ quote: true, again: [{ b: 'Substitutes (priority order), continued:' }], lines: [[{ b: 'Substitutes (priority order):' }], ...lastDraw.substitutes.map((n, i) => [`${i + 1}. ${n}`]), ['Replacement procedure: if an entrant withdraws before the tournament begins, the highest-priority available substitute takes that place. Mark the substitute as used on the post; for further withdrawals, take the next unused one.']] }] : [])
             ];
             if (pageUrl()) {
-                const link = verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), ...(lastDraw.version > 1 ? { v: lastDraw.version } : {}), ...(apartOf(lastDraw) ? { a: apartOf(lastDraw) } : {}), ...(lastDraw.rulesHash ? { x: lastDraw.rulesHash } : {}), ...(rr ? { k: lastDraw.format, n: lastDraw.groups, m: lastDraw.groupMax } : isBo3(lastDraw) || isTeams(lastDraw) || isGauntlet(lastDraw) ? { k: lastDraw.format } : isThree(lastDraw) ? { l: 3 } : isDouble(lastDraw) ? { k: 'double', e: lastDraw.reset === false ? 1 : 2 } : swiss ? { k: 'swiss', w: [lastDraw.swiss.round, lastDraw.swiss.rounds, lastDraw.swiss.points, lastDraw.swiss.met, lastDraw.swiss.byes, ...(lastDraw.swiss.until ? [lastDraw.swiss.until] : [])] } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
+                const link = verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), ...(lastDraw.version > 1 ? { v: lastDraw.version } : {}), ...(apartOf(lastDraw) ? { a: apartOf(lastDraw) } : {}), ...(lastDraw.rulesHash ? { x: lastDraw.rulesHash } : {}), ...(rr ? { k: lastDraw.format, n: lastDraw.groups, m: lastDraw.groupMax } : isBo3(lastDraw) || isTeams(lastDraw) || isGauntlet(lastDraw) ? { k: lastDraw.format } : isThree(lastDraw) ? { l: 3 } : isLeft(lastDraw) ? { j: lastDraw.left } : isDouble(lastDraw) ? { k: 'double', e: lastDraw.reset === false ? 1 : 2 } : swiss ? { k: lastDraw.format, w: [lastDraw.swiss.round, lastDraw.swiss.rounds, lastDraw.swiss.points, lastDraw.swiss.met, lastDraw.swiss.byes, ...(lastDraw.swiss.until ? [lastDraw.swiss.until] : [])] } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
                 // The link holds the whole draw. With many matches it would be too long for a browser or a post, so then there is none.
                 if (!(rr || swiss) || link.length <= MAX_LINK) blocks.push({ optional: true, lines: [[{ b: 'Verify:' }, ' ', { a: link, t: 'check this draw in the verifier' }]] });
             }

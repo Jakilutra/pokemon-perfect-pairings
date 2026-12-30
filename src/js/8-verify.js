@@ -44,10 +44,10 @@
             const settled = k => !!list && (list.ts !== undefined || list[k] !== undefined);
             if (found.listPost) {
                 if (found.ts) EVENT_KEYS.forEach(k => { stated[k] ??= ''; }); // no round given is part of the commitment too
-                if (found.ts && ['bracket', 'double', 'bo3', 'teams', 'gauntlet'].includes(found.format) && !found.keepsApart) stated.apart ??= '';   // and so is keeping nobody apart
-                if (found.ts) stated.three ??= '';
+                if (found.ts && found.format && !isSwiss(found) && !found.keepsApart) stated.apart ??= '';   // and so is keeping nobody apart
+                if (found.ts) { stated.three ??= ''; stated.left ??= ''; }
                 if (found.ts && !found.formatUnread) stated.formatHash ??= '';
-                if (found.ts && found.format === 'swiss') stated.swissUntil ??= '';
+                if (found.ts && isSwiss(found)) stated.swissUntil ??= '';
                 verifyContext.list = stated;
                 // Compare with a pairings post or link filled before this, unless this paste brings its own pairings
                 verifyContext.conflicts = found.pairings ? [] : differing(stated, verifyContext.other);
@@ -76,8 +76,9 @@
             // A part of a split post may not say what the format is, so then the one on the form stays
             if ((found.format || found.ts) && !settled('format')) document.getElementById('ver-format').value = formatOf(found.format);
             if (found.swissRound && !settled('swissRound')) { const [round, rounds] = found.swissRound.split(' of '); setSwissFields({ ...swissFields(), round, rounds, until: found.swissUntil === 'unread' ? '' : found.swissUntil || '' }); }
-            if (found.listPost && found.ts && found.format === 'swiss') setSwissFields({ ...swissFields(), points: '', met: '', byes: '', ...from });
+            if (found.listPost && found.ts && isSwiss(found)) setSwissFields({ ...swissFields(), points: '', met: '', byes: '', ...from });
             if ((found.format || found.ts) && !settled('three')) document.getElementById('ver-three').checked = !!found.three;
+            if ((found.format || found.ts) && !settled('left')) document.getElementById('ver-left').value = found.left || '';
             if (found.decider && !settled('decider')) document.getElementById('ver-reset').checked = found.decider !== 'one set';
             if (found.version && !settled('version')) document.getElementById('ver-version').value = found.version;
             if ((found.apart || found.version) && !settled('apart')) document.getElementById('ver-apart').value = !found.apart ? '' : found.seeded ? apartText(found.apart, found.seeded.length) : found.apart;   // no spaces while the number of seeds is not known
@@ -97,17 +98,17 @@
             if (rr && (found.ts || found.hash || found.pairings)) {
                 for (const [key, label] of [['groups', 'number of groups'], ['groupMax', 'maximum group size'], ['fcfs', 'First-Come-First-Serve percentage']])
                     if (found[key] === undefined && !settled(key)) unread.push(label);
-            } else if (found.pad !== false && !['swiss', 'gauntlet'].includes(document.getElementById('ver-format').value) && (found.ts || found.hash || found.pairings)) {
+            } else if (found.pad !== false && !['swiss', 'teamswiss', 'gauntlet', 'teamgauntlet'].includes(document.getElementById('ver-format').value) && (found.ts || found.hash || found.pairings)) {
                 if (!found.byeCap && !settled('byeCap')) unread.push('bye limit');
                 if (found.fcfs === undefined && !settled('fcfs')) unread.push('First-Come-First-Serve percentage');
             }
-            const two = document.getElementById('ver-format').value === 'double', swiss = document.getElementById('ver-format').value === 'swiss';
+            const two = document.getElementById('ver-format').value === 'double', swiss = isSwiss({ format: document.getElementById('ver-format').value });
             if (swiss && (found.ts || found.hash || found.pairings) && !found.swissRound && !settled('swissRound')) unread.push('round');
             if (found.swissUntil === 'unread' && !settled('swissUntil')) unread.push(COMMITTED.swissUntil);
             if (found.swissFrom === 'unread') unread.push('standings before this round');
             if (two && (found.ts || found.hash || found.pairings) && !found.decider && !settled('decider')) unread.push('length of the grand final');
-            if (!rr && !two && !swiss && !['bo3', 'teams', 'gauntlet'].includes(document.getElementById('ver-format').value) && found.ts && !found.version && !settled('version')) unread.push('version');
-            if (!rr && found.keepsApart && !found.apart && !settled('apart')) unread.push('list of kept-apart groups');
+            if (!rr && !two && !swiss && !['bo3', 'teams', 'gauntlet', 'teamgauntlet'].includes(document.getElementById('ver-format').value) && found.ts && !found.version && !settled('version')) unread.push('version');
+            if (found.keepsApart && !found.apart && !settled('apart')) unread.push('list of kept-apart groups');
             if (found.formatUnread && !settled('formatHash')) unread.push('format fingerprint');
             const unreadNote = unread.length
                 ? ` Could not read the ${unread.join(' or ')} from the post, so check ${unread.length > 1 ? 'them' : 'it'} by hand (the policy fingerprint will flag a wrong setting).`
@@ -163,13 +164,14 @@
                 document.getElementById('ver-bye-cap').value = d.q || 'half-minus-one';
                 document.getElementById('ver-fcfs').value = String(d.f ?? 0);
                 document.getElementById('ver-format').value = formatOf(d.k);
-                const w = d.k === 'swiss' && Array.isArray(d.w) ? { round: Number(d.w[0]), rounds: Number(d.w[1]), points: str(d.w[2]), met: str(d.w[3]), byes: str(d.w[4]), until: d.w[5] ? Number(d.w[5]) : '' } : {};
+                const w = isSwiss({ format: d.k }) && Array.isArray(d.w) ? { round: Number(d.w[0]), rounds: Number(d.w[1]), points: str(d.w[2]), met: str(d.w[3]), byes: str(d.w[4]), until: d.w[5] ? Number(d.w[5]) : '' } : {};
                 setSwissFields(w);
                 document.getElementById('ver-reset').checked = d.e !== 1;
                 document.getElementById('ver-three').checked = d.l === 3;
-                const version = OTHER_FORMATS.includes(d.k) || d.l === 3 ? '2' : d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
+                document.getElementById('ver-left').value = leftOf(d.j) ? String(leftOf(d.j)) : '';
+                const version = OTHER_FORMATS.includes(d.k) || d.l === 3 || leftOf(d.j) ? '2' : d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
                 document.getElementById('ver-version').value = version;
-                document.getElementById('ver-apart').value = !['rr', 'teamrr', 'swiss', 'bo3', 'gauntlet'].includes(d.k) && version === '2' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
+                document.getElementById('ver-apart').value = !['swiss', 'teamswiss', 'bo3', 'gauntlet', 'teamgauntlet'].includes(d.k) && version === '2' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
                 document.getElementById('ver-rules').value = str(d.x);
                 document.getElementById('ver-groups').value = String(d.n ?? 1);
                 document.getElementById('ver-group-max').value = String(d.m ?? MAX_GROUP_SIZE);
@@ -178,8 +180,8 @@
                 resetVerifyContext();
                 ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
                 verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version,
-                    ...(d.k === 'swiss' ? { format: 'swiss', swissRound: `${w.round} of ${w.rounds}`, swissUntil: w.until ? String(w.until) : '', ...(w.points ? { swissFrom: JSON.stringify([w.points, w.met, w.byes]) } : {}) } : isRR({ format: d.k }) ? { format: d.k, groups: String(d.n), groupMax: String(d.m) } : d.k === 'gauntlet' ? { format: 'gauntlet' } : { format: formatOf(d.k), three: d.l === 3 ? 'yes' : '', ...(d.k === 'double' ? { decider: d.e === 1 ? 'one set' : 'a second set' } : {}), pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
-                    formatHash: str(d.x), fcfs: d.f === undefined || d.k === 'gauntlet' ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
+                    ...(isSwiss({ format: d.k }) ? { format: d.k, swissRound: `${w.round} of ${w.rounds}`, swissUntil: w.until ? String(w.until) : '', ...(w.points ? { swissFrom: JSON.stringify([w.points, w.met, w.byes]) } : {}) } : isRR({ format: d.k }) ? { format: d.k, groups: String(d.n), groupMax: String(d.m), apart: cleanApart(d.a) } : isGauntlet({ format: d.k }) ? { format: d.k } : { format: formatOf(d.k), three: d.l === 3 ? 'yes' : '', left: leftOf(d.j) ? String(leftOf(d.j)) : '', ...(d.k === 'double' ? { decider: d.e === 1 ? 'one set' : 'a second set' } : {}), pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
+                    formatHash: str(d.x), fcfs: d.f === undefined || isGauntlet({ format: d.k }) ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
                 invalidateVerifyResult();
                 switchTab('verify');
                 document.getElementById('btn-verify').click();
@@ -218,7 +220,7 @@
             if (names.length < 2 && prefix !== 'ver') return `Enter at least 2 ${teams ? 'teams' : 'players'}.`;
             const problem = teams && names.length ? teamsProblem(names, prefix === 'gen') : '';
             if (problem) return problem;
-            const tab = prefix === 'gen' ? 'opt' : 'ver', format = document.getElementById(`${tab}-format`).value, swiss = format === 'swiss', rr = isRanked({ format });
+            const tab = prefix === 'gen' ? 'opt' : 'ver', format = document.getElementById(`${tab}-format`).value, swiss = isSwiss({ format }), rr = isRanked({ format });
             if (swiss) {
                 if (parsePlayers(val('seeded')).length) return 'Swiss has no seeds. Put everyone in the list of unseeded players.';
                 const problem = swissProblem(prefix === 'ver' ? swissFields() : getOptions().swiss, names.length);
@@ -228,8 +230,11 @@
                 try { groupPlan(count('seeded'), count('players'), { groups: document.getElementById(`${tab}-groups`).value, groupMax: document.getElementById(`${tab}-group-max`).value }); }
                 catch (e) { return e.message; }
             }
-            if (format === 'gauntlet' && gauntletProblem(names)) return gauntletProblem(names);
-            if (format === 'bracket' && document.getElementById(`${tab}-pad`).checked && document.getElementById(`${tab}-three`).checked && names.length < 4) return 'A three-way final needs at least 4 players.';
+            if (isGauntlet({ format }) && gauntletProblem(names, teams)) return gauntletProblem(names, teams);
+            if (format === 'bracket' && document.getElementById(`${tab}-pad`).checked && document.getElementById(`${tab}-three`).checked && (tab === 'ver' || alwaysThree()) && names.length < 4) return 'A three-way final needs at least 4 players.';
+            const left = format === 'bracket' && document.getElementById(`${tab}-pad`).checked && !document.getElementById(`${tab}-three`).checked ? document.getElementById(`${tab}-left`) : null;
+            if (left && (left.value.trim() || left.validity?.badInput) && !leftOf(left.value.trim() || 0)) return `A bracket can stop with 2 to ${MAX_LEFT} players left. Leave the field empty to play to a winner.`;
+            if (left && leftOf(left.value) && names.length <= leftOf(left.value)) return `To stop with ${leftOf(left.value)} players left, a bracket needs more players than that.`;
             if (document.getElementById(`${tab}-format`).value === 'double' && names.length < 3) return 'Double elimination needs at least 3 players.';
             if (prefix !== 'ver') return apartProblem(getOptions(), parsePlayers(val('seeded')).length, parsePlayers(val('players')).length);
             let maxBracket = 2;
@@ -237,7 +242,7 @@
             const validNames = new Set([
                 ...(teams ? teamNames(names) : names).map(n => canon(n.toLowerCase())),   // the lines are compared with "vs." written as "vs"
                 ...Array.from({ length: maxBracket }, (_, i) => `~bye ${i + 1}`),
-                ...(format === 'gauntlet' ? names.map((_, i) => `winner of match ${i + 1}`) : [])
+                ...(isGauntlet({ format }) ? names.map((_, i) => `winner of match ${i + 1}`) : [])
             ]);
             // The host may add an optional "@" and round brackets, but a real name can itself start with "@"
             const sideOk = side => {

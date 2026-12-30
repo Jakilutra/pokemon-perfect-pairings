@@ -22,8 +22,8 @@ describe('honest and altered draws with hostile names', () => {
       const h = await boot(), n = 4 + Math.floor(rnd() * 12), all = Array.from({ length: n }, name), seeds = Math.floor(rnd() * 3);
       const setup = { ...(rnd() < 0.5 ? { format: 'rr', groups: n >= 6 ? pick([1, 2, 3]) : 1, groupMax: pick([3, 4, 20]) } : { pad: rnd() < 0.8, cap: pick(['half-minus-one', '0']) }),
         fcfs: pick([1, 0.625, 0]), fmt: pick(['md', 'bb']), seeded: all.slice(0, seeds).join('\n'), players: all.slice(seeds).join('\n') };
-      // Some brackets keep players apart by group
-      if (setup.format !== 'rr' && rnd() < 0.5) { const tidy = all.map(x => H.page(h).call('parsePlayers', x)[0] || ''), letters = all.map(() => 'ABCDEFGH-'[Math.floor(rnd() * 9)]).join(''); h.window.eval(`groupOf = groupsFrom(${JSON.stringify(tidy)}, ${JSON.stringify(letters)})`); apart++; }
+      // Some draws keep players apart by group
+      if (rnd() < 0.5) { const tidy = all.map(x => H.page(h).call('parsePlayers', x)[0] || ''), letters = all.map(() => 'ABCDEFGH-'[Math.floor(rnd() * 9)]).join(''); h.window.eval(`groupOf = groupsFrom(${JSON.stringify(tidy)}, ${JSON.stringify(letters)})`); apart++; }
       H.fillGenerate(h, setup);
       const P = H.page(h), list = id => P.call('parsePlayers', h.$(id).value);
       if (P.call('inputError', 'gen', true) || P.call('findDuplicateNames', list('gen-seeded'), list('gen-players'), true).length) continue;   // refused before anything is posted

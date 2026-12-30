@@ -7,7 +7,7 @@
         const isTeamRR = opts => opts?.format === 'teamrr';   // the same draw with teams in place of players, see 2-teams.js
         const isDouble = opts => opts?.format === 'double';   // a bracket with a losers bracket. It is drawn like any other bracket.
         const isBo3 = opts => opts?.format === 'bo3';         // a bracket in which everyone has two opponents a round, and a tiebreaker if they win one of the two sets. The slots are drawn like those of any other bracket.
-        const PADDED = ['double', 'bo3', 'teams', 'swiss', 'gauntlet'];   // the formats that do not ask whether the bracket is padded
+        const PADDED = ['double', 'bo3', 'teams', 'swiss', 'teamswiss', 'gauntlet', 'teamgauntlet'];   // the formats that do not ask whether the bracket is padded
         // The opponent of one of the better seeds in the second set: one seed away from the usual one. 1 v 16 and 2 v 15 are followed by 1 v 15 and 2 v 16.
         const secondOpponent = (seed, size) => size === 2 ? 3 - seed : seed % 2 ? size - seed : size + 2 - seed;
         const OTHER_FORMATS = ['rr', 'teamrr', ...PADDED], formatOf = f => OTHER_FORMATS.includes(f) ? f : 'bracket';   // every format but single elimination
@@ -102,9 +102,22 @@
 
             // Rows of one player per group: seeds in seed order, then the others shuffled. Each row is shuffled over the groups.
             const pick = randomStream(randomness, 'groups');
-            const line = [...seededPlayers, ...await shuffled(bySignup, pick)];
-            const members = plan.sizes.map(() => new Set());
-            for (let i = 0; i < line.length; i += plan.groups) (await shuffled(line.slice(i, i + plan.groups), pick)).forEach((name, g) => members[g].add(name));
+            // To keep players from an earlier group apart, it starts again, with the next random numbers, as soon as a row puts too many of them into a group.
+            const apart = apartOf(opts), all = [...seededPlayers, ...unseededPlayers];
+            if (apart && apart.length !== all.length) throw new Error(`Keeping groups apart needs one group letter for every player: ${all.length}, not ${apart.length}.`);
+            const letterOf = new Map(all.map((n, i) => [n, apart[i]])), most = apart ? mostOf([...seededPlayers, ...bySignup].map(n => letterOf.get(n)), plan.groups) : null;
+            let members;
+            for (let tries = 1; ; tries++) {
+                const line = [...seededPlayers, ...await shuffled(bySignup, pick)], counts = plan.sizes.map(() => ({}));
+                let broken = false;
+                members = plan.sizes.map(() => new Set());
+                for (let i = 0; i < line.length && !broken; i += plan.groups) {
+                    const row = await shuffled(line.slice(i, i + plan.groups), pick);
+                    row.forEach((name, g) => members[g].add(name));
+                    broken = !!apart && tries <= GROUP_TRIES && !fitsRow(row.map(n => letterOf.get(n)), counts, most);
+                }
+                if (!broken) break;
+            }
 
             // Inside a group, players are listed in the order of the published lists, so the order tells nothing about the draw
             const listOrder = [...seededPlayers, ...bySignup];

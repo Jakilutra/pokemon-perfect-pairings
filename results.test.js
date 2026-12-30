@@ -1093,7 +1093,7 @@ describe('the next round of a bracket that is drawn one round at a time', () => 
 
   test('from the first round to the winner: players, seeds, round and settings are filled in, and every round verifies', async () => {
     const c = await start(['S1', 'S2', 'S3'], P(8)); c.$('play-best-of').value = '7'; c.$('play-best-of').dispatchEvent(new c.window.Event('change'));
-    assert.equal(shown(c, 'next-round'), true); assert.equal(shown(c, 'stage'), false); assert.match(c.$('next-round-problem').textContent, /still to be played/); assert.equal(c.$('btn-next-round').disabled, true);
+    assert.equal(shown(c, 'next-round'), true); assert.equal(shown(c, 'stage'), true); assert.equal(c.$('btn-stage').disabled, true); assert.match(c.$('next-round-problem').textContent, /still to be played/); assert.equal(c.$('btn-next-round').disabled, true);
     let left = 11;
     for (let round = 1; ; round++) {
       // S2 loses the first round. Otherwise the seeds win, or whoever is named first

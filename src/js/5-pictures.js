@@ -32,7 +32,7 @@
                 const { m, side } = matches.get(`${i + 1}|${row.id}`) || {};
                 if (!m) return r.rest === row.id ? { text: 'bye', state: 'won' } : { text: '' };
                 const other = ` #${place.get(m.ids[1 - side])}`;
-                return m.off ? { text: '–' } : m.result ? { text: scoreFor(m.result, side) + other, state: m.result.win === null ? 'tied' : m.result.win === side ? 'won' : 'lost' } : { text: `vs${other}` };
+                return m.off ? { text: '–' } : m.result ? { text: scoreFor(m.shown || m.result, side) + other, state: m.result.win === null ? 'tied' : m.result.win === side ? 'won' : 'lost' } : { text: `vs${other}` };
             }) }));
         }
 
@@ -98,7 +98,7 @@
             for (let c = 2; c <= groups.length; c++) if (shape(c) < shape(cols)) cols = c;
             const rows = Math.ceil(groups.length / cols), width = Math.max(460, M * 2 + cols * W + (cols - 1) * GAP);
             const left = (width - cols * W - (cols - 1) * GAP) / 2, head = 62 + caption.length * 15;
-            const foot = wrapText(tables ? `${rankingText(ranking, diagonal, teams)} ${teams ? 'Each box has the player matches that the team on that line won and lost. R1, R2 and so on: still to be played, in that round.' : swiss ? 'Each box is a round: the score of the player on that line, and the opponent\'s place in this table.' + (groups[0].until ? ` ${groups[0].until} wins: through (green name). ${groups[0].until} losses: out (grey name).` : '') : 'Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round.'}${columns.map(c => ` ${c.short}: ${c.name.toLowerCase()}.`).join('')}`
+            const foot = wrapText(tables ? `${rankingText(ranking, diagonal, teams, swiss)} ${teams && !swiss ? 'Each box has the player matches that the team on that line won and lost. R1, R2 and so on: still to be played, in that round.' : swiss ? 'Each box is a round: the score of the player on that line, and the opponent\'s place in this table.' + (groups[0].until ? ` ${groups[0].until} wins: through (green name). ${groups[0].until} losses: out (grey name).` : '') : 'Each box is the score of the player on that line. R1, R2 and so on: still to be played, in that round.'}${columns.map(c => ` ${c.short}: ${c.name.toLowerCase()}.`).join('')}`
                 : `The number in a box is the round in which those two ${teams ? 'teams' : 'players'} meet.`, width - M * 2, 11);
             const { svg, add } = startPicture(width, head + rows * H + (rows - 1) * GAP + M + 4 + foot.length * 14, `Groups and rounds of ${plural(groups.length, 'group')}`, eventTitle(event, swiss ? 'Swiss' : 'Groups'), caption);
             groups.forEach((g, k) => {

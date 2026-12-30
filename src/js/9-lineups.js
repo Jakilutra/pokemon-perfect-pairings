@@ -7,7 +7,7 @@
             get('play-third-field').classList.toggle('hidden', !canHaveThird(lastDraw) || lastDraw.pairs.length < 2);
             get('play-third').checked = hasThird(state.knockout);
             get('play-third-text').textContent = `A match for third place between the ${isTeams(lastDraw) ? 'teams that lose' : 'losers of'} the semifinals`;
-            get('play-playoff-field').classList.toggle('hidden', !isTeamRR(lastDraw));
+            get('play-playoff-field').classList.toggle('hidden', !isTeamLeague(lastDraw));
             get('play-playoff').checked = !!state.playoff;
             get('play-labels-field').classList.toggle('hidden', !size);
             if (document.activeElement !== field || field.dataset.draw !== lastDraw.policyHash) field.value = state.labels.join(', ');

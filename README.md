@@ -124,6 +124,14 @@ never "the draw is no longer fair".
 - 400 random brackets with a three-way final, with replays, corrections and withdrawals, and gauntlets of 2 to 100 players.
 - Posts, links, tampering, History, results, pictures, the next stage after groups, and the format announcement.
 
+**swiss-teams.test.js** (team Swiss)
+- The pairs are those of a Swiss round with the same points, a whole tournament played on the page with points per team and player counted again by hand, and line-ups, playoffs, new players and teams that leave from one round to the next.
+
+**stages.test.js** (from one stage to the next, and the team gauntlet)
+- New groups that keep players apart, brackets that stop early and team gauntlets, each against a second implementation written from the calculation guide, with the text of the draw policy.
+- Every kind of next stage from groups, Swiss, a bracket, a single round and the Challenges tab, checked by a player. Tampering, links, History, substitutes, and stages that were announced for later.
+- 4000 random formats with up to three stages are read back from their text, and one format is followed through three stages.
+
 **challenge-types.test.js** (king of the hill, gym challenge and open gauntlet)
 - Every rule in small examples, and 4000 random tournaments against a second implementation of each. On the page: the settings, the queue, the next match, corrections, posts and pictures. Gauntlets in the order of the list that were started on the Challenges tab before still work.
 
@@ -246,8 +254,13 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
   *Open Gauntlet*: the first two who come forward play, and the winner stays on for whoever comes forward next. Whoever loses is out, so everyone gets one try, and the last one left wins. A gauntlet with a set or drawn order is a format on the Generate tab.
 - **Gauntlet.** The players of the last two places meet, and the winner meets the next one up. Seeds have the first places, and the others are drawn for the rest by the same hash as the slots of a bracket. Everybody plays, up to 100 players.
   The draw policy is the list and `format=gauntlet`. With everyone seeded it goes in the order of the list. After a group stage it can be chosen as the next stage, seeded by the table (`2-finals.js`). In the *Open Gauntlet* on the Challenges tab players come forward themselves, and nothing is drawn.
-- **Three-way final.** An option for single elimination: 6, 12, 24 or another 3 × 2ⁿ slots, so that three players are left. They play a round robin (2 v 3, 1 v 3, 1 v 2), repeated until one of them wins both matches in a round.
+- **Three-way final.** An option for single elimination, used only if it means fewer byes than one final match (or fewer players left out): 6, 12, 24 or another 3 × 2ⁿ slots, so that three players are left. They play a round robin (2 v 3, 1 v 3, 1 v 2), repeated until one of them wins both matches in a round.
   If all three win one each, they play another round. The draw policy has one more line, `final=3`, only when it is used, so other brackets did not change. It takes the place of the match for third place.
+  The page settles it from the list, and the list post says which one it is. An announced format can say the same before signups close, and the Verify tab then checks that it was settled by that rule. Draws and announcements that have one whatever the number of players still open and verify.
+- **Stages.** Every stage is a draw of its own, linked in History. Groups and Swiss can lead to any bracket, to a gauntlet, or to groups or Swiss again. New groups can keep players from the same earlier group apart: the letters are in the list post, and in the draw policy as `apart=`. The groups are drawn again until they fit.
+  Single elimination can stop when 2 to 128 players are left (`left=8` in the draw policy, only when it is used), and whoever is left goes on. So can the winners of a round that was drawn on its own.
+  The best of an open challenge can go on in the same ways, seeded by where they stand. A format announcement can have up to three stages, with the rules of each (`6-format.js`, `9-results-tab.js`, `9-challenge-tab.js`).
+- **Team Swiss and team gauntlet.** The draws of Swiss and of a gauntlet with the lines of the teams in place of players, and `entrants=teams` in the draw policy. Results are kept per player match, with line-ups and winners' matches as in the other team formats. A bye in a team Swiss gives 2 team points and the points of every match of its players.
 - **Team bracket.** Every entrant is a team, written on one line: `Team Rocket: Jessie, James`. That line is what is hashed and drawn, so the players are part of the commitment, and the draw policy has the line `elimination=teams`.
   The players meet in the order of the list. The team that wins more matches goes through. Teams with an even number can be level: then the winners from both teams play each other, and again if those are level (2-2, then 1-1, then one match).
   An odd number needs no tiebreaker. The size of the teams is read from the list. Results are kept per player match, and what is left once a team is through is optional.

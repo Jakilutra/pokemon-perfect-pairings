@@ -17,6 +17,7 @@
         }
 
         function roundRobinCounts(seeded, unseeded, opts) {
+            if (apartOf(opts)) throw new Error('Not counted when players are kept apart');
             const plan = groupPlan(seeded, unseeded, opts), { groups: G, sizes, places } = plan;
             const { who, waiting } = admissionCount(unseeded, plan.admitted, opts.fcfs);
             const base = Math.floor(places / G), big = places % G;             // "big" groups have base + 1 players
@@ -61,10 +62,10 @@
                 unseeded > 1 && ['Order of the first two', 'Who is written first in the first match.', 2n]
             ]);
             const pad = opts.pad !== false;
-            const { admitted, bracketSize } = pad ? bracketPlan(seeded, unseeded, opts.byeCap, isThree(opts))
+            const { admitted, bracketSize } = pad ? planOf(seeded, unseeded, opts)
                 : { admitted: unseeded, bracketSize: Math.max(2, seeded + unseeded + (seeded + unseeded) % 2) };
             const { who, waiting } = pad ? admissionCount(unseeded, admitted, opts.fcfs) : { who: 1n, waiting: 1n };
-            const entrants = seeded + admitted, order = pad ? generateBracketOrder(bracketSize) : generateFoldOrder(bracketSize);
+            const entrants = seeded + admitted, order = pad ? generateBracketOrder(bracketSize, endOf(opts)) : generateFoldOrder(bracketSize);
             const letters = apartOf(opts) ? [...apartOf(opts)] : null;
             if (letters && admitted < unseeded) throw new Error('It depends on who gets in');   // the groups of those who play are not known yet
             // The seed that somebody gets decides both opponents, and the way through the bracket
@@ -83,9 +84,9 @@
             const alike = {};
             parts.forEach(m => { alike[m.shape] = (alike[m.shape] || 0) + 1; });
             const matchSets = all / (parts.reduce((p, m) => p * m.same, 1n) * Object.values(alike).reduce((p, n) => p * factorial(n), 1n));
-            const ends = isThree(opts) ? 3 : 1;
+            const ends = isThree(opts) || isLeft(opts) ? endOf(opts) : 1;
             while (pad && parts.length > ends) parts = nextRound(parts);
-            // The three parts of a three-way final can be swapped like halves
+            // The three parts of a three-way final can be swapped like halves, and so can those of a bracket that stops early
             const swaps = parts.reduce((p, x, i) => p * x.same * BigInt(parts.slice(0, i + 1).filter(y => y.shape === x.shape).length), 1n);
             const brackets = pad ? all / swaps : matchSets;
             return countSteps([

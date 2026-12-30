@@ -4,7 +4,9 @@
         // ============================================================
         // The whole line is the entrant: it is what gets hashed and drawn. The players meet in the order in which they are listed: first against first, second against second.
         const isTeams = opts => opts?.format === 'teams';
-        const hasTeams = opts => isTeams(opts) || isTeamRR(opts);
+        const isTeamLeague = opts => isTeamRR(opts) || isTeamSwiss(opts);   // teams that are ranked in a table
+        const isTeamGauntlet = opts => opts?.format === 'teamgauntlet';
+        const hasTeams = opts => isTeams(opts) || isTeamLeague(opts) || isTeamGauntlet(opts);
         const MIN_TEAM = 2, MAX_TEAM = 12;
         const teamName = line => isBye(line) ? line : line.split(': ')[0];
         const teamMembers = line => { const at = line.indexOf(': '); return isBye(line) || at < 1 ? [] : line.slice(at + 2).split(',').map(n => n.trim()).filter(Boolean); };
@@ -138,16 +140,18 @@
         // all players, and after that the winners' matches for teams that are level. A level team of 4 has two winners on each side. If those are level again, the two winners of that meet, and so on.
         // Every player match has: duel: {teams: the two places, names: as they are called now, ranks: their seeds, with the ones they took over, side: which team goes through or -1, score: matches won, gone: the players of the team that is out}
         // With a match for third place, the losers of the semifinals meet in the same way after the final.
-        function teamRounds(pairs, results, log, lineups = {}, third = false) {
+        // In a gauntlet there is one match between two teams in every round: whoever comes in against whoever won the one before.
+        function teamRounds(pairs, results, log, lineups = {}, third = false, line = false) {
             const rounds = [], size = teamSizeOf(pairs.flatMap(p => p.slice(0, 2)).filter(l => !isBye(l)));
             let extra = 0; for (let k = size; k && k % 2 === 0; k /= 2) extra += k / 2;   // the most matches that a level score can lead to
-            let seats = pairs.flatMap(([a, b, ra, rb]) => [[a, ra], [b, rb]].map(([id, seed]) => ({ id, at: 0, seat: { seed, tag: String(seed) } })));
+            const seatsOf = list => list.flatMap(([a, b, ra, rb]) => [[a, ra], [b, rb]].map(([id, seed]) => ({ id, at: 0, seat: { seed, tag: String(seed) } })));
+            let seats = seatsOf(line ? pairs.slice(0, 1) : pairs);
             third = third && seats.length > 2;
-            const last = Math.log2(seats.length), thirds = [];
+            const last = line ? pairs.length : Math.log2(seats.length), thirds = [];
             for (let r = 0; r < last + (third ? 1 : 0); r++) {
                 const forThird = r === last;
                 if (forThird) seats = thirds;
-                const semi = third && seats.length === 4, name = forThird ? THIRD_PLACE : bracketRoundName(r + 1, seats.length / 2), first = [], after = [], next = [];
+                const semi = third && seats.length === 4, name = line ? r === last - 1 ? 'Final' : `Match ${r + 1}` : forThird ? THIRD_PLACE : bracketRoundName(r + 1, seats.length / 2), first = [], after = [], next = [];
                 for (let i = 0; i < seats.length / 2; i++) {
                     const two = [seats[2 * i], seats[2 * i + 1]], at = Math.max(two[0].at, two[1].at), bye = two.some(t => t.id !== null && isBye(t.id));
                     const places = two.map(t => t.id === null ? Array(size).fill(null) : isBye(t.id) ? Array(size).fill(t.id) : teamMembers(t.id));
@@ -166,10 +170,10 @@
                     for (let n = 0; n < extra; n++) after.push(about(more[n] || { key: `${2 * r + 2}.${i * extra + n + 1}`, ids: [null, null], sides: [null, null], bye: false, known: false, result: null, walkover: false, at: 0, since: 0, side: -1, through: null, dropped: null, winner: null }, 1));
                     next.push(side < 0 ? { id: null, at } : { id: two[side].id, seat: seatsAfter(two.map(t => t.seat), side)[0], at: Math.max(at, ...[...all, ...more].map(m => m.since)) });
                     if (semi) thirds.push(side < 0 ? { id: null, at } : { ...next.at(-1), id: two[1 - side].id, seat: seatsAfter(two.map(t => t.seat), side)[1] });
-                    if (seats.length === 2) Object.assign(after[0] || first[0], side < 0 ? { champion: null } : { championId: two[side].id, champion: names[side] });
+                    if (seats.length === 2 && (!line || r === last - 1)) Object.assign(after[0] || first[0], side < 0 ? { champion: null } : { championId: two[side].id, champion: names[side] });
                 }
                 rounds.push(first); if (extra) rounds.push(after);
-                seats = next;
+                seats = line && r < last - 1 ? [seatsOf([pairs[r + 1]])[0], ...next] : next;
             }
             return rounds;
         }

@@ -24,7 +24,7 @@
         // A version 2 bracket after a group stage can also keep players from the same group apart in round one (see apartOf).
         const VERSION = 2;
         let drawVersion = VERSION;   // of the draw on the Generate tab
-        const versionOf = opts => isRanked(opts) || isDouble(opts) || isBo3(opts) || isTeams(opts) || isGauntlet(opts) || isThree(opts) ? 2 : opts?.version ?? 1;
+        const versionOf = opts => isRanked(opts) || isDouble(opts) || isBo3(opts) || isTeams(opts) || isGauntlet(opts) || isThree(opts) || isLeft(opts) ? 2 : opts?.version ?? 1;
         function canonicalList(seeded, unseeded, ts = '', event = {}, version = 1) {
             const header = [`version ${version}`, `community ${event.community ?? ''}`, `tournament ${event.tournament ?? ''}`, `round ${event.round ?? ''}`];
             return [...header, `ts ${String(ts).trim()}`, `seeded ${seeded.length}`, ...seeded, `unseeded ${unseeded.length}`, ...unseeded].join('\n');
@@ -32,26 +32,26 @@
         const listHash = (seeded, unseeded, ts = '', event = {}, version = 1) => sha256Hex(canonicalList(seeded, unseeded, ts, event, version));
         function canonicalPolicy(seeded, unseeded, opts, ts = '') {
             const rules = opts.rulesHash ? [`rules=${opts.rulesHash}`] : [];   // the fingerprint of the announced format, if there is one
-            if (isSwiss(opts)) { const s = opts.swiss; return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=swiss', `rounds=${s.rounds}`, ...(s.until ? [`until=${s.until}`] : []), `round=${s.round}`, `points=${s.points}`, `met=${s.met}`, `byes=${s.byes}`, ...rules].join('\n'); }
-            if (isRR(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=round-robin', ...(isTeamRR(opts) ? ['entrants=teams'] : []), `groups=${opts.groups}`, `groupMax=${opts.groupMax}`, `fcfs=${Number(opts.fcfs ?? 0)}`, ...rules].join('\n');
-            if (isGauntlet(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=gauntlet', ...rules].join('\n');
-            return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : []), ...(isDouble(opts) ? ['elimination=double', `secondSet=${opts.reset === false ? 0 : 1}`] : isBo3(opts) ? ['elimination=bo3'] : isTeams(opts) ? ['elimination=teams'] : isThree(opts) ? ['final=3'] : []), ...rules].join('\n');
+            if (isSwiss(opts)) { const s = opts.swiss; return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=swiss', ...(isTeamSwiss(opts) ? ['entrants=teams'] : []), `rounds=${s.rounds}`, ...(s.until ? [`until=${s.until}`] : []), `round=${s.round}`, `points=${s.points}`, `met=${s.met}`, `byes=${s.byes}`, ...rules].join('\n'); }
+            if (isRR(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=round-robin', ...(isTeamRR(opts) ? ['entrants=teams'] : []), `groups=${opts.groups}`, `groupMax=${opts.groupMax}`, `fcfs=${Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : []), ...rules].join('\n');
+            if (isGauntlet(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=gauntlet', ...(isTeamGauntlet(opts) ? ['entrants=teams'] : []), ...rules].join('\n');
+            return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : []), ...(isDouble(opts) ? ['elimination=double', `secondSet=${opts.reset === false ? 0 : 1}`] : isBo3(opts) ? ['elimination=bo3'] : isTeams(opts) ? ['elimination=teams'] : isThree(opts) ? ['final=3'] : isLeft(opts) ? [`left=${leftOf(opts.left)}`] : []), ...rules].join('\n');
         }
         const drawPolicyHash = (seeded, unseeded, opts, ts = '') => sha256Hex(canonicalPolicy(seeded, unseeded, opts, ts));
 
         // Shows the settings that belong to the chosen format, on a tab ('opt' for Generate, 'ver' for Verify)
         function showFormat(tab) {
-            const format = document.getElementById(`${tab}-format`).value, rr = isRR({ format }), two = format === 'double', three = format === 'bo3' || format === 'teams', swiss = format === 'swiss', line = format === 'gauntlet', pad = two || three || line || document.getElementById(`${tab}-pad`).checked;
+            const format = document.getElementById(`${tab}-format`).value, rr = isRR({ format }), two = format === 'double', three = format === 'bo3' || format === 'teams', swiss = isSwiss({ format }), line = isGauntlet({ format }), pad = two || three || line || document.getElementById(`${tab}-pad`).checked;
             const show = (id, on) => document.getElementById(id).classList.toggle('hidden', !on);
             show(`${tab}-groups-fields`, rr);
             show(`${tab}-swiss-fields`, swiss);
-            show(`${tab}-pad-field`, format === 'bracket'); show(`${tab}-three-field`, format === 'bracket' && pad);
+            show(`${tab}-pad-field`, format === 'bracket'); show(`${tab}-three-field`, format === 'bracket' && pad); show(`${tab}-left-field`, format === 'bracket' && pad && !document.getElementById(`${tab}-three`).checked);
             show(`${tab}-reset-field`, two);
             show(`${tab}-bye-cap-field`, !rr && !swiss && !line);
             show(`${tab}-fcfs-field`, !swiss && !line);
-            if (tab === 'ver') { show('ver-version-field', format === 'bracket'); show('ver-apart-field', two || format === 'teams' || format === 'bracket' && document.getElementById('ver-version').value === '2'); }
+            if (tab === 'ver') { show('ver-version-field', format === 'bracket'); show('ver-apart-field', rr || two || format === 'teams' || format === 'bracket' && document.getElementById('ver-version').value === '2'); }
             show(tab === 'opt' ? 'pad-policy-selects' : 'ver-pad-policy', rr || pad && !(line && tab === 'ver') || swiss);
-            if (tab === 'opt') { show('opt-tags-field', !rr && !swiss); show('opt-bracket-note', !rr && !swiss && !line); show('opt-gauntlet-note', line); show('opt-three-note', format === 'bracket' && pad && document.getElementById('opt-three').checked); show('opt-swiss-note', swiss); show('opt-double-note', two); show('opt-bo3-note', format === 'bo3'); show('opt-teams-note', hasTeams({ format })); show('opt-teams-bracket-note', format === 'teams'); show('opt-teamrr-note', format === 'teamrr'); show('opt-groups-note', rr); show('opt-playoff-field', format === 'teamrr'); }
+            if (tab === 'opt') { show('opt-tags-field', !rr && !swiss); show('opt-bracket-note', !rr && !swiss && !line); show('opt-gauntlet-note', line); show('opt-three-note', format === 'bracket' && pad && document.getElementById('opt-three').checked); show('opt-swiss-note', swiss); show('opt-double-note', two); show('opt-bo3-note', format === 'bo3'); show('opt-teams-note', hasTeams({ format })); show('opt-teams-bracket-note', format === 'teams'); show('opt-teamrr-note', isTeamLeague({ format })); show('opt-groups-note', rr); show('opt-playoff-field', isTeamLeague({ format })); }
         }
 
         // What the chosen settings mean for the players on the form: group sizes, rounds, matches, and how many draws are possible
@@ -69,14 +69,25 @@
                     text = [groupSizesText(p.sizes), plural(p.rounds, 'round'), plural(p.matches, 'match', 'matches'), p.substitutes ? plural(p.substitutes, 'substitute') : 'everyone plays'].join(' · ');
                 } catch (e) { text = e.message; bad = true; }
             }
+            // Whether the players fit a bracket that ends with three or more of them, next to an ordinary one
+            const wish = opts.format === 'bracket' && opts.pad && document.getElementById('opt-three').checked;
+            if ((wish || isLeft(opts)) && seeded + unseeded > endOf(opts)) {
+                const about = o => { try { const p = planOf(seeded, unseeded, o), subs = unseeded - p.admitted; return `${p.bracketSize} slots, ${plural(p.bracketSize - seeded - p.admitted, 'bye')}${subs ? `, ${plural(subs, 'substitute')}` : ''}`; } catch (e) { return ''; } };
+                const own = about(opts), other = about({ ...opts, three: wish && !opts.three, left: 0 }), name = three => three ? 'three-way final' : 'one final match';
+                if (own) text = `${plural(seeded + unseeded, 'player')}: ${wish ? `${name(opts.three)}, ` : ''}${own}.${other ? ` With ${wish && !opts.three ? 'a ' : ''}${name(wish && !opts.three)}: ${other}.` : ''}`;
+            }
+            if (opts.format === 'bracket' && opts.pad && !wish && !opts.left && threeFits(seeded, unseeded, opts)) {
+                const p = planOf(seeded, unseeded, { ...opts, three: true }), q = planOf(seeded, unseeded, opts);
+                text = `A three-way final would fit ${plural(seeded + unseeded, 'player')} better: ${plural(p.bracketSize - seeded - p.admitted, 'bye')} instead of ${q.bracketSize - seeded - q.admitted}${q.admitted < p.admitted ? `, and ${plural(unseeded - p.admitted, 'substitute')} instead of ${unseeded - q.admitted}` : ''}.`;
+            }
             el.textContent = text;
             el.className = 'text-xs font-semibold empty:hidden ' + (bad ? 'text-red-700 dark:text-red-300' : 'text-slate-700 dark:text-slate-200');
             updateDrawCount(seeded, unseeded, opts);
-            document.getElementById('opt-swiss-points').textContent = isSwiss(opts) && opts.swiss.round > 1 && !bad ? pointsText(parsePlayers(document.getElementById('gen-players').value), opts.swiss) : '';
+            document.getElementById('opt-swiss-points').textContent = isSwiss(opts) && opts.swiss.round > 1 && !bad ? pointsText(parsePlayers(document.getElementById('gen-players').value).map(n => isTeamSwiss(opts) ? teamName(n) : n), opts.swiss) : '';
             document.getElementById('opt-swiss-changes').textContent = isSwiss(opts) && opts.swiss.round > 1 && !bad && !generateLocked() ? swissChanges(parsePlayers(document.getElementById('gen-players').value), opts.swiss) : '';
             const groups = {}, names = ['gen-seeded', 'gen-players'].flatMap(id => parsePlayers(document.getElementById(id).value));
             [...(opts.apart || '')].forEach((l, i) => { if (l !== '-') (groups[l] ||= []).push(names[i]); });
-            document.getElementById('opt-apart-note').textContent = opts.apart ? `Players from the same group are kept apart in round one, and every bracket that does so is equally likely. ${Object.keys(groups).sort().map(l => `Group ${l}: ${groups[l].join(', ')}.`).join(' ')}` : '';
+            document.getElementById('opt-apart-note').textContent = opts.apart ? `${isRR(opts) ? 'Players who come from the same group go to different groups, as far as there are enough of them.' : 'Players from the same group are kept apart in round one, and every bracket that does so is equally likely.'} ${Object.keys(groups).sort().map(l => `Group ${l}: ${groups[l].join(', ')}.`).join(' ')}` : '';
         }
 
         let fpToken = 0, fpCache = null;
@@ -182,7 +193,7 @@
         // Once a draw is generated or its commitment is copied, lock every input that can change the committed draw.
         // Presentation-only options (such as @ prefixes and seed-number labels) remain editable.
         function setPolicyLock(locked) {
-            ['gen-timestamp', 'gen-seeded', 'gen-players', 'opt-pad', 'opt-reset', 'opt-playoff', 'opt-three', 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max', 'opt-rounds',
+            ['gen-timestamp', 'gen-seeded', 'gen-players', 'opt-pad', 'opt-reset', 'opt-playoff', 'opt-three', 'opt-left', 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max', 'opt-rounds',
              'btn-current-time', 'btn-load-sample', 'gen-community', 'gen-tournament', 'gen-round'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.disabled = locked;
@@ -199,6 +210,7 @@
         // Unlocks the form and clears the draw. The lists, draw time and settings stay as they are.
         function resetCommitment() {
             setPolicyLock(false);
+            setThree(document.getElementById('opt-three').checked);
             document.getElementById('gen-drand-seed').value = '';
             document.getElementById('drand-round-info').textContent = '';
             document.getElementById('plain-text-output').value = '';

@@ -32,13 +32,13 @@
             length.value = state.playAll ? `all ${state.playAll}` : String(state.bestOf);
             renderExtras(state);
             get('play-picture').classList.toggle('hidden', !state.groups && !state.knockout);
-            const through = state.swiss?.until && state.over && state.complete ? state.groups[0].table.filter(r => r.fate === 'through').map(r => r.name) : [];
+            const through = state.goOn && state.complete ? stillIn(state).map(p => p.name) : state.swiss?.until && state.over && state.complete ? state.groups[0].table.filter(r => r.fate === 'through').map(r => r.name) : [];
             get('play-winner').classList.toggle('hidden', !state.winner && !through.length);
             get('play-winner').textContent = state.winner ? `Winner: ${state.winner}` : through.length ? `Through: ${through.join(', ')}` : '';
             const later = state.swiss && loadHistory().find(d => isSwiss(d) && d.from === state.entry?.id), drawn = isOneRound(state) && state.entry && loadHistory().some(d => d.from === state.entry.id);
             get('play-hint').textContent = 'Click a match to enter its result.' + (later ? ` Round ${later.swiss.round} has been set up from these results. Correct a result there: it does not change here, or the other way round.` : drawn ? ' The next round has already been set up from these results, so a change here does not change it.' : state.swiss ? ` In the table, #3 means the opponent who is third in it.${state.swiss.until ? ` ${FATE_FIRST}` : ''}` : state.groups ? ' In the table, R1, R2 and so on mean still to be played, in that round.' : '');
-            const format = readFormat(lastDraw.rules), changes = playChanges(format, lastDraw, state);
-            formatBox('play-format', changes.length > 0, !lastDraw.rulesHash || !Object.keys(playRules(format, lastDraw)).length ? '' : changes.length ? `Different from the format you announced. ${changes.join('. ')}. The results post will say so.` : `${state.groups ? 'Played and ranked' : 'Played'} by the format you announced.`);
+            const format = readFormat(lastDraw.rules), own = { ...lastDraw, stage: drawStage(state) }, changes = playChanges(format, own, state);
+            formatBox('play-format', changes.length > 0, !lastDraw.rulesHash || !Object.keys(playRules(format, own)).length ? '' : changes.length ? `Different from the format you announced. ${changes.join('. ')}. The results post will say so.` : `${state.groups ? 'Played and ranked' : 'Played'} by the format you announced.`);
             get('btn-play-format').classList.toggle('hidden', !changes.length);
             // In a bracket the final can be longer, and there are no battle points
             const odd = state.groups ? [...state.matches].filter(m => !m.walkover && !scoreFits(m.result, state.bestOf, state.playAll)) : [];
@@ -59,12 +59,15 @@
             setPreview('play-preview', state.played || state.log.length || state.labels.length || Object.keys(state.entry?.lineups || {}).length ? playDoc(state) : null);
         }
 
+        const drawStage = state => state?.entry?.from ? stageNumber(state.entry.from, lastDraw) : undefined;
+        // A link from one stage to another
+        function stageLink(text, d) { const b = element('button', 'font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2 mr-4', text); b.type = 'button'; b.addEventListener('click', () => isOpenChallenge(d) ? openChallenge(d.id) : openSavedDraw(d.id)); return b; }
         // The group stage a bracket came from, or the brackets made from this group stage
         function renderPlayLinks(state) {
             const draws = loadHistory(), box = document.getElementById('play-links');
-            const link = (text, d) => { const b = element('button', 'font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2 mr-4', text); b.type = 'button'; b.addEventListener('click', () => openSavedDraw(d.id)); return b; };
+            const link = (text, d) => stageLink(text, d);
             const parent = state.entry?.from && draws.find(d => d.id === state.entry.from), children = draws.filter(d => state.entry && d.from === state.entry.id);
-            box.replaceChildren(...(parent ? [link(!isRanked(parent) ? 'Back to the round before' : isSwiss(parent) ? isSwiss(lastDraw) ? `Back to round ${parent.swiss.round}` : 'Back to the Swiss rounds' : 'Back to the groups', parent)] : []), ...children.map(d => link(isSwiss(d) || d.waiting?.kind === 'swiss' ? `Open round ${(d.swiss || d.waiting.swiss).round}` : `Open the ${isOneRound(state) ? 'next round' : 'bracket'}: ${drawTitle(d)}`, d)));
+            box.replaceChildren(...(parent ? [link(isOpenChallenge(parent) ? `Back to the ${OWN_NAME.includes(parent.type) ? CHALLENGES[parent.type] : 'open challenge'}` : isLeft(parent) ? 'Back to the bracket' : !isRanked(parent) ? 'Back to the round before' : isSwiss(parent) ? isSwiss(lastDraw) && lastDraw.swiss.round > 1 ? `Back to round ${parent.swiss.round}` : 'Back to the Swiss rounds' : 'Back to the groups', parent)] : []), ...children.map(d => link(state.swiss && !state.over && (isSwiss(d) || isSwiss({ format: d.waiting?.kind })) ? `Open round ${(d.swiss || d.waiting.swiss).round}` : `Open the ${isOneRound(state) && (d.waiting ? d.waiting.kind === 'round' : d.pad === false && d.format === 'bracket') ? 'next round' : isRanked(d) || isRankedKind(d.waiting?.kind) ? 'next stage' : 'bracket'}: ${drawTitle(d)}`, d)));
         }
 
         const markClasses = { b: 'font-bold', i: 'italic', u: 'underline underline-offset-2', s: 'line-through' };
@@ -137,7 +140,7 @@
 
         // Swiss: one table for everyone with a box per round, and the matches with the newest round first
         function swissCard(state) {
-            const ranked = state.groups[0], { g, table, matches } = ranked, ties = hasTies(ranked), rows = swissRows(g, ranked), columns = rankingColumns(state.ranking).map(id => RANKINGS[id]), [fill, ink] = groupColour('A');
+            const ranked = state.groups[0], { g, table, matches } = ranked, ties = hasTies(ranked), rows = swissRows(g, ranked), columns = rankingColumns(state.ranking).map(id => rankingRule(id, state.teams)), [fill, ink] = groupColour('A');
             const card = element('section', 'min-w-0 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800'), head = element('h3', 'px-4 py-1.5 font-title font-normal text-2xl leading-tight', `Round ${roundOf(state.swiss)}`);
             Object.assign(head.style, { background: fill, color: ink });
             const col = (text, label) => { const th = element('th', 'font-normal px-2 whitespace-nowrap', text); th.scope = 'col'; if (label) th.setAttribute('aria-label', label); return th; };
@@ -149,9 +152,9 @@
                     return element('tr', '', th, ...r.cells.map(c => element('td', c.state || 'open', c.text)), element('td', 'px-2 font-bold whitespace-nowrap', recordText(r, ties)), ...columns.map(c => element('td', 'px-2', c.show(c.value(r)))));
                 })));
             nameColumn(grid, rows.map(r => r.fate ? `${r.name} ${r.fate} ` : r.name));
-            const rounds = element('div', 'space-y-4'), scroll = element('div', 'overflow-x-auto', grid), holds = id => holder(state.log, id).name;
+            const rounds = element('div', 'space-y-4'), scroll = element('div', 'overflow-x-auto', grid), holds = id => (g.rosters ? teamHolder(state.log, g.rosters[id]) : holder(state.log, id)).name;
             rounds.append(...g.rounds.map((r, i) => {
-                const list = element('div', 'grid gap-x-6 gap-y-1', ...matches.filter(m => m.round === i + 1).map(m => matchRow(m, state)));
+                const list = element('div', 'grid gap-x-6 gap-y-1', ...matches.filter(m => m.round === i + 1).map(m => m.boards ? teamMatch(m, state) : matchRow(m, state)));
                 list.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 20rem), 1fr))';
                 return element('div', 'min-w-0', element('h4', 'px-2 pb-1 text-xs font-bold text-slate-600 dark:text-slate-300', `Round ${i + 1}`), list, ...(r.rest === null ? [] : [element('div', 'px-2 pt-1 text-xs text-slate-600 dark:text-slate-300 break-words', `Bye: ${holds(r.rest)}`)]));
             }).reverse());
@@ -198,28 +201,32 @@
                 const why = m.result?.note || (m.walkover ? [`${m.sides[1 - m.result.win]} withdrew`, holderNote(state, m)].filter(Boolean).join(': ') : '');
                 return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), ...label, ...[seed(m, 0), side(m, 0), ` ${scoreFor(m.result, 0, '-')} `, side(m, 1), seed(m, 1)].filter(Boolean), ...(why ? [` (${why})`] : [])];
             };
-            const blocks = [{ h: state.complete ? 'Final results' : 'Results so far' }];
-            const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner], ['Third place:', state.third], ['Positions:', state.labels.join(', ')], ['Line-ups:', SWAPS[state.swaps]], ['Sets:', setLength(state)]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
-            if (lastDraw.rulesHash) about.push([{ b: 'Format fingerprint:' }, ' ', { code: lastDraw.rulesHash }], ...changedLine(playChanges(readFormat(lastDraw.rules), lastDraw, state)));
+            const blocks = [{ h: state.complete && !state.goOn ? 'Final results' : 'Results so far' }];
+            const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner], ['Through:', state.goOn && state.complete ? stillIn(state).map(p => p.name).join(', ') : ''], ['Third place:', state.third], ['Positions:', state.labels.join(', ')], ['Line-ups:', SWAPS[state.swaps]], ['Sets:', setLength(state)]].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
+            if (lastDraw.rulesHash) about.push([{ b: 'Format fingerprint:' }, ' ', { code: lastDraw.rulesHash }], ...changedLine(playChanges(readFormat(lastDraw.rules), { ...lastDraw, stage: drawStage(state) }, state)));
             if (about.length) blocks.push({ lines: about });
             const due = roundNames(state).flatMap(([round, name]) => [...(state.contacts[round] ? [[{ b: `Contact deadline for ${name.toLowerCase()}:` }, ` ${utcText(state.contacts[round])}`]] : []), ...(state.deadlines[round] ? [[{ b: `Deadline for ${name.toLowerCase()}:` }, ` ${utcText(state.deadlines[round])}`]] : [])]);
             if (due.length) blocks.push({ lines: due });
             const part = (title, matches) => { if (matches.length) blocks.push({ lines: [[{ b: title }]] }, { list: 'ul', items: matches.map(line) }); };
+            // A match between two teams with its score, and the matches of their players under it
+            const teamPart = m => {
+                const team = side => ({ t: m.sides[side], b: m.result?.win === side, i: !!m.result && m.result.win === null, u: m.sides[side] !== m.ids[side] });
+                blocks.push({ lines: [[team(0), m.duel.started ? ` ${m.duel.score.join('-')} ` : ' vs ', team(1), ...(m.duel.started && !m.result ? [' (not finished)'] : [])]] }, { list: 'ul', items: m.boards.map(line) }, ...(m.ties.length ? [{ lines: [['Winners against each other:']] }, { list: 'ul', items: m.ties.map(line) }] : []));
+            };
             if (state.groups) {
-                blocks.push({ lines: [[`${state.swiss?.until ? `${FATE_FIRST} ` : ''}${rankingText(state.ranking, state.diagonal, state.teams)}`]] });
+                blocks.push({ lines: [[`${state.swiss?.until ? `${FATE_FIRST} ` : ''}${rankingText(state.ranking, state.diagonal, state.teams, !!state.swiss)}`]] });
                 const extra = r => { const parts = rankingColumns(state.ranking).map(id => `${rankingRule(id, state.teams).short} ${RANKINGS[id].show(RANKINGS[id].value(r))}`); return parts.length ? ` (${parts.join(', ')})` : ''; };
                 for (const { g, table, matches } of state.groups) {
                     blocks.push({ lines: [[{ b: g.swiss ? `Standings after round ${roundOf({ round: g.rounds.length, rounds: g.total, until: g.until })}` : `Group ${g.letter}, standings` }]] }, { list: 'ol', items: table.map(r => [`${r.name}: ${recordText(r, ties)}${extra(r)}${r.gone ? ', withdrew' : `${r.fate ? `, ${r.fate}` : ''}${r.level ? ', level' : ''}`}`]) });
                     // A Swiss post has the newest round. The others were posted before.
                     if (g.swiss) {
-                        const n = g.rounds.length, { rest } = g.rounds[n - 1], bye = rest === null ? [] : [[{ t: holder(state.log, rest).name, b: 1 }, ' has the bye']];
-                        blocks.push({ lines: [[{ b: `Round ${n}` }]] }, { list: 'ul', items: [...matches.filter(m => m.round === n && !m.off).map(line), ...bye] });
+                        const n = g.rounds.length, { rest } = g.rounds[n - 1], bye = rest === null ? [] : [[{ t: (g.rosters ? teamHolder(state.log, g.rosters[rest]) : holder(state.log, rest)).name, b: 1 }, ' has the bye']];
+                        const now = matches.filter(m => m.round === n && !m.off);
+                        if (g.rosters) { blocks.push({ lines: [[{ b: `Round ${n}` }]] }); now.forEach(teamPart); if (bye.length) blocks.push({ lines: bye }); }
+                        else blocks.push({ lines: [[{ b: `Round ${n}` }]] }, { list: 'ul', items: [...now.map(line), ...bye] });
                     } else if (g.rosters) shownRounds(g).forEach((_, i) => {
                         blocks.push({ lines: [[{ b: `Group ${g.letter}, round ${i + 1}` }]] });
-                        for (const m of matches.filter(x => x.round === i + 1 && !x.off)) {
-                            const team = side => ({ t: m.sides[side], b: m.result?.win === side, i: !!m.result && m.result.win === null, u: m.sides[side] !== m.ids[side] });
-                            blocks.push({ lines: [[team(0), m.duel.started ? ` ${m.duel.score.join('-')} ` : ' vs ', team(1), ...(m.duel.started && !m.result ? [' (not finished)'] : [])]] }, { list: 'ul', items: m.boards.map(line) }, ...(m.ties.length ? [{ lines: [['Winners against each other:']] }, { list: 'ul', items: m.ties.map(line) }] : []));
-                        }
+                        matches.filter(x => x.round === i + 1 && !x.off).forEach(teamPart);
                     });
                     else shownRounds(g).forEach((_, i) => part(`Group ${g.letter}, round ${i + 1}`, matches.filter(m => m.round === i + 1 && !m.off)));
                 }
@@ -308,7 +315,7 @@
             const get = id => document.getElementById(id);
             get('ranking').classList.toggle('hidden', !state.groups);
             if (!state.groups) return;
-            get('ranking-text').textContent = rankingText(state.ranking, state.diagonal, state.teams);
+            get('ranking-text').textContent = rankingText(state.ranking, state.diagonal, state.teams, !!state.swiss);
             get('ranking-list').replaceChildren(...rankingRows(state.ranking, !!state.swiss, state.teams));
             get('ranking-diagonal').checked = state.diagonal;
             const on = activeRules(state.ranking), bare = state.matches.filter(m => m.result && (m.result.a === null || m.result.b === null)).length;
@@ -344,7 +351,7 @@
                 save(rows);
                 const again = [...list.querySelectorAll(`[data-rule="${id}"] [data-move]`)];
                 (again.find(x => x.dataset.move === b.dataset.move && !x.disabled) || again.find(x => !x.disabled))?.focus();
-                document.getElementById('sr-live').textContent = `${rankingRule(id, isTeamRR(lastDraw)).name} is now number ${i + by + 1}.`;
+                document.getElementById('sr-live').textContent = `${rankingRule(id, isTeamLeague(lastDraw)).name} is now number ${i + by + 1}.`;
             });
             // Dragging moves the rows it passes, not the row itself: the browser would let go of a row that is taken out of the page
             list.addEventListener('pointerdown', e => {
@@ -498,18 +505,34 @@
         }
 
         // ---- next stage ----
+        // Whoever is left of a bracket that has no winner yet, in the order of their seeds now: one that stopped early, or a round that was drawn on its own. was: whether they were seeded
+        function stillIn(state) {
+            const last = state.goOn ? state.rounds.at(-1) : [...state.all], seeded = new Set(parsePlayers(state.entry?.seeded || ''));
+            return last.filter(m => m.through !== null).sort((a, b) => a.after[0].seed - b.after[0].seed).map(m => m.through).map(id => ({ id, ...holder(state.log, id), letter: '-', was: seeded.has(id) })).filter(p => !p.gone).map((p, i) => ({ ...p, place: i + 1 }));
+        }
+        // What the next stage is made of. seeds and drawn: who is in it, in order. settings: for the groups, the rounds of a Swiss tournament and so on
+        const STAGE_BYES = { byeCap: 'half-minus-one', fcfs: 1 };   // what a next stage starts with
         function stagePlan(state) {
-            const count = Number(document.getElementById('stage-count').value), mode = document.getElementById('stage-mode').value, fixed = mode === 'fixed', tiers = qualifiers(state.groups, count, state.ranking);
-            const kind = document.getElementById('stage-kind').value, bo3 = kind === 'bo3', line = kind === 'gauntlet';
-            const left = state.total - state.played, short = tiers.flat().some(p => !p.id || p.gone);
+            const get = id => document.getElementById(id), count = Number(get('stage-count').value), kind = get('stage-kind').value, bo3 = kind === 'bo3', line = isGauntlet({ format: kind }), groups = isRR({ format: kind }), swiss = isSwiss({ format: kind }), mode = swiss ? 'full' : get('stage-mode').value, fixed = mode === 'fixed' && !groups;
+            const tiers = state.groups ? qualifiers(state.groups, count, state.ranking) : [stillIn(state)], people = tiers.flat(), n = people.length;
+            const left = state.total - state.played, short = people.some(p => !p.id || p.gone), open = state.groups ? [] : state.matches.filter(m => m.result && m.side < 0 && m.result.how !== 'D');
             // A tie matters when it touches a place that goes through
-            const level = state.groups.filter(({ table }) => table.some(r => r.level && r.set <= count)).map(({ g }) => g.letter);
-            const problem = count < 2 && state.swiss?.until && !left ? 'Fewer than 2 players are through.' : short ? 'Too many players withdrew from one of the groups.' : left ? `${plural(left, 'match', 'matches')} still to be played.` : level.length ? `Players are level in ${level.length === 1 ? 'group' : 'groups'} ${listed(level)}. Choose who goes first there.` : kind === 'three' && tiers.flat().length < 4 ? 'A three-way final needs at least 4 players.' : line && tiers.flat().length > MAX_GAUNTLET ? `A gauntlet can have up to ${MAX_GAUNTLET} players.` : '';
+            const level = (state.groups || []).filter(({ table }) => table.some(r => r.level && r.set <= count)).map(({ g }) => g.letter);
             // A team goes on with the players it has now
             if (state.teams) tiers.forEach(t => t.forEach(p => { p.entry = p.line && `${p.name}: ${teamMembers(p.line).map(n => holder(state.log, n).name).join(', ')}`; }));
-            const canPart = !bo3 && !line && !fixed && count > 1 && state.groups.length > 1;   // whether there is anybody to keep apart in a draw
-            return { mode, fixed, tiers, seeds: !tiers.length ? [] : fixed ? line ? tiers.flat() : fixedSeeds(tiers, bo3, kind === 'three') : mode === 'part' ? tiers[0] : [], drawn: fixed ? [] : tiers.slice(mode === 'part' ? 1 : 0).flat(), problem,
-                canPart, apart: canPart && document.getElementById('stage-apart').checked };
+            const seeds = !tiers.length || mode === 'full' ? [] : mode === 'part' ? state.groups ? tiers[0] : people.filter(p => p.was) : line || groups || !state.groups ? people : fixedSeeds(tiers, bo3, kind === 'trio' || kind === 'three' && threeFits(n, 0, STAGE_BYES)), drawn = people.filter(p => !seeds.includes(p)), three = kind === 'trio' || kind === 'three' && threeFits(seeds.length, drawn.length, STAGE_BYES);
+            const canPart = !bo3 && !line && !swiss && !fixed && count > 1 && (state.groups?.length || 0) > 1, apart = canPart && get('stage-apart').checked;   // whether there is anybody to keep apart in a draw
+            const G = Number(get('stage-groups').value) || 1, settings = groups ? { groups: G, groupMax: Math.min(MAX_GROUP_SIZE, Math.max(3, Math.ceil(n / G))) } : swiss ? { rounds: Number(get('stage-rounds').value) || 1 } : {};
+            const problem = count < 2 && state.swiss?.until && !left ? 'Fewer than 2 players are through.' : short ? 'Too many players withdrew from one of the groups.' : left ? `${plural(left, 'match', 'matches')} still to be played.`
+                : open.length ? `${open[0].sides.join(' and ')} tied. Click that match and choose who goes through.` : level.length ? `Players are level in ${level.length === 1 ? 'group' : 'groups'} ${listed(level)}. Choose who goes first there.` : n < 2 ? 'Fewer than 2 players are left.' : kind === 'trio' && n < 4 ? 'A three-way final needs at least 4 players.' : kind.startsWith('double') && n < 3 ? 'Double elimination needs at least 3 players.'
+                : groups && n < 3 ? 'Groups need at least 3 players.' : groups && n > MAX_GROUPS * MAX_GROUP_SIZE || swiss && n > MAX_SWISS_PLAYERS ? 'These are too many players for that.' : line ? gauntletProblem(people.map(p => p.entry || p.name), !!state.teams) : apart && groups ? groupsApartProblem([...seeds, ...drawn].map(p => p.letter), seeds.length, drawn.length, settings) : '';
+            return { kind, three, mode, fixed, tiers, seeds, drawn, problem, settings, groups, swiss, canPart, apart };
+        }
+        // The number of groups and of Swiss rounds that can be chosen for that many players
+        function stageLengths(n, wanted, prefix = 'stage') {
+            const get = id => document.getElementById(id.replace(/^stage/, prefix)), fill = (id, from, to, value) => { const select = get(id), was = wanted ? value : Number(select.value) || value; if (select.options.length !== to - from + 1 || Number(select.options[0].value) !== from) select.replaceChildren(...Array.from({ length: to - from + 1 }, (_, i) => new Option(String(from + i), String(from + i)))); select.value = String(Math.min(to, Math.max(from, was))); };
+            const least = Math.max(1, Math.min(MAX_GROUPS, Math.ceil(n / MAX_GROUP_SIZE))), most = Math.max(least, Math.min(MAX_GROUPS, Math.floor(n / 3)));
+            fill('stage-groups', least, most, wanted?.groups || Math.round(n / 4)); fill('stage-rounds', 1, MAX_SWISS_ROUNDS, wanted?.rounds || swissRounds(n));
         }
         const isOneRound = state => !!state && !state.groups && !state.knockout;   // a bracket that is not padded, so every round is a draw of its own
         // The next round of such a bracket: whoever goes on, with the seeds still seeded, in the order of the lists
@@ -527,8 +550,8 @@
         }
         function renderStage(state) {
             const get = id => document.getElementById(id);
-            get('stage').classList.toggle('hidden', !state?.groups || !state.over);
             const oneRound = isOneRound(state) && !!state.entry && lastDraw.pairs.length > 1;
+            get('stage').classList.toggle('hidden', !(state?.groups && state.over) && !state?.goOn && !(oneRound && lastDraw.pairs.length > 2));
             get('next-round').classList.toggle('hidden', !oneRound && (!state?.swiss || state.over));
             get('next-round-about').textContent = `Set it up when all results are in. You then announce its draw time, post the player list${oneRound ? '' : ' with the points so far'}, and draw it, as for this round.${oneRound ? ' Seeds who won stay seeded. You can still move them on the Generate tab.' : ''}`;
             if (oneRound) {
@@ -538,39 +561,56 @@
                 get('next-round-problem').textContent = next.problem;
                 get('btn-next-round').textContent = 'Set up the next round';
                 get('btn-next-round').disabled = !!next.problem;
-                return;
             }
             if (state?.swiss && !state.over) {
                 const next = nextSwissRound(state);
                 get('next-round-title').textContent = `Next: round ${roundOf(next)}`;
-                get('next-round-note').textContent = next.problem ? '' : `${plural(next.names.length, 'player')} go on. ${pointsText(next.names, next)}`;
+                get('next-round-note').textContent = next.problem ? '' : `${plural(next.names.length, state.teams ? 'team' : 'player')} go on. ${pointsText(state.teams ? next.names.map(teamName) : next.names, next)}`;
                 get('next-round-problem').textContent = next.problem;
                 get('btn-next-round').textContent = `Set up round ${next.round}`;
                 get('btn-next-round').disabled = !!next.problem;
                 return;
             }
-            if (!state?.groups) return;
-            get('stage-about').textContent = state.swiss?.until ? 'Everyone who is through goes on to a bracket. The Swiss rounds stay in History as they are.' : state.swiss ? 'The best players go on to a bracket. The Swiss rounds stay in History as they are.' : 'The best players of each group go on to a bracket. The groups stay in History as they are.';
-            get('stage-count-label').textContent = state.swiss ? 'Going through' : 'Going through from each group';
-            // It starts with what was announced for this bracket
-            showKinds(get('stage-kind'), !!state.teams);
-            const format = readFormat(state.entry?.rules), isNew = get('stage').dataset.draw !== lastDraw.policyHash;
+            if (get('stage').classList.contains('hidden')) return;
+            const was = state.swiss ? 'The Swiss rounds stay' : state.groups ? 'The groups stay' : oneRound ? 'This round stays' : 'The bracket stays', kinds = get('stage-kind');
+            showKinds(kinds, !!state.teams);
+            // It starts with what was announced for this stage
+            const format = readFormat(state.entry?.rules), own = { ...lastDraw, stage: drawStage(state) }, announcedStage = announcedNext(format, own), isNew = get('stage').dataset.draw !== lastDraw.policyHash;
             get('stage').dataset.draw = lastDraw.policyHash;
-            if (isNew && format?.next) { get('stage-kind').value = format.next; get('stage-mode').value = format.mode; get('stage-apart').checked = format.apart; }
-            const smallest = Math.min(256, ...state.groups.map(x => x.table.filter(r => !r.gone).length)), least = state.groups.length === 1 ? 2 : 1, select = get('stage-count'), was = isNew && format?.next ? format.through : Number(select.value);
-            const passed = state.swiss?.until ? state.groups[0].table.filter(r => r.fate === 'through').length : 0;   // then it is not a choice
-            if (state.swiss?.until) select.replaceChildren(new Option(`${passed}: everyone with ${state.swiss.until} wins`, String(passed)));
-            else select.replaceChildren(...Array.from({ length: Math.max(1, smallest - least + 1) }, (_, i) => new Option(String(i + least), String(i + least))));
-            if (!state.swiss?.until) select.value = String(was >= least && was <= smallest ? was : Math.min(smallest, state.groups.length === 1 ? 4 : 2));
-            const { mode, fixed, tiers, seeds, drawn, problem, canPart, apart } = stagePlan(state), players = tiers.flat().length, kind = get('stage-kind').value, size = kind === 'gauntlet' ? players : kind === 'three' ? 3 * 2 ** Math.max(1, Math.ceil(Math.log2(players / 3))) : 2 ** Math.ceil(Math.log2(players)), byes = size - players;
-            get('stage-apart-field').classList.toggle('hidden', !canPart);
-            const changes = stageChanges(format, { next: get('stage-kind').value, through: Number(select.value), mode, apart: get('stage-apart').checked });
-            formatBox('stage-format', changes.length > 0, changes.length ? `Different from the format you announced. ${changes.join('. ')}.` : format?.next ? 'This is the bracket that you announced.' : '');
-            get('stage-note').textContent = `${players} players${byes ? `, so ${mode === 'full' ? `${byes} drawn at random` : mode === 'part' && byes > seeds.length ? `the ${seeds.length} seeds and ${byes - seeds.length} drawn at random` : `the top ${byes}`} ${byes === 1 ? 'has' : 'have'} a bye in the first round` : ''}. ` + (fixed
-                ? 'Everyone\'s place follows from the groups, so there is nothing to draw. ' + (kind === 'gauntlet' ? 'The best of them comes in last.' : 'Players from the same group only meet again as late as possible.')
-                : 'You announce a draw time and post the list as for any draw.' + (apart ? ' Every bracket in which nobody meets a player from their own group in the first round is equally likely.' : canPart || get('stage-kind').value === 'bo3' && state.groups.length > 1 && Number(select.value) > 1 ? ' Players from the same group can meet in the first round.' : ''));
+            if (isNew) oldTrio(kinds, announcedStage?.kind);
+            if (isNew && announcedStage) { kinds.value = announcedStage.kind; get('stage-mode').value = announcedStage.mode; get('stage-apart').checked = announcedStage.apart; }
+            const again = isRankedKind(kinds.value), what = again ? 'another stage' : isGauntlet({ format: kinds.value }) ? 'a gauntlet' : 'a bracket';
+            get('stage-title').textContent = oneRound ? 'Or go on with another kind of stage' : `Next stage: ${isRR({ format: kinds.value }) ? 'new groups' : isSwiss({ format: kinds.value }) ? 'Swiss' : what}`;
+            get('stage-about').textContent = `${!state.groups ? 'Everyone who is left goes' : state.swiss?.until ? 'Everyone who is through goes' : state.swiss ? `The best ${state.teams ? 'teams' : 'players'} go` : `The best ${state.teams ? 'teams' : 'players'} of each group go`} on to ${what}. ${was} in History as ${/stays$/.test(was) ? 'it is' : 'they are'}.`;
+            get('stage-count-label').textContent = state.swiss || !state.groups ? 'Going through' : 'Going through from each group';
+            const select = get('stage-count');
+            if (!state.groups) { const n = stillIn(state).length; select.replaceChildren(new Option(`${n}: everyone who is left`, String(n))); }
+            else {
+                const smallest = Math.min(256, ...state.groups.map(x => x.table.filter(r => !r.gone).length)), least = state.groups.length === 1 ? 2 : 1, before = isNew && announcedStage ? announcedStage.through : Number(select.value);
+                const passed = state.swiss?.until ? state.groups[0].table.filter(r => r.fate === 'through').length : 0;   // then it is not a choice
+                if (state.swiss?.until) select.replaceChildren(new Option(`${passed}: everyone with ${state.swiss.until} wins`, String(passed)));
+                else select.replaceChildren(...Array.from({ length: Math.max(1, smallest - least + 1) }, (_, i) => new Option(String(i + least), String(i + least))));
+                if (!state.swiss?.until) select.value = String(before >= least && before <= smallest ? before : Math.min(smallest, state.groups.length === 1 ? 4 : 2));
+            }
+            modeTexts(get('stage-mode'), kinds.value, !state.groups);
+            const many = (state.groups ? state.groups.length : 1) * Number(select.value), sizeKey = `${many} ${kinds.value}`;
+            stageLengths(many, isNew || get('stage').dataset.size !== sizeKey ? { groups: isNew && announcedStage?.groups, rounds: isNew && announcedStage?.rounds } : null);
+            get('stage').dataset.size = sizeKey;
+            const { kind, three, mode, fixed, tiers, seeds, drawn, problem, canPart, apart, groups, swiss, settings } = stagePlan(state), players = tiers.flat().length, size = again || isGauntlet({ format: kind }) ? players : three ? 3 * 2 ** Math.max(1, Math.ceil(Math.log2(players / 3))) : 2 ** Math.ceil(Math.log2(players)), byes = size - players;
+            const show = (id, on) => get(id).classList.toggle('hidden', !on), name = get('stage-name');
+            show('stage-apart-field', canPart); show('stage-groups-field', groups); show('stage-rounds-field', swiss); show('stage-mode-field', !swiss);
+            if (['Knockout', 'Second stage', 'Gauntlet'].includes(name.value) && document.activeElement !== name) name.value = again ? 'Second stage' : isGauntlet({ format: kind }) ? 'Gauntlet' : 'Knockout';
+            get('stage-apart-text').textContent = groups ? 'Put players from the same group into different groups' : 'Keep players from the same group apart in round one';
+            get('btn-stage').textContent = `Set up the ${groups ? 'groups' : swiss ? 'Swiss rounds' : isGauntlet({ format: kind }) ? 'gauntlet' : 'bracket'}`;
+            const changes = stageChanges(format, own, { kind, through: Number(select.value), mode: swiss ? announcedStage?.mode : mode, apart: get('stage-apart').checked, ...settings });
+            formatBox('stage-format', changes.length > 0, changes.length ? `Different from the format you announced. ${changes.join('. ')}.` : announcedStage ? `This is the ${again ? 'stage' : 'bracket'} that you announced.` : '');
+            const few = mode === 'part' && byes > seeds.length;
+            get('stage-note').textContent = `${plural(players, state.teams ? 'team' : 'player')}${groups ? `, in ${groupSizesText(groupPlan(0, Math.max(players, 2 * settings.groups), settings).sizes)}` : byes ? `, so ${mode === 'full' || few && !seeds.length ? `${byes} drawn at random` : few ? `the ${seeds.length} seeds and ${byes - seeds.length} drawn at random` : `the top ${byes}`} ${byes === 1 ? 'has' : 'have'} a bye in the first round` : ''}. ${kind === 'three' ? three ? 'It ends in a three-way final, because that means fewer byes. ' : 'It has one final match, because a three-way final would not mean fewer byes. ' : ''}` + (fixed
+                ? `Everyone's place follows from the ${state.groups ? 'groups' : 'seeds they have now'}, so there is nothing to draw. ` + (isGauntlet({ format: kind }) ? 'The best of them comes in last.' : state.groups ? 'Players from the same group only meet again as late as possible.' : '')
+                : 'You announce a draw time and post the list as for any draw.' + (swiss ? ' Everyone starts again without points, and can meet anyone.' : groups ? `${seeds.length ? ' Seeds are spread over the groups.' : ''}${apart ? ' Players who come from the same group go to different groups, as far as there are enough of them.' : canPart ? ' Players from the same group can meet again.' : ''}`
+                    : apart ? ' Every bracket in which nobody meets a player from their own group in the first round is equally likely.' : canPart || kind === 'bo3' && state.groups?.length > 1 && Number(select.value) > 1 ? ' Players from the same group can meet in the first round.' : ''));
             if (problem.startsWith('Too many')) { get('stage-players').replaceChildren(); get('stage-problem').textContent = problem; get('btn-stage').disabled = true; return; }
-            const tag = p => `${p.name} (${p.letter}${p.place})`, row = (title, list) => element('p', 'break-words', element('span', 'font-semibold', `${title}: `), list.map(tag).join(', '));
+            const tag = p => p.letter === '-' ? p.name : `${p.name} (${p.letter}${p.place})`, row = (title, list) => element('p', 'break-words', element('span', 'font-semibold', `${title}: `), list.map(tag).join(', '));
             get('stage-players').replaceChildren(...(state.played ? [...(seeds.length ? [row('Seeds, in order', seeds)] : []), ...(drawn.length ? [row('To be drawn', drawn)] : [])] : []));
             get('stage-problem').textContent = state.played ? problem : '';
             get('btn-stage').disabled = !!problem;
@@ -739,11 +779,11 @@
             setupRanking();
             setupWithdrawals();
             get('play-best-of').addEventListener('change', e => { const n = Number(e.target.value.replace('all ', '')); saveResults(() => e.target.value.startsWith('all ') ? { playAll: n, order: {} } : { bestOf: n, playAll: 0, order: {} }); });
-            get('btn-play-format').addEventListener('click', () => { if (lastDraw) saveResults(() => ({ ...playRules(readFormat(lastDraw.rules), lastDraw), order: {} })); });
+            get('btn-play-format').addEventListener('click', () => { if (lastDraw) saveResults(() => ({ ...playRules(readFormat(lastDraw.rules), { ...lastDraw, stage: drawStage(playState()) }), order: {} })); });
             get('btn-play-history').addEventListener('click', () => get('btn-history').click());
             // Rivals are kept apart unless the draw is to be entirely open
             get('stage-mode').addEventListener('change', e => { get('stage-apart').checked = e.target.value !== 'full'; });
-            ['stage-count', 'stage-kind', 'stage-mode', 'stage-apart'].forEach(id => get(id).addEventListener('change', () => renderStage(playState())));
+            ['stage-count', 'stage-kind', 'stage-mode', 'stage-apart', 'stage-groups', 'stage-rounds'].forEach(id => get(id).addEventListener('change', () => renderStage(playState())));
             get('btn-next-round').addEventListener('click', () => {
                 const now = playState();
                 if (isOneRound(now) && now.entry && lastDraw.pairs.length > 1) {
@@ -753,13 +793,13 @@
                 }
                 const state = now, next = state?.swiss && !state.over && state.entry && nextSwissRound(state);
                 if (!next || next.problem) return;
-                startStage({ from: state.entry.id, kind: 'swiss', swiss: next, rules: state.entry.rules, rulesHash: state.entry.rulesHash, seeded: [], players: next.names, author: state.entry.author,
+                startStage({ from: state.entry.id, kind: lastDraw.format, swiss: next, rules: state.entry.rules, rulesHash: state.entry.rulesHash, seeded: [], players: next.names, author: state.entry.author,
                     event: { ...lastDraw.event, round: String(next.round) } });
             });
             get('btn-stage').addEventListener('click', () => {
-                const state = playState(), plan = state?.groups && state.entry && stagePlan(state);
+                const state = playState(), plan = state?.entry && !get('stage').classList.contains('hidden') && stagePlan(state);
                 if (!plan || plan.problem) return;
-                startStage({ from: state.entry.id, kind: get('stage-kind').value, rules: state.entry.rules, rulesHash: state.entry.rulesHash, fixed: plan.fixed, seeded: plan.seeds.map(p => p.entry || p.name), players: plan.drawn.map(p => p.entry || p.name), author: state.entry.author,
+                startStage({ settings: plan.settings, from: state.entry.id, kind: get('stage-kind').value, rules: state.entry.rules, rulesHash: state.entry.rulesHash, fixed: plan.fixed, seeded: plan.seeds.map(p => p.entry || p.name), players: plan.drawn.map(p => p.entry || p.name), author: state.entry.author,
                     groups: plan.apart ? new Map([...plan.seeds, ...plan.drawn].map(p => [p.entry || p.name, p.letter])) : null,
                     event: { ...lastDraw.event, round: cleanLabel(get('stage-name').value) } });
             });

@@ -18,8 +18,8 @@
             return Array.from(dupes);
         }
 
-        function generateBracketOrder(bracketSize) {
-            let order = bracketSize % 3 ? [1, 2] : [1, 2, 3];   // a bracket that ends with three players has 3 x 2^n slots
+        function generateBracketOrder(bracketSize, end = bracketSize % 3 ? 2 : 3) {
+            let order = Array.from({ length: end }, (_, i) => i + 1);   // a bracket that stops with more players has that many x 2^n slots
             while (order.length < bracketSize) {
                 const nextSize = order.length * 2;
                 const next = [];
@@ -88,19 +88,23 @@
         }
 
         // How many unseeded players fit in a padded bracket without going over the bye limit
-        function bracketPlan(seededCount, unseededCount, cap = 'half-minus-one', three = false) {
+        // end: how many players are left at the end, 2 for a bracket with a final. least: the fewest slots it can have
+        function bracketPlan(seededCount, unseededCount, cap = 'half-minus-one', end = 2, least = 2) {
             const maxAllowedByes = size => cap === 'half-minus-one'
                 ? Math.floor(size / 2) - 1
                 : Math.floor(size * Number(cap) + 1e-9);
             for (let count = unseededCount; count >= 0; count--) {
                 const entrants = seededCount + count;
-                let size = three ? 6 : 2;
+                let size = least;
                 while (size < entrants) size *= 2;
                 if (size - entrants <= maxAllowedByes(size)) return { admitted: count, bracketSize: size };
             }
-            if (three) throw new Error('A three-way final has 6, 12, 24 or another 3 × 2ⁿ slots, and the selected bye limit leaves too few byes for this list. Choose a higher bye limit. It needs at least 4 players.');
+            if (least > 2 && end !== 3) throw new Error(`A bracket that stops with ${end} players left has ${2 * end}, ${4 * end} or another ${end} × 2ⁿ slots, and the selected bye limit leaves too few byes for this list. Choose a higher bye limit. It needs at least ${end + 1} players.`);
+            if (end === 3) throw new Error('A three-way final has 6, 12, 24 or another 3 × 2ⁿ slots, and the selected bye limit leaves too few byes for this list. Choose a higher bye limit. It needs at least 4 players.');
             throw new Error('The selected bye limit cannot be met with the current seeded players. Reduce the number of seeds or choose a higher bye limit.');
         }
+
+        const planOf = (seeded, unseeded, opts) => bracketPlan(seeded, unseeded, opts.byeCap, endOf(opts), isThree(opts) || isLeft(opts) ? 2 * endOf(opts) : 2);
 
         async function computeDeterministicPairings(seed, seededPlayers, unseededPlayers, opts = {}) {
             if (isSwiss(opts)) return computeSwiss(seed, seededPlayers, unseededPlayers, opts);
@@ -127,7 +131,7 @@
             let substitutes = [];
             let bracketSize = 2;
             if (pad) {
-                const plan = bracketPlan(seededPlayers.length, unseededPlayers.length, opts.byeCap, isThree(opts));
+                const plan = planOf(seededPlayers.length, unseededPlayers.length, opts);
                 bracketSize = plan.bracketSize;
                 const entry = admitUnseeded(unseededHashed, plan.admitted, opts.fcfs);
                 admitted = place(entry.admitted);
@@ -141,7 +145,7 @@
             const totalPlayers = seededPlayers.length + admitted.length;
             if (isDouble(opts) && totalPlayers < 3) throw new Error('Double elimination needs at least 3 players who get in.');
             if (!pad) bracketSize = Math.max(2, totalPlayers + (totalPlayers % 2));
-            const slotOrder = pad ? generateBracketOrder(bracketSize) : generateFoldOrder(bracketSize);
+            const slotOrder = pad ? generateBracketOrder(bracketSize, endOf(opts)) : generateFoldOrder(bracketSize);
             // Keeping groups apart starts from signup order, and draws the slots from random numbers like those of a round robin
             if (apart) admitted = await placeApart(seed, [...apart.slice(0, seededPlayers.length)],
                 admitted.sort((a, b) => a.index - b.index).map(p => ({ ...p, letter: apart[seededPlayers.length + p.index] })), slotOrder);

@@ -173,10 +173,10 @@
 
             // Output options: remembered, and applied straight away to a draw that is already on screen
             const optIds = { pad: 'opt-pad', reset: 'opt-reset', three: 'opt-three', playoff: 'opt-playoff', at: 'opt-at', tags: 'opt-tags' };
-            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify({ ...getOptions(), pad: document.getElementById('opt-pad').checked, three: document.getElementById('opt-three').checked, apart: undefined, rules: undefined, rulesHash: undefined, swiss: undefined, rounds: document.getElementById('opt-rounds').value })); } catch (e) {} };
+            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify({ ...getOptions(), pad: document.getElementById('opt-pad').checked, three: document.getElementById('opt-three').checked, left: undefined, apart: undefined, rules: undefined, rulesHash: undefined, swiss: undefined, rounds: document.getElementById('opt-rounds').value })); } catch (e) {} };
             restoreOptions = () => { try {
                 const saved = JSON.parse(localStorage.getItem('pp-options') || '{}');
-                Object.entries(optIds).forEach(([k, id]) => { if (typeof saved[k] === 'boolean') document.getElementById(id).checked = saved[k]; });
+                Object.entries(optIds).forEach(([k, id]) => { if (typeof saved[k] === 'boolean') document.getElementById(id).checked = saved[k]; }); setThree(document.getElementById('opt-three').checked);
                 // Only restore a select value that really is one of its options
                 const restoreSelect = (id, value) => {
                     const sel = document.getElementById(id);
@@ -205,7 +205,7 @@
                     regenQuiet = false;
                 }
             };
-            [...Object.values(optIds), 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max', 'opt-rounds'].forEach(id => document.getElementById(id).addEventListener('change', onOptionChange));
+            [...Object.values(optIds), 'opt-left', 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max', 'opt-rounds'].forEach(id => document.getElementById(id).addEventListener('change', onOptionChange));
             // Teams can be typed or pasted with their players under them
             const tidy = () => {
                 if (generateLocked() || !hasTeams({ format: document.getElementById('opt-format').value })) return;
@@ -283,9 +283,10 @@
             // Player count badges
             document.getElementById('gen-seeded').addEventListener('input', updatePlayerCounts);
             for (const tab of ['opt', 'ver']) {
-                for (const id of ['pad', 'format', tab === 'ver' ? 'version' : 'three']) document.getElementById(`${tab}-${id}`).addEventListener('change', () => showFormat(tab));
+                for (const id of ['pad', 'format', 'three', ...(tab === 'ver' ? ['version'] : ['left'])]) document.getElementById(`${tab}-${id}`).addEventListener('change', () => showFormat(tab));
                 showFormat(tab);
             }
+            document.getElementById('opt-three').addEventListener('change', e => setThree(e.target.checked));
             document.getElementById('gen-players').addEventListener('input', updatePlayerCounts);
 
             // Timestamp input helpers
@@ -368,7 +369,7 @@
             // What History keeps about the draw on this tab
             const drawInputs = opts => ({ ts: genTsInput.value.trim(), event: opts.event, author: document.getElementById('gen-author').value,
                 seeded: document.getElementById('gen-seeded').value, players: document.getElementById('gen-players').value,
-                pad: opts.pad, reset: opts.reset, three: opts.three, playoff: opts.playoff, byeCap: opts.byeCap, fcfs: opts.fcfs, at: opts.at, tags: opts.tags, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, swiss: opts.swiss });
+                pad: opts.pad, reset: opts.reset, three: opts.three, left: opts.left, playoff: opts.playoff, byeCap: opts.byeCap, fcfs: opts.fcfs, at: opts.at, tags: opts.tags, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, swiss: opts.swiss });
             const runGenerate = async quiet => {
                 const validationError = inputError('gen', false);
                 if (validationError) {
@@ -397,7 +398,7 @@
                     const policyFingerprint = await drawPolicyHash(seeded, unseeded, { ...opts, event }, tsVal);
                     // In a round robin, an empty line sets the groups apart
                     document.getElementById('plain-text-output').value = groups
-                        ? groups.map(g => groupLines(g).map(l => rrLine(l, true, opts.at && 'post')).join('\n')).join('\n\n') : second ? [matches.slice(0, pairs.length), matches.slice(pairs.length)].map(set => set.join('\n')).join('\n\n') : isTeams(opts) ? byTeamMatch(matches, posted).map(l => l.join('\n')).join('\n\n') : matches.join('\n');
+                        ? groups.map(g => groupLines(g).map(l => rrLine(l, true, opts.at && 'post')).join('\n')).join('\n\n') : second ? [matches.slice(0, pairs.length), matches.slice(pairs.length)].map(set => set.join('\n')).join('\n\n') : isTeams(opts) || isTeamSwiss(opts) || isTeamGauntlet(opts) ? [...byTeamMatch(matches.slice(0, posted.length), posted), ...(matches.length > posted.length ? [matches.slice(posted.length)] : [])].map(l => l.join('\n')).join('\n\n') : matches.join('\n');
                     showGroups(groups || []);
                     showBoxes(posted || pairs, { ...opts, bye, rematches });
                     ['pair-boxes', 'pair-note'].forEach(id => document.getElementById(id).classList.toggle('hidden', !!groups));
@@ -408,7 +409,7 @@
                     subWrap.classList.toggle('hidden', substitutes.length === 0);
                     document.getElementById('results-match-count').textContent = plural(plan ? plan.matches : pairs.length + (second?.length || 0), 'match', 'matches');
                     document.getElementById('results-ts-display').textContent = seed;
-                    lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, reset: opts.reset, three: opts.three, playoff: opts.playoff, byeCap: opts.byeCap, fcfs: opts.fcfs,
+                    lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, reset: opts.reset, three: opts.three, left: opts.left, playoff: opts.playoff, byeCap: opts.byeCap, fcfs: opts.fcfs,
                         version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, swiss: opts.swiss, bye, plan, drawn: isSwiss(opts) ? [swissGroup(opts.swiss, { pairs, bye }, unseeded)] : groups, pairs, second, posted, teamSize: hasTeams(opts) ? teamSizeOf([...seeded, ...unseeded]) : 0, tags: opts.tags, at: opts.at,
                         seeded: document.getElementById('gen-seeded').value,
                         players: document.getElementById('gen-players').value, substitutes, proof, admittedUnseeded, bracketSize,
@@ -555,6 +556,7 @@
                 document.getElementById('ver-pad').checked = lastDraw.pad !== false;
                 document.getElementById('ver-reset').checked = lastDraw.reset !== false;
                 document.getElementById('ver-three').checked = isThree(lastDraw);
+                document.getElementById('ver-left').value = isLeft(lastDraw) ? String(lastDraw.left) : '';
                 document.getElementById('ver-subs').value = lastDraw.substitutes.join('\n');
                 ['community', 'tournament', 'round'].forEach(k => { document.getElementById(`ver-${k}`).value = lastDraw.event[k]; });
                 document.getElementById('ver-bye-cap').value = lastDraw.byeCap || 'half-minus-one';
@@ -620,10 +622,10 @@
                 }
 
                 const verifyOpts = { version: Number(document.getElementById('ver-version').value), apart: cleanApart(document.getElementById('ver-apart').value), format: document.getElementById('ver-format').value, groups: Number(document.getElementById('ver-groups').value), groupMax: Number(document.getElementById('ver-group-max').value),
-                    pad: PADDED.includes(document.getElementById('ver-format').value) || document.getElementById('ver-pad').checked, reset: document.getElementById('ver-reset').checked, three: document.getElementById('ver-three').checked, byeCap: document.getElementById('ver-bye-cap').value, fcfs: Number(document.getElementById('ver-fcfs').value),
+                    pad: PADDED.includes(document.getElementById('ver-format').value) || document.getElementById('ver-pad').checked, reset: document.getElementById('ver-reset').checked, three: document.getElementById('ver-three').checked, left: leftOf(document.getElementById('ver-left').value), byeCap: document.getElementById('ver-bye-cap').value, fcfs: Number(document.getElementById('ver-fcfs').value),
                     swiss: swissFields(), rulesHash: document.getElementById('ver-rules').value.trim().toLowerCase(), event: eventFrom('ver') };
                 const rr = isRR(verifyOpts), swiss = isSwiss(verifyOpts);
-                if (!rr && !swiss && versionOf(verifyOpts) > 1 && !verifyOpts.apart && document.getElementById('ver-apart').value.trim()) { showToast('The kept-apart groups can only hold the letters A to P and hyphens. Copy them from the host\'s post.', 'error'); return; }
+                if (!swiss && versionOf(verifyOpts) > 1 && !verifyOpts.apart && document.getElementById('ver-apart').value.trim()) { showToast('The kept-apart groups can only hold the letters A to P and hyphens. Copy them from the host\'s post.', 'error'); return; }
                 let matches, pairs, posted, substitutes, proof, admittedUnseeded, bracketSize, lines, singleLines, plan;
                 try { ({ matches, pairs, posted, substitutes, proof, admittedUnseeded, bracketSize, lines, singleLines, plan } = await computeDeterministicPairings(seed, seeded, unseeded, verifyOpts)); }
                 catch (err) { showToast(err.message, 'error'); return; }
@@ -666,7 +668,7 @@
                 const roundNote = `<p class="text-xs mt-2 break-all">drand quicknet round #${round} (${new Date(roundTime * 1000).toUTCString()}) · ${relayNote(relays)} · <a href="${drandUrl(round)}" target="_blank" rel="noopener noreferrer" class="underline font-semibold">check it on drand</a><br>${seed}</p><p class="text-xs mt-2 font-semibold">The community, tournament and round entered here are part of both fingerprints. This tool cannot tell when the host posted. Check that the player list and fingerprints were posted before the draw time above and have not been edited since.</p>`;
                 const fp = await listHash(seeded, unseeded, ts, verifyOpts.event, versionOf(verifyOpts));
                 const policyFp = await drawPolicyHash(seeded, unseeded, verifyOpts, ts);
-                const format = await checkFormat(verifyOpts.rulesHash, verifyOpts);
+                const format = await checkFormat(verifyOpts.rulesHash, { ...verifyOpts, counts: [seeded.length, unseeded.length] });
                 if (epoch !== verifyEpoch) { showToast('The form changed while checking, so that result was dropped.', 'info'); return; }
                 const published = document.getElementById('ver-listhash').value.trim().toLowerCase();
                 const publishedPolicy = document.getElementById('ver-policyhash').value.trim().toLowerCase();
@@ -811,6 +813,7 @@
                 document.getElementById('ver-pad').checked = true;
                 document.getElementById('ver-reset').checked = true;
                 document.getElementById('ver-three').checked = false;
+                document.getElementById('ver-left').value = '';
                 document.getElementById('ver-format').value = 'bracket';
                 document.getElementById('ver-version').value = String(VERSION);
                 document.getElementById('ver-groups').value = '1';
