@@ -37,25 +37,25 @@
             if (!d || typeof d !== 'object' || typeof d.id !== 'string' || (!/^[0-9a-f]{64}$/.test(d.id) && !isAnnounced(d)) || typeof d.ts !== 'string' || !/^[1-9]\d*$/.test(d.ts) || timestampRangeProblem(d.ts)) return null;
             if (typeof d.seeded !== 'string' || typeof d.players !== 'string' || d.seeded.length + d.players.length > 1e6) return null;
             if (!['half-minus-one', '0.25', '0.10', '0'].includes(d.byeCap) || ![1, 0.625, 0].includes(d.fcfs)) return null;
-            const format = ['rr', 'teamrr', 'double', 'swiss', 'bo3', 'teams'].includes(d.format) ? d.format : 'bracket', groups = Number(d.groups ?? 1), groupMax = Number(d.groupMax ?? MAX_GROUP_SIZE);   // draws saved before round robins have none of these
+            const format = formatOf(d.format), groups = Number(d.groups ?? 1), groupMax = Number(d.groupMax ?? MAX_GROUP_SIZE);   // draws saved before round robins have none of these
             if (![groups, groupMax].every(Number.isInteger) || groups < 1 || groups > MAX_GROUPS || groupMax < 3 || groupMax > MAX_GROUP_SIZE) return null;
             if (isAnnounced(d) && (d.seeded || d.players || d.seed)) return null;
-            const event = d.event || {}, version = format !== 'bracket' || d.version === 2 ? 2 : 1, apart = version === 2 && !isRanked({ format }) ? cleanApart(text(d.apart, 1e4)) : '';
+            const event = d.event || {}, three = isThree({ format, pad: d.pad !== false, three: d.three === true }), version = format !== 'bracket' || three || d.version === 2 ? 2 : 1, apart = version === 2 && !isRanked({ format }) && format !== 'gauntlet' ? cleanApart(text(d.apart, 1e4)) : '';
             const swiss = format === 'swiss' ? cleanSwiss(d.swiss, parsePlayers(d.players)) : undefined;
             if (swiss === null && !isAnnounced(d)) return null;
             const rulesHash = typeof d.rulesHash === 'string' && /^[0-9a-f]{64}$/.test(d.rulesHash) && typeof d.rules === 'string' && d.rules && d.rules.length <= 1e5 ? d.rulesHash : '';   // the announced format and its fingerprint
-            const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)), kind: ['double', 'double1', 'bo3', 'teams', 'swiss', 'round'].includes(w.kind) ? w.kind : 'bracket', ...(w.kind === 'swiss' ? { swiss: cleanSwiss(w.swiss, parsePlayers(w.players)), carry: cleanPlay(w.carry || {}) } : {}) } : null;
+            const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)), kind: ['double', 'double1', 'bo3', 'teams', 'swiss', 'round', 'three', 'gauntlet'].includes(w.kind) ? w.kind : 'bracket', ...(w.kind === 'swiss' ? { swiss: cleanSwiss(w.swiss, parsePlayers(w.players)), carry: cleanPlay(w.carry || {}) } : {}) } : null;
             if (waiting && waiting.swiss === null) return null;
             return { ...(waiting ? { waiting } : {}), ...(swiss ? { swiss } : {}), id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
-                author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false || PADDED.includes(format), reset: d.reset !== false, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version, apart, rules: rulesHash && d.rules, rulesHash,
+                author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false || PADDED.includes(format), reset: d.reset !== false, three, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version, apart, rules: rulesHash && d.rules, rulesHash,
                 at: d.at === true, tags: d.tags !== false, seed: typeof d.seed === 'string' && /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
                 unchecked: d.unchecked === true,   // the random number came from a file, and has not been compared with drand yet
                 announced: d.announced !== false, listed: d.listed !== false, verified: d.verified === true,
                 ...cleanPlay(d),
                 from: typeof d.from === 'string' && /^[0-9a-f]{64}$/.test(d.from) ? d.from : '' };   // the group stage a bracket was made from
         }
-        const drawId = async d => isOpenChallenge(d) ? d.id : d.rulesHash && await sha256Hex(d.rules) !== d.rulesHash ? '' : isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, reset: d.reset, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, apart: d.apart, rulesHash: d.rulesHash, swiss: d.swiss, event: d.event }, d.ts);
+        const drawId = async d => isOpenChallenge(d) ? d.id : d.rulesHash && await sha256Hex(d.rules) !== d.rulesHash ? '' : isAnnounced(d) ? d.id : drawPolicyHash(parsePlayers(d.seeded), parsePlayers(d.players), { pad: d.pad, reset: d.reset, three: d.three, byeCap: d.byeCap, fcfs: d.fcfs, format: d.format, groups: d.groups, groupMax: d.groupMax, version: d.version, apart: d.apart, rulesHash: d.rulesHash, swiss: d.swiss, event: d.event }, d.ts);
 
         // Always read afresh: another tab may have saved something since
         function loadHistory() {
@@ -116,7 +116,7 @@
                 // The players of a next stage are known already, so they are kept for when the announcement is opened again
                 waiting: !other && stageFrom ? { seeded: document.getElementById('gen-seeded').value, players: document.getElementById('gen-players').value, apart: apartLetters(),
                     ...(swissFrom ? { swiss: getOptions().swiss, carry: swissFrom.carry } : {}),
-                    kind: swissFrom ? 'swiss' : isBo3(getOptions()) || isTeams(getOptions()) ? getOptions().format : isDouble(getOptions()) ? getOptions().reset ? 'double' : 'double1' : getOptions().pad ? 'bracket' : 'round' } : old?.waiting });
+                    kind: swissFrom ? 'swiss' : isBo3(getOptions()) || isTeams(getOptions()) || isGauntlet(getOptions()) ? getOptions().format : getOptions().three ? 'three' : isDouble(getOptions()) ? getOptions().reset ? 'double' : 'double1' : getOptions().pad ? 'bracket' : 'round' } : old?.waiting });
             if (other) { openDrawId = open; renderHistory(); }
             else { droppedFormat = null; updateFingerprint(); }
             return true;
@@ -137,7 +137,7 @@
             if (isOpenChallenge(d)) { const s = challengeState(d), day = new Date(d.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); return [`${OWN_NAME.includes(d.type) ? CHALLENGES[d.type] : `Open challenge, ${d.type}`} · ${s.champion ? `${s.champion} won` : s.about}`, `Started ${day}`]; }
             const when = new Date(Number(d.ts) * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
             if (isAnnounced(d)) return [Number(d.ts) * 1000 > Date.now() ? 'Announced · list not posted yet' : 'Announced · time passed, no list posted', `${when} UTC`];
-            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} ${hasTeams(d) ? 'teams' : 'players'}${isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : isDouble(d) ? ' · double elimination' : isBo3(d) ? ' · Bo3 bracket' : isTeams(d) ? ' · team bracket' : isSwiss(d) ? ` · Swiss, round ${roundOf(d.swiss)}` : ''}${Object.keys(d.results).length ? ` · ${plural(Object.keys(d.results).length, 'result')}` : ''}${d.log.length ? ` · ${plural(d.log.length, 'withdrawal')}` : ''}${nextDeadline(d)}`, `${when} UTC`];
+            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} ${hasTeams(d) ? 'teams' : 'players'}${isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : isDouble(d) ? ' · double elimination' : isBo3(d) ? ' · Bo3 bracket' : isTeams(d) ? ' · team bracket' : isGauntlet(d) ? ' · gauntlet' : d.three ? ' · three-way final' : isSwiss(d) ? ` · Swiss, round ${roundOf(d.swiss)}` : ''}${Object.keys(d.results).length ? ` · ${plural(Object.keys(d.results).length, 'result')}` : ''}${d.log.length ? ` · ${plural(d.log.length, 'withdrawal')}` : ''}${nextDeadline(d)}`, `${when} UTC`];
         }
 
         function renderHistory() {
@@ -259,7 +259,7 @@
                 showToast('New draw started. Your other draws are in History.', 'info');
             });
             // 'round': a bracket of one round
-            const stageSettings = (kind = 'bracket') => { el('opt-format').value = kind === 'round' ? 'bracket' : ['bracket', 'swiss', 'bo3', 'teams'].includes(kind) ? kind : 'double'; if (kind === 'swiss') el('opt-rounds').value = lengthValue(swissFrom); el('opt-reset').checked = kind !== 'double1'; el('opt-pad').checked = kind !== 'round'; el('opt-bye-cap').value = 'half-minus-one'; el('opt-fcfs').value = '1'; };
+            const stageSettings = (kind = 'bracket') => { el('opt-format').value = kind === 'round' ? 'bracket' : ['bracket', 'swiss', 'bo3', 'teams', 'gauntlet'].includes(kind) ? kind : kind === 'three' ? 'bracket' : 'double'; el('opt-three').checked = kind === 'three'; if (kind === 'swiss') el('opt-rounds').value = lengthValue(swissFrom); el('opt-reset').checked = kind !== 'double1'; el('opt-pad').checked = kind !== 'round'; el('opt-bye-cap').value = 'half-minus-one'; el('opt-fcfs').value = '1'; };
             const openDraw = inOrder(async id => {
                 const d = loadHistory().find(x => x.id === id);
                 if (!d) { showToast('That draw is no longer in History.', 'error'); return; }
@@ -287,7 +287,7 @@
                     showToast(`Opened "${drawTitle(d)}". Its player list has not been posted yet: ${d.waiting ? 'the players are' : 'add the players'} on the Generate tab.`, 'success');
                     return;
                 }
-                el('opt-pad').checked = d.pad; el('opt-reset').checked = d.reset; el('opt-playoff').checked = d.playoff; el('opt-at').checked = d.at; el('opt-tags').checked = d.tags;
+                el('opt-pad').checked = d.pad; el('opt-reset').checked = d.reset; el('opt-three').checked = d.three; el('opt-playoff').checked = d.playoff; el('opt-at').checked = d.at; el('opt-tags').checked = d.tags;
                 el('opt-bye-cap').value = d.byeCap; el('opt-fcfs').value = String(d.fcfs);
                 drawVersion = d.version === 1 ? 1 : VERSION;   // a list posted under version 1 is still drawn that way
                 groupOf = groupsFrom([...parsePlayers(d.seeded), ...parsePlayers(d.players)], d.apart);

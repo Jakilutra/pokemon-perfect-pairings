@@ -87,6 +87,23 @@ describe('gym challenge', () => {
   });
 });
 
+describe('open gauntlet', () => {
+  test('2000 random ones against a second implementation, with players who leave and a queue', async () => {
+    const P = page(await boot()); let early = 0;
+    for (let i = 0; i < 2000; i++) {
+      const N = names(2 + R(8)), events = [], went = []; let left = [...N], on = null;
+      while (left.length > 1) {
+        if (!R(9)) { const x = pick(left); left = left.filter(n => n !== x); went.push(x); events.push(out(x)); if (on === x) on = null; continue; }
+        const rival = pick(left.filter(n => n !== on)), other = on || pick(left.filter(n => n !== rival)), [a, b] = R(2) ? [rival, other] : [other, rival], w = R(2), l = w ? a : b; events.push(battle(a, b, w)); on = w ? b : a; left = left.filter(n => n !== l); went.push(l);
+      }
+      const s = run(P, 'stay', N, events); assert.ok(problems(s).every(p => !p), problems(s).join()); assert.equal(s.champion, left[0]); assert.deepEqual([...s.table].map(x => x.name), [left[0], ...went.reverse()]); assert.deepEqual([...s.table].map(x => x.place), N.map((_, k) => k + 1));
+      const cut = R(events.length), h = run(P, 'stay', N, events.slice(0, cut)); assert.equal(h.champion, null); assert.equal(h.waiting.length, h.left - (h.king ? 1 : 0)); const lost = [...h.table].find(x => x.out); if (lost && h.waiting.length) { early++; assert.match(h.problem(lost.name, h.waiting[0]), /is out/); } if (h.king && h.waiting.length > 1) assert.match(h.problem(h.waiting[0], h.waiting[1]), /has stayed on/);
+      const played = events.slice(0, cut).filter(e => e.r); [...h.plan].slice(0, played.length).forEach((m, k) => { assert.deepEqual([m.low, m.high].sort(), [played[k].a, played[k].b].sort()); assert.equal(m.winner, played[k].r.win ? played[k].b : played[k].a); });
+    }
+    assert.ok(early > 500);
+  });
+});
+
 describe('on the Challenges tab', () => {
   const fire = (c, id, e) => c.$(id).dispatchEvent(new c.window.Event(e, { bubbles: true, cancelable: true })), type = (c, id, v) => { if (typeof v === 'boolean') c.$(id).checked = v; else c.$(id).value = String(v); fire(c, id, 'input'); fire(c, id, 'change'); };
   const fill = async (kind, players, more = {}) => { const c = await boot(); c.$('tab-challenge').click(); type(c, 'ch-type', kind); type(c, 'ch-players', players.join('\n')); type(c, 'ch-lock', 'auto'); for (const [k, v] of Object.entries(more)) type(c, k, v); fire(c, 'ch-setup', 'submit'); return c; };
@@ -96,7 +113,7 @@ describe('on the Challenges tab', () => {
   test('the tab is called Challenges', async () => { const c = await boot(); assert.equal(c.$('tab-challenge').textContent.trim(), 'Challenges'); assert.match(c.$('guide-steps').textContent, /Challenges tab: no pairings at all/); });
   test('points is what it starts with, and every type shows its own settings', async () => {
     const c = await boot(); c.$('tab-challenge').click(); assert.equal(c.$('ch-type').value, 'points'); const fields = ['ch-points-fields', 'ch-king-fields', 'ch-gym-fields', 'ch-lock-field'];
-    for (const [t, on] of [['points', [1, 0, 0, 1]], ['possession', [0, 0, 0, 1]], ['king', [0, 1, 0, 1]], ['gym', [0, 0, 1, 1]], ['gauntlet', [0, 0, 0, 0]]]) { type(c, 'ch-type', t); assert.deepEqual(fields.map(f => Number(visible(c, f))), on, t); } assert.match(c.$('ch-players-label').textContent, /seed order/); type(c, 'ch-type', 'king'); type(c, 'ch-wins', ''); assert.match(c.$('ch-setup-rules').textContent, /goes on until the host/);
+    for (const [t, on] of [['points', [1, 0, 0, 1]], ['possession', [0, 0, 0, 1]], ['king', [0, 1, 0, 1]], ['gym', [0, 0, 1, 1]], ['stay', [0, 0, 0, 1]]]) { type(c, 'ch-type', t); assert.deepEqual(fields.map(f => Number(visible(c, f))), on, t); } type(c, 'ch-type', 'king'); type(c, 'ch-wins', ''); assert.match(c.$('ch-setup-rules').textContent, /goes on until the host/);
   });
   test('gym challenge: players challenge leaders, and the picture has the leaders down the side and the players across', async () => {
     let c = await fill('gym', ['Ash', 'Gary']); assert.match(c.$('ch-setup-problem').textContent, /at least one gym leader/); type(c, 'ch-leaders', 'Ash: Rock\nMisty'); fire(c, 'ch-setup', 'submit'); assert.match(c.$('ch-setup-problem').textContent, /Ash is there twice\. A gym leader/); type(c, 'ch-leaders', 'Brock: Rock\nMisty'); type(c, 'ch-needed', 3); fire(c, 'ch-setup', 'submit'); assert.match(c.$('ch-setup-problem').textContent, /up to 2/); type(c, 'ch-needed', ''); fire(c, 'ch-setup', 'submit');
@@ -124,16 +141,19 @@ describe('on the Challenges tab', () => {
     const d = await fill('points', names(4)); for (const [a, b] of [['p1', 'p2'], ['p3', 'p4'], ['p1', 'p3']]) { ask(d, a, b); d.document.querySelector('#ch-pending [data-result]').click(); type(d, 'ch-score-a', 2); type(d, 'ch-score-b', 0); type(d, 'ch-points-a', 5); fire(d, 'ch-form', 'submit'); }
     d.document.querySelector('#ch-log [data-edit="1"]').click(); type(d, 'ch-score-a', 2); type(d, 'ch-score-b', 1); const all = stored(d); all[0].events.shift(); d.window.localStorage.setItem('pp-history', JSON.stringify(all)); fire(d, 'ch-form', 'submit'); assert.deepEqual(stored(d)[0].events, all[0].events); assert.match(H.toastText(d), /changed while you were entering/);
   });
-  test('gauntlet: the next match is there by itself, also after a correction', async () => {
-    const c = await fill('gauntlet', ['One', 'Two', 'Three']); assert.deepEqual(pending(c), ['Three vs Two']); assert.equal(visible(c, 'ch-new-form'), false); assert.equal(c.document.querySelector('#ch-pending [data-drop]'), null); enter(c, 2, 0); assert.deepEqual(pending(c), ['Three vs One']); c.document.querySelector('#ch-log [data-edit="0"]').click(); type(c, 'ch-score-a', 0); type(c, 'ch-score-b', 2); c.$('ch-win').value = '1'; fire(c, 'ch-form', 'submit'); assert.deepEqual(pending(c), ['Two vs One']);
+  test('a gauntlet in the order of the list that was started before: the next match is there by itself, also after a correction', async () => {
+    const c = await boot(); c.window.localStorage.setItem('pp-history', JSON.stringify([entry('gauntlet', ['One', 'Two', 'Three'], [], { pending: [{ a: 'Three', b: 'Two', locked: true, at: 0 }] })])); c.$('tab-challenge').click(); c.window.eval('openChallenge')('open-1767000000000-4f2a'); assert.deepEqual(pending(c), ['Three vs Two']); assert.equal(visible(c, 'ch-new-form'), false); assert.equal(c.document.querySelector('#ch-pending [data-drop]'), null); enter(c, 2, 0); assert.deepEqual(pending(c), ['Three vs One']); c.document.querySelector('#ch-log [data-edit="0"]').click(); type(c, 'ch-score-a', 0); type(c, 'ch-score-b', 2); c.$('ch-win').value = '1'; fire(c, 'ch-form', 'submit'); assert.deepEqual(pending(c), ['Two vs One']);
     assert.match(source(c), /1\. ~~Three~~ 0-2 \*\*Two\*\*\n2\. Two vs One \(to be played\)/); enter(c, 2, 1); assert.equal(c.$('ch-winner').textContent, 'Winner: Two'); assert.deepEqual(stored(c)[0].pending, []); c.$('btn-history').click(); assert.match(c.$('history-list').textContent, /Gauntlet · Two won/);
   });
-  test('a gauntlet from a group stage is seeded by the table', async () => {
-    const c = await boot(); await H.hostDraw(c, { format: 'rr', players: 'A\nB\nC\nD' }); c.$('tab-play').click(); assert.equal(c.$('btn-gauntlet').disabled, true); const state = () => c.window.eval('playState')(); for (const m of [...state().matches]) c.window.eval('setResult')(m.key, { win: m.ids[0] < m.ids[1] ? 0 : 1, go: null, a: m.ids[0] < m.ids[1] ? 2 : 0, b: m.ids[0] < m.ids[1] ? 0 : 2, t: 0, how: '', at: 0, note: '' });
-    c.$('stage-count').value = '3'; fire(c, 'stage-count', 'change'); c.$('btn-gauntlet').click(); assert.equal(visible(c, 'panel-challenge'), true); assert.equal(c.$('ch-type').value, 'gauntlet'); assert.equal(c.$('ch-players').value, 'A\nB\nC'); fire(c, 'ch-setup', 'submit'); assert.deepEqual(pending(c), ['C vs B']);
+  test('open gauntlet: the winner stays on for whoever comes forward next, and everyone gets one try', async () => {
+    const c = await fill('stay', names(4)); assert.match(c.$('ch-rules').textContent, /winner stays on.*one try/s); ask(c, 'p1', 'p2'); assert.equal(visible(c, 'ch-new-form'), true); enter(c, 0, 2); assert.match(c.$('ch-count').textContent, /p2 is on, 2 still to come/); assert.deepEqual(options(c, 'ch-a'), ['p3', 'p4'], 'whoever lost is out'); assert.deepEqual(options(c, 'ch-b'), ['p2']);
+    ask(c, 'p4', 'p2'); ask(c, 'p3', 'p2'); assert.deepEqual(pending(c), ['p4 vs p2', 'p3 vs p2']); enter(c, 2, 1); assert.deepEqual(pending(c), ['p3 vs p4'], 'the next one meets whoever is on now'); assert.match(source(c), /^## Open Gauntlet[\s\S]*\*\*On now:\*\* p4, 1 win *\n\*\*Still to come:\*\* p3[\s\S]*1\. ~~p1~~ 0-2 \*\*p2\*\*\n2\. ~~p2~~ 1-2 \*\*p4\*\*/); assert.match(c.$('ch-view').textContent, /Still to come: p3/);
+    enter(c, 0, 2); assert.equal(c.$('ch-winner').textContent, 'Winner: p4'); assert.deepEqual(stored(c)[0].pending, []); assert.doesNotMatch(source(c), /On now/); c.$('btn-history').click(); assert.match(c.$('history-list').textContent, /Open Gauntlet · p4 won/);
+    const d = await fill('stay', names(3)); ask(d, 'p1', 'p2'); d.$('ch-out').value = 'p3'; fire(d, 'ch-leave', 'submit'); enter(d, 2, 0); assert.equal(d.$('ch-winner').textContent, 'Winner: p1');
+    const t = await boot(); assert.deepEqual([...t.$('ch-type').options].map(o => o.textContent.split(':')[0]), ['Points', 'Possession', 'King of the hill', 'Gym challenge', 'Open Gauntlet']); assert.equal(t.$('btn-gauntlet'), null); assert.ok([...t.$('ann-format').options].some(o => o.textContent === 'Gauntlet'));
   });
   test('damaged files, pictures of every size, and what was saved before', async () => {
     const P = page(await boot()), clean = (t, more, n = 3) => P.call('cleanDraw', entry(t, names(n), [], more)); assert.equal(clean('gym', {}), null); assert.equal(clean('gym', { leaders: 'p1' }), null); assert.equal(clean('gym', { leaders: names(41).map(x => `g${x}`).join('\n') }), null); assert.deepEqual(plain(clean('king', { wins: 1e9, first: 'yes' })).wins, 0); assert.equal(clean('king', { first: 'yes' }).first, false); assert.equal(clean('gym', { leaders: 'g', needed: 7, tries: -1 }).needed, 0); assert.equal(clean('nonsense').type, 'possession'); assert.equal(P.call('cleanDraw', entry('king', names(2), [{ ...battle('p1', 'p2'), r: { ...battle('p1', 'p2').r, win: null, a: 1, b: 1 } }])).events.length, 0);
-    for (const t of ['king', 'gauntlet', 'gym', 'points', 'possession']) for (const n of [2, 5, 40]) { const d = clean(t, { leaders: 'Brock: A very long description of what this gym plays today\nMisty' }, n), svg = P.call('challengePicture', d), w = Number(svg.getAttribute('width')), h = Number(svg.getAttribute('height')); assert.ok(P.call('renderDoc', P.call('challengeDoc', d), 'bb').length > 50); for (const r of svg.querySelectorAll('rect')) { const v = k => Number(r.getAttribute(k) || 0); assert.ok(v('x') >= 0 && v('x') + v('width') <= w + 3 && v('y') + v('height') <= h + 1, `${t} ${n}`); } }
+    for (const t of ['king', 'stay', 'gauntlet', 'gym', 'points', 'possession']) for (const n of [2, 5, 40]) { const d = clean(t, { leaders: 'Brock: A very long description of what this gym plays today\nMisty' }, n), svg = P.call('challengePicture', d), w = Number(svg.getAttribute('width')), h = Number(svg.getAttribute('height')); assert.ok(P.call('renderDoc', P.call('challengeDoc', d), 'bb').length > 50); for (const r of svg.querySelectorAll('rect')) { const v = k => Number(r.getAttribute(k) || 0); assert.ok(v('x') >= 0 && v('x') + v('width') <= w + 3 && v('y') + v('height') <= h + 1, `${t} ${n}`); } }
   });
 });

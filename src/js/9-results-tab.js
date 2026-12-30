@@ -235,7 +235,9 @@
                         if (ties.length) blocks.push({ lines: [['Winners against each other:']] }, { list: 'ul', items: ties.map(line) });
                     }
                 }
-            } else state.rounds.flatMap(matches => matches[0].part === 'A' ? [matches.filter(m => m.part === 'A'), matches.filter(m => m.part === 'B')] : [matches]).forEach(matches => part(matches[0].title, matches.filter(m => m.known)));
+            } else if (state.knockout === 'gauntlet') {
+                blocks.push({ lines: [[{ b: 'The gauntlet' }]] }, { list: 'ol', items: state.rounds.map(([m]) => m.known ? line(m) : [...(lastDraw.tags === false ? [] : [`[${m.tags[0]}] `]), `${m.sides[0]} vs the winner`]) });
+            } else state.rounds.flatMap(matches => matches[0].part === 'A' ? [matches.filter(m => m.part === 'A'), matches.filter(m => m.part === 'B')] : [matches]).forEach(matches => { part(matches[0].title, matches.filter(m => m.known)); if (matches[0].points && matches.some(m => m.result)) blocks.push({ lines: [[`Set points: ${[...matches[0].points].sort((a, b) => b[1] - a[1]).map(([name, n]) => `${name} ${n}`).join(', ')}`]] }); });
             if (state.log.length) blocks.push({ lines: [[{ b: 'Withdrawals' }]] }, { list: 'ul', items: state.log.map(e => [`${utcText(e.at)}: ${withdrawalText(e)}`]) });
             return blocks;
         }
@@ -498,15 +500,15 @@
         // ---- next stage ----
         function stagePlan(state) {
             const count = Number(document.getElementById('stage-count').value), mode = document.getElementById('stage-mode').value, fixed = mode === 'fixed', tiers = qualifiers(state.groups, count, state.ranking);
+            const kind = document.getElementById('stage-kind').value, bo3 = kind === 'bo3', line = kind === 'gauntlet';
             const left = state.total - state.played, short = tiers.flat().some(p => !p.id || p.gone);
             // A tie matters when it touches a place that goes through
             const level = state.groups.filter(({ table }) => table.some(r => r.level && r.set <= count)).map(({ g }) => g.letter);
-            const problem = count < 2 && state.swiss?.until && !left ? 'Fewer than 2 players are through.' : short ? 'Too many players withdrew from one of the groups.' : left ? `${plural(left, 'match', 'matches')} still to be played.` : level.length ? `Players are level in ${level.length === 1 ? 'group' : 'groups'} ${listed(level)}. Choose who goes first there.` : '';
-            const bo3 = document.getElementById('stage-kind').value === 'bo3';
+            const problem = count < 2 && state.swiss?.until && !left ? 'Fewer than 2 players are through.' : short ? 'Too many players withdrew from one of the groups.' : left ? `${plural(left, 'match', 'matches')} still to be played.` : level.length ? `Players are level in ${level.length === 1 ? 'group' : 'groups'} ${listed(level)}. Choose who goes first there.` : kind === 'three' && tiers.flat().length < 4 ? 'A three-way final needs at least 4 players.' : line && tiers.flat().length > MAX_GAUNTLET ? `A gauntlet can have up to ${MAX_GAUNTLET} players.` : '';
             // A team goes on with the players it has now
             if (state.teams) tiers.forEach(t => t.forEach(p => { p.entry = p.line && `${p.name}: ${teamMembers(p.line).map(n => holder(state.log, n).name).join(', ')}`; }));
-            const canPart = !bo3 && !fixed && count > 1 && state.groups.length > 1;   // whether there is anybody to keep apart in a draw
-            return { mode, fixed, tiers, seeds: !tiers.length ? [] : fixed ? fixedSeeds(tiers, bo3) : mode === 'part' ? tiers[0] : [], drawn: fixed ? [] : tiers.slice(mode === 'part' ? 1 : 0).flat(), problem,
+            const canPart = !bo3 && !line && !fixed && count > 1 && state.groups.length > 1;   // whether there is anybody to keep apart in a draw
+            return { mode, fixed, tiers, seeds: !tiers.length ? [] : fixed ? line ? tiers.flat() : fixedSeeds(tiers, bo3, kind === 'three') : mode === 'part' ? tiers[0] : [], drawn: fixed ? [] : tiers.slice(mode === 'part' ? 1 : 0).flat(), problem,
                 canPart, apart: canPart && document.getElementById('stage-apart').checked };
         }
         const isOneRound = state => !!state && !state.groups && !state.knockout;   // a bracket that is not padded, so every round is a draw of its own
@@ -560,18 +562,18 @@
             if (state.swiss?.until) select.replaceChildren(new Option(`${passed}: everyone with ${state.swiss.until} wins`, String(passed)));
             else select.replaceChildren(...Array.from({ length: Math.max(1, smallest - least + 1) }, (_, i) => new Option(String(i + least), String(i + least))));
             if (!state.swiss?.until) select.value = String(was >= least && was <= smallest ? was : Math.min(smallest, state.groups.length === 1 ? 4 : 2));
-            const { mode, fixed, tiers, seeds, drawn, problem, canPart, apart } = stagePlan(state), players = tiers.flat().length, size = 2 ** Math.ceil(Math.log2(players)), byes = size - players;
+            const { mode, fixed, tiers, seeds, drawn, problem, canPart, apart } = stagePlan(state), players = tiers.flat().length, kind = get('stage-kind').value, size = kind === 'gauntlet' ? players : kind === 'three' ? 3 * 2 ** Math.max(1, Math.ceil(Math.log2(players / 3))) : 2 ** Math.ceil(Math.log2(players)), byes = size - players;
             get('stage-apart-field').classList.toggle('hidden', !canPart);
             const changes = stageChanges(format, { next: get('stage-kind').value, through: Number(select.value), mode, apart: get('stage-apart').checked });
             formatBox('stage-format', changes.length > 0, changes.length ? `Different from the format you announced. ${changes.join('. ')}.` : format?.next ? 'This is the bracket that you announced.' : '');
             get('stage-note').textContent = `${players} players${byes ? `, so ${mode === 'full' ? `${byes} drawn at random` : mode === 'part' && byes > seeds.length ? `the ${seeds.length} seeds and ${byes - seeds.length} drawn at random` : `the top ${byes}`} ${byes === 1 ? 'has' : 'have'} a bye in the first round` : ''}. ` + (fixed
-                ? 'Everyone\'s place follows from the groups, so there is nothing to draw. Players from the same group only meet again as late as possible.'
+                ? 'Everyone\'s place follows from the groups, so there is nothing to draw. ' + (kind === 'gauntlet' ? 'The best of them comes in last.' : 'Players from the same group only meet again as late as possible.')
                 : 'You announce a draw time and post the list as for any draw.' + (apart ? ' Every bracket in which nobody meets a player from their own group in the first round is equally likely.' : canPart || get('stage-kind').value === 'bo3' && state.groups.length > 1 && Number(select.value) > 1 ? ' Players from the same group can meet in the first round.' : ''));
-            if (problem.startsWith('Too many')) { get('stage-players').replaceChildren(); get('stage-problem').textContent = problem; get('btn-stage').disabled = get('btn-gauntlet').disabled = true; return; }
+            if (problem.startsWith('Too many')) { get('stage-players').replaceChildren(); get('stage-problem').textContent = problem; get('btn-stage').disabled = true; return; }
             const tag = p => `${p.name} (${p.letter}${p.place})`, row = (title, list) => element('p', 'break-words', element('span', 'font-semibold', `${title}: `), list.map(tag).join(', '));
             get('stage-players').replaceChildren(...(state.played ? [...(seeds.length ? [row('Seeds, in order', seeds)] : []), ...(drawn.length ? [row('To be drawn', drawn)] : [])] : []));
             get('stage-problem').textContent = state.played ? problem : '';
-            get('btn-stage').disabled = get('btn-gauntlet').disabled = !!problem;
+            get('btn-stage').disabled = !!problem;
         }
 
         // ---- entering a result ----

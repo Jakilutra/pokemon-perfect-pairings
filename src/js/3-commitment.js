@@ -24,7 +24,7 @@
         // A version 2 bracket after a group stage can also keep players from the same group apart in round one (see apartOf).
         const VERSION = 2;
         let drawVersion = VERSION;   // of the draw on the Generate tab
-        const versionOf = opts => isRanked(opts) || isDouble(opts) || isBo3(opts) || isTeams(opts) ? 2 : opts?.version ?? 1;
+        const versionOf = opts => isRanked(opts) || isDouble(opts) || isBo3(opts) || isTeams(opts) || isGauntlet(opts) || isThree(opts) ? 2 : opts?.version ?? 1;
         function canonicalList(seeded, unseeded, ts = '', event = {}, version = 1) {
             const header = [`version ${version}`, `community ${event.community ?? ''}`, `tournament ${event.tournament ?? ''}`, `round ${event.round ?? ''}`];
             return [...header, `ts ${String(ts).trim()}`, `seeded ${seeded.length}`, ...seeded, `unseeded ${unseeded.length}`, ...unseeded].join('\n');
@@ -34,23 +34,24 @@
             const rules = opts.rulesHash ? [`rules=${opts.rulesHash}`] : [];   // the fingerprint of the announced format, if there is one
             if (isSwiss(opts)) { const s = opts.swiss; return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=swiss', `rounds=${s.rounds}`, ...(s.until ? [`until=${s.until}`] : []), `round=${s.round}`, `points=${s.points}`, `met=${s.met}`, `byes=${s.byes}`, ...rules].join('\n'); }
             if (isRR(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=round-robin', ...(isTeamRR(opts) ? ['entrants=teams'] : []), `groups=${opts.groups}`, `groupMax=${opts.groupMax}`, `fcfs=${Number(opts.fcfs ?? 0)}`, ...rules].join('\n');
-            return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : []), ...(isDouble(opts) ? ['elimination=double', `secondSet=${opts.reset === false ? 0 : 1}`] : isBo3(opts) ? ['elimination=bo3'] : isTeams(opts) ? ['elimination=teams'] : []), ...rules].join('\n');
+            if (isGauntlet(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=gauntlet', ...rules].join('\n');
+            return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : []), ...(isDouble(opts) ? ['elimination=double', `secondSet=${opts.reset === false ? 0 : 1}`] : isBo3(opts) ? ['elimination=bo3'] : isTeams(opts) ? ['elimination=teams'] : isThree(opts) ? ['final=3'] : []), ...rules].join('\n');
         }
         const drawPolicyHash = (seeded, unseeded, opts, ts = '') => sha256Hex(canonicalPolicy(seeded, unseeded, opts, ts));
 
         // Shows the settings that belong to the chosen format, on a tab ('opt' for Generate, 'ver' for Verify)
         function showFormat(tab) {
-            const format = document.getElementById(`${tab}-format`).value, rr = isRR({ format }), two = format === 'double', three = format === 'bo3' || format === 'teams', swiss = format === 'swiss', pad = two || three || document.getElementById(`${tab}-pad`).checked;
+            const format = document.getElementById(`${tab}-format`).value, rr = isRR({ format }), two = format === 'double', three = format === 'bo3' || format === 'teams', swiss = format === 'swiss', line = format === 'gauntlet', pad = two || three || line || document.getElementById(`${tab}-pad`).checked;
             const show = (id, on) => document.getElementById(id).classList.toggle('hidden', !on);
             show(`${tab}-groups-fields`, rr);
             show(`${tab}-swiss-fields`, swiss);
-            show(`${tab}-pad-field`, !rr && !two && !three && !swiss);
+            show(`${tab}-pad-field`, format === 'bracket'); show(`${tab}-three-field`, format === 'bracket' && pad);
             show(`${tab}-reset-field`, two);
-            show(`${tab}-bye-cap-field`, !rr && !swiss);
-            show(`${tab}-fcfs-field`, !swiss);
-            if (tab === 'ver') { show('ver-version-field', !rr && !two && !three && !swiss); show('ver-apart-field', two || format === 'teams' || !rr && !three && !swiss && document.getElementById('ver-version').value === '2'); }
-            show(tab === 'opt' ? 'pad-policy-selects' : 'ver-pad-policy', rr || pad || swiss);
-            if (tab === 'opt') { show('opt-tags-field', !rr && !swiss); show('opt-bracket-note', !rr && !swiss); show('opt-swiss-note', swiss); show('opt-double-note', two); show('opt-bo3-note', format === 'bo3'); show('opt-teams-note', hasTeams({ format })); show('opt-teams-bracket-note', format === 'teams'); show('opt-teamrr-note', format === 'teamrr'); show('opt-groups-note', rr); show('opt-playoff-field', format === 'teamrr'); }
+            show(`${tab}-bye-cap-field`, !rr && !swiss && !line);
+            show(`${tab}-fcfs-field`, !swiss && !line);
+            if (tab === 'ver') { show('ver-version-field', format === 'bracket'); show('ver-apart-field', two || format === 'teams' || format === 'bracket' && document.getElementById('ver-version').value === '2'); }
+            show(tab === 'opt' ? 'pad-policy-selects' : 'ver-pad-policy', rr || pad && !(line && tab === 'ver') || swiss);
+            if (tab === 'opt') { show('opt-tags-field', !rr && !swiss); show('opt-bracket-note', !rr && !swiss && !line); show('opt-gauntlet-note', line); show('opt-three-note', format === 'bracket' && pad && document.getElementById('opt-three').checked); show('opt-swiss-note', swiss); show('opt-double-note', two); show('opt-bo3-note', format === 'bo3'); show('opt-teams-note', hasTeams({ format })); show('opt-teams-bracket-note', format === 'teams'); show('opt-teamrr-note', format === 'teamrr'); show('opt-groups-note', rr); show('opt-playoff-field', format === 'teamrr'); }
         }
 
         // What the chosen settings mean for the players on the form: group sizes, rounds, matches, and how many draws are possible
@@ -181,7 +182,7 @@
         // Once a draw is generated or its commitment is copied, lock every input that can change the committed draw.
         // Presentation-only options (such as @ prefixes and seed-number labels) remain editable.
         function setPolicyLock(locked) {
-            ['gen-timestamp', 'gen-seeded', 'gen-players', 'opt-pad', 'opt-reset', 'opt-playoff', 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max', 'opt-rounds',
+            ['gen-timestamp', 'gen-seeded', 'gen-players', 'opt-pad', 'opt-reset', 'opt-playoff', 'opt-three', 'opt-bye-cap', 'opt-fcfs', 'opt-format', 'opt-groups', 'opt-group-max', 'opt-rounds',
              'btn-current-time', 'btn-load-sample', 'gen-community', 'gen-tournament', 'gen-round'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.disabled = locked;

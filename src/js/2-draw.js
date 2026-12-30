@@ -19,7 +19,7 @@
         }
 
         function generateBracketOrder(bracketSize) {
-            let order = [1, 2];
+            let order = bracketSize % 3 ? [1, 2] : [1, 2, 3];   // a bracket that ends with three players has 3 x 2^n slots
             while (order.length < bracketSize) {
                 const nextSize = order.length * 2;
                 const next = [];
@@ -88,21 +88,23 @@
         }
 
         // How many unseeded players fit in a padded bracket without going over the bye limit
-        function bracketPlan(seededCount, unseededCount, cap = 'half-minus-one') {
+        function bracketPlan(seededCount, unseededCount, cap = 'half-minus-one', three = false) {
             const maxAllowedByes = size => cap === 'half-minus-one'
                 ? Math.floor(size / 2) - 1
                 : Math.floor(size * Number(cap) + 1e-9);
             for (let count = unseededCount; count >= 0; count--) {
                 const entrants = seededCount + count;
-                let size = 2;
+                let size = three ? 6 : 2;
                 while (size < entrants) size *= 2;
                 if (size - entrants <= maxAllowedByes(size)) return { admitted: count, bracketSize: size };
             }
+            if (three) throw new Error('A three-way final has 6, 12, 24 or another 3 × 2ⁿ slots, and the selected bye limit leaves too few byes for this list. Choose a higher bye limit. It needs at least 4 players.');
             throw new Error('The selected bye limit cannot be met with the current seeded players. Reduce the number of seeds or choose a higher bye limit.');
         }
 
         async function computeDeterministicPairings(seed, seededPlayers, unseededPlayers, opts = {}) {
             if (isSwiss(opts)) return computeSwiss(seed, seededPlayers, unseededPlayers, opts);
+            if (isGauntlet(opts)) return computeGauntlet(seed, seededPlayers, unseededPlayers, opts);
             if (isRR(opts)) return computeRoundRobin(seed, seededPlayers, unseededPlayers, opts);
             const pad = opts.pad !== false || isDouble(opts) || isBo3(opts) || isTeams(opts), at = !!opts.at, tags = opts.tags !== false;
             if (isTeams(opts)) { const problem = teamsProblem([...seededPlayers, ...unseededPlayers]); if (problem) throw new Error(problem); }
@@ -125,7 +127,7 @@
             let substitutes = [];
             let bracketSize = 2;
             if (pad) {
-                const plan = bracketPlan(seededPlayers.length, unseededPlayers.length, opts.byeCap);
+                const plan = bracketPlan(seededPlayers.length, unseededPlayers.length, opts.byeCap, isThree(opts));
                 bracketSize = plan.bracketSize;
                 const entry = admitUnseeded(unseededHashed, plan.admitted, opts.fcfs);
                 admitted = place(entry.admitted);

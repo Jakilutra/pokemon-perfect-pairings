@@ -283,7 +283,7 @@ describe('team round robin', () => {
       assert.equal(c.window.eval('getOptions()').apart.replace(/[^AB]/g, '').length, mode === 'part' ? 4 : c.window.eval('getOptions()').apart.length);
       c.$('gen-timestamp').value = H.TS; c.$('gen-timestamp').dispatchEvent(new c.window.Event('input')); await settle(); await H.fetchDrand(c); const l = await H.copyThrough(c, 'btn-copy-listpost'); await H.generate(c); assert.match(await verify([l, await H.copyThrough(c, 'btn-copy-results')]), /VERIFIED/, mode); if (mode === 'part') assert.match(l, /Kept apart in round one/);
     }
-    const c = await boot(); await H.hostDraw(c, { format: 'rr', groups: 1, players: 'A\nB\nC' }); c.$('btn-to-play').click(); assert.deepEqual([...c.$('stage-kind').options].map(o => o.value), ['bracket', 'double', 'double1', 'bo3']);
+    const c = await boot(); await H.hostDraw(c, { format: 'rr', groups: 1, players: 'A\nB\nC' }); c.$('btn-to-play').click(); assert.deepEqual([...c.$('stage-kind').options].map(o => o.value), ['bracket', 'three', 'double', 'double1', 'bo3', 'gauntlet']);
   });
 
   test('a format announcement: every size, the names of the rules, and the bracket after it', async () => {

@@ -55,8 +55,13 @@
         }
 
         function bracketCounts(seeded, unseeded, opts) {
+            // The last two places can be swapped without a change to the matches, unless a seed has one of them
+            if (isGauntlet(opts)) return countSteps([
+                ['The order', 'Who starts, and who comes in after them.', factorial(unseeded) / (unseeded > 1 ? 2n : 1n), 'Different gauntlets so far'],
+                unseeded > 1 && ['Order of the first two', 'Who is written first in the first match.', 2n]
+            ]);
             const pad = opts.pad !== false;
-            const { admitted, bracketSize } = pad ? bracketPlan(seeded, unseeded, opts.byeCap)
+            const { admitted, bracketSize } = pad ? bracketPlan(seeded, unseeded, opts.byeCap, isThree(opts))
                 : { admitted: unseeded, bracketSize: Math.max(2, seeded + unseeded + (seeded + unseeded) % 2) };
             const { who, waiting } = pad ? admissionCount(unseeded, admitted, opts.fcfs) : { who: 1n, waiting: 1n };
             const entrants = seeded + admitted, order = pad ? generateBracketOrder(bracketSize) : generateFoldOrder(bracketSize);
@@ -78,8 +83,11 @@
             const alike = {};
             parts.forEach(m => { alike[m.shape] = (alike[m.shape] || 0) + 1; });
             const matchSets = all / (parts.reduce((p, m) => p * m.same, 1n) * Object.values(alike).reduce((p, n) => p * factorial(n), 1n));
-            while (pad && parts.length > 1) parts = nextRound(parts);
-            const brackets = pad ? all / parts[0].same : matchSets;
+            const ends = isThree(opts) ? 3 : 1;
+            while (pad && parts.length > ends) parts = nextRound(parts);
+            // The three parts of a three-way final can be swapped like halves
+            const swaps = parts.reduce((p, x, i) => p * x.same * BigInt(parts.slice(0, i + 1).filter(y => y.shape === x.shape).length), 1n);
+            const brackets = pad ? all / swaps : matchSets;
             return countSteps([
                 who > 1n && ['Who gets in', 'Which signups win the places that are not reserved.', who],
                 ['First-round matches', letters ? 'Who plays whom in round one, with nobody against a player from the same group.' : 'Who plays whom in round one, in any order.', matchSets, 'Combinations so far'],

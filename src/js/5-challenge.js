@@ -13,7 +13,9 @@
         //   events   what happened, in order. A battle: {a, b, r: the result as in a bracket, p: the points that both gained or lost}. Somebody who drops out: {out, at, note}.
         // Where everybody stands is always worked out again from the events, so an earlier result can be corrected.
         const isOpenChallenge = d => /^open-\d{1,15}-[0-9a-f]{4}$/.test(d?.id ?? '');
-        const CHALLENGES = { points: 'Points', possession: 'Possession', king: 'King of the hill', gym: 'Gym challenge', gauntlet: 'Gauntlet' }, OWN_NAME = ['king', 'gym', 'gauntlet'];
+        const CHALLENGES = { points: 'Points', possession: 'Possession', king: 'King of the hill', gym: 'Gym challenge', stay: 'Open Gauntlet', gauntlet: 'Gauntlet' }, OWN_NAME = ['king', 'gym', 'stay', 'gauntlet'];
+        // gauntlet: one in the order of the list. It is a format of its own on the Generate tab now, so new ones are no longer started here, but those that were go on.
+        const inTurn = d => d.type === 'king' || d.type === 'stay', isStairs = d => d.type === 'stay' || d.type === 'gauntlet';   // challengers wait for their turn; the picture and the post go match by match
         const challengeName = d => OWN_NAME.includes(d.type) ? CHALLENGES[d.type] : 'Open challenge';
         const MAX_CHALLENGERS = 200, MAX_POINTS = 1e6, MAX_GYMS = 40;
         // "Brock: Rock" is the leader Brock, whose gym is Rock
@@ -81,6 +83,24 @@
                 about: king ? `${king} has the title, ${run ? `${plural(run, 'defence')} in a row` : 'not defended yet'}` : 'Nobody has the title', note: champion || king ? '' : 'Nobody has the title. The next battle decides who gets it.' };
         }
 
+        // Open Gauntlet: the first two who come forward play, and the winner stays on. Anyone who has not been in yet can challenge them. Whoever loses is out, and the last one left wins.
+        function stayState(d) {
+            const names = parsePlayers(d.players), players = new Map(names.map(n => [n, newPlayer(n)])), matches = [], alive = () => [...players.values()].filter(x => !x.out);
+            let king = null, champion = null;
+            const goOut = x => { x.place = alive().length; x.out = true; };
+            const settle = said => { const left = alive(); if (left.length === 1) { champion = king = left[0].name; left[0].place = 1; said.push(`${champion} wins`); } };
+            const problem = (a, b) => champion ? 'It is over.' : cannotMeet(players, a, b) || (king && a !== king && b !== king ? `${king} has stayed on, and has to be one of the two.` : '');
+            const steps = playThrough(d, players, { problem, over: () => !!champion,
+                battle(w, l, said) { matches.push({ low: king, winner: w.name }); goOut(l); king = w.name; if (alive().length > 1) said.push(`${king} stays on${w.won > 1 ? `, ${w.won} wins in a row` : ''}`); settle(said); },
+                leave(x, said) { goOut(x); if (king === x.name) { king = null; said.push('nobody is on, so the next two who come forward play'); } if (alive().length === 1) said.length = 0; settle(said); } });
+            // The one who stayed on is written below the one who came in. In the first match it is the first of the two.
+            steps.filter(s => s.event.r && !s.problem).forEach(({ event: { a, b, r } }, i) => { const m = matches[i]; m.low ??= a; m.high = m.low === a ? b : a; m.r = r; m.flip = a !== m.low; });
+            const run = king ? players.get(king).won : 0, waiting = alive().filter(x => x.name !== king).map(x => x.name), turn = champion ? null : d.pending.find(x => x.locked && !problem(x.a, x.b));
+            const plan = [...matches, ...(champion ? [] : [{ low: king || turn?.b || null, high: turn?.a || null }])];
+            const table = [...players.values()].sort((p, q) => p.out - q.out || (p.out ? p.place - q.place : (q.name === king) - (p.name === king) || q.won - p.won));
+            return { players, table, king, run, waiting, plan, champion, over: !!champion, left: alive().length, steps, problem, about: champion ? plural(matches.length, 'match', 'matches') : `${king ? `${king} is on` : 'Nobody is on'}, ${waiting.length} still to come`, note: champion || king ? '' : 'Nobody is on. The first two who come forward play each other.' };
+        }
+
         // Gauntlet: the two lowest seeds meet, and the winner meets the next one up, until somebody has met the top seed. The list has the top seed first.
         function gauntletState(d) {
             const names = parsePlayers(d.players), players = new Map(names.map((n, i) => [n, { ...newPlayer(n), seed: i + 1 }])), waiting = [...names], matches = [], alive = () => [...players.values()].filter(x => !x.out);
@@ -128,21 +148,21 @@
             return { players, table, leaders, goal, needs, champion: first.length ? listed(first) : null, over, left: challengers.filter(x => !x.out).length, steps, problem, about: `${done} of ${plural(names.length, 'player')} finished`, note: over && !done ? 'Nobody can play on, and nobody has finished.' : '' };
         }
 
-        // The challenges that are open after something changed. In king of the hill they are a queue for whoever is the champion then, and in a gauntlet the next match follows from the results.
+        // The challenges that are open after something changed. In king of the hill and an open gauntlet they are a queue for whoever is the champion or has stayed on then, and in a gauntlet the next match follows from the results.
         function openChallenges(d) {
             if (d.type === 'gauntlet') { const { next } = gauntletState(d); const was = next && d.pending.find(x => x.a === next.low && x.b === next.high); return next ? [{ a: next.low, b: next.high, locked: true, at: 0, ...(was?.arranged ? { arranged: was.arranged } : {}) }] : []; }
-            if (d.type !== 'king') return d.pending;
-            const { king, players, champion } = kingState(d), seen = new Set();
+            if (!inTurn(d)) return d.pending;
+            const { king, players, champion } = challengeState(d), seen = new Set();
             if (champion) return [];
             return d.pending.map(x => king ? { ...x, b: king } : x)
                 .filter(x => x.a !== x.b && !players.get(x.a).out && !players.get(x.b).out && !seen.has(king ? x.a : `${x.a}\n${x.b}`) && seen.add(king ? x.a : `${x.a}\n${x.b}`));
         }
 
-        // Since when the time for an open challenge counts, or null: while it is not locked in, and in king of the hill until it is their turn
+        // Since when the time for an open challenge counts, or null: while it is not locked in, and with a queue until it is their turn
         function startOfTime(d, i) {
             const x = d.pending[i], last = Math.max(0, ...d.events.map(e => (e.out === undefined ? e.r.at : e.at) || 0)), begun = Math.floor(d.created / 1000);
-            if (!x.locked || (d.type === 'king' && i > 0)) return null;
-            return d.type === 'gauntlet' ? last || begun : Math.max(x.at || begun, d.type === 'king' ? last : 0);
+            if (!x.locked || (inTurn(d) && i > 0)) return null;
+            return d.type === 'gauntlet' ? last || begun : Math.max(x.at || begun, inTurn(d) ? last : 0);
         }
         // {contact, battle}: the deadlines of an open challenge, 0 if it has none
         function challengeDeadlines(d, i) {
@@ -153,7 +173,7 @@
         // Where everybody stands. players: {name, out, place, won, tied, lost, points, over: whose possession they are in or null, lives: extra lives}.
         // final: {top, under, won: sets that the one under has won}. steps: for every event what came of it, or why it does not count.
         function challengeState(d) {
-            const own = { king: kingState, gauntlet: gauntletState, gym: gymState }[d.type];
+            const own = { king: kingState, stay: stayState, gauntlet: gauntletState, gym: gymState }[d.type];
             if (own) return own(d);
             const names = parsePlayers(d.players), possession = d.type !== 'points', players = new Map(names.map(name => [name, { name, out: false, place: 0, won: 0, tied: 0, lost: 0, points: d.start, over: null, lives: 0 }]));
             let final = null, champion = null;
@@ -221,7 +241,7 @@
 
         // The rules in the words of a post
         function challengeRules(d) {
-            const days = n => plural(Math.round(n * 100) / 100, 'day'), from = d.type === 'gauntlet' ? 'after the match before' : d.type === 'king' ? 'from when it is your turn' : 'from when the challenge is locked in';
+            const days = n => plural(Math.round(n * 100) / 100, 'day'), from = d.type === 'gauntlet' ? 'after the match before' : inTurn(d) ? 'from when it is your turn' : 'from when the challenge is locked in';
             const time = [d.contactDays && `contact your opponent within ${days(d.contactDays)}`, d.playDays && `play within ${days(d.playDays)}`].filter(Boolean).join(' and ');
             return [...typeRules(d), ...(time ? [`${time[0].toUpperCase()}${time.slice(1)}, counted ${from}.`] : [])];
         }
@@ -230,6 +250,7 @@
             const lock = d.auto ? 'A challenge is locked in at once.' : 'A challenge is locked in once it is accepted.';
             if (d.type === 'king') return [d.first ? 'The first player in the list starts as the champion.' : 'The first battle decides who is the first champion.', `Anyone can challenge the champion. ${lock} Challengers take their turn in that order.`, 'Whoever beats the champion is the new champion. Whoever lost can challenge again.',
                 d.wins ? `The champion wins with ${plural(d.wins, 'defence')} in a row.` : 'It goes on until the host ends it. The longest run of defences counts, then all defences.'];
+            if (d.type === 'stay') return ['The first two who come forward play each other, and the winner stays on.', `Anyone who has not been in yet can challenge the winner. ${lock} Challengers take their turn in that order.`, 'Whoever loses is out, so everyone gets one try.', 'The last one left wins.'];
             if (d.type === 'gym') return [`Players challenge the gym leaders in any order. ${lock}`, 'Whoever beats a gym leader earns their badge.', d.tries ? `Everyone has ${plural(d.tries, 'attempt')} at each gym.` : 'Whoever loses can try the same gym again.', `The first with ${d.needed ? plural(d.needed, 'badge') : 'all badges'} wins, and the others can still finish after that.`];
             return d.type === 'points'
                 ? [`Challenge anyone who is still in. ${lock}`, `Everyone starts with ${d.start.toLocaleString('en-GB')} points, and every battle trades some.`, `Whoever falls to ${d.limit.toLocaleString('en-GB')} or below is out.`, 'The last one left wins.']
@@ -242,8 +263,8 @@
             const M = 16, title = eventTitle(d.event, challengeName(d)), names = parsePlayers(d.players), out = state.table.filter(x => x.out).map(x => x.name), caption = [OWN_NAME.includes(d.type) ? CHALLENGES[d.type] : `Open challenge, ${d.type}`, state.champion && (state.over || d.type !== 'gym') ? `Winner: ${state.champion}` : `${state.about}${d.type === 'gauntlet' ? '' : `, ${plural(challengeCounts(state).processed, 'match', 'matches')} processed`}`], titleW = Math.min(640, 2 * M + 1 + Math.ceil(textWidth(title, 30, 400, TITLE_FONT)));
             const colourOf = name => GROUP_COLOURS[names.indexOf(name) % GROUP_COLOURS.length], top = 62 + caption.length * 15;
             const finish = (svg, add, y, width, lines) => lines.forEach((line, i) => add('text', { x: M, y: y + 14 + i * 16, 'font-size': 12, fill: '#94a3b8' }, line));
-            const room = n => out.length ? wrapText(`Out: ${out.join(', ')}`, n - 2 * M, 12) : [];
-            if (d.type === 'gauntlet') return gauntletPicture();
+            const room = n => [...(state.waiting?.length && state.king ? wrapText(`Still to come: ${state.waiting.join(', ')}`, n - 2 * M, 12) : []), ...(out.length ? wrapText(`Out: ${out.join(', ')}`, n - 2 * M, 12) : [])];
+            if (isStairs(d)) return gauntletPicture();
             if (d.type === 'gym') return gymPicture();
             if (!state.possession) {
                 const rows = state.table, nameW = Math.min(240, Math.max(90, ...rows.map(x => Math.ceil(textWidth(x.name, 14, 600)) + 12))), ties = rows.some(x => x.tied), king = d.type === 'king', columns = [[ties ? 'W–T–L' : 'W–L', x => ties ? `${x.won}–${x.tied}–${x.lost}` : `${x.won}–${x.lost}`, 70], ...(king ? [['Titles', x => x.titles, 56], ['Defences', x => x.defences, 72], ['Longest run', x => x.best, 84]] : [['Points', x => x.points.toLocaleString('en-GB'), 70]])], colW = columns.reduce((n, c) => n + c[2], 0), width = Math.max(300, 2 * M + 44 + nameW + colW, titleW), H = 30, height = top + 26 + rows.length * H + 20;
@@ -288,16 +309,16 @@
             // A staircase from the first match at the bottom to the top seed
             function gauntletPicture() {
                 const n = state.plan.length, H = 24, STEP = Math.min(44, 560 / Math.max(1, n - 1)), UP = 2 * H + 22, W = Math.min(260, Math.max(170, ...names.map(x => Math.ceil(textWidth(x, 13, 600)) + 74))), width = Math.max(320, 2 * M + W + (n - 1) * STEP, titleW), foot = room(width), low = top + 14 + (n - 1) * UP, height = low + 2 * H + 24 + (foot.length ? 8 + foot.length * 16 : 0);
-                const { svg, add } = startPicture(width, height, `Gauntlet of ${plural(names.length, 'player')}`, title, caption);
+                const { svg, add } = startPicture(width, height, `${CHALLENGES[d.type]} of ${plural(names.length, 'player')}`, title, caption);
                 state.plan.forEach((m, k) => {
-                    const x = M + k * STEP, y = low - k * UP, last = k === n - 1, colour = last ? '#F6C927' : '#64748b';
+                    const x = M + k * STEP, y = low - k * UP, last = k === n - 1, colour = last && (d.type === 'gauntlet' || state.champion) ? '#F6C927' : '#64748b';
                     if (!last) add('path', { d: `M${x + W - 14} ${y}V${y - 22}`, fill: 'none', stroke: colour, 'stroke-width': 1.5 });
                     [m.high, m.low].forEach((name, i) => {
                         const won = m.winner && m.winner === name, by = y + i * H, side = i === (m.flip ? 1 : 0) ? 1 : 0;
                         add('rect', { x, y: by, width: W, height: H, rx: 4, fill: name ? '#1e293b' : '#0f172a', stroke: colour });
                         if (!name) return;
                         add('text', { x: x + 10, y: by + 16, 'font-size': 13, 'font-weight': 600, fill: m.winner && !won ? '#94a3b8' : '#f1f5f9' }, shorten(name, W - 74, 13, 600));
-                        add('text', { x: x + W - 40, y: by + 16, 'font-size': 10, 'text-anchor': 'end', fill: '#94a3b8' }, `[${state.players.get(name).seed}]`);
+                        if (state.players.get(name).seed) add('text', { x: x + W - 40, y: by + 16, 'font-size': 10, 'text-anchor': 'end', fill: '#94a3b8' }, `[${state.players.get(name).seed}]`);
                         if (m.r) add('text', { x: x + W - 8, y: by + 17, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', fill: won ? '#fde047' : '#94a3b8' }, scorePart(m.r, side));
                     });
                 });
@@ -347,8 +368,10 @@
             if (d.type === 'king') {
                 if (!state.champion) blocks.push({ lines: [line('Champion', state.king ? `${state.king}, ${state.run ? `${plural(state.run, 'defence')} in a row` : 'not defended yet'}` : 'nobody, the next battle decides it')] });
                 blocks.push({ lines: [[{ b: 'Records' }]] }, { list: 'ol', items: still.map(x => [{ b: x.name }, `: ${record(x)}, ${plural(x.titles, 'title')}, ${plural(x.defences, 'defence')}${x.best > 1 ? `, at most ${x.best} in a row` : ''}`]) });
-            } else if (d.type === 'gauntlet') {
-                blocks.push({ lines: [[{ b: 'The gauntlet' }]] }, { list: 'ol', items: state.plan.map(m => m.r ? [{ t: m.low, b: m.winner === m.low, s: m.winner !== m.low }, ` ${scoreFor(m.flip ? { ...m.r, win: 1 - m.r.win, a: m.r.b, b: m.r.a } : m.r, 0, '-')} `, { t: m.high, b: m.winner === m.high, s: m.winner !== m.high }] : [`${m.low || 'the winner'} vs ${m.high} (to be played)`]) });
+            } else if (isStairs(d)) {
+                const shown = state.plan.filter(m => m.r || d.type === 'gauntlet');
+                if (d.type === 'stay' && !state.champion) blocks.push({ lines: [line('On now', state.king ? `${state.king}${state.run ? `, ${plural(state.run, 'win')}${state.run > 1 ? ' in a row' : ''}` : ''}` : 'nobody, the first two who come forward play'), line('Still to come', state.waiting.join(', '))] });
+                if (shown.length) blocks.push({ lines: [[{ b: 'The gauntlet' }]] }, { list: 'ol', items: shown.map(m => m.r ? [{ t: m.low, b: m.winner === m.low, s: m.winner !== m.low }, ` ${scoreFor(m.flip ? { ...m.r, win: 1 - m.r.win, a: m.r.b, b: m.r.a } : m.r, 0, '-')} `, { t: m.high, b: m.winner === m.high, s: m.winner !== m.high }] : [`${m.low || 'the winner'} vs ${m.high} (to be played)`]) });
             } else if (d.type === 'gym') {
                 blocks.push({ lines: [[{ b: 'Gym leaders' }]] }, { list: 'ul', items: state.leaders.map(g => [{ t: g.name, b: 1, s: g.out }, `${g.gym ? ` (${g.gym})` : ''}: ${record(g)}${g.out ? ', closed' : ''}`]) });
                 blocks.push({ lines: [[{ b: 'Players' }]] }, { list: 'ol', items: still.map(x => [{ b: x.name }, `: ${plural(x.badges.length, 'badge')} (${record(x)})${x.finished ? `, finished ${x.finished === 1 ? 'first' : `in place ${x.finished}`}` : ''}${x.badges.length ? `. Beat ${listed(x.badges)}` : ''}`]) });
@@ -356,10 +379,10 @@
                 blocks.push({ lines: [[{ b: 'Where everyone stands' }]] }, { list: 'ul', items: still.filter(x => !x.over).map(x => [{ b: x.name }, `${x.lives ? ` (${plural(x.lives, 'extra life', 'extra lives')})` : ''}${state.held[x.name].length ? ` has ${listed(state.held[x.name])}` : state.champion ? '' : ', nobody under them'}`]) });
                 if (state.final) blocks.push({ lines: [[{ b: 'Final:' }, ` ${state.final.top} vs ${state.final.under}. ${state.final.won ? 'The next win decides it.' : `${state.final.top} needs one win, ${state.final.under} needs two.`}`]] });
             } else blocks.push({ lines: [[{ b: 'Points' }]] }, { list: 'ol', items: still.map(x => [{ b: x.name }, `: ${x.points.toLocaleString('en-GB')} (${record(x)})`]) });
-            if (out.length && d.type !== 'gauntlet') blocks.push({ lines: [[{ b: 'Out:' }, ' ', ...out.flatMap((x, i) => [...(i ? [', '] : []), { t: x.name, s: 1 }])]] });
+            if (out.length && !isStairs(d)) blocks.push({ lines: [[{ b: 'Out:' }, ' ', ...out.flatMap((x, i) => [...(i ? [', '] : []), { t: x.name, s: 1 }])]] });
             const waiting = [['Locked in', true], ['Waiting for an answer', false]];
             if (d.type !== 'gauntlet') for (const [title, locked] of waiting) { const list = d.pending.filter(x => x.locked === locked && !state.problem(x.a, x.b)); if (list.length) blocks.push({ lines: [[{ b: title }]] }, { list: 'ul', items: list.map(x => { const { battle } = challengeDeadlines(d, d.pending.indexOf(x)), at = arrangedFor(x.arranged, [x.a, x.b])?.at; return [locked ? `${x.a} vs ${x.b}` : `${x.a} challenges ${x.b}`, ...(at ? [', scheduled for ', { time: at }] : battle ? [', to be played by ', { time: battle }] : [])]; }) }); }
-            if (d.events.length && (d.type !== 'gauntlet' || d.events.some(e => e.out !== undefined || e.r.note))) blocks.push({ lines: [[{ b: 'So far' }]] }, { list: 'ol', items: state.steps.map(s => challengeLine(d, s)) });
+            if (d.events.length && (!isStairs(d) || d.events.some(e => e.out !== undefined || e.r.note))) blocks.push({ lines: [[{ b: 'So far' }]] }, { list: 'ol', items: state.steps.map(s => challengeLine(d, s)) });
             return blocks;
         }
         const challengeCounts = state => matchCounts(state.steps.filter(s => s.event.r && !s.problem).map(s => s.event.r));   // of everything that counts

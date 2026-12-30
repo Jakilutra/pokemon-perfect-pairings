@@ -118,8 +118,14 @@ never "the draw is no longer fair".
 - A bracket without padding is drawn one round at a time. "Set up the next round" fills in the winners, keeps the seeds, counts the round up, and every round verifies.
 - In groups with an odd number of players everybody has exactly two matches in every round and nobody sits out. The draw is the same as before, so older posts with single rounds still verify, and saved results keep their matches.
 
-**challenge-types.test.js** (king of the hill, gym challenge and gauntlet)
-- Every rule in small examples, and 4000 random tournaments against a second implementation of each. On the page: the settings, the queue, the next match, corrections, posts, pictures, and a gauntlet from a group stage.
+**finals.test.js** (the drawn gauntlet and the three-way final)
+- Both draws and their policy texts against a second implementation written from the calculation guide, in 250 random draws, with byes, limits and substitutes.
+- The numbers under "Possible draws" for small lists by trying every one, and that every order of a small gauntlet comes up equally often.
+- 400 random brackets with a three-way final, with replays, corrections and withdrawals, and gauntlets of 2 to 100 players.
+- Posts, links, tampering, History, results, pictures, the next stage after groups, and the format announcement.
+
+**challenge-types.test.js** (king of the hill, gym challenge and open gauntlet)
+- Every rule in small examples, and 4000 random tournaments against a second implementation of each. On the page: the settings, the queue, the next match, corrections, posts and pictures. Gauntlets in the order of the list that were started on the Challenges tab before still work.
 
 **reminders.test.js** (contact deadlines, warnings, reminders, who has been in touch, the Challenges tab, and the calendar file)
 - When a warning starts and ends, which matches a reminder has in every format, names that could notify a whole server, parts for Discord, and the calendar file read back by its rules.
@@ -237,7 +243,11 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
   *Points* (the default): the host enters what both players gain or lose, next to the score. Whoever falls to the limit is out.
   *King of the hill*: one champion, and the challenges are the queue. Whoever beats the champion is the new one, and a number of defences in a row can win it.
   *Gym challenge*: players against gym leaders, with a badge for every leader they beat and a record for both. The table has the leaders down the side and the players across the top.
-  *Gauntlet*: the two lowest seeds meet, and the winner climbs to the top seed. The next match follows from the results. The Results tab can start one from a group stage or a Swiss tournament, seeded by the table.
+  *Open Gauntlet*: the first two who come forward play, and the winner stays on for whoever comes forward next. Whoever loses is out, so everyone gets one try, and the last one left wins. A gauntlet with a set or drawn order is a format on the Generate tab.
+- **Gauntlet.** The players of the last two places meet, and the winner meets the next one up. Seeds have the first places, and the others are drawn for the rest by the same hash as the slots of a bracket. Everybody plays, up to 100 players.
+  The draw policy is the list and `format=gauntlet`. With everyone seeded it goes in the order of the list. After a group stage it can be chosen as the next stage, seeded by the table (`2-finals.js`). In the *Open Gauntlet* on the Challenges tab players come forward themselves, and nothing is drawn.
+- **Three-way final.** An option for single elimination: 6, 12, 24 or another 3 × 2ⁿ slots, so that three players are left. They play a round robin (2 v 3, 1 v 3, 1 v 2), and play it again until one of them has more set points than the others.
+  A set always has a winner here, so that is whoever wins both of theirs. The draw policy has one more line, `final=3`, only when it is used, so other brackets did not change. It takes the place of the match for third place.
 - **Team bracket.** Every entrant is a team, written on one line: `Team Rocket: Jessie, James`. That line is what is hashed and drawn, so the players are part of the commitment, and the draw policy has the line `elimination=teams`.
   The players meet in the order of the list. The team that wins more matches goes through. Teams with an even number can be level: then the winners from both teams play each other, and again if those are level (2-2, then 1-1, then one match).
   An odd number needs no tiebreaker. The size of the teams is read from the list. Results are kept per player match, and what is left once a team is through is optional.
@@ -248,7 +258,7 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
 - **Positions and line-ups.** The host can say what each position in a team plays, such as its tier. For both team formats the host also decides whether line-ups are fixed, can change in order from match to match, or can have substitutes from outside too.
   Both belong to the results, like withdrawals, so the draw and its fingerprints never depend on them. A line-up names places in the team, so the withdrawal log goes on applying to it (`2-teams.js`, `9-lineups.js`).
 - **Deadlines and reminders.** Every round can have a contact deadline and a battle deadline. The page warns the host from 24 hours before each of them for as long as it is open, has posts to copy, and a calendar file with an alarm 24 hours before. The host can mark a match as in touch or scheduled: the contact reminder only has the others, and the battle reminder says when a match is.
-  On the Challenges tab every challenge has its own deadlines, a number of days from when it was locked in (in king of the hill from their turn, in a gauntlet from the match before). It cannot send anything by itself (`9-reminders.js`).
+  On the Challenges tab every challenge has its own deadlines, a number of days from when it was locked in (in king of the hill and an open gauntlet from their turn). It cannot send anything by itself (`9-reminders.js`).
 - **Seeds.** In every bracket whoever wins takes over the better seed of the two, and whoever loses is left with the other one, so in the losers bracket no seed is there twice. The results show it as `[10→7]`. It is only shown: who meets whom is the same.
 - **Third-place match.** In single elimination, Bo3 and team brackets the losers of the semifinals can play for third place. It is a setting of the results too, and it comes after the final. In a Bo3 bracket it is played like the final: both sets, and the tiebreaker if it is needed. Teams meet with all their players, and the winners play on if it is level.
 - **Bo3 bracket.** Drawn like any padded bracket, with one more line in its draw policy: `elimination=bo3`. The posts list both sets of round one, and both are checked. In every round the seeds s, s + 1 and their usual

@@ -31,7 +31,7 @@
             get('ch-sets').value = String(d.bestOf); for (const [id, v] of [['ch-contact-days', d.contactDays], ['ch-play-days', d.playDays]]) if (document.activeElement !== get(id)) get(id).value = v ? String(Math.round(v * 100) / 100) : ''; get('ch-auto').value = d.auto ? 'auto' : 'accept';
             show('ch-winner', !!state.champion); get('ch-winner').textContent = state.champion ? `${d.type === 'gym' && !state.over ? 'First to finish' : 'Winner'}: ${state.champion}` : '';
             show('ch-auto-field', d.type !== 'gauntlet');
-            get('ch-leave-text').textContent = { possession: 'They are out, their open challenges go, and whoever is under them is free.', king: 'They are out. If it is the champion, the next battle decides who has the title.', gauntlet: 'They are out, and the next one takes their turn.', gym: 'A player is out. The gym of a leader closes, and badges that were earned there still count.' }[d.type] || 'They are out, and their open challenges go.';
+            get('ch-leave-text').textContent = { possession: 'They are out, their open challenges go, and whoever is under them is free.', king: 'They are out. If it is the champion, the next battle decides who has the title.', gauntlet: 'They are out, and the next one takes their turn.', stay: 'They are out. If they had stayed on, the next two who come forward play.', gym: 'A player is out. The gym of a leader closes, and badges that were earned there still count.' }[d.type] || 'They are out, and their open challenges go.';
             get('ch-final').textContent = state.note;
             get('ch-rules').replaceChildren(...challengeRules(d).map(t => element('li', '', t)));
             const view = get('ch-view'), left = view.scrollLeft;
@@ -69,7 +69,7 @@
             const second = names.filter(n => n !== a.value && !state.problem(a.value, n) && !waiting.has(`${a.value}\n${n}`));
             b.replaceChildren(...second.map(n => new Option(under(n), n))); if (second.includes(wasB)) b.value = wasB;
             get('ch-new-form').classList.toggle('hidden', !first.length || d.type === 'gauntlet');
-            get('ch-new-title').textContent = d.type === 'gauntlet' ? 'The next match' : d.type === 'king' ? 'Challenges, in the order of their turn' : 'Challenges';
+            get('ch-new-title').textContent = d.type === 'gauntlet' ? 'The next match' : inTurn(d) ? 'Challenges, in the order of their turn' : 'Challenges';
             get('ch-new-note').textContent = d.type === 'gauntlet' ? 'It follows from the results, so there is nothing to choose.' : !first.length ? 'Everyone who can battle has a challenge open.' : d.auto ? 'It is locked in at once.' : 'It is locked in once you click Accept.';
         }
 
@@ -121,8 +121,7 @@
         // The settings of a new one that belong to its type
         function showChallengeFields() {
             const get = id => document.getElementById(id), type = get('ch-type').value, names = parsePlayers(get('ch-players').value).length, show = (id, on) => get(id).classList.toggle('hidden', !on);
-            show('ch-points-fields', type === 'points'); show('ch-king-fields', type === 'king'); show('ch-lives-field', type === 'possession'); show('ch-gym-fields', type === 'gym'); show('ch-lock-field', type !== 'gauntlet');
-            get('ch-players-label').textContent = type === 'gauntlet' ? 'Players in seed order, the top seed first' : 'Players, one per line';
+            show('ch-points-fields', type === 'points'); show('ch-king-fields', type === 'king'); show('ch-lives-field', type === 'possession'); show('ch-gym-fields', type === 'gym');
             const gyms = gymLeaders(get('ch-leaders').value).length; get('ch-leaders-count').textContent = plural(gyms, 'gym');
             get('ch-players-count').textContent = plural(names, 'player');
             const draft = { type, auto: get('ch-lock').value === 'auto', start: Number(get('ch-start').value) || 0, limit: Number(get('ch-limit').value) || 0, mostLives: get('ch-lives').value.trim() === '' ? null : Number(get('ch-lives').value), wins: Number(get('ch-wins').value) || 0, first: get('ch-first').checked, needed: Number(get('ch-needed').value) || 0, tries: Number(get('ch-tries').value) || 0, contactDays: Number(get('ch-new-contact').value) || 0, playDays: Number(get('ch-new-play').value) || 0 };
@@ -135,16 +134,6 @@
             for (const [id, key] of [['ch-community', 'pp-community'], ['ch-author', 'pp-author']]) { try { get(id).value = localStorage.getItem(key) || ''; } catch (e) { /* storage blocked */ } }
             try { challengeId = localStorage.getItem('pp-challenge'); } catch (e) { /* storage blocked */ }
             get('tab-challenge').addEventListener('click', () => switchTab('challenge'));
-            // The best of a group stage or a Swiss tournament play a gauntlet, seeded by the table
-            get('btn-gauntlet').addEventListener('click', () => {
-                const state = playState(), plan = state?.groups && stagePlan(state);
-                if (!plan || plan.problem) return;
-                rememberChallenge(null);
-                get('ch-players').value = plan.tiers.flat().map(p => p.name).join('\n'); get('ch-type').value = 'gauntlet';
-                get('ch-community').value = lastDraw.event.community; get('ch-tournament').value = [lastDraw.event.tournament, 'Gauntlet'].filter(Boolean).join(' '); get('ch-author').value = state.entry?.author || get('ch-author').value;
-                switchTab('challenge');
-                get('ch-setup').scrollIntoView?.({ block: 'start' });
-            });
             // From the Generate tab, with whatever was typed there
             get('btn-open-challenge').addEventListener('click', () => {
                 if (openChallengeEntry()) rememberChallenge(null);
