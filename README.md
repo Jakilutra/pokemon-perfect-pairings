@@ -124,6 +124,9 @@ never "the draw is no longer fair".
 **reminders.test.js** (contact deadlines, warnings, reminders and the calendar file)
 - When a warning starts and ends, which matches a reminder has in every format, names that could notify a whole server, parts for Discord, and the calendar file read back by its rules.
 
+**teams-random.test.js** (teams, played at random)
+- 40 team brackets and leagues with results, line-ups, substitutes and replaced teams in any order, entered through the forms. After every step, who is in every match is compared with a separate model.
+
 **lineups.test.js** (third place, positions and line-ups)
 - The third-place match for every bracket of 2 to 40 players, with byes, corrections and withdrawals, and that a bracket without it is what it was.
 - Labels and line-ups against a second implementation in 300 random leagues, with substitutes, withdrawals and whole teams that are replaced. On the page: swapping, substitutes, what is refused, posts, pictures, History, and the format announcement.
