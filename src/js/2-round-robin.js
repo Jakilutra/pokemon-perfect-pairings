@@ -5,9 +5,9 @@
         const MAX_GROUPS = 16, MAX_GROUP_SIZE = 20;
         const isRR = opts => opts?.format === 'rr' || isTeamRR(opts) || isTeamDiv(opts);
         const isTeamRR = opts => opts?.format === 'teamrr';   // the same draw with teams in place of players, see 2-teams.js
-        const isDouble = opts => opts?.format === 'double';   // a bracket with a losers bracket. It is drawn like any other bracket.
-        const isBo3 = opts => opts?.format === 'bo3';         // a bracket in which everyone has two opponents a round, and a tiebreaker if they win one of the two sets. The slots are drawn like those of any other bracket.
-        const PADDED = ['double', 'bo3', 'teams', 'swiss', 'teamswiss', 'gauntlet', 'teamgauntlet', 'order'];   // the formats that do not ask whether the bracket is padded
+        const isDouble = opts => opts?.format === 'double' || opts?.format === 'teamdouble';   // a bracket with a losers bracket. It is drawn like any other bracket.
+        const isBo3 = opts => opts?.format === 'bo3' || opts?.format === 'teambo3';         // a bracket in which everyone has two opponents a round, and a tiebreaker if they win one of the two sets. The slots are drawn like those of any other bracket.
+        const PADDED = ['double', 'teamdouble', 'bo3', 'teambo3', 'teams', 'swiss', 'teamswiss', 'gauntlet', 'teamgauntlet', 'order'];   // the formats that do not ask whether the bracket is padded
         // The opponent of one of the better seeds in the second set: one seed away from the usual one. 1 v 16 and 2 v 15 are followed by 1 v 15 and 2 v 16.
         const secondOpponent = (seed, size) => size === 2 ? 3 - seed : seed % 2 ? size - seed : size + 2 - seed;
         const OTHER_FORMATS = ['rr', 'teamrr', 'teamdiv', ...PADDED], formatOf = f => OTHER_FORMATS.includes(f) ? f : 'bracket';   // every format but single elimination

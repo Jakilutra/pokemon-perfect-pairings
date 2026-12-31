@@ -6,14 +6,17 @@
         const isTeams = opts => opts?.format === 'teams';
         const isTeamLeague = opts => isTeamRR(opts) || isTeamSwiss(opts);   // teams that are ranked in a table
         const isTeamGauntlet = opts => opts?.format === 'teamgauntlet';
-        const hasTeams = opts => isTeams(opts) || isTeamLeague(opts) || isTeamDiv(opts) || isTeamGauntlet(opts);
+        // Double elimination and a Bo3 bracket with teams in place of players: the same draw, and every match in them is one between two teams
+        const isTeamDouble = opts => opts?.format === 'teamdouble', isTeamBo3 = opts => opts?.format === 'teambo3', isTeamBracket = opts => isTeams(opts) || isTeamDouble(opts) || isTeamBo3(opts);
+        const hasTeams = opts => isTeamBracket(opts) || isTeamLeague(opts) || isTeamDiv(opts) || isTeamGauntlet(opts);
         const MIN_TEAM = 2, MAX_TEAM = 12;
         const teamName = line => isBye(line) ? line : line.split(': ')[0];
         const teamMembers = line => { const at = line.indexOf(': '); return isBye(line) || at < 1 ? [] : line.slice(at + 2).split(',').map(n => n.trim()).filter(Boolean); };
         const teamSizeOf = lines => lines.length ? teamMembers(lines[0]).length : 0;
         // Everyone who can be named in a list of teams: the teams and their players
         const teamNames = lines => lines.flatMap(l => [teamName(l), ...teamMembers(l)]);
-        const teamsText = size => `every player meets one opponent, and the team that wins more matches goes through${size % 2 ? '' : '. If it is level, the winners from both teams play each other'}`;
+        // through: false where a team can lose and go on, or win and not be through yet
+        const teamsText = (size, through = true) => `every player meets one opponent, and the team that wins more matches ${through ? 'goes through' : 'wins'}${size % 2 ? '' : '. If it is level, the winners from both teams play each other'}`;
         const TEAM_POINTS = 'every player meets one opponent. The team that wins more matches gets 2 points, and both get 1 if it is level';
         const TEAM_PLAYOFF = 'every player meets one opponent, and the team that wins more matches gets 2 points. If it is level, the winners from both teams play each other to decide it. Both teams get 1 point if nobody won';
         const teamPoints = playoff => playoff ? TEAM_PLAYOFF : TEAM_POINTS;
@@ -136,14 +139,42 @@
             }
         }
 
-        // The rounds of a team bracket. Every match between two teams is made of the matches between their players, and those are what results are kept for. Then there are two kinds of rounds:
+        // ---- Matches between two teams in a bracket ----
+        // Every match between two teams is made of the matches between their players, and those are what results are kept for. It takes two rounds of them:
         // all players, and after that the winners' matches for teams that are level. A level team of 4 has two winners on each side. If those are level again, the two winners of that meet, and so on.
-        // Every player match has: duel: {teams: the two places, names: as they are called now, ranks: their seeds, with the ones they took over, side: which team goes through or -1, score: matches won, gone: the players of the team that is out}
-        // With a match for third place, the losers of the semifinals meet in the same way after the final.
+        // Every player match has: duel: {teams: the two places, names: as they are called now, ranks: their seeds, with the ones they took over, side: which team wins or -1, score: matches won, gone: the players of the team that is out}
+        function teamContext(pairs, results, log, lineups) {
+            const size = teamSizeOf(pairs.flatMap(p => p.slice(0, 2)).filter(l => !isBye(l)));
+            let extra = 0; for (let k = size; k && k % 2 === 0; k /= 2) extra += k / 2;   // the most matches that a level score can lead to
+            return { size, extra, results, log, lineups };
+        }
+        // Match i of a round. two: the teams, as {id: the line of the team, a bye or null, at: since when that is known, seat}. phase: what the round is called, title: the same for the match, more: the same for the winners' matches.
+        // later: it may never be played, so it does not count until both teams are known
+        function teamMeeting({ size, extra, results, log, lineups }, round, i, two, { phase, title = phase, more: [tie, ties] = [', tiebreaker', ', tiebreakers'], since = 0, forThird = false, later = false }) {
+            const at = Math.max(since, two[0].at, two[1].at), bye = two.some(t => t.id !== null && isBye(t.id));
+            const places = two.map(t => t.id === null ? Array(size).fill(null) : isBye(t.id) ? Array(size).fill(t.id) : teamMembers(t.id));
+            const start = `${round}.${i * size + 1}`, lineup = lineups[start] || [], holds = two.map(t => t.id === null || isBye(t.id) ? null : holder(log, t.id, start));
+            // seats: who is in the match, for both sides
+            const play = (key, seats, since) => ({ ...playedMatch(key, seats.map(x => x.id), since, results, log, true, seats), subs: seats.map(x => !!x.sub) });
+            const all = Array.from({ length: size }, (_, n) => { const key = `${round}.${i * size + n + 1}`; return { ...play(key, two.map((t, side) => holds[side] ? seatOf(log, t.id, n, key, holds[side], lineup[side]) : { id: places[side][n], name: places[side][n], gone: null }), at), place: n }; });
+            const won = (list, side) => list.filter(m => m.side === side);
+            const { side, more } = winnersMeet(all, (a, b, n, since) => { const key = `${round + 1}.${i * extra + n + 1}`; return play(key, [a, b].map((x, side) => inTeam(log, two[side].id, x, key, holds[side])), since); });
+            const names = two.map(t => t.id === null ? null : isBye(t.id) ? t.id : teamName(holder(log, t.id, all[0].key).name));
+            const duel = { key: all[0].key, teams: two.map(t => t.id), holds: holds.map(h => h && h.name), lineup, names, ranks: two.map(t => t.seat?.tag ?? ''), side, bye, score: [0, 1].map(s => won([...all, ...more], s).length), gone: [], started: !bye && [...all, ...more].some(m => m.result) };
+            const versus = names.every(Boolean) ? `: ${names.join(' vs ')}` : '';
+            // Once a match between two teams is decided, what was not played is not needed
+            const about = (m, second) => ({ ...m, round: round + second, part: second ? 'T' : 'M', title: `${title}${versus}${second ? tie : ''}`, phase: second ? phase + ties : phase, sources: null, duel, forThird, out: false, skip: !m.known && !m.bye && (!!second || later) || side >= 0 && m.known && !m.result });
+            return { duel, side, at: Math.max(at, ...[...all, ...more].map(m => m.since)), boards: all.map(m => about(m, 0)),
+                ties: Array.from({ length: extra }, (_, n) => about(more[n] || { key: `${round + 1}.${i * extra + n + 1}`, ids: [null, null], sides: [null, null], bye: false, known: false, result: null, walkover: false, at: 0, since: 0, side: -1, through: null, dropped: null, winner: null }, 1)) };
+        }
+        // Who won it all, kept with the first match of the last round
+        const crown = (boards, ties, duel) => Object.assign(ties[0] || boards[0], duel?.side >= 0 ? { championId: duel.teams[duel.side], champion: duel.names[duel.side] } : { champion: null });
+        const playersOf = id => id === null || isBye(id) ? [] : teamMembers(id);
+
+        // The rounds of a team bracket in single elimination. With a match for third place, the losers of the semifinals meet in the same way after the final.
         // In a gauntlet there is one match between two teams in every round: whoever comes in against whoever won the one before.
         function teamRounds(pairs, results, log, lineups = {}, third = false, line = false) {
-            const rounds = [], size = teamSizeOf(pairs.flatMap(p => p.slice(0, 2)).filter(l => !isBye(l)));
-            let extra = 0; for (let k = size; k && k % 2 === 0; k /= 2) extra += k / 2;   // the most matches that a level score can lead to
+            const rounds = [], context = teamContext(pairs, results, log, lineups);
             const seatsOf = list => list.flatMap(([a, b, ra, rb]) => [[a, ra], [b, rb]].map(([id, seed]) => ({ id, at: 0, seat: { seed, tag: String(seed) } })));
             let seats = seatsOf(line ? pairs.slice(0, 1) : pairs);
             third = third && seats.length > 2;
@@ -151,29 +182,63 @@
             for (let r = 0; r < last + (third ? 1 : 0); r++) {
                 const forThird = r === last;
                 if (forThird) seats = thirds;
-                const semi = third && seats.length === 4, name = line ? r === last - 1 ? 'Final' : `Match ${r + 1}` : forThird ? THIRD_PLACE : bracketRoundName(r + 1, seats.length / 2), first = [], after = [], next = [];
+                const semi = third && seats.length === 4, phase = line ? r === last - 1 ? 'Final' : `Match ${r + 1}` : forThird ? THIRD_PLACE : bracketRoundName(r + 1, seats.length / 2), first = [], after = [], next = [];
                 for (let i = 0; i < seats.length / 2; i++) {
-                    const two = [seats[2 * i], seats[2 * i + 1]], at = Math.max(two[0].at, two[1].at), bye = two.some(t => t.id !== null && isBye(t.id));
-                    const places = two.map(t => t.id === null ? Array(size).fill(null) : isBye(t.id) ? Array(size).fill(t.id) : teamMembers(t.id));
-                    const start = `${2 * r + 1}.${i * size + 1}`, lineup = lineups[start] || [], holds = two.map(t => t.id === null || isBye(t.id) ? null : holder(log, t.id, start));
-                    // seats: who is in the match, for both sides
-                    const play = (key, seats, since) => ({ ...playedMatch(key, seats.map(x => x.id), since, results, log, true, seats), subs: seats.map(x => !!x.sub) });
-                    const all = Array.from({ length: size }, (_, n) => { const key = `${2 * r + 1}.${i * size + n + 1}`; return { ...play(key, two.map((t, side) => holds[side] ? seatOf(log, t.id, n, key, holds[side], lineup[side]) : { id: places[side][n], name: places[side][n], gone: null }), at), place: n }; });
-                    const won = (list, side) => list.filter(m => m.side === side);
-                    const { side, more } = winnersMeet(all, (a, b, n, since) => { const key = `${2 * r + 2}.${i * extra + n + 1}`; return play(key, [a, b].map((x, side) => inTeam(log, two[side].id, x, key, holds[side])), since); });
-                    const names = two.map(t => t.id === null ? null : isBye(t.id) ? t.id : teamName(holder(log, t.id, all[0].key).name));
-                    const duel = { key: all[0].key, teams: two.map(t => t.id), holds: holds.map(h => h && h.name), lineup, names, ranks: two.map(t => t.seat?.tag ?? ''), side, bye, score: [0, 1].map(s => won([...all, ...more], s).length), gone: side < 0 || bye || semi ? [] : teamMembers(two[1 - side].id), started: !bye && [...all, ...more].some(m => m.result) };
-                    const versus = names.every(Boolean) ? `: ${names.join(' vs ')}` : '';
-                    // Once a team is through, what was not played is not needed
-                    const about = (m, tie) => ({ ...m, round: 2 * r + 1 + tie, part: tie ? 'T' : 'M', title: `${name}${versus}${tie ? ', tiebreaker' : ''}`, phase: tie ? `${name}, tiebreakers` : name, sources: null, duel, forThird, out: false, skip: !m.known && !m.bye && !!tie || side >= 0 && m.known && !m.result });
-                    first.push(...all.map(m => about(m, 0)));
-                    for (let n = 0; n < extra; n++) after.push(about(more[n] || { key: `${2 * r + 2}.${i * extra + n + 1}`, ids: [null, null], sides: [null, null], bye: false, known: false, result: null, walkover: false, at: 0, since: 0, side: -1, through: null, dropped: null, winner: null }, 1));
-                    next.push(side < 0 ? { id: null, at } : { id: two[side].id, seat: seatsAfter(two.map(t => t.seat), side)[0], at: Math.max(at, ...[...all, ...more].map(m => m.since)) });
-                    if (semi) thirds.push(side < 0 ? { id: null, at } : { ...next.at(-1), id: two[1 - side].id, seat: seatsAfter(two.map(t => t.seat), side)[1] });
-                    if (seats.length === 2 && (!line || r === last - 1)) Object.assign(after[0] || first[0], side < 0 ? { champion: null } : { championId: two[side].id, champion: names[side] });
+                    const two = [seats[2 * i], seats[2 * i + 1]], { duel, side, at, boards, ties } = teamMeeting(context, 2 * r + 1, i, two, { phase, forThird });
+                    if (side >= 0 && !duel.bye && !semi) duel.gone = playersOf(two[1 - side].id);
+                    first.push(...boards); after.push(...ties);
+                    next.push(side < 0 ? { id: null, at: two[0].at > two[1].at ? two[0].at : two[1].at } : { id: two[side].id, seat: seatsAfter(two.map(t => t.seat), side)[0], at });
+                    if (semi) thirds.push(side < 0 ? { ...next.at(-1) } : { ...next.at(-1), id: two[1 - side].id, seat: seatsAfter(two.map(t => t.seat), side)[1] });
+                    if (seats.length === 2 && (!line || r === last - 1)) { duel.final = !forThird; crown(boards, ties, duel); }
                 }
-                rounds.push(first); if (extra) rounds.push(after);
+                rounds.push(first); if (context.extra) rounds.push(after);
                 seats = line && r < last - 1 ? [seatsOf([pairs[r + 1]])[0], ...next] : next;
             }
             return rounds;
+        }
+
+        // Double elimination with teams. The rounds are those of bracketShape, each with the matches of all players and then the winners' matches.
+        // A duel has a few things more: out: whoever loses it is out, final: the grand final and its second set, number: its place in the order of play, and comes: where a team that is not known yet will come from
+        function teamDoubleRounds(pairs, results, log, lineups = {}, kind = 'reset') {
+            const context = teamContext(pairs, results, log, lineups), shape = bracketShape(pairs.length * 2, kind), played = [], rounds = [], none = { id: null, at: 0 };
+            for (const [r, { title, part, from }] of shape.entries()) {
+                const before = part === 'S' ? played[r - 1][0] : null;
+                played.push(from.map((sources, i) => {
+                    const two = !sources ? [0, 1].map(s => ({ id: pairs[i][s], at: 0, seat: { seed: pairs[i][2 + s], tag: String(pairs[i][2 + s]) } }))
+                        : before ? before.side === 1 ? [0, 1].map(s => ({ id: before.ids[s], at: before.at, seat: before.seats[s] })) : [none, none]   // the second set: only if the team from the losers bracket won, and each keeps its side
+                            : sources.map(([round, match, lost]) => { const m = played[round][match], side = m.side < 0 ? -1 : lost ? 1 - m.side : m.side; return { id: side < 0 ? null : m.ids[side], at: m.at, seat: m.after[lost ? 1 : 0] }; });
+                    const seats = two.map(t => t.id === null ? null : t.seat), m = teamMeeting(context, 2 * r + 1, i, two.map((t, s) => ({ ...t, seat: seats[s] })), { phase: title, later: part === 'S' }), { duel, side } = m;
+                    duel.out = part === 'L' || part === 'S' || part === 'F' && (kind === 'double' || side === 0);
+                    duel.final = part === 'F' || part === 'S'; duel.late = duel.final ? 1 : title === 'Losers final' || part === 'W' && from.length === 1 ? 2 : Infinity;
+                    if (side >= 0 && duel.out) duel.gone = playersOf(two[1 - side].id);
+                    return { ...m, ids: two.map(t => t.id), seats, after: seatsAfter(seats, side), sources, part };
+                }));
+                rounds.push(played[r].flatMap(m => m.boards)); if (context.extra) rounds.push(played[r].flatMap(m => m.ties));
+            }
+            // "Loser of 5": back past the byes, to the match that decides who comes there
+            const real = played.flat().filter(m => !m.duel.bye); real.forEach((m, n) => { m.duel.number = n + 1; });
+            const comes = ([r, i, lost]) => { const m = played[r][i]; return m.duel.bye ? m.sources ? comes(m.sources[isBye(m.ids[0] ?? '') ? 1 : 0]) : '' : `${lost ? 'Loser' : 'Winner'} of ${m.duel.number}`; };
+            played.flat().forEach(m => { m.duel.comes = m.ids.map((id, s) => id === null && m.sources && m.part !== 'S' ? comes(m.sources[s]) : ''); });
+            const last = played.at(-1)[0], first = played.at(-2)?.[0];
+            crown(last.boards, last.ties, last.part === 'S' && first.side === 0 ? first.duel : last.duel);
+            return rounds;
+        }
+
+        // A Bo3 bracket with teams. bo3Rounds decides who meets whom and who goes through, and here each of its matches is one between two teams. So a round has four parts:
+        // both sets, their winners' matches, the tiebreakers for teams at 1-1, and the winners' matches of those. set: which of the two sets a duel is, fate: what it means for each side
+        function teamBo3Rounds(pairs, results, log, lineups = {}, third = false) {
+            const context = teamContext(pairs, results, log, lineups);
+            const meet = (round, i, two, info) => {
+                const m = teamMeeting(context, 2 * round - 1, i, two.map(t => ({ ...t, seat: { tag: t.tag ?? '' } })), { ...info, more: [', winners\' match', ', winners\' matches'] }), { duel, side } = m, ids = two.map(t => t.id);
+                return { ids, sides: duel.names, bye: duel.bye, known: !duel.bye && ids.every(id => id !== null), result: side >= 0 && !duel.bye ? duel : null, at: 0, since: m.at, side, through: side < 0 ? null : ids[side], dropped: side < 0 ? null : ids[1 - side], winner: side < 0 ? null : duel.names[side], teams: m };
+            };
+            return bo3Rounds(pairs, results, log, third, meet).flatMap(list => {
+                for (const m of list) {
+                    const { duel, boards, ties } = m.teams, count = pairs.length / 2 ** (Math.ceil(m.round / 2) - 1);
+                    Object.assign(duel, { fate: m.fate, out: m.out, needless: !!m.needless, set: { A: 1, B: 2 }[m.part] || 0, final: count === 1 && !m.forThird, late: m.forThird ? 2 : count });
+                    if (m.out && m.side >= 0) duel.gone = playersOf(m.dropped);
+                    if (count <= 1 && m === list[0]) Object.assign(crown(boards, ties, null), m.champion ? { championId: m.championId, champion: m.champion } : {});
+                }
+                return [list.flatMap(m => m.teams.boards), ...(context.extra ? [list.flatMap(m => m.teams.ties)] : [])];
+            });
         }

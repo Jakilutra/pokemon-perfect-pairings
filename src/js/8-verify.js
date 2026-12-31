@@ -104,12 +104,12 @@
                 if (!found.byeCap && !settled('byeCap')) unread.push('bye limit');
                 if (found.fcfs === undefined && !settled('fcfs')) unread.push('First-Come-First-Serve percentage');
             }
-            const two = document.getElementById('ver-format').value === 'double', swiss = isSwiss({ format: document.getElementById('ver-format').value });
+            const two = isDouble({ format: document.getElementById('ver-format').value }), swiss = isSwiss({ format: document.getElementById('ver-format').value });
             if (swiss && (found.ts || found.hash || found.pairings) && !found.swissRound && !settled('swissRound')) unread.push('round');
             if (found.swissUntil === 'unread' && !settled('swissUntil')) unread.push(COMMITTED.swissUntil);
             if (found.swissFrom === 'unread') unread.push('standings before this round');
             if (two && (found.ts || found.hash || found.pairings) && !found.decider && !settled('decider')) unread.push('length of the grand final');
-            if (!rr && !two && !swiss && !['bo3', 'teams', 'gauntlet', 'teamgauntlet', 'order'].includes(document.getElementById('ver-format').value) && found.ts && !found.version && !settled('version')) unread.push('version');
+            if (!rr && !two && !swiss && !['bo3', 'teambo3', 'teams', 'gauntlet', 'teamgauntlet', 'order'].includes(document.getElementById('ver-format').value) && found.ts && !found.version && !settled('version')) unread.push('version');
             if (found.keepsApart && !found.apart && !settled('apart')) unread.push('list of kept-apart groups');
             if (found.formatUnread && !settled('formatHash')) unread.push('format fingerprint');
             if (unread.length) document.getElementById('ver-more').open = true;
@@ -176,7 +176,7 @@
                 document.getElementById('ver-left').value = leftOf(d.j) ? String(leftOf(d.j)) : '';
                 const version = OTHER_FORMATS.includes(d.k) || d.l === 3 || leftOf(d.j) ? '2' : d.v === 2 ? '2' : '1';   // links from version 1 do not say, and it had no round robins
                 document.getElementById('ver-version').value = version;
-                document.getElementById('ver-apart').value = !['swiss', 'teamswiss', 'bo3', 'gauntlet', 'teamgauntlet', 'teamdiv', 'order'].includes(d.k) && version === '2' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
+                document.getElementById('ver-apart').value = !['swiss', 'teamswiss', 'bo3', 'teambo3', 'gauntlet', 'teamgauntlet', 'teamdiv', 'order'].includes(d.k) && version === '2' ? apartText(cleanApart(d.a), parsePlayers(str(d.s)).length) : '';
                 document.getElementById('ver-rules').value = str(d.x);
                 document.getElementById('ver-groups').value = String(d.n ?? 1);
                 document.getElementById('ver-group-max').value = String(d.m ?? MAX_GROUP_SIZE);
@@ -185,7 +185,7 @@
                 resetVerifyContext();
                 ['ver-listhash', 'ver-policyhash'].forEach(id => { if (document.getElementById(id).value) verifyContext.unconfirmed.add(id); });
                 verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version,
-                    ...(isSwiss({ format: d.k }) ? { format: d.k, swissRound: `${w.round} of ${w.rounds}`, swissUntil: w.until ? String(w.until) : '', ...(w.points ? { swissFrom: JSON.stringify([w.points, w.met, w.byes]) } : {}) } : isRR({ format: d.k }) ? { format: d.k, groups: String(d.n), groupMax: String(d.m), apart: cleanApart(d.a) } : isBare({ format: d.k }) ? { format: d.k } : { format: formatOf(d.k), three: d.l === 3 ? 'yes' : '', left: leftOf(d.j) ? String(leftOf(d.j)) : '', ...(d.k === 'double' ? { decider: d.e === 1 ? 'one set' : 'a second set' } : {}), pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
+                    ...(isSwiss({ format: d.k }) ? { format: d.k, swissRound: `${w.round} of ${w.rounds}`, swissUntil: w.until ? String(w.until) : '', ...(w.points ? { swissFrom: JSON.stringify([w.points, w.met, w.byes]) } : {}) } : isRR({ format: d.k }) ? { format: d.k, groups: String(d.n), groupMax: String(d.m), apart: cleanApart(d.a) } : isBare({ format: d.k }) ? { format: d.k } : { format: formatOf(d.k), three: d.l === 3 ? 'yes' : '', left: leftOf(d.j) ? String(leftOf(d.j)) : '', ...(isDouble({ format: d.k }) ? { decider: d.e === 1 ? 'one set' : 'a second set' } : {}), pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
                     tiers: y[0] ? tiersText({ tiers: str(y[0]), tierDraw: y[1] === 1 }) : '', tierOrder: cleanTiers(str(y[2])).join(', '), formatHash: str(d.x), fcfs: d.f === undefined || isBare({ format: d.k }) ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
                 invalidateVerifyResult();
                 switchTab('verify');
@@ -225,6 +225,7 @@
             if (names.length < 2 && prefix !== 'ver') return `Enter at least 2 ${teams ? 'teams' : 'players'}.`;
             const problem = teams && names.length ? teamsProblem(names, prefix === 'gen') : '';
             if (problem) return problem;
+            if (prefix === 'gen' && teams && teamSizeProblem(names)) return `${teamSizeProblem(names)} Change the number, or the list.`;
             const tab = prefix === 'gen' ? 'opt' : 'ver', format = document.getElementById(`${tab}-format`).value, swiss = isSwiss({ format }), rr = isRanked({ format });
             if (swiss) {
                 if (parsePlayers(val('seeded')).length) return 'Swiss has no seeds. Put everyone in the list of unseeded players.';
@@ -241,7 +242,7 @@
             const left = format === 'bracket' && document.getElementById(`${tab}-pad`).checked && !document.getElementById(`${tab}-three`).checked ? document.getElementById(`${tab}-left`) : null;
             if (left && (left.value.trim() || left.validity?.badInput) && !leftOf(left.value.trim() || 0)) return `A bracket can stop with 2 to ${MAX_LEFT} players left. Leave the field empty to play to a winner.`;
             if (left && leftOf(left.value) && names.length <= leftOf(left.value)) return `To stop with ${leftOf(left.value)} players left, a bracket needs more players than that.`;
-            if (document.getElementById(`${tab}-format`).value === 'double' && names.length < 3) return 'Double elimination needs at least 3 players.';
+            if (isDouble({ format }) && names.length < 3) return `Double elimination needs at least 3 ${teams ? 'teams' : 'players'}.`;
             if (prefix !== 'ver') return apartProblem(getOptions(), parsePlayers(val('seeded')).length, parsePlayers(val('players')).length);
             let maxBracket = 2;
             while (maxBracket < names.length) maxBracket *= 2;

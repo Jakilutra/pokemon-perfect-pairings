@@ -118,7 +118,7 @@
             if (isGauntlet(opts)) return computeGauntlet(seed, seededPlayers, unseededPlayers, opts);
             if (isRR(opts)) return computeRoundRobin(seed, seededPlayers, unseededPlayers, opts);
             const pad = opts.pad !== false || isDouble(opts) || isBo3(opts) || isTeams(opts), at = !!opts.at, tags = opts.tags !== false;
-            if (isTeams(opts)) { const problem = teamsProblem([...seededPlayers, ...unseededPlayers]); if (problem) throw new Error(problem); }
+            if (isTeamBracket(opts)) { const problem = teamsProblem([...seededPlayers, ...unseededPlayers]); if (problem) throw new Error(problem); }
             const proof = [];
             seededPlayers.forEach(name => proof.push({ name, input: '(seeded)', hash: '— (fixed seed order)' }));
 
@@ -150,7 +150,7 @@
             }
 
             const totalPlayers = seededPlayers.length + admitted.length;
-            if (isDouble(opts) && totalPlayers < 3) throw new Error('Double elimination needs at least 3 players who get in.');
+            if (isDouble(opts) && totalPlayers < 3) throw new Error(`Double elimination needs at least 3 ${isTeamDouble(opts) ? 'teams' : 'players'} who get in.`);
             if (!pad) bracketSize = Math.max(2, totalPlayers + (totalPlayers % 2));
             const slotOrder = pad ? generateBracketOrder(bracketSize, endOf(opts)) : generateFoldOrder(bracketSize);
             // Keeping groups apart starts from signup order, and draws the slots from random numbers like those of a round robin
@@ -169,8 +169,8 @@
             // Everyone's second opponent, in the same order as the first
             const second = isBo3(opts) ? pairs.map(([p1, , r1]) => { const r2 = secondOpponent(r1, bracketSize); return [p1, padded[r2 - 1], r1, r2]; }) : null;
             if (second) matches.push(...second.map(([p1, p2, r1, r2]) => formatMatch(p1, p2, r1, r2, tags, true, at && 'post')));
-            const posted = second ? [...pairs, ...second] : isTeams(opts) ? teamPairs(pairs) : pairs;   // what the lines in the post stand for
-            if (isTeams(opts)) matches.splice(0, matches.length, ...posted.map(([p1, p2, r1, r2]) => formatMatch(p1, p2, r1, r2, tags, true, !r1 && at && 'post')));
+            const both = second ? [...pairs, ...second] : pairs, posted = isTeamBracket(opts) ? teamPairs(both) : both;   // what the lines in the post stand for
+            if (isTeamBracket(opts)) matches.splice(0, matches.length, ...posted.map(([p1, p2, r1, r2]) => formatMatch(p1, p2, r1, r2, tags, true, !r1 && at && 'post')));
             // Shown under the proof table: the second hash of everyone who plays, in slot order
             const streams = placement ? admitted.map((p, i) => ({ ...placement.get(p.name), status: `Placed in slot ${seededPlayers.length + i + 1}` })) : [];
             if (apart) { const input = streamText(seed, 'slots', 0, 'kept apart'); streams.push({ name: '(everyone who is not seeded)', input, hash: await sha256Hex(input), status: 'Random numbers: who goes in which slot' }); }

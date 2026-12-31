@@ -41,7 +41,7 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
 
       // A round robin, then back to a bracket
       await page.click('#btn-new-commitment'); await page.click('#btn-new-commitment');
-      await page.selectOption('#opt-format', 'rr');
+      await page.selectOption('#opt-kind', 'rr');
       await page.selectOption('#opt-groups', '2');
       await page.click('#draw-count summary');
       await page.click('#btn-fetch-drand');
@@ -64,7 +64,7 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       await noSideScroll('Results of groups');
       await page.click('#tab-generate');
       await page.click('#btn-new-commitment'); await page.click('#btn-new-commitment');
-      await page.selectOption('#opt-format', 'bracket');
+      await page.selectOption('#opt-kind', 'bracket');
       await page.click('#btn-fetch-drand');
       await page.waitForFunction(() => document.getElementById('gen-drand-seed').value);
       await page.click('#btn-generate');
@@ -136,6 +136,7 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
         ['Double elimination', { 'opt-format': 'double', 'gen-players': people(8) }], ['Bo3 bracket', { 'opt-format': 'bo3', 'gen-players': people(8), ...tiers }], ['Three-way final', { 'opt-three': true, 'gen-players': people(10) }],
         ['Stops early', { 'opt-left': '4', 'gen-players': people(13) }, { goesOn: 'rr' }], ['Best thirds', { 'opt-format': 'rr', 'opt-groups': '3', 'gen-players': people(12), ...tiers }, { goesOn: 'bracket', extra: '2' }],
         ['Swiss', { 'opt-format': 'swiss', 'opt-rounds': '1', 'gen-players': people(9) }], ['Gauntlet', { 'opt-format': 'gauntlet', 'gen-players': people(6), ...tiers }], ['Team bracket', { 'opt-format': 'teams', 'gen-players': teams(6) }],
+        ['Team double elimination', { 'opt-format': 'teamdouble', 'gen-players': teams(5) }], ['Team Bo3 bracket', { 'opt-format': 'teambo3', 'gen-players': teams(5) }],
         ['Team round robin', { 'opt-format': 'teamrr', 'opt-groups': '1', 'gen-players': teams(4) }], ['Divisions', { 'opt-format': 'teamdiv', 'opt-groups': '2', 'gen-players': teams(8) }, { goesOn: 'teams' }], ['Team Swiss', { 'opt-format': 'teamswiss', 'opt-rounds': '1', 'gen-players': teams(5) }],
         ['Team gauntlet', { 'opt-format': 'teamgauntlet', 'gen-players': teams(4) }], ['Order', { 'opt-format': 'order', 'gen-players': people(16) }]
       ]) {

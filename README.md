@@ -166,6 +166,15 @@ never "the draw is no longer fair".
 - Every rule of Possession in small examples, and 3000 random tournaments against a second implementation. Points with elimination, corrections and ties.
 - On the page: starting one, challenges that are accepted, declined or locked in at once, results, points that mirror each other, corrections that change what came after, withdrawals, the post, the picture, History, export and import.
 
+**team-menus.test.js** (the format menus)
+- A format, the players per team and how the teams of a round robin meet: every format of the draw is one choice in them, and every choice is one format, on the Announcement, Generate and Verify tabs. They follow a saved draw, a pasted post and an announcement.
+- A number of players per team that differs from the list is pointed out, and nothing is drawn. A list that looks like teams is pointed out where there are none.
+
+**team-brackets.test.js** (team double elimination and team Bo3 bracket)
+- The draw is the one of players with these names, and the draw policy has one more line. Its fingerprints are pinned, from a text written out by hand from the guide.
+- 360 random tournaments with corrections: after every step each match between two teams has the names, seeds, winner and way out of the same match in a bracket of players.
+- From the announcement through groups to the bracket, and posts, verifier, results, line-ups, pictures and History.
+
 **teams.test.js** (team bracket and team round robin)
 - 1200 random tournaments with teams of 2 to 12 against a second implementation that was written from the words of the guide, and 4000 random corrections, withdrawals and substitutes.
 - Pasted lists with the players under their team, and what is wrong with a list. Posts, parts, links, History, the Name Converter and a format announcement. Changed players or teams never get a green pass.
@@ -279,6 +288,8 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
 - **Team bracket.** Every entrant is a team, written on one line: `Team Rocket: Jessie, James`. That line is what is hashed and drawn, so the players are part of the commitment, and the draw policy has the line `elimination=teams`.
   The players meet in the order of the list. The team that wins more matches goes through. Teams with an even number can be level: then the winners from both teams play each other, and again if those are level (2-2, then 1-1, then one match).
   An odd number needs no tiebreaker. The size of the teams is read from the list. Results are kept per player match, and what is left once a team is through is optional.
+- **Team double elimination and team Bo3 bracket.** The draws of double elimination and of a Bo3 bracket with the lines of the teams in place of players, and `entrants=teams` in the draw policy. Every match in them is one between two teams, played as in a team bracket. A loss in the winners bracket sends the whole team to the losers bracket.
+- **Format menus.** On the page a format and "Players per team" (1 means no teams) are separate menus, and a round robin of teams can be played by division. Together they set one of the formats above, whose names in posts stay as they are.
 - **Team round robin by division.** The first players of all teams are one division, the second players are the next, and so on, and every division is drawn into groups. Every result counts for the team, in one table. A fixed table for every size (`evenTable` in `2-divisions.js`, a tabu search without any chance in it) makes teams meet as evenly as possible: with 16 teams in groups of 4 and 5 divisions every two teams meet exactly once. The draw only gives the teams their numbers.
   The draw policy has `entrants=divisions`. Groups are called 1A, 1B, 2A and so on. If teams have different numbers of matches, points are compared per match. The best teams can go on to any other team stage.
 - **Team round robin.** The round robin draw with the lines of the teams in place of players, and `entrants=teams` in the draw policy. The posts have the matches of the players under every match between two teams.

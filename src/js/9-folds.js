@@ -26,7 +26,7 @@
                 document.getElementById(`${id}-text`).textContent = set.length ? `Options: ${set.join('; ')}` : `${capital(shown.map(o => o.name).join(', '))}: none set`;
             }
             const el = id => document.getElementById(`ver-${id}`), seen = id => !el(id).classList.contains('hidden'), chosen = id => picked(el(id)), policy = seen('pad-policy');
-            document.getElementById('ver-more-text').textContent = `5. Format and settings: ${[chosen('format'), seen('version-field') && `version ${chosen('version')}`,
+            document.getElementById('ver-more-text').textContent = `5. Format and settings: ${[chosen('kind'), seen('team-size-field') && el('team-size').value > 1 && `teams of ${el('team-size').value}`, seen('meet-field') && el('meet').value === 'division' && 'by division', seen('version-field') && `version ${chosen('version')}`,
                 seen('groups-fields') && plural(Number(el('groups').value), 'group'), seen('swiss-fields') && el('swiss-round').value.trim() && `round ${el('swiss-round').value.trim()}`,
                 seen('three-field') && el('three').checked && 'three-way final', seen('tiers-field') && el('tiers').value.trim() && 'tiers', seen('left-field') && el('left').value.trim() && `stops when ${el('left').value.trim()} are left`,
                 seen('pad-field') && !el('pad').checked && 'not padded', policy && seen('bye-cap-field') && `${chosen('bye-cap').replace(/ \[Smogon.*/, '')} byes`, policy && seen('fcfs-field') && `First-Come-First-Serve ${chosen('fcfs').replace(/ \[.*/, '')}`].filter(Boolean).join(', ')}`;

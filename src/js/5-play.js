@@ -93,8 +93,9 @@
         // 'third' if the losers of the semifinals play for third place. For double elimination:
         // 'reset' if the player from the losers bracket has to win two sets in the grand final, 'double' if there is only one. Or 'bo3', see bo3Rounds, or 'teams', see teamRounds.
         // 'gauntlet', or 'three' if the last three players play a round robin, see 2-finals.js.
+        // For teams also 'teams-double', 'teams-reset', 'teams-bo3' and 'teams-gauntlet'.
         // With a match for third place it is 'bo3-third', 'teams-third' or 'three-third'. In a three-way final that is the match between the two who did not win it.
-        const bracketKind = draw => isBo3(draw) ? draw.third ? 'bo3-third' : 'bo3' : isTeams(draw) ? draw.third ? 'teams-third' : 'teams' : isDouble(draw) ? draw.reset === false ? 'double' : 'reset' : isTeamGauntlet(draw) ? 'teams-gauntlet' : isGauntlet(draw) ? 'gauntlet' : isThree(draw) ? draw.third ? 'three-third' : 'three' : isLeft(draw) ? `left ${leftOf(draw.left)}` : draw.pad !== false && (draw.third ? 'third' : true);
+        const bracketKind = draw => isTeamBo3(draw) ? draw.third ? 'teams-bo3-third' : 'teams-bo3' : isTeamDouble(draw) ? draw.reset === false ? 'teams-double' : 'teams-reset' : isBo3(draw) ? draw.third ? 'bo3-third' : 'bo3' : isTeams(draw) ? draw.third ? 'teams-third' : 'teams' : isDouble(draw) ? draw.reset === false ? 'double' : 'reset' : isTeamGauntlet(draw) ? 'teams-gauntlet' : isGauntlet(draw) ? 'gauntlet' : isThree(draw) ? draw.third ? 'three-third' : 'three' : isLeft(draw) ? `left ${leftOf(draw.left)}` : draw.pad !== false && (draw.third ? 'third' : true);
         const THIRD_PLACE = 'Third-place match';
         const hasThird = kind => /third$/.test(kind), isBo3Kind = kind => /^bo3/.test(kind), isTeamKind = kind => /^teams/.test(kind), isThreeKind = kind => /^three/.test(kind);
         const canHaveThird = draw => !isRanked(draw) && hasThird(bracketKind({ ...draw, third: true }));
@@ -176,7 +177,8 @@
         // Both sets of a round belong together (one deadline, one order of finishing), and the tiebreakers are a round after them.
         // The losers of the semifinals can play for third place in the same way as the final, after it. The better placed of them is the one who fell in the tiebreaker, then the better seed.
         // Their matches have a few things more: tags: the seeds of both sides, as "10→8", block: the group of four, fate: what it means for each side: 'through', 'out', 'level' (1-1), or nothing yet
-        function bo3Rounds(pairs, results, log, third = false) {
+        // meet: plays a match in another way, see teamBo3Rounds
+        function bo3Rounds(pairs, results, log, third = false, meet = null) {
             const rounds = [], thirds = [];
             let size = pairs.length * 2, seats = [];
             for (const [a, b, ra, rb] of pairs) { seats[ra] = { id: a, tag: String(ra), at: 0 }; seats[rb] = { id: b, tag: String(rb), at: 0 }; }
@@ -184,9 +186,10 @@
             third = third && size > 2;
             for (let r = 0; r < last + (third ? 1 : 0); r++, size = Math.max(2, size / 2)) {
                 const forThird = r === last, name = forThird ? THIRD_PLACE : bracketRoundName(r + 1, size / 2), tops = generateBracketOrder(size).filter((_, i) => i % 2 === 0), blockOf = seed => size === 2 ? 0 : (Math.min(seed, size + 1 - seed) - 1) >> 1;
-                const match = (round, i, part, title, a, b) => {
-                    const m = playedMatch(`${round}.${i + 1}`, [seats[a].id, seats[b].id], Math.max(seats[a].at, seats[b].at), results, log, true);
-                    return { ...m, round, part, title: `${name}, ${title}`, phase: part === 'T' ? `${name}, tiebreakers` : name, sources: null, seeds: [a, b], tags: [seats[a].tag, seats[b].tag], block: blockOf(a), fate: [null, null], out: false, skip: false, forThird };
+                const match = (round, i, part, title, a, b, since = 0) => {
+                    const phase = part === 'T' ? `${name}, tiebreakers` : name;
+                    const m = meet ? meet(round, i, [seats[a], seats[b]], { title: `${name}, ${title}`, phase, since, forThird }) : playedMatch(`${round}.${i + 1}`, [seats[a].id, seats[b].id], Math.max(seats[a].at, seats[b].at), results, log, true);
+                    return { ...m, round, part, title: `${name}, ${title}`, phase, sources: null, seeds: [a, b], tags: [seats[a].tag, seats[b].tag], block: blockOf(a), fate: [null, null], out: false, skip: false, forThird };
                 };
                 if (forThird) seats = thirds;
                 const usual = seed => size + 1 - seed, sets = [usual, seed => secondOpponent(seed, size)].map((other, n) => tops.map((seed, i) => match(2 * r + 1, n * tops.length + i, n ? 'B' : 'A', `set ${n + 1}`, seed, other(seed))));
@@ -204,7 +207,8 @@
                     const since = Math.max(...all.map(m => m.since)), level = done ? four.filter(seed => wins(seed) === 1) : [];
                     const ties = Array.from({ length: size === 2 ? 1 : 2 }, (_, n) => {
                         const two = n < level.length / 2 ? [level[n], level.at(-1 - n)] : null, i = 2 * block + n;
-                        const m = two ? match(2 * r + 2, i, 'T', 'tiebreaker', ...two) : { key: `${2 * r + 2}.${i + 1}`, ids: [null, null], sides: [null, null], bye: false, known: false, result: null, walkover: false, at: 0, since: 0, side: -1, through: null, dropped: null, winner: null,
+                        const m = two ? match(2 * r + 2, i, 'T', 'tiebreaker', ...two, since) : { key: `${2 * r + 2}.${i + 1}`, ids: [null, null], sides: [null, null], bye: false, known: false, result: null, walkover: false, at: 0, since: 0, side: -1, through: null, dropped: null, winner: null,
+                            ...(meet ? { teams: meet(2 * r + 2, i, [{ id: null, at: 0 }, { id: null, at: 0 }], { title: `${name}, tiebreaker`, phase: `${name}, tiebreakers`, forThird, later: true }).teams } : {}),
                             round: 2 * r + 2, part: 'T', title: `${name}, tiebreaker`, phase: `${name}, tiebreakers`, sources: null, seeds: [0, 0], tags: ['', ''], block, fate: [null, null], out: false, skip: true, forThird };
                         if (two && !m.result) m.since = Math.max(m.since, since);
                         if (m.side >= 0) { m.fate = m.side ? ['out', 'through'] : ['through', 'out']; m.out = goesOut; }
@@ -238,6 +242,8 @@
         // out: whoever loses this match is out. skip: a second set of the grand final that is not needed, or not yet
         function bracketRounds(pairs, results = {}, kind = true, log = [], lineups = {}) {
             if (isBo3Kind(kind)) return bo3Rounds(pairs, results, log, hasThird(kind));
+            if (/^teams-(double|reset)$/.test(kind)) return teamDoubleRounds(pairs, results, log, lineups, kind.slice(6));
+            if (/^teams-bo3/.test(kind)) return teamBo3Rounds(pairs, results, log, lineups, hasThird(kind));
             if (isTeamKind(kind)) return teamRounds(pairs, results, log, lineups, hasThird(kind), kind === 'teams-gauntlet');
             const rounds = [], newcomer = ([id, , seed]) => ({ id, at: 0, seat: { seed, tag: String(seed) } });
             for (const [r, { title, part, from }] of bracketShape(pairs.length * 2, kind).entries()) {

@@ -7,7 +7,7 @@
         const cleanLengths = raw => Object.fromEntries(LENGTH_ROUNDS.filter(k => BEST_OF.includes(Number(raw?.[k]))).map(k => [k, Number(raw[k])]));
         // The rounds of a kind of bracket that can have one, as [number, name]. kind: as in the menus and in a saved draw
         function lengthRounds(kind) {
-            if (['double', 'double1', 'reset'].includes(kind)) return [[2, 'winners final and losers final'], [1, 'grand final']];
+            if (/^(team)?double1?$|^(teams-)?(double|reset)$/.test(kind)) return [[2, 'winners final and losers final'], [1, 'grand final']];
             if (/gauntlet$/.test(kind)) return [[1, 'final']];
             if (kind === 'trio') return [[4, 'last round before the three-way final'], [1, 'three-way final']];
             return [[4, 'quarterfinals'], [2, 'semifinals'], [1, 'final']];
@@ -19,6 +19,7 @@
         function lateness(state, m) {
             const kind = state.knockout, n = lastDraw.pairs.length;
             if (!kind || isLeftKind(kind)) return Infinity;
+            if (m.duel?.late) return m.duel.late;
             if (isTwoLives(kind)) return m.part === 'F' || m.part === 'S' ? 1 : m.part === 'L' && m.title === 'Losers final' || m.part === 'W' && state.rounds[m.round - 1].length === 1 ? 2 : Infinity;
             if (m.forThird || m.part === 'P') return 2;
             if (kind === 'gauntlet' || kind === 'teams-gauntlet') return Math.ceil(m.round / (kind === 'gauntlet' ? 1 : 2)) === n ? 1 : Infinity;
@@ -31,7 +32,7 @@
             if (!state.groups) { const late = lateness(state, m); for (const k of LENGTH_ROUNDS) if (late <= k && state.lengths[k]) bestOf = state.lengths[k]; }
             return { bestOf, playAll };
         }
-        const playedLengths = state => { const kind = state.knockout; return kind && !isLeftKind(kind) ? lengthRules(isThreeKind(kind) ? 'trio' : isTwoLives(kind) ? 'double' : /gauntlet$/.test(kind) ? 'gauntlet' : '', state.lengths).map(([label, v]) => [`${label}:`, v]) : []; };
+        const playedLengths = state => { const kind = state.knockout; return kind && !isLeftKind(kind) ? lengthRules(isThreeKind(kind) ? 'trio' : /(double|reset)$/.test(kind) ? 'double' : /gauntlet$/.test(kind) ? 'gauntlet' : '', state.lengths).map(([label, v]) => [`${label}:`, v]) : []; };
         // The menus for them: on the Results tab ('play'), and twice on the Announcement tab, for a bracket ('ann') and for the one after another stage ('ann-next')
         function lengthMenus(prefix) {
             document.getElementById(`${prefix}-lengths`).replaceChildren(...LENGTH_ROUNDS.map(k => {

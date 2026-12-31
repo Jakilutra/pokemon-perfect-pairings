@@ -173,7 +173,7 @@
 
             // Output options: remembered, and applied straight away to a draw that is already on screen
             const optIds = { pad: 'opt-pad', reset: 'opt-reset', three: 'opt-three', playoff: 'opt-playoff', at: 'opt-at', tags: 'opt-tags' };
-            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify({ ...getOptions(), pad: document.getElementById('opt-pad').checked, three: document.getElementById('opt-three').checked, left: undefined, tiers: undefined, tierDraw: undefined, apart: undefined, rules: undefined, rulesHash: undefined, swiss: undefined, rounds: document.getElementById('opt-rounds').value })); } catch (e) {} };
+            const saveOptions = () => { try { localStorage.setItem('pp-options', JSON.stringify({ ...getOptions(), pad: document.getElementById('opt-pad').checked, three: document.getElementById('opt-three').checked, left: undefined, tiers: undefined, tierDraw: undefined, apart: undefined, rules: undefined, rulesHash: undefined, swiss: undefined, perTeam: document.getElementById('opt-team-size').value, rounds: document.getElementById('opt-rounds').value })); } catch (e) {} };
             restoreOptions = () => { try {
                 const saved = JSON.parse(localStorage.getItem('pp-options') || '{}');
                 Object.entries(optIds).forEach(([k, id]) => { if (typeof saved[k] === 'boolean') document.getElementById(id).checked = saved[k]; }); setThree(document.getElementById('opt-three').checked);
@@ -184,7 +184,7 @@
                 };
                 restoreSelect('opt-bye-cap', saved.byeCap);
                 restoreSelect('opt-fcfs', saved.fcfs);
-                restoreSelect('opt-format', saved.format);
+                restoreSelect('opt-format', saved.format); restoreSelect('opt-team-size', saved.perTeam); forgetTeamSize('opt');
                 restoreSelect('opt-groups', saved.groups);
                 restoreSelect('opt-group-max', saved.groupMax);
                 restoreSelect('opt-rounds', saved.rounds);
@@ -193,6 +193,7 @@
                 for (let n = 1; n <= MAX_GROUPS; n++) document.getElementById(`${tab}-groups`).add(new Option(String(n), n));
                 for (let n = 3; n <= MAX_GROUP_SIZE; n++) document.getElementById(`${tab}-group-max`).add(new Option(String(n), n, n === MAX_GROUP_SIZE, n === MAX_GROUP_SIZE));
             }
+            setupTeamMenus();
             document.getElementById('opt-rounds').replaceChildren(...lengthOptions());
             document.getElementById('opt-rounds').value = '5';
             restoreOptions();
@@ -345,7 +346,8 @@
 
             // Load sample players
             document.getElementById('btn-load-sample').addEventListener('click', () => {
-                const sample = hasTeams({ format: document.getElementById('opt-format').value }) ? { 'gen-seeded': 'Team Alpha: Alice, Bob', 'gen-players': 'Team Beta: Charlie, Diana\nTeam Gamma: Eve, Frank\nTeam Delta: Grace, Heidi' }
+                const size = Number(document.getElementById('opt-team-size').value), team = (name, two) => `Team ${name}: ${size === 2 ? two : Array.from({ length: size }, (_, i) => `${name} ${i + 1}`).join(', ')}`;
+                const sample = hasTeams({ format: document.getElementById('opt-format').value }) ? { 'gen-seeded': team('Alpha', 'Alice, Bob'), 'gen-players': [team('Beta', 'Charlie, Diana'), team('Gamma', 'Eve, Frank'), team('Delta', 'Grace, Heidi')].join('\n') }
                     : { 'gen-seeded': 'Alice\nBob', 'gen-players': 'Charlie\nDiana\nEve\nFrank\nGrace' };
                 if (Object.entries(sample).some(([id, names]) => { const v = document.getElementById(id).value.trim(); return v && v !== names; })) {
                     showToast('Clear both player boxes before loading the sample, so your own list is not lost.', 'error');
@@ -400,7 +402,7 @@
                     const policyFingerprint = await drawPolicyHash(seeded, unseeded, { ...opts, event }, tsVal);
                     // In a round robin, an empty line sets the groups apart
                     document.getElementById('plain-text-output').value = groups
-                        ? groups.map(g => groupLines(g).map(l => rrLine(l, true, opts.at && 'post')).join('\n')).join('\n\n') : second ? [matches.slice(0, pairs.length), matches.slice(pairs.length)].map(set => set.join('\n')).join('\n\n') : isTeams(opts) || isTeamSwiss(opts) || isTeamGauntlet(opts) ? [...byTeamMatch(matches.slice(0, posted.length), posted), ...(matches.length > posted.length ? [matches.slice(posted.length)] : [])].map(l => l.join('\n')).join('\n\n') : matches.join('\n');
+                        ? groups.map(g => groupLines(g).map(l => rrLine(l, true, opts.at && 'post')).join('\n')).join('\n\n') : second && !isTeamBo3(opts) ? [matches.slice(0, pairs.length), matches.slice(pairs.length)].map(set => set.join('\n')).join('\n\n') : isTeamBracket(opts) || isTeamSwiss(opts) || isTeamGauntlet(opts) ? [...byTeamMatch(matches.slice(0, posted.length), posted), ...(matches.length > posted.length ? [matches.slice(posted.length)] : [])].map(l => l.join('\n')).join('\n\n') : matches.join('\n');
                     document.getElementById('results-title').textContent = order ? 'The Order' : 'Pairings Output'; document.getElementById('plain-title').textContent = order ? 'Order' : 'Pairings';
                     showGroups(groups || [], tiers);
                     showBoxes(posted || pairs, { ...opts, bye, rematches, order, tiers });
