@@ -32,6 +32,29 @@ Keep these names. Nothing of the forum is changed: no file, no table, no add-on.
    It makes its five tables, asks the forum whether it can be reached, and prints the redirect address and the hosts. If something is wrong it says what. It can be run again at any time: it changes nothing that is there.
 6. **Try it.** Open `tournaments.html`: it says that no tournaments have been published yet. Open `pairings.html`, then History > Connect your forum account. Publish a test draw, look at it on the list, and take it off again.
 
+### Without Plesk, or where the web folder is in Dropbox
+
+- **Backup:** copy the web folder, and export the databases with `mysqldump --single-transaction --routines --events --all-databases`. Keep the export private and outside the web folder.
+- **Database:** in `mysql` as root, with a long password of your own:
+
+  ```
+  CREATE DATABASE pp_tournaments CHARACTER SET utf8mb4;
+  CREATE USER 'pp_tournaments'@'localhost' IDENTIFIED BY 'a long password';
+  GRANT ALL PRIVILEGES ON pp_tournaments.* TO 'pp_tournaments'@'localhost';
+  ```
+
+- **Settings:** if the folder above the web folder is synced or shared, keep the settings somewhere else, such as `C:\PokemonPerfect`, and put a `tournaments-settings.php` above the web folder that only says where they are:
+
+  ```
+  <?php return require 'C:\\PokemonPerfect\\tournaments-settings.php';
+  ```
+
+### A forum with `index.php?` in its addresses
+
+Open `https://your-forum/api/me` and `https://your-forum/index.php?api/me`. The right one answers with "No API key was included in the request". If that is the second, use the three lines with `index.php?` in the settings file.
+
+"could not find driver" means that `pdo_mysql` is not switched on: remove the semicolon before `extension=pdo_mysql` in `php.ini`, then run `iisreset`.
+
 If connecting fails, the reason is in PHP's error log. "SSL certificate problem" means that PHP on Windows does not know where the certificates are: set `curl.cainfo` in `php.ini`, or `ca_file` in the settings, to a `cacert.pem` from https://curl.se/docs/caextract.html.
 
 To undo all of it, delete the files and the database, and the client at the forum.

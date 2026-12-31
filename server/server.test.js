@@ -46,6 +46,16 @@ describe('the tournament list', { skip: DATABASE ? false : 'no test database (PP
     assert.match(await setup({ site: 'http://list.example' }), /has to start with https/);
   });
 
+  test('a forum with index.php? in its addresses works too, and the settings can be kept in another folder', async () => {
+    const fs = require('node:fs'), path = require('node:path'), at = s.board.url + '/index.php?', file = path.join(s.web, '..', 'tournaments-settings.php'), kept = path.join(s.web, '..', 'elsewhere.php');
+    s.write({ 7: 'Lutra' }, { authorize_url: at + 'oauth2/authorize', token_url: at + 'api/oauth2/token', user_url: at + 'api/me' });
+    fs.renameSync(file, kept); fs.writeFileSync(file, `<?php return require '${kept}';`);
+    assert.match(await s.runSetup(), /The forum can be reached/);
+    const v = visitor(s.site); await v.connect();
+    assert.equal((await v.get('me')).host.name, 'Lutra'); assert.ok(s.board.state.long);
+    s.write({ 7: 'Lutra', 8: 'Second host' });
+  });
+
   test('connecting from another address of the site says where to go', async () => {
     const text = await (await visitor(s.site).visit(`${s.site.replace('127.0.0.1', 'localhost')}/tournaments-api.php?do=login`)).text();
     assert.ok(text.includes(`Connecting works only at ${s.site}.`), text);

@@ -13,7 +13,9 @@ const freePort = () => new Promise(done => { const s = http.createServer().liste
 function forum() {
   const state = { user: { user_id: 7, username: 'Lutra' }, refuse: false, broken: '', requests: [], redirect: '' }, codes = new Map(), tokens = new Map();
   const server = http.createServer((req, res) => {
-    const url = new URL(req.url, 'http://x');
+    // Also as XenForo does without friendly addresses: /index.php?api/me
+    const url = new URL(req.url.replace(/^\/index\.php\?([\w/]+)&?/, '/$1?'), 'http://x');
+    state.long = req.url.startsWith('/index.php?');
     let body = '';
     req.on('data', d => { body += d; });
     req.on('end', () => {
