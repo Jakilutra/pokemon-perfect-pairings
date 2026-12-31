@@ -343,6 +343,11 @@
         }
 
         const MAX_LINK = 8000;
+        // A link to the Verify tab with the whole draw in it
+        function drawLink() {
+            const rr = isRR(lastDraw), swiss = isSwiss(lastDraw), pairings = document.getElementById('plain-text-output').value.split(/\r?\n/).filter(Boolean);
+            return verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), ...(lastDraw.version > 1 ? { v: lastDraw.version } : {}), ...(apartOf(lastDraw) ? { a: apartOf(lastDraw) } : {}), ...(lastDraw.rulesHash ? { x: lastDraw.rulesHash } : {}), ...(hasTiers(lastDraw) ? { y: [lastDraw.tiers, lastDraw.tierDraw ? 1 : 0, ...(lastDraw.tierDraw ? [lastDraw.tierOrder.join(', ')] : [])] } : {}), ...(rr ? { k: lastDraw.format, n: lastDraw.groups, m: lastDraw.groupMax } : isBo3(lastDraw) || isTeams(lastDraw) || isBare(lastDraw) ? { k: lastDraw.format, ...(isThree(lastDraw) ? { l: 3 } : isLeft(lastDraw) ? { j: lastDraw.left } : {}) } : isThree(lastDraw) ? { l: 3 } : isLeft(lastDraw) ? { j: lastDraw.left } : isDouble(lastDraw) ? { k: lastDraw.format, e: lastDraw.reset === false ? 1 : 2 } : swiss ? { k: lastDraw.format, w: [lastDraw.swiss.round, lastDraw.swiss.rounds, lastDraw.swiss.points, lastDraw.swiss.met, lastDraw.swiss.byes, ...(lastDraw.swiss.until ? [lastDraw.swiss.until] : [])] } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
+        }
         function resultsDoc() {
             if (!lastDraw || !/^\d+$/.test(lastDraw.ts)) return null;
             const ts = Number(lastDraw.ts);
@@ -382,7 +387,7 @@
                 ...(lastDraw.substitutes?.length ? [{ quote: true, again: [{ b: 'Substitutes (priority order), continued:' }], lines: [[{ b: 'Substitutes (priority order):' }], ...lastDraw.substitutes.map((n, i) => [`${i + 1}. ${n}`]), ['Replacement procedure: if an entrant withdraws before the tournament begins, the highest-priority available substitute takes that place. Mark the substitute as used on the post; for further withdrawals, take the next unused one.']] }] : [])
             ];
             if (pageUrl()) {
-                const link = verifyUrl({ t: lastDraw.ts, s: lastDraw.seeded, u: lastDraw.players, c: pairings.join('\n'), h: lastDraw.hash, g: lastDraw.policyHash, cm: lastDraw.event.community, tn: lastDraw.event.tournament, rd: lastDraw.event.round, ...(lastDraw.pad === false ? { p: 0 } : {}), ...(lastDraw.version > 1 ? { v: lastDraw.version } : {}), ...(apartOf(lastDraw) ? { a: apartOf(lastDraw) } : {}), ...(lastDraw.rulesHash ? { x: lastDraw.rulesHash } : {}), ...(hasTiers(lastDraw) ? { y: [lastDraw.tiers, lastDraw.tierDraw ? 1 : 0, ...(lastDraw.tierDraw ? [lastDraw.tierOrder.join(', ')] : [])] } : {}), ...(rr ? { k: lastDraw.format, n: lastDraw.groups, m: lastDraw.groupMax } : isBo3(lastDraw) || isTeams(lastDraw) || isBare(lastDraw) ? { k: lastDraw.format, ...(isThree(lastDraw) ? { l: 3 } : isLeft(lastDraw) ? { j: lastDraw.left } : {}) } : isThree(lastDraw) ? { l: 3 } : isLeft(lastDraw) ? { j: lastDraw.left } : isDouble(lastDraw) ? { k: lastDraw.format, e: lastDraw.reset === false ? 1 : 2 } : swiss ? { k: lastDraw.format, w: [lastDraw.swiss.round, lastDraw.swiss.rounds, lastDraw.swiss.points, lastDraw.swiss.met, lastDraw.swiss.byes, ...(lastDraw.swiss.until ? [lastDraw.swiss.until] : [])] } : {}), q: lastDraw.byeCap || 'half-minus-one', f: lastDraw.fcfs ?? 0, r: lastDraw.substitutes.join('\n') });
+                const link = drawLink();
                 // The link holds the whole draw. With many matches it would be too long for a browser or a post, so then there is none.
                 if (!(rr || swiss || isOrder(lastDraw)) || link.length <= MAX_LINK) blocks.push({ optional: true, lines: [[{ b: 'Verify:' }, ' ', { a: link, t: 'check this draw in the verifier' }]] });
             }

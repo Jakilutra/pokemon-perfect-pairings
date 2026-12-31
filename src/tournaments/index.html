@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tournaments — Pokémon Perfect Pairings</title>
+    <!-- build:theme -->
+    <style>
+/* build:styles */
+        .stage + .stage { border-top: 2px solid rgb(var(--pp-border)); }
+        .dark .stage + .stage { border-top-color: rgb(var(--slate-700)); }
+        .post { white-space: pre-wrap; overflow-wrap: anywhere; }
+        #detail h2, .t-title { overflow-wrap: anywhere; }
+        .picture { background: #0f172a; }
+        .picture img { display: block; margin: 0 auto; max-width: none; }
+    </style>
+    <style id="tailwind">/* build:tailwind */</style>
+</head>
+<body class="bg-pp-cream dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans min-h-screen flex flex-col antialiased">
+    <header class="bg-white dark:bg-slate-900 border-b-4 border-pp-red shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-3">
+            <a href="tournaments.html" class="min-w-0 flex items-center gap-3">
+                <span class="w-10 h-10 rounded-full bg-white border-2 border-slate-800 dark:border-slate-300 flex items-center justify-center shadow-sm shrink-0 overflow-hidden relative" aria-hidden="true">
+                    <span class="w-full h-1/2 bg-pp-red absolute top-0 left-0 border-b-2 border-slate-800"></span>
+                    <span class="w-3.5 h-3.5 rounded-full bg-white border-2 border-slate-800 z-10"></span>
+                </span>
+                <h1 class="font-title font-normal text-3xl leading-none text-slate-900 dark:text-white">Tournaments</h1>
+            </a>
+            <a href="pairings.html" class="shrink-0 text-sm font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2">Pairings tool</a>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <p id="message" role="status" class="text-sm text-slate-600 dark:text-slate-300">Loading the tournaments…</p>
+
+        <section id="list" class="hidden space-y-5" aria-label="List of tournaments">
+            <div id="communities" role="group" aria-label="Community" class="flex flex-wrap items-center gap-2"></div>
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-3 border-b-2 border-pp-border dark:border-slate-700">
+                <div id="shelves" role="group" aria-label="Which tournaments" class="flex gap-6"></div>
+                <input type="search" id="search" aria-label="Search tournaments" placeholder="Search tournaments or winners" autocomplete="off" spellcheck="false" class="w-full sm:w-64 sm:ml-auto mb-3 sm:mb-2 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pp-blue">
+            </div>
+            <ul id="tournaments" class="divide-y divide-pp-border dark:divide-slate-700"></ul>
+            <p id="empty" class="hidden text-sm text-slate-600 dark:text-slate-300"></p>
+        </section>
+
+        <article id="detail" class="hidden"></article>
+    </main>
+
+    <footer class="border-t border-pp-border dark:border-slate-700 bg-white dark:bg-slate-900 mt-10">
+        <p class="max-w-3xl mx-auto px-4 sm:px-6 py-4 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Hosts publish their draws here themselves. The times of publishing come from this site's own clock. The draws need no trust in this site: the check goes by the players' names, the fingerprints and the public random numbers of drand.</p>
+    </footer>
+
+    <script>
+/* build:script */
+    </script>
+</body>
+</html>

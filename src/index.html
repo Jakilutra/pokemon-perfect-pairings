@@ -46,7 +46,11 @@
                     <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Friendly, provably fair brackets, round robins and Swiss</p>
                 </div>
             </div>
-            <div class="shrink-0">
+            <div class="shrink-0 flex items-center gap-2">
+                <a id="link-tournaments" href="tournaments.html" aria-label="Tournaments" title="Tournaments" class="hidden p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+                    <span class="hidden md:inline">Tournaments</span>
+                </a>
                 <div class="relative" id="theme-picker">
                     <button id="btn-theme-toggle" type="button" aria-label="Choose theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu"
                         class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition active:scale-95 flex items-center gap-1.5">
@@ -582,6 +586,15 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 <p id="progress-note" class="text-xs text-slate-600 dark:text-slate-300"></p>
             </div>
             <ol id="progress-steps"></ol>
+        </section>
+
+        <!-- The open draw on the tournament list. Only for hosts, and only where the page is kept next to that list. -->
+        <section id="publish" aria-label="Tournament list" class="hidden bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl px-4 sm:px-5 py-3 shadow-sm flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p id="publish-status" class="flex-1 min-w-[14rem] text-sm text-slate-700 dark:text-slate-200 break-words" aria-live="polite"></p>
+            <a id="publish-see" href="tournaments.html" class="hidden text-xs font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2">See it on the list</a>
+            <button type="button" id="btn-publish-remove" class="hidden text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white underline underline-offset-2">Take it off</button>
+            <button type="button" id="btn-publish-load" class="hidden px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Use the published one</button>
+            <button type="button" id="btn-publish" class="px-4 py-2 rounded-xl text-xs font-semibold bg-pp-blue text-white shadow-sm hover:brightness-90 transition disabled:opacity-50">Publish</button>
         </section>
 
         <!-- Tab Switcher -->
@@ -1643,6 +1656,14 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 <button type="button" id="btn-history-import" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Import</button>
             </div>
             <input type="file" id="history-file" accept=".json,application/json" class="hidden" aria-label="History file to import">
+            <div id="history-list-server" class="hidden space-y-2 pt-3 border-t border-pp-border dark:border-slate-700">
+                <p id="list-host" class="text-xs text-slate-600 dark:text-slate-300 break-words"></p>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" id="btn-list-connect" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Connect your forum account</button>
+                    <button type="button" id="btn-list-get" class="hidden px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Get my published draws</button>
+                    <button type="button" id="btn-list-leave" class="hidden px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Disconnect</button>
+                </div>
+            </div>
             <p class="text-xs text-slate-500 dark:text-slate-400">Saved only in this browser, which may clear it. Export a copy to keep it safe or move it to another device.</p>
         </div>
     </div>
@@ -1700,9 +1721,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
     <footer id="footer" class="border-t border-pp-border dark:border-slate-700 bg-white dark:bg-slate-900 mt-10 transition-colors duration-200">
         <div class="relative max-w-5xl mx-auto px-4 sm:px-6 py-2.5 text-xs text-slate-600 dark:text-slate-300">
             <details id="footer-more" class="pp-details">
-                <summary class="w-fit font-semibold">Your player lists stay in this browser</summary>
+                <summary class="w-fit font-semibold">Your player lists stay in this browser<span id="footer-publish"></span></summary>
                 <div id="footer-text" class="pt-3 pb-1 text-center space-y-3">
-                <div class="text-balance leading-relaxed">All SHA-256 hashing is computed locally in your browser using the Web Crypto API. No player data is sent anywhere. Your community name, author name, name converter lists and draw history are saved only in this browser. The page only loads its font from a public CDN, and asks the public drand servers for the random number.</div>
+                <div class="text-balance leading-relaxed">All SHA-256 hashing is computed locally in your browser using the Web Crypto API. No player data is sent anywhere, except a draw that its host publishes on the tournament list. Your community name, author name, name converter lists and draw history are saved only in this browser. The page only loads its font from a public CDN, and asks the public drand servers for the random number.</div>
                 <div class="text-balance leading-relaxed">
                     Want to check the tool itself?
                     <a href="pairings-source.zip" download class="font-semibold text-pp-blue dark:text-blue-400 hover:underline">Download its source and test suite <span class="whitespace-nowrap">(pairings-source.zip)</span></a>

@@ -1,0 +1,96 @@
+'use strict';
+// The pages, the server, MySQL and a stand-in for the forum together, in a real browser: from announcing a draw to its place in the archive.
+// Needs PP_TEST_DATABASE (see server.test.js) and a browser of Playwright. Run: node server/browser.check.js
+const assert = require('node:assert/strict'), { chromium } = require('playwright'), { start } = require('./stand-in');
+const shots = process.env.PP_SHOTS || '';
+
+(async () => {
+  const s = await start(), browser = await chromium.launch(process.env.PP_CHROME ? { executablePath: process.env.PP_CHROME } : {}), errors = [];
+  const device = async (options = {}) => {
+    const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, ...options });
+    await context.route(/^https:/, route => { const m = route.request().url().match(/\/public\/(\d+)$/); return m ? route.fulfill({ json: { round: Number(m[1]), randomness: '9f'.repeat(32) }, headers: { 'access-control-allow-origin': '*' } }) : route.abort(); });
+    context.on('page', p => { p.on('pageerror', e => errors.push(e.message)); });
+    return context;
+  };
+  const open = async (context, page = 'pairings.html') => { const p = await context.newPage(); await p.goto(`${s.site}/${page}`); return p; };
+  const shot = async (p, name) => { if (shots) await p.screenshot({ path: `${shots}/${name}.png`, fullPage: true }); };
+  const status = p => p.locator('#publish-status').textContent();
+  const until = (p, text) => p.waitForFunction(t => document.getElementById('publish-status').textContent.includes(t), text);
+  const connect = async p => { await p.click('#btn-history'); await p.click('#btn-list-connect'); await p.waitForFunction(() => /connected as Lutra/.test(document.getElementById('list-host').textContent)); };
+  const noSideScroll = async (p, where) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${where} scrolls sideways`);
+  try {
+    // A visitor sees the way to the list, and nothing of the host's side
+    const guest = await device(), g = await open(guest);
+    await g.waitForSelector('#link-tournaments:not(.hidden)');
+    assert.equal(await g.isVisible('#publish'), false);
+    const list = await open(guest, 'tournaments.html');
+    await list.waitForSelector('#empty:not(.hidden)'); assert.match(await list.textContent('#empty'), /No tournaments have been published yet/);
+
+    // The host announces a draw and publishes it
+    const home = await device(), h = await open(home);
+    await h.waitForSelector('#link-tournaments:not(.hidden)');
+    await connect(h); await shot(h, 'history'); await h.click('#btn-history-close');
+    assert.match(await status(h), /No draw is open/);
+    await h.evaluate(() => { for (const [id, v] of [['gen-community', 'Pokémon Perfect'], ['gen-tournament', 'Winter Cup <b>1</b>'], ['gen-round', 'Round 1'], ['gen-author', 'Lutra']]) { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.copied = t; } } }); });
+    await h.click('#btn-copy-announcement');
+    await until(h, 'is not on the list');
+    await h.click('#btn-publish'); await until(h, 'The list is up to date');
+    await list.reload(); await list.waitForSelector('#tournaments li');
+    assert.match(await list.textContent('#tournaments'), /Winter Cup <b>1<\/b>.*Draw in/s);
+
+    // The players
+    await h.click('#btn-tp-use');
+    await h.fill('#gen-players', ['Ann', 'Böb 🦊', 'Cy & Co', 'Dee', 'Eve', 'Flo', 'Gus', 'Hal'].join('\n'));
+    await h.click('#btn-copy-listpost');
+    await until(h, 'is not on the list yet'); await h.click('#btn-publish'); await until(h, 'The list is up to date'); await shot(h, 'publish-bar');
+    const [draw] = await h.evaluate(() => loadHistory()); assert.ok(draw.pub && draw.id.length === 64, 'the list took the place of the announcement');
+
+    // The draw time comes, the pairings are drawn, and a second device gets the same draw
+    await h.evaluate(ts => { const real = Date.now.bind(Date), ahead = ts * 1000 + 60000 - real(); Date.now = () => real() + ahead; }, Number(draw.ts));
+    await h.click('#btn-fetch-drand'); await h.waitForFunction(() => document.getElementById('gen-drand-seed').value);
+    await h.click('#btn-generate'); await h.waitForFunction(() => document.getElementById('plain-text-output').value);
+    await until(h, 'is not on the list yet'); await h.click('#btn-publish'); await until(h, 'The list is up to date');
+    const pad = await device(), i = await open(pad);
+    await i.waitForSelector('#link-tournaments:not(.hidden)'); await connect(i);
+    await i.click('#btn-list-get'); await i.waitForFunction(() => /Added 1 draw/.test(document.getElementById('history-status').textContent));
+    await i.click('#history-list [data-action="open"]'); await i.waitForFunction(() => document.getElementById('plain-text-output').value);
+    assert.equal(await i.inputValue('#plain-text-output'), await h.inputValue('#plain-text-output'));
+    await until(i, 'The list is up to date');
+
+    // Results on both devices: the second to publish is asked, and nothing is lost without a choice
+    const win = async (p, n) => { await p.waitForFunction(() => playState()?.entry); await p.evaluate(async n => { switchTab('play'); for (let k = 0; k < n; k++) { const m = playState().matches.find(m => !m.result && !m.walkover); saveResults(d => ({ results: { ...d.results, [m.key]: { a: 2, b: 0, t: 0, win: 0, how: '', note: '', go: null } } })); } }, n); };
+    await win(i, 1); await until(i, 'is not on the list yet'); await i.click('#btn-publish'); await until(i, 'The list is up to date');
+    await win(h, 2); await h.click('#btn-publish'); await until(h, 'Another device published a newer version'); await shot(h, 'both-changed');
+    await h.click('#btn-publish-load'); await until(h, 'The list is up to date');
+    assert.equal(await h.evaluate(() => Object.keys(loadHistory()[0].results).length), 1);
+    await win(h, 6); await until(h, 'is not on the list yet'); await h.click('#btn-publish'); await until(h, 'The list is up to date');
+    await i.click('#btn-history'); await i.click('#btn-list-get'); await i.waitForFunction(() => /Updated 1/.test(document.getElementById('history-status').textContent));
+    await i.waitForFunction(() => playState()?.complete);
+
+    // Everyone sees it finished, in the archive, and can check it
+    await list.reload(); await list.waitForSelector('#shelves button'); await list.click('#shelves button:nth-child(2)');
+    assert.match(await list.textContent('#communities'), /Pokémon Perfect \(1 tournament\)/); assert.match(await list.textContent('#tournaments'), /Winner: Ann|Winner: /);
+    await list.click('#communities button'); await shot(list, 'archive');
+    await list.click('#tournaments a'); await list.waitForSelector('#detail img');
+    await list.waitForFunction(() => { const x = document.querySelector('#detail img'); x.loading = 'eager'; return x.complete && x.naturalWidth > 100; });
+    await list.evaluate(() => document.querySelectorAll('#detail details').forEach((d, k) => { d.open = k < 2; })); await shot(list, 'detail');
+    assert.equal(await list.locator('#detail b').count(), 0, 'names are text');
+    const text = await list.textContent('#detail'); assert.match(text, /Player list published/); assert.match(text, /before the draw/); assert.match(text, /Böb 🦊/);
+    await list.click('text=Check this draw'); await list.waitForSelector('#verify-result-container:not(.hidden)');
+    assert.match(await list.textContent('#verify-result-container'), /match/i); await shot(list, 'checked');
+
+    // The next stage of the same tournament stands under it, and a phone can read it all
+    const phone = await device({ viewport: { width: 360, height: 740 }, isMobile: true, colorScheme: 'dark' }); await phone.addInitScript(() => { try { localStorage.setItem('pp-theme', 'dark'); } catch (e) { /* a blank page */ } });
+    const p = await open(phone, 'tournaments.html'); await p.waitForSelector('#shelves button'); await noSideScroll(p, 'The list on a phone'); await p.click('#shelves button:nth-child(2)'); await shot(p, 'phone-list');
+    await p.click('#tournaments a'); await p.waitForSelector('#detail img'); await noSideScroll(p, 'A tournament on a phone'); await shot(p, 'phone-detail');
+    const small = await open(phone); await small.waitForSelector('#link-tournaments:not(.hidden)'); await noSideScroll(small, 'The pairings page on a phone'); await shot(small, 'phone-tool');
+
+    // The host's side of the public page, and taking it off
+    const own = await open(home, 'tournaments.html'); await own.waitForSelector('#shelves button'); await own.click('#shelves button:nth-child(2)'); await own.click('#tournaments a');
+    await own.click('text=Move back to current tournaments'); await own.waitForSelector('text=Move to the archive');
+    await h.click('#btn-publish-remove'); await h.click('#btn-publish-remove'); await until(h, 'is not on the list'); assert.equal(await h.evaluate(() => loadHistory().length), 1);
+    await own.reload(); await own.waitForSelector('text=This tournament is not on the list any more');
+    assert.deepEqual(errors, []); assert.equal(s.errors(), '');
+    console.log('ok - the pages, the server and the forum login work together');
+  } finally { await browser.close(); s.stop(); }
+})().catch(e => { console.error(e); process.exit(1); });

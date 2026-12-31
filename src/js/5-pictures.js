@@ -132,13 +132,16 @@
             return svg;
         }
 
-        async function picturePng(svg) {
+        function pictureWithFont(svg) {
             const copy = svg.cloneNode(true), style = document.createElementNS(SVG_NS, 'style');
             // A picture cannot use the page's fonts, so it takes the title font with it
             style.textContent = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).filter(r => /^@font-face/.test(r.cssText) && /Jersey/.test(r.cssText)).map(r => r.cssText).join('');
             copy.prepend(style);
+            return copy;
+        }
+        async function picturePng(svg) {
             const img = new Image();
-            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
+            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(pictureWithFont(svg)));
             await img.decode();
             const w = Number(svg.getAttribute('width')), h = Number(svg.getAttribute('height'));
             const scale = Math.min(2, Math.sqrt(16e6 / (w * h)), 8192 / Math.max(w, h));   // Safari limits canvas size

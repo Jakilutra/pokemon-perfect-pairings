@@ -9,7 +9,7 @@ Run them after **any** change to `pairings.html`.
 ```
 cd pokemon-perfect-pairings
 npm install              # once (installs jsdom)
-npm test                 # everything, a minute or two, no network needed
+npm test                 # everything, about 20 minutes, no network needed
 npm run test:round-robin # only the round robin tests
 npm run test:contract    # only the tests that protect fairness, verification and behaviour
 npm run test:appearance  # only the tests that follow the look and wording
@@ -162,6 +162,12 @@ never "the draw is no longer fair".
 
 **title.test.js** (the title match)
 - In every format, with players and teams: who meets the champion, who has the title afterwards, corrections, withdrawals, line-ups, who cannot be the champion, and the announced format. The tournament before it stays the same.
+
+**publish.test.js** and **tournaments.test.js** (the tournament list, optional: see `server/README.md`)
+- The Publish button only shows where the list's server is next to the page, and nothing about a draw is sent before it is pressed.
+- A draw keeps its place on the list from its announcement to its winner, and the same draw on two devices is never overwritten without asking.
+- The public page: community filters, archive, what it says about times, and that whatever a host wrote stays text.
+- `server/server.test.js` tests the PHP with a real MySQL. It is skipped unless a test database is given.
 
 **solo.test.js** (the partner match)
 - In every team format it is between the two players of the team that won, the rest of the tournament stays the same, and it follows corrections, withdrawals and the announced format.

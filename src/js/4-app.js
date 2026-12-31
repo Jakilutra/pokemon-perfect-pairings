@@ -935,6 +935,7 @@
             }, true);
 
             setupHistory({ inOrder, runGenerate, setPicker });
+            setupPublish();
             loadVerifyFromHash();
             window.addEventListener('hashchange', loadVerifyFromHash);
         });

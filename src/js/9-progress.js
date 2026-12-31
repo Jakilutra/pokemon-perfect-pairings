@@ -41,6 +41,7 @@
                 button.querySelector('.sr-only').textContent = { done: ' (done)', missed: ' (skipped)' }[state] || '';
             });
             updateProgressClock();
+            renderPublish();
         }
 
         function updateProgressClock() {

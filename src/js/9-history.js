@@ -30,6 +30,7 @@
             third: d.third === true, playoff: d.playoff === true, solo: d.solo === true, defence: d.defence === true, reigning: typeof d.reigning === 'string' ? cleanReigning(d.reigning) : '', titleSets: BEST_OF.includes(d.titleSets) ? d.titleSets : 0, labels: cleanLabels(Array.isArray(d.labels) ? d.labels : []), lineups: cleanLineups(d.lineups), swaps: d.swaps === undefined && Object.keys(cleanLineups(d.lineups)).length ? 'subs' : cleanSwaps(d.swaps) });
         // One saved draw, or null if it is not usable. Everything may come from an imported file, so nothing is taken on trust.
         // The id is the draw policy fingerprint, which covers the lists, the draw time, the event names and the settings.
+        const keptPub = d => { const pub = cleanPub(d.pub); return pub ? { pub } : {}; };   // its place on the tournament list
         const cleanStage = s => ({ groups: Number.isInteger(s?.groups) && s.groups >= 1 && s.groups <= MAX_GROUPS ? s.groups : 1, groupMax: Number.isInteger(s?.groupMax) && s.groupMax >= 3 && s.groupMax <= MAX_GROUP_SIZE ? s.groupMax : MAX_GROUP_SIZE, left: leftOf(s?.left), ...(typeof s?.tiers === 'string' ? { tiers: cleanTiers(s.tiers.slice(0, 2000)).join(', '), tierDraw: s.tierDraw === true } : {}) });
         function cleanDraw(d) {
             if (isOpenChallenge(d)) return cleanChallenge(d);
@@ -47,7 +48,7 @@
             const rulesHash = typeof d.rulesHash === 'string' && /^[0-9a-f]{64}$/.test(d.rulesHash) && typeof d.rules === 'string' && d.rules && d.rules.length <= 1e5 ? d.rulesHash : '';   // the announced format and its fingerprint
             const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)), kind: [...OTHER_FORMATS, 'double1', 'teamdouble1', 'teamthree', 'teamtrio', 'bo3three', 'bo3trio', 'teambo3three', 'teambo3trio', 'round', 'three', 'trio'].includes(w.kind) ? w.kind : 'bracket', settings: cleanStage(w.settings), ...(isSwiss({ format: w.kind }) ? { swiss: cleanSwiss(w.swiss, parsePlayers(w.players), w.kind === 'teamswiss'), carry: cleanPlay(w.carry || {}) } : {}) } : null;
             if (waiting && waiting.swiss === null) return null;
-            return { ...(waiting ? { waiting } : {}), ...(swiss ? { swiss } : {}), id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
+            return { ...(waiting ? { waiting } : {}), ...(swiss ? { swiss } : {}), ...keptPub(d), id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
                 author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false || PADDED.includes(format), reset: d.reset !== false, three, left, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version, apart, tiers, tierDraw: !!tiers && d.tierDraw === true, rules: rulesHash && d.rules, rulesHash,
                 at: d.at === true, tags: d.tags !== false, seed: typeof d.seed === 'string' && /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
@@ -95,12 +96,14 @@
             const first = !old && redrawOf && draws.find(d => d.id === redrawOf && d.format === details.format && sameNames(d.event, details.event) && people(d).filter(n => list.has(n)).length * 2 >= Math.max(list.size, people(d).length));
             // The bracket after a team round robin has the same positions
             const league = !old && hasTeams(details) && draws.find(d => d.id === (stageFrom || announcement?.from) && (isTeamLeague(d) || isTeamDiv(d)));
+            // On the tournament list, a list that is made again takes the place of the one before
+            const listed = !old && !announcement?.pub && redrawOf && draws.find(d => d.id === redrawOf && d.pub && sameEvent(d.event, details.event)), pub = announcement?.pub || listed?.pub;
             const sameRules = first && (first.rulesHash || '') === (details.rulesHash || '');
-            const draw = cleanDraw({ name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from || first?.from, ...play, ...(league ? { labels: league.labels, swaps: league.swaps } : {}), ...(before ? { bestOf: before.bestOf } : {}), ...(sameRules ? { bestOf: first.bestOf, playAll: first.playAll, lengths: first.lengths, ranking: first.ranking, diagonal: first.diagonal, third: first.third, playoff: first.playoff, solo: first.solo, defence: first.defence, reigning: first.reigning, titleSets: first.titleSets, labels: first.labels, swaps: first.swaps } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, playoff: old ? old.playoff : isTeamLeague(details) && details.playoff, id });
+            const draw = cleanDraw({ ...(pub ? { pub } : {}), name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from || first?.from, ...play, ...(league ? { labels: league.labels, swaps: league.swaps } : {}), ...(before ? { bestOf: before.bestOf } : {}), ...(sameRules ? { bestOf: first.bestOf, playAll: first.playAll, lengths: first.lengths, ranking: first.ranking, diagonal: first.diagonal, third: first.third, playoff: first.playoff, solo: first.solo, defence: first.defence, reigning: first.reigning, titleSets: first.titleSets, labels: first.labels, swaps: first.swaps } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, playoff: old ? old.playoff : isTeamLeague(details) && details.playoff, id });
             if (!draw) return;
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;
-            storeHistory([draw, ...draws.filter(d => d.id !== id && d.id !== announcement?.id)]);
+            storeHistory([draw, ...draws.filter(d => d.id !== id && d.id !== announcement?.id).map(d => { if (d !== listed) return d; const { pub: _, ...rest } = d; return rest; })]);
         }
 
         // Copying an announcement starts an entry, unless that draw is already further along or its time has passed
@@ -134,11 +137,12 @@
             if (!names.length) return 'Announced draw';
             return names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '');
         }
+        const kindWords = d => isTeamDiv(d) ? ` · by division, ${plural(d.groups, 'group')} each` : isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : isDouble(d) ? ` · ${isTeamDouble(d) ? 'team ' : ''}double elimination` : isBo3(d) ? ` · ${isTeamBo3(d) ? 'team ' : ''}Bo3 bracket${d.three ? ' · three-way final' : ''}` : isTeams(d) ? ` · team bracket${d.three ? ' · three-way final' : d.left ? ` · until ${d.left} are left` : ''}` : isOrder(d) ? ' · order' : isGauntlet(d) ? ` · ${isTeamGauntlet(d) ? 'team ' : ''}gauntlet` : d.three ? ' · three-way final' : d.left ? ` · until ${d.left} are left` : isSwiss(d) ? ` · ${isTeamSwiss(d) ? 'team ' : ''}Swiss, round ${roundOf(d.swiss)}` : '';
         function drawDetails(d) {
             if (isOpenChallenge(d)) { const s = challengeState(d), day = new Date(d.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); return [`${OWN_NAME.includes(d.type) ? CHALLENGES[d.type] : `Open challenge, ${d.type}`} · ${s.champion ? `${s.champion} won` : s.about}`, `Started ${day}`]; }
             const when = new Date(Number(d.ts) * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
             if (isAnnounced(d)) return [Number(d.ts) * 1000 > Date.now() ? 'Announced · list not posted yet' : 'Announced · time passed, no list posted', `${when} UTC`];
-            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} ${hasTeams(d) ? 'teams' : 'players'}${isTeamDiv(d) ? ` · by division, ${plural(d.groups, 'group')} each` : isRR(d) ? ` · round robin, ${plural(d.groups, 'group')}` : isDouble(d) ? ` · ${isTeamDouble(d) ? 'team ' : ''}double elimination` : isBo3(d) ? ` · ${isTeamBo3(d) ? 'team ' : ''}Bo3 bracket${d.three ? ' · three-way final' : ''}` : isTeams(d) ? ` · team bracket${d.three ? ' · three-way final' : d.left ? ` · until ${d.left} are left` : ''}` : isOrder(d) ? ' · order' : isGauntlet(d) ? ` · ${isTeamGauntlet(d) ? 'team ' : ''}gauntlet` : d.three ? ' · three-way final' : d.left ? ` · until ${d.left} are left` : isSwiss(d) ? ` · ${isTeamSwiss(d) ? 'team ' : ''}Swiss, round ${roundOf(d.swiss)}` : ''}${Object.keys(d.results).length ? ` · ${plural(Object.keys(d.results).length, 'result')}` : ''}${d.log.length ? ` · ${plural(d.log.length, 'withdrawal')}` : ''}${nextDeadline(d)}`, `${when} UTC`];
+            return [`${d.seed ? 'Drawn' : Number(d.ts) * 1000 > Date.now() ? 'Waiting for the draw' : 'Ready to draw'} · ${countNames(d)} ${hasTeams(d) ? 'teams' : 'players'}${kindWords(d)}${Object.keys(d.results).length ? ` · ${plural(Object.keys(d.results).length, 'result')}` : ''}${d.log.length ? ` · ${plural(d.log.length, 'withdrawal')}` : ''}${nextDeadline(d)}`, `${when} UTC`];
         }
 
         function renderHistory() {
@@ -389,7 +393,7 @@
                     if (!confirmed(btn, 'delete' + id, 'Sure?')) return;
                     storeHistory(loadHistory().filter(x => x.id !== id));
                     if (id === challengeId) { rememberChallenge(null); renderChallenge(); }
-                    say(`Deleted "${drawTitle(d)}".`);
+                    say(`Deleted "${drawTitle(d)}".${d.pub ? ' It is still on the tournament list.' : ''}`);
                     el('btn-history-new').focus();
                 } else if (isOpenChallenge(d)) { disarm(); setOpen(false); openChallenge(id); }
                 else {

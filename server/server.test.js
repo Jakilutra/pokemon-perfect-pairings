@@ -1,0 +1,276 @@
+'use strict';
+// The tournament list with a real PHP and MySQL, and a stand-in for the forum. Skipped where no test database is given:
+// PP_TEST_DATABASE="mysql:host=127.0.0.1;port=3306;dbname=pp_test;charset=utf8mb4" node --test server/server.test.js
+const { test, before, after, describe } = require('node:test'), assert = require('node:assert/strict');
+const { start, visitor, DATABASE } = require('./stand-in');
+
+const A = 'a'.repeat(16), B = 'b'.repeat(16), T = '1'.repeat(16), T2 = '2'.repeat(16), H = 'c'.repeat(64), H2 = 'd'.repeat(64), F = 'e'.repeat(64), OWN = JSON.stringify({ id: H, secret: 'contacted Ann', results: {}, fcfs: 0.625 });
+const summary = (more = {}) => ({ community: 'Pokémon Perfect', tournament: 'Winter Cup', round: 'Round 1', title: 'Pokémon Perfect: Winter Cup', host: 'Lutra', about: 'Single elimination', status: '8 players', winner: '', players: 8, teams: false, names: ['Ann', 'Böb 🦊'], format_hash: F, policy_hash: H, verify: 'abc_-1', posts: { list: 'The list' }, ...more });
+const draw = (more = {}, s = {}) => ({ id: A, tournament: T, version: 0, state: 'listed', draw_time: 1800000000, final: false, summary: summary(s), picture: '', draw: OWN, ...more });
+
+describe('the tournament list', { skip: DATABASE ? false : 'no test database (PP_TEST_DATABASE)' }, () => {
+  let s, lutra;
+  before(async () => { s = await start(); lutra = visitor(s.site); await lutra.connect(); });
+  after(() => { require('../helpers').closeAll(); s?.stop(); });
+  const clear = async () => { for (const t of (await visitor(s.site).get('list')).tournaments) for (const d of t.draws) await lutra.post('remove', { id: d.id }); };
+
+  test('setup says what to fill in at the forum, and can be run again', async () => {
+    assert.match(s.setup, /The database is ready\.\nThe forum can be reached\.\n/);
+    assert.ok(s.setup.includes(`Redirect address for the forum's OAuth2 client: ${s.site}/tournaments-api.php\n`));
+    assert.match(s.setup, /Hosts: Lutra \(user id 7\)/);
+    assert.match(await s.runSetup(), /is ready/);
+  });
+
+  test('connecting: the forum confirms who it is, and no password or forum token is kept', async () => {
+    const me = await lutra.get('me');
+    assert.equal(me.host.name, 'Lutra');
+    const ask = s.board.state.requests.find(r => r.path === '/oauth2/authorize').query, token = s.board.state.requests.find(r => r.path === '/api/oauth2/token').body;
+    assert.equal(ask.code_challenge_method, 'S256'); assert.equal(ask.scope, 'user:read'); assert.match(ask.state, /^[0-9a-f]{64}$/);
+    assert.ok(!('client_secret' in ask), 'the secret never goes through the browser');
+    assert.match(token.code_verifier, /^[0-9a-f]{64}$/);
+    const stored = JSON.stringify(s.rows('SELECT * FROM pp_sessions'));
+    assert.ok(!stored.includes([...lutra.jar.values()][0]), 'only a hash of the session is stored');
+    assert.equal(s.rows('SELECT * FROM pp_logins').length, 0);
+  });
+
+  test('the cookies cannot be read by scripts or sent from other sites', async () => {
+    const res = await visitor(s.site).visit(`${s.site}/tournaments-api.php?do=login`), [cookie] = res.headers.getSetCookie();
+    assert.match(cookie, /HttpOnly/i); assert.match(cookie, /SameSite=Lax/i); assert.match(cookie, /path=\//i);
+  });
+
+  test('setup says what is wrong with the forum\'s address or the database', async () => {
+    const setup = async more => { s.write({ 7: 'Lutra' }, more); const out = await s.runSetup(); s.write({ 7: 'Lutra', 8: 'Second host' }); return out; };
+    assert.match(await setup({ user_url: s.site + '/nothing' }), /Check 'forum' in the settings: .*\/nothing answered with status 404/);
+    assert.match(await setup({ forum: 'http://127.0.0.1:1' }), /Not ready: The forum could not be reached/);
+    assert.match(await setup({ database_password: 'wrong' }), /Not ready: .*Access denied/);
+    assert.match(await setup({ site: 'http://list.example' }), /has to start with https/);
+  });
+
+  test('connecting from another address of the site says where to go', async () => {
+    const text = await (await visitor(s.site).visit(`${s.site.replace('127.0.0.1', 'localhost')}/tournaments-api.php?do=login`)).text();
+    assert.ok(text.includes(`Connecting works only at ${s.site}.`), text);
+  });
+
+  test('on a real site the cookies are only ever sent over https, and nothing secret goes over http', async () => {
+    s.write({ 7: 'Lutra' }, { site: 'https://list.example', forum: 'https://forum.example' });
+    // fetch() does not let a test set the Host header
+    const res = await new Promise((done, fail) => require('node:http').get(`${s.site}/tournaments-api.php?do=login`, { headers: { Host: 'list.example' } }, done).on('error', fail)), [cookie] = res.headers['set-cookie']; res.resume();
+    assert.match(cookie, /^__Host-pp-login=[0-9a-f]{64};/); assert.match(cookie, /; secure/i);
+    const to = new URL(res.headers.location);
+    assert.equal(to.origin + to.pathname, 'https://forum.example/oauth2/authorize'); assert.equal(to.searchParams.get('redirect_uri'), 'https://list.example/tournaments-api.php');
+    for (const bad of [{ site: 'http://list.example' }, { site: 'https://list.example', forum: 'http://forum.example' }]) { s.write({ 7: 'Lutra' }, bad); assert.equal((await lutra.get('me')).status, 500); }
+    s.write({ 7: 'Lutra', 8: 'Second host' });
+    assert.equal((await lutra.get('me')).host.name, 'Lutra');
+  });
+
+  test('only the accounts in the settings file can publish, and taking one off works at once', async () => {
+    s.board.state.user = { user_id: 99, username: 'Stranger' };
+    const stranger = visitor(s.site), page = await stranger.connect();
+    assert.match(page, /This account cannot publish/); assert.match(page, /user id 99/);
+    assert.equal((await stranger.get('me')).host, null);
+    assert.equal((await stranger.post('publish', draw())).status, 401);
+    s.board.state.user = { user_id: 8, username: 'Second <b>host</b>' };
+    const second = visitor(s.site); await second.connect();
+    assert.equal((await second.get('me')).host.name, 'Second <b>host</b>');
+    s.write({ 7: 'Lutra' });
+    assert.equal((await second.get('me')).host, null);
+    assert.equal((await second.post('publish', draw())).status, 401);
+    s.write({ 7: 'Lutra', 8: 'Second host' });
+    s.board.state.user = { user_id: 7, username: 'Lutra' };
+  });
+
+  test('a connection that was not started here, was refused, or is used twice does not work', async () => {
+    const v = visitor(s.site);
+    assert.match(await (await v.visit(`${s.site}/tournaments-api.php?code=x&state=${'0'.repeat(64)}`)).text(), /Not connected/);
+    // The answer of one person's login, opened by another
+    const mine = visitor(s.site), first = await mine.visit(`${s.site}/tournaments-api.php?do=login`), back = (await mine.visit(first.headers.get('location'))).headers.get('location');
+    assert.match(await (await v.visit(back)).text(), /was not started here/);
+    // A wrong state uses the attempt up
+    assert.match(await (await mine.visit(back.replace(/state=./, 'state=z'))).text(), /Not connected/);
+    assert.match(await (await mine.visit(back)).text(), /Not connected/);
+    assert.equal((await mine.get('me')).host, null);
+    s.board.state.refuse = true;
+    assert.match(await v.connect(), /did not connect your account/);
+    s.board.state.refuse = false;
+    for (const broken of ['token', 'me']) { s.board.state.broken = broken; assert.match(await v.connect(), /Not connected/); assert.equal((await v.get('me')).host, null); }
+    s.board.state.broken = '';
+    assert.ok(!/client-secret|access_token/.test(s.errors()), 'no secrets in the error log');
+  });
+
+  test('a change needs a connected host, the page\'s own token, POST and this site', async () => {
+    assert.equal((await visitor(s.site).post('publish', draw())).status, 401);
+    assert.equal((await lutra.post('publish', draw(), { 'X-PP-Token': 'x' })).status, 403);
+    assert.equal((await lutra.post('publish', draw(), { Origin: 'https://evil.example' })).status, 403);
+    assert.equal((await lutra.get('publish')).status, 405);
+    assert.equal((await lutra.post('publish', '{')).status, 400);
+    assert.equal((await visitor(s.site).get('list')).tournaments.length, 0);
+  });
+
+  test('a published draw can be read by everyone, without the host\'s own copy', async () => {
+    const done = await lutra.post('publish', draw());
+    assert.deepEqual([done.status, done.version, done.tournament], [200, 1, T]);
+    const all = visitor(s.site), list = await all.get('list'), [t] = list.tournaments;
+    assert.deepEqual([t.community, t.title, t.archived, t.mine, t.draws.length], ['Pokémon Perfect', 'Winter Cup', false, false, 1]);
+    assert.equal((await lutra.get('list')).tournaments[0].mine, true);
+    const one = (await all.get('tournament', `&id=${T}`)).tournament.draws[0];
+    assert.deepEqual(one.names, ['Ann', 'Böb 🦊']); assert.equal(one.posts.list, 'The list'); assert.equal(one.verify, 'abc_-1');
+    assert.ok(Math.abs(one.list_at - list.now) < 5);
+    assert.ok(!JSON.stringify([list, one]).includes('contacted'));
+    assert.equal((await all.get('mine')).status, 401);
+    const mine = await lutra.get('mine');
+    assert.deepEqual([mine.draws[0].id, mine.draws[0].version, mine.draws[0].draw], [A, 1, OWN]);
+  });
+
+  test('an older copy never overwrites a newer one', async () => {
+    const late = await lutra.post('publish', draw({ version: 0 }));
+    assert.deepEqual([late.status, late.version], [409, 1]);
+    assert.equal((await lutra.post('publish', draw({ version: 1, state: 'drawn' }))).version, 2);
+    assert.equal((await lutra.post('publish', draw({ version: 1 }))).status, 409);
+  });
+
+  test('a list that is replaced stays visible with its time', async () => {
+    assert.equal((await lutra.post('publish', draw({ version: 2 }, { policy_hash: H2 }))).status, 200);
+    const d = (await visitor(s.site).get('tournament', `&id=${T}`)).tournament.draws[0];
+    assert.equal(d.policy_hash, H2);
+    assert.deepEqual(d.other_lists.map(x => x.hash), [H]);
+    assert.ok(d.other_lists[0].at <= d.list_at);
+  });
+
+  test('rounds of one tournament are kept together: by its number, or by the same names while it is going on', async () => {
+    assert.equal((await lutra.post('publish', draw({ id: B, draw_time: 1800100000 }, { round: 'Round 2' }))).tournament, T);
+    const c = await lutra.post('publish', draw({ id: 'c'.repeat(16), tournament: T2, draw_time: 1800200000 }, { community: 'pokémon perfect ', tournament: 'WINTER CUP', round: 'Final' }));
+    assert.equal(c.tournament, T);
+    assert.equal((await lutra.post('publish', draw({ id: 'd'.repeat(16), tournament: T2 }, { tournament: 'Summer Cup' }))).tournament, T2);
+    const list = (await visitor(s.site).get('list')).tournaments;
+    assert.equal(list.length, 2);
+    assert.deepEqual(list.find(t => t.id === T).draws.map(d => d.round), ['Round 1', 'Round 2', 'Final']);
+  });
+
+  test('a finished tournament goes to the archive, the next one with its name is a new one, and a host can choose otherwise', async () => {
+    const at = async id => (await visitor(s.site).get('list')).tournaments.find(t => t.id === id)?.archived, end = 'c'.repeat(16), next = 'f'.repeat(16), T3 = '3'.repeat(16);
+    assert.equal((await lutra.post('publish', draw({ id: end, version: 1, draw_time: 1800200000, state: 'playing', final: true }))).status, 200);
+    assert.equal(await at(T), false);
+    assert.equal((await lutra.post('publish', draw({ id: end, version: 2, draw_time: 1800200000, state: 'finished', final: true }, { winner: 'Ann' }))).status, 200);
+    assert.equal(await at(T), true);
+    assert.equal((await lutra.post('publish', draw({ id: next, tournament: T3 }))).tournament, T3);
+    assert.equal((await lutra.post('archive', { id: T, archived: false })).status, 200);
+    assert.equal(await at(T), false);
+    assert.equal((await lutra.post('archive', { id: T3, archived: true })).status, 200);
+    assert.equal(await at(T3), true);
+    assert.equal((await lutra.post('archive', { id: T3, archived: 'yes' })).status, 422);
+  });
+
+  test('a host cannot change what another host published', async () => {
+    s.board.state.user = { user_id: 8, username: 'Second' };
+    const second = visitor(s.site); await second.connect();
+    s.board.state.user = { user_id: 7, username: 'Lutra' };
+    assert.equal((await second.post('publish', draw({ version: 3 }))).status, 403);
+    assert.equal((await second.post('publish', draw({ id: '9'.repeat(16) }))).status, 403);
+    assert.equal((await second.post('remove', { id: A })).status, 403);
+    assert.equal((await second.post('archive', { id: T, archived: true })).status, 403);
+    assert.deepEqual((await second.get('mine')).draws, []);
+    // The same names from two hosts are two tournaments
+    assert.equal((await second.post('publish', draw({ id: '9'.repeat(16), tournament: '9'.repeat(16) }))).tournament, '9'.repeat(16));
+    assert.equal((await second.post('remove', { id: '9'.repeat(16) })).status, 200);
+  });
+
+  test('taking draws off: the tournament goes with the last one, and the log keeps its lines', async () => {
+    const lines = s.rows('SELECT COUNT(*) AS n FROM pp_log')[0].n;
+    await clear();
+    assert.deepEqual((await visitor(s.site).get('list')).tournaments, []);
+    assert.ok(s.rows('SELECT COUNT(*) AS n FROM pp_log')[0].n > lines);
+    assert.equal(s.rows('SELECT * FROM pp_tournaments').length, 0);
+    assert.equal((await lutra.post('remove', { id: A })).status, 404);
+    // This device still thinks it is there
+    const gone = await lutra.post('publish', draw({ version: 3 }));
+    assert.deepEqual([gone.status, gone.version], [409, 0]);
+    assert.equal((await lutra.post('publish', draw())).status, 200);
+    await clear();
+  });
+
+  test('pictures are only pictures', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text x="1" y="5">Böb &lt;script&gt;</text></svg>';
+    assert.equal((await lutra.post('publish', draw({ picture: svg }))).status, 200);
+    const res = await visitor(s.site).visit(`${s.site}/tournaments-api.php?do=picture&id=${A}`);
+    assert.equal(await res.text(), svg);
+    assert.match(res.headers.get('content-type'), /^image\/svg\+xml/); assert.match(res.headers.get('content-security-policy'), /default-src 'none'.*sandbox/); assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+    for (const bad of ['<svg><script>1</script></svg>', '<html></html>', '<svg><foreignObject/></svg>', '<svg><a href="javascript:1"/></svg>', '<svg><image href="//evil"/></svg>', '<!DOCTYPE x><svg/>', '<svg><!ENTITY x "y"></svg>'])
+      assert.equal((await lutra.post('publish', draw({ version: 1, picture: bad }))).status, 422, bad);
+    await clear();
+  });
+
+  test('odd values are refused, and nothing of them is stored', async () => {
+    const long = 'x'.repeat(201);
+    const bad = [{ id: 'x' }, { id: A + '\n' }, { tournament: 5 }, { state: 'won' }, { version: '0' }, { version: -1 }, { draw_time: 5e9 }, { draw: 'x' }, { draw: '[]' }, { draw: {} }, { summary: null },
+      ...[{ community: long }, { tournament: ['x'] }, { policy_hash: 'abc' }, { policy_hash: H + '\n' }, { verify: 'a"b' }, { names: 'Ann' }, { names: { a: 1 } }, { names: [1] }, { players: 1.5 }, { posts: { list: 5 } }].map(m => ({ summary: summary(m) }))];
+    for (const b of bad) assert.equal((await lutra.post('publish', draw(b))).status, 422, JSON.stringify(b).slice(0, 80));
+    assert.equal(s.rows('SELECT * FROM pp_draws').length, 0);
+    assert.equal(s.rows('SELECT * FROM pp_tournaments').length, 0);
+    assert.equal((await lutra.post('publish', draw({ draw: JSON.stringify({ x: 'y'.repeat(3_000_000) }) }))).status, 413);
+    // Fields that are not known do not become public
+    assert.equal((await lutra.post('publish', draw({}, { contacts: 'private', posts: { notes: 'private' } }))).status, 200);
+    assert.ok(!JSON.stringify(await visitor(s.site).get('tournament', `&id=${T}`)).includes('private'));
+    await clear();
+  });
+
+  test('names that look like SQL or HTML are only names', async () => {
+    const odd = "Robert'); DROP TABLE pp_draws;-- <img src=x onerror=1> \\ %_";
+    assert.equal((await lutra.post('publish', draw({}, { tournament: odd, names: [odd] }))).status, 200);
+    const [t] = (await visitor(s.site).get('list')).tournaments;
+    assert.equal(t.title, odd);
+    await clear();
+  });
+
+  test('unknown requests, and a problem on the server, say so without details', async () => {
+    const v = visitor(s.site);
+    assert.equal((await v.get('nothing')).status, 404);
+    assert.equal((await v.get('tournament', '&id=x')).status, 422);
+    assert.equal((await v.get('tournament', '&id[]=x')).status, 422);
+    assert.equal((await v.get('tournament', `&id=${T}`)).status, 404);
+    s.write({ 7: 'Lutra' }, { database_password: 'wrong-password' });
+    const down = await v.get('list');
+    assert.equal(down.status, 500); assert.ok(!/wrong|SQL|pp_test/.test(JSON.stringify(down)));
+    assert.ok(!s.errors().includes('wrong-password'));
+    s.write({ 7: 'Lutra', 8: 'Second host' });
+  });
+
+  test('disconnecting ends the session on the server too', async () => {
+    const v = visitor(s.site); await v.connect();
+    const old = new Map(v.jar);
+    assert.equal((await v.post('disconnect', {})).status, 200);
+    old.forEach((value, key) => v.jar.set(key, value));
+    assert.equal((await v.get('me')).host, null);
+    assert.equal((await lutra.get('me')).host.name, 'Lutra', 'other devices stay connected');
+  });
+
+  test('a draw of every format, and every kind of challenge, can be published from the page and read back the same', async () => {
+    await clear();
+    const H = require('../helpers'), lines = (n, k) => Array.from({ length: n }, (_, i) => k ? `Team ${i + 1}: ${Array.from({ length: k }, (_, j) => `T${i + 1}${'ab'[j]}`).join(', ')}` : `P${i + 1} "&' é`).join('\n');
+    const list = (what, body, token) => body === undefined ? lutra.get(what) : lutra.post(what, body), ids = new Set();
+    const publish = async (c, name) => {
+      c.$('btn-publish').click(); await H.waitFor(() => !/…$/.test(c.$('btn-publish').textContent)); assert.match(c.$('publish-status').textContent, /up to date/, `${name}: ${c.$('publish-status').textContent}`);
+      const d = c.window.eval('publishEntry()'); ids.add(d.pub.id); return d;
+    };
+    const read = async d => (await visitor(s.site).get('tournament', `&id=${d.pub.t}`)).tournament.draws.find(x => x.id === d.pub.id);
+    const play = c => { for (let i = 0; i < 200; i++) { const m = [...(c.window.eval('playState()')?.matches || [])].find(m => m.known !== false && !m.result && !m.off); if (!m) return; c.window.eval('setResult')(m.key, { win: 0, go: null, a: 2, b: 0, t: 0, how: '', at: 0, note: '' }); } };
+    for (const [format, n, k] of [['bracket', 5], ['double', 5], ['bo3', 5], ['gauntlet', 4], ['rr', 4], ['swiss', 4], ['order', 4], ['teams', 3, 2], ['teamdouble', 3, 2], ['teambo3', 4, 2], ['teamgauntlet', 3, 2], ['teamrr', 3, 2], ['teamdiv', 4, 2], ['teamswiss', 4, 2]]) {
+      const c = await H.boot({ list }); await H.waitFor(() => c.window.eval('listServer?.host')); await H.hostDraw(c, { format, players: lines(n, k) });
+      let d = await publish(c, format), got = await read(d); assert.equal(got.state, format === 'order' ? 'finished' : 'drawn', format); assert.equal(got.players, n); assert.equal(got.teams, !!k); assert.ok(got.about && got.verify, format); assert.equal(got.picture, format !== 'order', format);
+      if (format === 'order') continue;
+      c.$('tab-play').click(); play(c); d = await publish(c, format); got = await read(d); assert.equal(got.state, /swiss/.test(format) ? 'playing' : 'finished', `${format}: ${got.status}`); assert.ok(got.posts.results, format);
+      if (!/swiss/.test(format)) assert.ok(got.winner, format);
+      if (got.picture) assert.match(await (await visitor(s.site).visit(`${s.site}/tournaments-api.php?do=picture&id=${d.pub.id}`)).text(), /^<svg /);
+      const back = (await lutra.get('mine')).draws.find(x => x.id === d.pub.id), { pub, ...own } = JSON.parse(JSON.stringify(d)); assert.deepEqual(JSON.parse(back.draw), own, format);
+    }
+    for (const kind of ['possession', 'points', 'king', 'stay', 'gym']) {
+      const c = await H.boot({ list }), fire = (id, type) => c.$(id).dispatchEvent(new c.window.Event(type, { bubbles: true, cancelable: true })); await H.waitFor(() => c.window.eval('listServer?.host'));
+      c.$('tab-challenge').click(); c.$('ch-type').value = kind; fire('ch-type', 'input'); c.$('ch-players').value = 'Ash\nMisty\nGary'; fire('ch-players', 'input'); if (kind === 'gym') { c.$('ch-leaders').value = 'Brock: Rock'; fire('ch-leaders', 'input'); } fire('ch-setup', 'submit');
+      const got = await read(await publish(c, kind)); assert.equal(got.state, 'listed'); assert.equal(got.players, 3, kind); assert.ok(got.picture && got.posts.results, kind);
+    }
+    assert.equal(ids.size, 19); H.closeAll(); await clear();
+  });
+
+  test('the server ran without any warnings of its own', () => {
+    assert.doesNotMatch(s.errors(), /PHP (Warning|Notice|Deprecated|Fatal)/);
+  });
+});

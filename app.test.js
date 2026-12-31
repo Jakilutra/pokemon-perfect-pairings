@@ -692,7 +692,9 @@ describe('what the page talks to', () => {
     // One image is allowed: the bracket PNG is drawn from a data: URL built inside the page, which contacts nobody.
     assert.equal((html.match(/new Image\(/g) || []).length, 1);
     assert.match(html, /new Image\(\);\s*img\.src = 'data:image\/svg\+xml/);
-    assert.equal((html.match(/\bfetch\(/g) || []).length, 1, 'exactly one fetch() call, the drand lookup');
+    // Two places only: the drand lookup, and the tournament list, which is always on the page's own site. publish.test.js checks that a draw goes there only after pressing Publish.
+    assert.equal((html.match(/\bfetch\(/g) || []).length, 2, 'exactly two fetch() calls, the drand lookup and the tournament list');
+    assert.equal(html.split('await fetch(`${LIST_SERVER}?do=').length, 2); assert.match(html, /const LIST_SERVER = 'tournaments-api\.php'/);
   });
 
   // Update the list below on purpose if you ever self-host the font, or add a CDN. It exists so that nothing
