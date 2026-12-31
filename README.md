@@ -342,4 +342,4 @@ Edit in `src/`, then `npm install` (once), `npm run build`, `npm test`. In the s
 
 ## Safari (WebKit) check
 
-Once: `npx playwright install webkit`. Then `npm run test:safari`. It opens the page at desktop, iPad and iPhone sizes with drand simulated. It does not replace a try on a real device.
+Once: `npx playwright install webkit`. Then `npm run test:safari`. It opens the page at desktop, iPad and iPhone sizes with drand simulated. It draws every format, checks each on the Verify tab, plays it to the end, downloads its picture and goes on to a next stage. It does not replace a try on a real device.

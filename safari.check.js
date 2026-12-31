@@ -105,6 +105,65 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       await page.click('#btn-names-sample');
       assert.match(await page.inputValue('#names-output'), /AshKetchum/, `${name}: name converter`);
       await noSideScroll('Name Converter');
+
+      // Every format: drawn, checked on the Verify tab, played to the end, and its picture
+      const set = (id, value) => page.evaluate(([id, value]) => { const e = document.getElementById(id); if (typeof value === 'boolean') e.checked = value; else e.value = value; for (const t of ['input', 'change']) e.dispatchEvent(new Event(t, { bubbles: true })); }, [id, value]);
+      const people = n => 'Ash Brock Misty Gary Erika Koga Sabrina Blaine Giovanni Lorelei Bruno Agatha Lance Red Blue Green'.split(' ').slice(0, n).join('\n');
+      const teams = n => 'Rocket Aqua Magma Plasma Flare Skull Galactic Star'.split(' ').slice(0, n).map(t => `${t}: ${['one', 'two', 'three'].map(x => `${t} ${x}`).join(', ')}`).join('\n');
+      const playOn = () => page.evaluate(() => {
+        for (let i = 0; i < 400; i++) { const state = playState(), m = [...state.matches].find(x => x.known && !x.result && !x.skip && !x.off); if (!m) break; const need = (setOf(state, m).bestOf + 1) / 2, win = m.ids[0] < m.ids[1] ? 0 : 1; setResult(m.key, { win, go: null, a: win ? 0 : need, b: win ? need : 0, t: 0, how: '', at: 0, note: '' }); }
+        for (let i = 0; i < 40; i++) (document.querySelector('#play-view [data-order]') || document.querySelector('#stage-level [data-pick]:not(:only-child)'))?.click();
+        document.getElementById('toast').classList.add('hidden');
+        return playState().complete;
+      });
+      const draw = async (what, fields) => {
+        await page.click('#tab-generate');
+        if (await page.locator('#btn-new-commitment').isVisible()) { await page.click('#btn-new-commitment'); await page.click('#btn-new-commitment'); }
+        for (const [id, value] of Object.entries({ 'opt-format': 'bracket', 'opt-three': false, 'opt-left': '', 'opt-tiers': '', 'opt-tier-draw': false, 'gen-seeded': '', 'gen-round': what, 'gen-timestamp': '1765985580', ...fields })) await set(id, value);
+        await noSideScroll(`Generate, ${what}`);
+        await page.click('#btn-fetch-drand');
+        await page.waitForFunction(() => document.getElementById('gen-drand-seed').value);
+        await page.click('#btn-generate');
+        await page.waitForFunction(() => document.getElementById('plain-text-output').value && !document.getElementById('gen-results-container').classList.contains('hidden'));
+        await noSideScroll(`the draw, ${what}`);
+        await page.click('#btn-send-to-verify'); await page.click('#btn-verify');
+        await page.waitForFunction(() => !document.getElementById('verify-result-container').classList.contains('hidden') && !document.getElementById('btn-verify').disabled);
+        assert.match(await page.textContent('#verify-status-banner'), /VERIFIED/, `${name}: ${what} is verified`);
+        await noSideScroll(`Verify, ${what}`);
+      };
+      const tiers = { 'opt-tiers': 'RBY OU, GSC OU, ADV OU', 'opt-tier-draw': true };
+      for (const [what, fields, more] of [
+        ['Double elimination', { 'opt-format': 'double', 'gen-players': people(8) }], ['Bo3 bracket', { 'opt-format': 'bo3', 'gen-players': people(8), ...tiers }], ['Three-way final', { 'opt-three': true, 'gen-players': people(10) }],
+        ['Stops early', { 'opt-left': '4', 'gen-players': people(13) }, { goesOn: 'rr' }], ['Best thirds', { 'opt-format': 'rr', 'opt-groups': '3', 'gen-players': people(12), ...tiers }, { goesOn: 'bracket', extra: '2' }],
+        ['Swiss', { 'opt-format': 'swiss', 'opt-rounds': '1', 'gen-players': people(9) }], ['Gauntlet', { 'opt-format': 'gauntlet', 'gen-players': people(6), ...tiers }], ['Team bracket', { 'opt-format': 'teams', 'gen-players': teams(6) }],
+        ['Team round robin', { 'opt-format': 'teamrr', 'opt-groups': '1', 'gen-players': teams(4) }], ['Divisions', { 'opt-format': 'teamdiv', 'opt-groups': '2', 'gen-players': teams(8) }, { goesOn: 'teams' }], ['Team Swiss', { 'opt-format': 'teamswiss', 'opt-rounds': '1', 'gen-players': teams(5) }],
+        ['Team gauntlet', { 'opt-format': 'teamgauntlet', 'gen-players': teams(4) }], ['Order', { 'opt-format': 'order', 'gen-players': people(16) }]
+      ]) {
+        await draw(what, fields);
+        if (what === 'Order') { await page.click('#tab-generate'); assert.equal(await page.locator('#pair-boxes li').count(), 16, `${name}: the order is shown`); continue; }
+        await page.click('#tab-play');
+        assert.equal(await playOn(), true, `${name}: ${what} was played to the end`);
+        await noSideScroll(`Results, ${what}`);
+        const [picture] = await Promise.all([page.waitForEvent('download'), page.click('#play-picture .picture-download')]);
+        assert.ok(fs.statSync(await picture.path()).size > 1000, `${name}: picture of ${what} is empty`);
+        if (!more) continue;
+        await page.selectOption('#stage-kind', more.goesOn);
+        if (more.extra) await page.selectOption('#stage-extra', more.extra);
+        await playOn();
+        assert.equal((await page.textContent('#stage-problem')).trim(), '', `${name}: ${what} can go on`);
+        await noSideScroll(`Next stage, ${what}`);
+        await page.click('#btn-stage');
+        await page.waitForSelector('#panel-timestamp:not(.hidden)');
+        assert.ok((await page.inputValue('#gen-players')).length > 0, `${name}: the players of ${what} went on`);
+      }
+
+      // A format announcement with several stages, and an open challenge
+      await page.click('#tab-timestamp');
+      for (const [id, value] of Object.entries({ 'ann-on': true, 'ann-format': 'rr', 'ann-groups': '4', 'ann-next-kind': 'rr', 'ann-second-groups': '2', 'ann-then-kind': 'three', 'ann-next-length-1': '5', 'ann-tiers': 'RBY OU, GSC OU', 'ann-tier-draw': true })) await set(id, value);
+      await noSideScroll('a format announcement');
+      await set('ann-on', false);
+      await page.click('#tab-challenge');
+      await noSideScroll('Challenges');
       assert.deepEqual(errors, [], `${name}: script errors`);
       console.log(`ok - ${name}`);
       await context.close();

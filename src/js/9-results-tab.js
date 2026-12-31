@@ -620,14 +620,14 @@
             const select = get('stage-count');
             if (!state.groups) { const n = stillIn(state).length; select.replaceChildren(new Option(`${n}: everyone who is left`, String(n))); }
             else {
-                const smallest = Math.min(256, ...state.tables.map(x => x.table.filter(r => !r.gone).length)), least = state.tables.length === 1 ? 2 : 1, before = isNew && announcedStage ? announcedStage.through : Number(select.value);
+                const smallest = Math.min(256, ...state.tables.map(x => x.table.filter(r => !r.gone).length)), least = state.tables.length === 1 ? 2 : 1, before = isNew ? announcedStage?.through ?? 0 : Number(select.value);   // never the number from another draw
                 const passed = state.swiss?.until ? state.groups[0].table.filter(r => r.fate === 'through').length : 0;   // then it is not a choice
                 if (state.swiss?.until) select.replaceChildren(new Option(`${passed}: everyone with ${state.swiss.until} wins`, String(passed)));
                 else select.replaceChildren(...Array.from({ length: Math.max(1, smallest - least + 1) }, (_, i) => new Option(String(i + least), String(i + least))));
                 if (!state.swiss?.until) select.value = String(before >= least && before <= smallest ? before : Math.min(smallest, state.tables.length === 1 ? 4 : 2));
             }
             modeTexts(get('stage-mode'), kinds.value, !state.groups);
-            const extras = get('stage-extra'), place = Number(select.value) + 1, there = (state.tables || []).filter(x => x.table[place - 1] && !x.table[place - 1].gone).length, most = !canHaveExtra(state) ? 0 : Math.min(there, state.tables.length - 1), wasExtra = isNew && announcedStage ? announcedStage.extra || 0 : Number(extras.value) || 0;
+            const extras = get('stage-extra'), place = Number(select.value) + 1, there = (state.tables || []).filter(x => x.table[place - 1] && !x.table[place - 1].gone).length, most = !canHaveExtra(state) ? 0 : Math.min(there, state.tables.length - 1), wasExtra = isNew ? announcedStage?.extra || 0 : Number(extras.value) || 0;
             extras.replaceChildren(new Option('Nobody', '0'), ...Array.from({ length: most }, (_, i) => new Option(`The best ${i + 1}`, String(i + 1)))); extras.value = String(Math.min(wasExtra, most));
             get('stage-extra-label').textContent = `Also the best of place ${place}`; get('stage-extra-field').classList.toggle('hidden', !most);
             const many = (state.tables ? state.tables.length : 1) * Number(select.value) + Number(extras.value), sizeKey = `${many} ${kinds.value}`;
