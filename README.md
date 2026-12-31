@@ -157,6 +157,9 @@ never "the draw is no longer fair".
 **teams-random.test.js** (teams, played at random)
 - 40 team brackets and leagues with results, line-ups, substitutes and replaced teams in any order, entered through the forms. After every step, who is in every match is compared with a separate model.
 
+**solo.test.js** (the champion match)
+- In every team format it is between the two players of the team that won, the rest of the tournament stays the same, and it follows corrections, withdrawals and the announced format.
+
 **lineups.test.js** (third place, winners' playoff, positions and line-ups)
 - The third-place match for every bracket of 2 to 40 players (Bo3 to 70, and 150 team brackets), with byes, corrections and withdrawals, and that a bracket without it is what it was.
 - The winners' playoff in a team round robin against a second implementation in 1500 random matches.
@@ -314,6 +317,7 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
 - **Longer sets.** A bracket can have another set length from the quarterfinals, the semifinals or the final on (`5-lengths.js`). It belongs to the results, and can be announced.
 - **A tier for every round.** In the order of the list, or in one that is drawn. The list is in the draw policy as `tiers=`, and `tierOrder=drawn` if the order is drawn, only when it is used (`2-order.js`). A later round of a Swiss tournament goes on with the order that was drawn for the first.
 - **Only an order.** For a draft order or a giveaway: the list in the order of `SHA-256("order|randomness|name")`, with `format=order` in the draw policy, and the same posts and checks as any other draw.
+- **Champion match.** With teams of 2, the two players of the winning team can play each other at the end, for a single champion. It is a tickbox on the Announcement and Results tabs, for every format that one team wins, and changes nothing about the draw. The set is as long as the final. If one of the two drops out, the other is the champion. If a correction makes another team win, the result of this match is removed.
 - **Third-place match.** In single elimination, Bo3 and team brackets the losers of the semifinals can play for third place. It is a setting of the results too, and it comes after the final. In a Bo3 bracket it is played like the final: both sets, and the tiebreaker if it is needed. Teams meet with all their players, and the winners play on if it is level.
 - **Bo3 bracket.** Drawn like any padded bracket, with one more line in its draw policy: `elimination=bo3`. The posts list both sets of round one, and both are checked. In every round the seeds s, s + 1 and their usual
   opponents are a group of four. Set 1 is the usual pairing and set 2 is one seed away. Two wins go through, two losses are out, and those at 1-1 play a tiebreaker, best seed against worst. The two who are left take over the

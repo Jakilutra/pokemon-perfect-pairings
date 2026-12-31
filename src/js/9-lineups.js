@@ -9,6 +9,9 @@
             get('play-third-text').textContent = `A match for third place between the ${isThree(lastDraw) ? ofTeams('two players who did not win', lastDraw) : isTeamBracket(lastDraw) ? 'teams that lose' : 'losers of'} the ${isThree(lastDraw) ? 'three-way final' : 'semifinals'}`;
             get('play-playoff-field').classList.toggle('hidden', !isTeamLeague(lastDraw));
             get('play-playoff').checked = !!state.playoff;
+            // Not where the announced format goes on with another stage: the match belongs to the last one
+            get('play-solo-field').classList.toggle('hidden', !canSolo(lastDraw) || !state.solo && !!announcedNext(readFormat(lastDraw.rules), { ...lastDraw, stage: drawStage(state) }));
+            get('play-solo').checked = state.solo;
             get('play-labels-field').classList.toggle('hidden', !size);
             if (document.activeElement !== field || field.dataset.draw !== lastDraw.policyHash) field.value = state.labels.join(', ');
             field.dataset.draw = lastDraw.policyHash;
@@ -49,6 +52,11 @@
                 const state = playState(), on = e.target.checked;
                 if (!on && state?.groups?.some(x => x.matches.some(m => m.ties?.some(b => b.result && !b.walkover)))) { e.target.checked = true; showToast('There are results of winners against each other. Remove those first.', 'error'); return; }
                 if (!saveResults(() => ({ playoff: on, order: {} }))) e.target.checked = !on;
+            });
+            get('play-solo').addEventListener('change', e => {
+                const state = playState(), on = e.target.checked;
+                if (!on && state?.decider?.result && !state.decider.walkover) { e.target.checked = true; showToast('The champion match has a result. Remove that first.', 'error'); return; }
+                if (!saveResults(() => ({ solo: on }))) e.target.checked = !on;
             });
             // Saved while typing: leaving the field by clicking a button would otherwise draw that button again, and the click would be lost
             let typing = null;

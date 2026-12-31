@@ -55,8 +55,8 @@
 
         // Without results only byes are known in advance: whoever has one is already in round two. Also returns where each match is, to click on.
         function bracketPicture(pairs, opts, event, caption, results = {}, log = []) {
-            const kind = bracketKind(opts) || true, two = isTwoLives(kind), third = hasThird(kind) && pairs.length > 1, three = isBo3Kind(kind), teams = isTeamKind(kind), played = bracketRounds(pairs, results, kind, log, opts.lineups), hits = [];
-            const scoreOf = (m, side) => m.result ? scorePart(m.result, side) : '', scores = played.flat().flatMap(m => [scoreOf(m, 0), scoreOf(m, 1)]).filter(Boolean);
+            const kind = bracketKind(opts) || true, two = isTwoLives(kind), third = hasThird(kind) && pairs.length > 1, three = isBo3Kind(kind), teams = isTeamKind(kind), played = bracketRounds(pairs, results, kind, log, opts.lineups), solo = opts.solo ? bracketSolo(played, results, log) : null, hits = [];
+            const scoreOf = (m, side) => m.result ? scorePart(m.result, side) : '', scores = [...played.flat(), ...(solo ? [solo] : [])].flatMap(m => [scoreOf(m, 0), scoreOf(m, 1)]).filter(Boolean);
             const scoreRoom = scores.length ? Math.ceil(Math.max(14, ...scores.map(t => textWidth(t, 14, 700)))) + 10 : 0;
             const line = kind === 'gauntlet', open = isLeftKind(kind), trio = isThreeKind(kind) || open, size = pairs.length * 2, rounds = Math.round(Math.log2(trio ? size / endOfKind(kind) : size)), cols = trio ? played.length + (open ? 1 : 0) : rounds * 2 - 1;
             const slot = (name, rank) => ({ name: atSign(name, opts.at && 'post') + name,
@@ -178,6 +178,7 @@
                 const bo3 = /^teams-bo3/.test(kind), across = kind === 'teams-gauntlet' ? 1 : Math.max(1, Math.min(size / 2, Math.ceil(size / (bo3 ? 4 : 8)))), cardW = 2 * W + 20 + tierW, list = [], byRound = new Map();
                 played.flat().forEach(m => byRound.set(Math.ceil(m.round / 2), [...(byRound.get(Math.ceil(m.round / 2)) || []), m]));
                 let y = top - 28, crownY = 0;
+                const room = solo ? 134 : 0;   // the players of the winning team, under its name
                 for (const all of byRound.values()) {
                     let cards = [];
                     for (const m of all) if (m.part === 'M') { if (cards.at(-1)?.duel !== m.duel) cards.push({ duel: m.duel, boards: [], ties: [] }); cards.at(-1).boards.push(m); }
@@ -185,12 +186,12 @@
                     // Two byes against each other, and what is not needed or not known to be: a tiebreaker, or the second set of a grand final that is settled
                     cards = cards.filter(({ duel, boards }) => !(duel.teams.every(id => id !== null && isBye(id)) || bo3 && 'fate' in duel && !duel.set && duel.teams.includes(null) || boards[0].phase === 'Grand final, second set' && duel.teams.includes(null) && bracketWinner(played)));
                     if (!cards.length) continue;
-                    if (all[0].forThird && !crownY) { crownY = y; y += 50; }   // the champion comes between the final and the match for third place
+                    if (all[0].forThird && !crownY) { crownY = y; y += 50 + room; }   // the champion comes between the final and the match for third place
                     const cols = Math.min(across, cards.length), rows = Array.from({ length: Math.ceil(cards.length / cols) }, (_, i) => Math.max(...cards.slice(i * cols, (i + 1) * cols).map(cardHeight)));
                     list.push({ cards, cols, y, rows });
                     y += 36 + rows.reduce((sum, h) => sum + h + G / 2, 0) + 14;
                 }
-                return { list, cardW, crownY: crownY || y, width: Math.max(460, M * 2 + across * cardW + (across - 1) * G), height: y + (crownY || open ? 0 : 44) };
+                return { list, cardW, crownY: crownY || y, width: Math.max(460, M * 2 + across * cardW + (across - 1) * G), height: y + (crownY || open ? 0 : 44 + room) };
             }
             function drawTeams() {
                 const { list, cardW } = bands;
@@ -225,6 +226,13 @@
                     });
                 });
                 if (!open) champion(width / 2, bands.crownY + 20, bracketWinner(played), width - 2 * M);
+                if (!solo) return;
+                const y = bands.crownY + 60, x = width / 2 - W - 2;
+                add('text', { x: width / 2, y, 'font-size': 22, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#F6C927' }, SOLO_MATCH);
+                add('rect', { x: x - 8, y: y + 16, width: 2 * W + 20, height: H + 16, rx: 8, fill: 'none', stroke: '#F6C927', 'stroke-opacity': 0.6 });
+                entriesOf(solo).forEach((entry, side) => box(x + side * (W + 4), y + 24 + H / 2, entry, '#F6C927'));
+                hits.push({ m: solo, x, y: y + 24, width: 2 * W + 4, height: H });
+                champion(width / 2, y + 88, solo.winner, width - 2 * M);
             }
 
             // A Bo3 bracket: one band for every round, with a card for every group of four: set 1, set 2 and the tiebreaker next to each other.

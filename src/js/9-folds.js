@@ -9,7 +9,7 @@
         const tiersSet = id => ({ field: `${id}-tiers-field`, name: 'tiers', set: () => { const tiers = cleanTiers(document.getElementById(`${id}-tiers`).value); return tiers.length ? `${few(tiers, 'tiers')}${document.getElementById(`${id}-tier-draw`).checked ? ' in a drawn order' : ''}` : ''; } });
         const leftSet = id => ({ field: `${id}-left-field`, name: 'stopping early', set: () => { const left = document.getElementById(`${id}-left`).value.trim(); return left && `stops when ${left} are left`; } });
         const boxSet = (field, box, name) => ({ field, name, set: () => document.getElementById(box).checked ? name : '' });
-        const teamSet = id => [boxSet(`${id}-playoff-field`, `${id}-playoff`, 'winners play it out when level'),
+        const teamSet = id => [boxSet(`${id}-playoff-field`, `${id}-playoff`, 'winners play it out when level'), boxSet(`${id}-solo-field`, `${id}-solo`, 'a single champion'),
             { field: `${id}-labels-field`, name: 'what each position plays', set: () => few(cleanTiers(document.getElementById(`${id}-labels`).value), 'positions') },
             { field: `${id}-swaps-field`, name: 'changing line-ups', set: () => ({ order: 'order can change', subs: 'substitutes can come in' })[document.getElementById(`${id}-swaps`).value] || '' }];
         const FOLDS = {

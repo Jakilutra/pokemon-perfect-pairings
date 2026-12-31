@@ -169,6 +169,19 @@
         }
         // Who won it all, kept with the first match of the last round
         const crown = (boards, ties, duel) => Object.assign(ties[0] || boards[0], duel?.side >= 0 ? { championId: duel.teams[duel.side], champion: duel.names[duel.side] } : { champion: null });
+        // The champion match: once a team of 2 has won it all, its two players can play each other, so that there is a single champion. It is a setting of the results, and changes nothing about the draw.
+        // It has a number of its own for its round, which no bracket or group comes to.
+        const SOLO_MATCH = 'Champion match', SOLO_RULE = 'the two players of the winning team play each other, to decide a single champion', SOLO_ROUND = 99, SOLO_KEY = `${SOLO_ROUND}.1`, SOLO_KIND = '+solo';
+        // Only for a draw that a single team can win: not one that stops early, has several groups, or is a Swiss tournament in which everyone with enough wins is through
+        const canSolo = draw => hasTeams(draw) && draw.teamSize === 2 && !isLeft(draw) && !(isTeamRR(draw) && Number(draw.groups) > 1) && !(isTeamSwiss(draw) && draw.swiss?.until);
+        // line: the team that won, or null while nobody has. since: when that was known
+        function soloMatch(line, since, results, log) {
+            return { ...playedMatch(SOLO_KEY, line ? teamMembers(line) : [null, null], line ? since : 0, results, log, true), round: SOLO_ROUND, title: SOLO_MATCH, phase: SOLO_MATCH, part: 'C', sources: null, out: false, skip: false, decide: true };
+        }
+        function bracketSolo(rounds, results, log) {
+            const own = rounds.filter(r => !isForThird(r));
+            return soloMatch(own.at(-1)[0].championId ?? null, Math.max(...own.flat().map(m => m.since)), results, log);
+        }
         const playersOf = id => id === null || isBye(id) ? [] : teamMembers(id);
 
         // The rounds of a team bracket in single elimination. With a match for third place, the losers of the semifinals meet in the same way after the final.

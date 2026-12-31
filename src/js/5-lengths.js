@@ -18,6 +18,7 @@
         // How late in the bracket a match is, as the number of matches in its round. The match for third place is as long as the semifinals.
         function lateness(state, m) {
             const kind = state.knockout, n = lastDraw.pairs.length;
+            if (m.part === 'C') return 1;   // the players of the winning team, in a set as long as the final
             if (!kind || isLeftKind(kind)) return Infinity;
             if (m.duel?.late) return m.duel.late;
             if (isTwoLives(kind)) return m.part === 'F' || m.part === 'S' ? 1 : m.part === 'L' && m.title === 'Losers final' || m.part === 'W' && state.rounds[m.round - 1].length === 1 ? 2 : Infinity;
