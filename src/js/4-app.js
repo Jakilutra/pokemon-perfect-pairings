@@ -674,7 +674,7 @@
                 const roundNote = `<p class="text-xs mt-2 break-all">drand quicknet round #${round} (${new Date(roundTime * 1000).toUTCString()}) · ${relayNote(relays)} · <a href="${drandUrl(round)}" target="_blank" rel="noopener noreferrer" class="underline font-semibold">check it on drand</a><br>${seed}</p><p class="text-xs mt-2 font-semibold">The community, tournament and round entered here are part of both fingerprints. This tool cannot tell when the host posted. Check that the player list and fingerprints were posted before the draw time above and have not been edited since.</p>`;
                 const fp = await listHash(seeded, unseeded, ts, verifyOpts.event, versionOf(verifyOpts));
                 const policyFp = await drawPolicyHash(seeded, unseeded, verifyOpts, ts);
-                const format = await checkFormat(verifyOpts.rulesHash, { ...verifyOpts, counts: [seeded.length, unseeded.length] });
+                const format = await checkFormat(verifyOpts.rulesHash, { ...verifyOpts, teamSize: hasTeams(verifyOpts) ? teamSizeOf([...seeded, ...unseeded]) : 0, counts: [seeded.length, unseeded.length] });
                 if (epoch !== verifyEpoch) { showToast('The form changed while checking, so that result was dropped.', 'info'); return; }
                 const published = document.getElementById('ver-listhash').value.trim().toLowerCase();
                 const publishedPolicy = document.getElementById('ver-policyhash').value.trim().toLowerCase();

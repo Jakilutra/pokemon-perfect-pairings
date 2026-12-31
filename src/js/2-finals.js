@@ -58,7 +58,7 @@
                 const wins = names.map(id => id === null ? 0 : list.filter(m => m.through === id).length), best = wins.indexOf(2), done = list.every(m => m.side >= 0);
                 if (best >= 0 && !third) list.filter(m => !m.result).forEach(m => { m.skip = true; m.known = false; });
                 const called = id => { const m = list.findLast(m => m.ids.includes(id)); return m.sides[m.ids.indexOf(id)]; };
-                list[0].points = names.map((id, i) => [id === null ? null : called(id), 2 * wins[i]]);
+                list[0].points = names.flatMap((id, i) => id === null ? [] : [[called(id), 2 * wins[i]]]);   // two of them can already play while the third is not known
                 Object.assign(list[0], best < 0 ? { champion: null } : { champion: called(names[best]), championId: names[best] }, { last: done && best >= 0 ? called(names[wins.indexOf(0)]) : null });
                 if (best >= 0 || !done) return rounds;
             }

@@ -157,6 +157,9 @@ never "the draw is no longer fair".
 **teams-random.test.js** (teams, played at random)
 - 40 team brackets and leagues with results, line-ups, substitutes and replaced teams in any order, entered through the forms. After every step, who is in every match is compared with a separate model.
 
+**finals-early.test.js**
+- Finalists of a three-way final who meet before the third is known, and teams of another size than announced on the Verify tab.
+
 **title.test.js** (the title match)
 - In every format, with players and teams: who meets the champion, who has the title afterwards, corrections, withdrawals, line-ups, who cannot be the champion, and the announced format. The tournament before it stays the same.
 
