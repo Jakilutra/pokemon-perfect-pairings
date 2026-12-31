@@ -1,0 +1,37 @@
+        // ============================================================
+        // FOLDED OPTIONS. The heading of each says what is set inside, so nothing is hidden without a word.
+        // ============================================================
+        const picked = menu => menu.options[menu.selectedIndex]?.textContent || '';
+        // Each option: the field it is in, its name while nothing is set, and what is set
+        const LENGTHS_SET = id => ({ field: `${id}-lengths`, name: 'longer sets', set: el => [...el.querySelectorAll('label:not(.hidden)')].filter(l => l.querySelector('select').value)
+            .map(l => `${picked(l.querySelector('select'))} in the ${l.querySelector('span').textContent.replace('Sets in the ', '')}`).join(', ') });
+        const few = (list, what) => list.length > 4 ? `${list.length} ${what}` : list.join(', ');
+        const tiersSet = id => ({ field: `${id}-tiers-field`, name: 'tiers', set: () => { const tiers = cleanTiers(document.getElementById(`${id}-tiers`).value); return tiers.length ? `${few(tiers, 'tiers')}${document.getElementById(`${id}-tier-draw`).checked ? ' in a drawn order' : ''}` : ''; } });
+        const leftSet = id => ({ field: `${id}-left-field`, name: 'stopping early', set: () => { const left = document.getElementById(`${id}-left`).value.trim(); return left && `stops when ${left} are left`; } });
+        const boxSet = (field, box, name) => ({ field, name, set: () => document.getElementById(box).checked ? name : '' });
+        const teamSet = id => [boxSet(`${id}-playoff-field`, `${id}-playoff`, 'winners play it out when level'),
+            { field: `${id}-labels-field`, name: 'what each position plays', set: () => few(cleanTiers(document.getElementById(`${id}-labels`).value), 'positions') },
+            { field: `${id}-swaps-field`, name: 'changing line-ups', set: () => ({ order: 'order can change', subs: 'substitutes can come in' })[document.getElementById(`${id}-swaps`).value] || '' }];
+        const FOLDS = {
+            'opt-more': [tiersSet('opt'), leftSet('opt')],
+            'ann-more': [LENGTHS_SET('ann'), tiersSet('ann'), leftSet('ann'), boxSet('ann-third-field', 'ann-third', 'third place'), ...teamSet('ann')],
+            'play-more': [LENGTHS_SET('play'), boxSet('play-third-field', 'play-third', 'third place'), ...teamSet('play')],
+        };
+        const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
+
+        function renderFolds() {
+            for (const [id, options] of Object.entries(FOLDS)) {
+                const shown = options.map(o => ({ ...o, el: document.getElementById(o.field) })).filter(o => !o.el.classList.contains('hidden')), set = shown.map(o => o.set(o.el)).filter(Boolean);
+                document.getElementById(id).classList.toggle('hidden', !shown.length);
+                document.getElementById(`${id}-text`).textContent = set.length ? `Options: ${set.join('; ')}` : `${capital(shown.map(o => o.name).join(', '))}: none set`;
+            }
+            const el = id => document.getElementById(`ver-${id}`), seen = id => !el(id).classList.contains('hidden'), chosen = id => picked(el(id)), policy = seen('pad-policy');
+            document.getElementById('ver-more-text').textContent = `5. Format and settings: ${[chosen('format'), seen('version-field') && `version ${chosen('version')}`,
+                seen('groups-fields') && plural(Number(el('groups').value), 'group'), seen('swiss-fields') && el('swiss-round').value.trim() && `round ${el('swiss-round').value.trim()}`,
+                seen('three-field') && el('three').checked && 'three-way final', seen('tiers-field') && el('tiers').value.trim() && 'tiers', seen('left-field') && el('left').value.trim() && `stops when ${el('left').value.trim()} are left`,
+                seen('pad-field') && !el('pad').checked && 'not padded', policy && seen('bye-cap-field') && `${chosen('bye-cap').replace(/ \[Smogon.*/, '')} byes`, policy && seen('fcfs-field') && `First-Come-First-Serve ${chosen('fcfs').replace(/ \[.*/, '')}`].filter(Boolean).join(', ')}`;
+        }
+        function setupFolds() {
+            for (const type of ['input', 'change', 'click']) document.addEventListener(type, renderFolds);   // after the handlers of the fields themselves
+            renderFolds();
+        }

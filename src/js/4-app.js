@@ -222,6 +222,7 @@
             document.querySelectorAll('.picture-copy').forEach(b => b.addEventListener('click', copyPicture));
             document.querySelectorAll('.picture-download').forEach(b => b.addEventListener('click', downloadPicture));
             setupIntro();
+            setupFolds();
             setupPlay();
             setupExtras();
             setupReminders();
@@ -905,7 +906,7 @@
             // Arrow keys move between tabs
             document.getElementById('tabbar').addEventListener('keydown', e => {
                 if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-                const order = ['timestamp', 'generate', 'verify', 'play', 'names'];
+                const order = ['timestamp', 'generate', 'verify', 'play', 'challenge', 'names'];
                 const current = order.findIndex(k => document.getElementById('tab-' + k) === document.activeElement);
                 if (current < 0) return;
                 e.preventDefault();   // the arrows would also scroll a page that is wider than the screen

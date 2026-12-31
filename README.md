@@ -208,6 +208,8 @@ never "the draw is no longer fair".
 - All 16 group colours are different and their headings readable. Every box of a grid is the round in which the two players meet.
 - The pictures hold every player, keep hostile names as text and carry the title font. That font (Jersey 15, open licence) is part of the page, so no server is asked for it.
 - The progress bar marks a step as done only when it was, and as skipped when it was passed over. Only a green result gets the seal and the last step.
+- The five steps are on every tab in the same place, and each opens the tab where it is done. The arrow keys reach all six tabs.
+- Folded options name what is set inside them, also for a draw opened from History, and the settings on Verify open by themselves if one could not be read from the post.
 - The introduction folds away on a second visit, and opens again for the guide links.
 
 **results.test.js** (entering results, standings, the next stage)

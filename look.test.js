@@ -151,15 +151,80 @@ describe('the progress bar', () => {
     assert.equal(steps(c), 'missed done done next later', 'the draw on the Generate tab was not the one checked');
   });
 
-  test('an imported draw is not taken as verified, and players who only verify do not see the bar', async () => {
+  test('an imported draw is not taken as verified, and the bar is on every tab', async () => {
     const c = await boot(), d = await H.hostDraw(c, { players: 'Ann\nBob' });
     const [entry] = JSON.parse(c.window.localStorage.getItem('pp-history'));
     const other = await boot();
     await H.page(other).call('importHistory', JSON.stringify({ app: 'pokemon-perfect-pairings', format: 1, draws: [{ ...entry, verified: true }] }));
     assert.equal(JSON.parse(other.window.localStorage.getItem('pp-history'))[0].verified, false);
     const v = await H.verifierFrom([d.listPost, d.resultsPost]);
-    v.$('tab-verify').click();
-    assert.ok(v.$('progress').classList.contains('hidden'));
+    for (const tab of ['timestamp', 'generate', 'verify', 'play', 'challenge', 'names']) {
+      for (const page of [v, c]) {
+        page.$(`tab-${tab}`).click();
+        assert.ok(!page.$('progress').closest('.hidden'), tab);
+        assert.equal(page.document.querySelectorAll('#progress-steps li').length, 5, tab);
+      }
+    }
+    assert.equal(steps(v), 'next later later later later', 'checking a post of someone else is not a step of a draw of your own');
+  });
+
+  test('a step opens the tab where it is done, and keeps the focus', async () => {
+    const c = await boot(), buttons = [...c.document.querySelectorAll('#progress-steps button')];
+    for (const [i, tab] of ['timestamp', 'generate', 'generate', 'verify', 'play'].entries()) {
+      buttons[i].focus(); buttons[i].click();
+      assert.equal(c.$(`tab-${tab}`).getAttribute('aria-selected'), 'true', tab);
+      assert.equal(c.document.activeElement, buttons[i], 'the step is still there');
+    }
+    // typing on the form redraws the bar, which must not swap the button that is being pressed
+    H.fillGenerate(c, { players: 'Ann\nBob' }); await H.fetchDrand(c); await H.generate(c);
+    assert.equal(c.document.querySelectorAll('#progress-steps button')[2], buttons[2]);
+    assert.equal(steps(c), 'missed missed done next later');
+  });
+
+  test('the arrow keys reach every tab', async () => {
+    const c = await boot(), seen = []; c.$('tab-timestamp').focus();
+    for (let i = 0; i < 6; i++) { c.document.activeElement.dispatchEvent(new c.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); seen.push(c.document.activeElement.id); }
+    assert.deepEqual(seen, [...c.document.querySelectorAll('#tabbar button')].map(b => b.id).slice(1).concat('tab-timestamp'));
+  });
+});
+
+describe('folded options', () => {
+  const set = (c, id, v) => { const el = c.$(id); if (typeof v === 'boolean') el.checked = v; else el.value = v; for (const t of ['input', 'change']) el.dispatchEvent(new c.window.Event(t, { bubbles: true })); };
+  const text = (c, id) => c.$(`${id}-text`).textContent;
+
+  test('the heading says what is set inside', async () => {
+    const c = await boot();
+    assert.equal(text(c, 'opt-more'), 'Tiers, stopping early: none set');
+    assert.equal(c.$('opt-more').open, false);
+    set(c, 'opt-tiers', 'RBY, GSC'); set(c, 'opt-tier-draw', true); set(c, 'opt-left', '4');
+    assert.equal(text(c, 'opt-more'), 'Options: RBY, GSC in a drawn order; stops when 4 are left');
+    set(c, 'opt-tiers', 'A, B, C, D, E'); assert.match(text(c, 'opt-more'), /^Options: 5 tiers in a drawn order;/);
+    set(c, 'opt-format', 'double'); assert.doesNotMatch(text(c, 'opt-more'), /are left/, 'a field that is not used is not in it');
+    set(c, 'opt-format', 'teams'); assert.ok(c.$('opt-more').classList.contains('hidden'), 'nothing to set');
+    set(c, 'ann-on', true); set(c, 'ann-format', 'bracket');
+    assert.equal(text(c, 'ann-more'), 'Longer sets, tiers, stopping early, third place: none set');
+    set(c, 'ann-length-1', '5'); set(c, 'ann-third', true);
+    assert.match(text(c, 'ann-more'), /^Options: First-to-3-wins.* in the final; third place$/);
+  });
+
+  test('on Results, and again after the draw is opened from History', async () => {
+    const c = await boot(); await H.hostDraw(c, { players: 'Ann\nBob\nCy\nDee\nEve\nFay\nGus\nHal' }); c.$('tab-play').click();
+    assert.equal(text(c, 'play-more'), 'Longer sets, third place: none set');
+    set(c, 'play-third', true); assert.equal(text(c, 'play-more'), 'Options: third place');
+    const later = await boot({ storage: { 'pp-history': c.window.localStorage.getItem('pp-history') } });
+    later.$('btn-history').click(); later.document.querySelector('#history-list [data-action="open"]').click();
+    await H.waitFor(() => /^Opened/.test(later.$('toast').textContent)); later.$('tab-play').click();
+    await H.waitFor(() => text(later, 'play-more') === 'Options: third place');
+  });
+
+  test('on Verify it names the settings of the post, and opens if one could not be read', async () => {
+    const c = await boot(), d = await H.hostDraw(c, { players: 'Ann\nBob\nCy', cap: '0.25' });
+    const v = await H.verifierFrom([d.listPost, d.resultsPost]);
+    assert.match(text(v, 'ver-more'), /^5\. Format and settings: Single elimination, version 2, 25% byes, First-Come-First-Serve/);
+    assert.equal(v.$('ver-more').open, false);
+    v.$('btn-clear-verify').click(); assert.match(text(v, 'ver-more'), /50% \[-1\] byes/);
+    v.$('ver-paste').value = d.listPost.replace(/.*Maximum bye percentage.*\n/, ''); v.$('btn-fill-post').click();
+    assert.equal(v.$('ver-more').open, true, 'the setting to check by hand is in view');
   });
 });
 

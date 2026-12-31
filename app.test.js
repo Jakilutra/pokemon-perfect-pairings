@@ -712,8 +712,7 @@ describe('what the page talks to', () => {
     assert.match(text, /public CDN/);
     assert.match(text, /drand servers/);
     assert.ok(c.document.querySelector('footer a[href="https://github.com/Jakilutra/pokemon-perfect-pairings"][rel~="noopener"]'), 'GitHub link');
-    const badge = [...c.document.querySelectorAll('[title]')].find(e => /100% Client-Side/.test(e.textContent));
-    assert.match(badge.getAttribute('title'), /never leave your browser/);
+    assert.match(text, /Your player lists stay in this browser/);
   });
 });
 
@@ -931,6 +930,8 @@ describe('keyboard and screen-reader support', () => {
     press(c, tab(c, 'verify'), 'ArrowRight');
     assert.deepEqual(selected(c), ['play']);
     press(c, tab(c, 'play'), 'ArrowRight');
+    assert.equal(tab(c, 'challenge').getAttribute('aria-selected'), 'true'); assert.equal(c.document.activeElement, tab(c, 'challenge'));
+    press(c, tab(c, 'challenge'), 'ArrowRight');
     assert.deepEqual(selected(c), ['names']);
     press(c, tab(c, 'names'), 'ArrowRight');
     assert.deepEqual(selected(c), ['timestamp'], 'wraps to the first tab'); assert.equal(c.document.activeElement, tab(c, 'timestamp'));

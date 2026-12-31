@@ -43,11 +43,15 @@
         .rich ol { list-style: decimal; padding-left: 1.4rem; margin: .25rem 0 .75rem; }
         .rich ul { list-style: disc; padding-left: 1.4rem; margin: .25rem 0 .75rem; }
         #intro.folded .intro-text > :not(h2) { display: none; }
+        #page-title { font-size: clamp(1.15rem, 5.4vw, 1.875rem); }
+        @media (max-width: 379px) { #tabbar svg { display: none; } }
         /* Progress: a track with one mark per step */
         #progress-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-        .step { position: relative; display: flex; flex-direction: column; align-items: center; gap: .35rem; text-align: center; font-size: .75rem; line-height: 1rem; font-weight: 600; color: rgb(var(--slate-500)); }
+        .step { position: relative; text-align: center; font-size: .75rem; line-height: 1rem; font-weight: 600; color: rgb(var(--slate-500)); }
         @media (max-width: 479px) { .step { font-size: .6875rem; padding: 0 .15rem; } }
         .step + .step::before { content: ""; position: absolute; top: calc(1rem - 2px); right: calc(50% + 1rem); width: calc(100% - 2rem); height: 4px; background: rgb(var(--slate-200)); }
+        .step-button { position: relative; z-index: 1; display: inline-flex; flex-direction: column; align-items: center; gap: .35rem; font: inherit; color: inherit; cursor: pointer; border-radius: .5rem; }
+        .step-button:hover { text-decoration: underline; text-underline-offset: 3px; }
         .step-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 9999px; border: 2px solid rgb(var(--slate-300)); font-size: .875rem; font-weight: 700; }
         .step[data-state="done"], .step[data-state="next"] { color: rgb(var(--slate-900)); }
         .step[data-state="done"] .step-mark { background: #047857; border-color: #047857; color: #fff; }
@@ -92,8 +96,7 @@
         @keyframes seal { from { stroke-dashoffset: 60; } }
         @media (prefers-reduced-motion: reduce) { .seal-check { animation: none; } }
         /* The footer stays in view like the header, except on small screens, where the two would leave too little room for the page */
-        html { scroll-padding-top: 9rem; }
-        @media (min-width: 768px) { html { scroll-padding-top: 6.5rem; } }
+        html { scroll-padding-top: 6.5rem; }
         @media (min-width: 768px) and (min-height: 600px) {
             #footer { position: sticky; bottom: 0; z-index: 20; }
             #footer-text { max-height: 50vh; overflow-y: auto; }

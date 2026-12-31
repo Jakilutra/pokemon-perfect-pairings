@@ -34,7 +34,7 @@
             }
             length.value = state.playAll ? `all ${state.playAll}` : String(state.bestOf);
             renderExtras(state);
-            showLengths('play', state.knockout && !isLeftKind(state.knockout) && (isThreeKind(state.knockout) ? 'trio' : state.knockout === true || state.knockout === 'third' ? 'bracket' : state.knockout), lastDraw.pairs.length); fillLengths('play', state.lengths);
+            showLengths('play', state.knockout && !isLeftKind(state.knockout) && (isThreeKind(state.knockout) ? 'trio' : state.knockout === true || state.knockout === 'third' ? 'bracket' : state.knockout), lastDraw.pairs.length); fillLengths('play', state.lengths); renderFolds();
             get('play-picture').classList.toggle('hidden', !state.groups && !state.knockout);
             const through = state.goOn && state.complete ? stillIn(state).map(p => p.name) : state.swiss?.until && state.over && state.complete ? state.groups[0].table.filter(r => r.fate === 'through').map(r => r.name) : [];
             get('play-winner').classList.toggle('hidden', !state.winner && !through.length);

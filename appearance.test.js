@@ -142,14 +142,14 @@ describe('wording of the copy buttons on the Generate tab', () => {
     assert.equal(label(c.$('btn-copy-listpost')), 'Copy player list post');
     assert.equal(label(c.$('btn-copy-results')), 'Copy pairings post');
     assert.equal(label(c.$('btn-copy-pairings')), 'Copy plain text');
-    const headings = [...c.document.querySelectorAll('.uppercase')].map(label);
+    const headings = [...c.document.querySelectorAll('main div')].filter(d => !d.children.length).map(label);
     assert.ok(headings.includes('Player list post preview'));
     assert.ok(headings.includes('Pairings post preview'));
     assert.ok(!headings.includes('Post preview'), 'the old, vaguer heading is gone');
   });
   test('the pairings post preview sits directly above the button that copies it', async () => {
     const c = await boot();
-    const heading = [...c.document.querySelectorAll('.uppercase')].find(el => label(el) === 'Pairings post preview');
+    const heading = [...c.document.querySelectorAll('main div')].find(el => label(el) === 'Pairings post preview');
     const wrap = c.$('res-preview-wrap');
     assert.ok(wrap.contains(heading) && wrap.contains(c.$('res-preview')) && wrap.contains(c.$('btn-copy-results')));
   });

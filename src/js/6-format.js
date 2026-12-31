@@ -346,6 +346,7 @@
                 sets.value = [...sets.options].some(o => o.value === was) ? was : '3';
             }
             el('ranking-text').textContent = rankingText(formRanking, el('diagonal').checked, isTeamLeague({ format }), swiss || second && !groups);
+            renderFolds();
         }
         // The names are the ones of the draw on the Generate tab, unless that draw is already committed and another one is being announced
         function syncNames() {

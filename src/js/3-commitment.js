@@ -12,6 +12,7 @@
             document.getElementById('seeded-count-badge').textContent = `${sCount} seeded`;
             document.getElementById('player-count-badge').textContent = `${uCount} unseeded`;
             updateFingerprint();
+            renderFolds();
         }
 
         // Fingerprint of the committed list: timestamp, seeded order, and unseeded signup order all matter
@@ -54,6 +55,7 @@
             if (tab === 'ver') { show('ver-version-field', format === 'bracket'); show('ver-apart-field', rr && !isTeamDiv({ format }) || two || format === 'teams' || format === 'bracket' && document.getElementById('ver-version').value === '2'); }
             show(tab === 'opt' ? 'pad-policy-selects' : 'ver-pad-policy', rr || pad && !(line && tab === 'ver') || swiss);
             if (tab === 'opt') { show('opt-tags-field', !rr && !swiss && !isOrder({ format })); show('opt-bracket-note', !rr && !swiss && !line); show('opt-gauntlet-note', isGauntlet({ format })); show('opt-order-note', isOrder({ format })); show('btn-to-play', !isOrder({ format })); show('opt-three-note', format === 'bracket' && pad && document.getElementById('opt-three').checked); show('opt-swiss-note', swiss); show('opt-double-note', two); show('opt-bo3-note', format === 'bo3'); show('opt-teams-note', hasTeams({ format })); show('opt-teams-bracket-note', format === 'teams'); show('opt-teamrr-note', isTeamLeague({ format })); show('opt-groups-note', rr && !isTeamDiv({ format })); show('opt-teamdiv-note', isTeamDiv({ format })); show('opt-teams-order', !isTeamDiv({ format })); show('opt-playoff-field', isTeamLeague({ format })); }
+            renderFolds();
         }
 
         // What the chosen settings mean for the players on the form: group sizes, rounds, matches, and how many draws are possible
@@ -206,7 +208,7 @@
             const status = document.getElementById('policy-lock-status');
             btn.classList.toggle('hidden', !locked);
             status.textContent = locked
-                ? 'COMMITMENT LOCKED — timestamp, player lists and draw policy are frozen. Start a new commitment only if you need to change them.'
+                ? 'Locked: the draw time, the player lists and the settings cannot change now. Start a new commitment only if you need to change them.'
                 : 'The draw inputs lock automatically when you generate pairings or copy the final player-list commitment.';
             status.className = 'text-xs ' + (locked ? 'font-semibold text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400');
         }

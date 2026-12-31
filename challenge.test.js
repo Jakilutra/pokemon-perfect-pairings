@@ -177,7 +177,7 @@ describe('the Challenges tab', () => {
 
   test('what another tab saved meanwhile is kept, and the Generate tab hands over its players', async () => {
     const c = await start({ lock: 'auto' }), all = stored(c); all[0].events = [battle('Misty', 'Gary')]; c.window.localStorage.setItem('pp-history', JSON.stringify(all)); fight(c, 'Ash', 'Brock', 2, 0); assert.equal(stored(c)[0].events.length, 2);
-    const g = await boot(); type(g, 'gen-seeded', 'Ash'); type(g, 'gen-players', 'Brock\nMisty'); type(g, 'gen-tournament', 'Free for all'); g.$('btn-open-challenge').click(); assert.equal(g.$('ch-players').value, 'Ash\nBrock\nMisty'); assert.equal(g.$('ch-tournament').value, 'Free for all'); assert.equal(visible(g, 'panel-challenge'), true); assert.equal(g.$('gen-players').value, 'Brock\nMisty'); assert.equal(visible(g, 'progress'), false);
+    const g = await boot(); type(g, 'gen-seeded', 'Ash'); type(g, 'gen-players', 'Brock\nMisty'); type(g, 'gen-tournament', 'Free for all'); g.$('btn-open-challenge').click(); assert.equal(g.$('ch-players').value, 'Ash\nBrock\nMisty'); assert.equal(g.$('ch-tournament').value, 'Free for all'); assert.equal(visible(g, 'panel-challenge'), true); assert.equal(g.$('gen-players').value, 'Brock\nMisty'); assert.equal(visible(g, 'progress'), true);
   });
 
   test('the post copies as Markdown and BBCode, a long one in parts for Discord, and awkward names stay whole', async () => {
