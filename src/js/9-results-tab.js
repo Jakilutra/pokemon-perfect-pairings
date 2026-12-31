@@ -262,14 +262,16 @@
             } else if (isTeamKind(state.knockout)) {
                 // Every match between two teams with its score, and the matches of their players under it
                 for (const round of state.rounds.filter(list => list[0].part === 'M').flatMap(list => list[0].duel.set ? [1, 2].map(n => list.filter(m => m.duel.set === n)) : [list])) {
-                    const duels = [...new Set(round.map(m => m.duel))].filter(d => !d.bye && d.teams.every(Boolean));
+                    const duels = [...new Set(round.map(m => m.duel))].filter(d => !d.bye && d.teams.every(Boolean) && (d.started || !d.needless));
                     if (duels.length) blocks.push({ lines: [[{ b: round[0].phase + (round[0].duel.set ? `, set ${round[0].duel.set}` : '') }]] });
                     for (const d of duels) {
                         const team = side => ({ t: d.names[side], b: d.side === side, s: d.side === 1 - side && d.out !== false, i: d.fate?.[side] === 'level', u: d.names[side] !== teamName(d.teams[side]) || d.fate?.[side] === 'through' }), rank = side => lastDraw.tags === false ? '' : side ? ` [${d.ranks[1]}]` : `[${d.ranks[0]}] `;
                         const own = state.all.filter(m => m.duel === d && m.known && !m.skip), ties = own.filter(m => m.part === 'T');
-                        blocks.push({ lines: [[rank(0), team(0), d.started ? ` ${d.score.join('-')} ` : ' vs ', team(1), rank(1), ...(d.side < 0 && d.started ? [' (not decided yet)'] : [])].filter(Boolean)] }, { list: 'ul', items: own.filter(m => m.part === 'M').map(line) });
+                        blocks.push({ lines: [[rank(0), team(0), d.started ? ` ${d.score.join('-')} ` : ' vs ', team(1), rank(1), ...(d.side < 0 && d.started ? [d.needless ? ' (no longer needed)' : ' (not decided yet)'] : [])].filter(Boolean)] }, { list: 'ul', items: own.filter(m => m.part === 'M').map(line) });
                         if (ties.length) blocks.push({ lines: [['Winners against each other:']] }, { list: 'ul', items: ties.map(line) });
                     }
+                    const { points } = round[0]?.duel || {};
+                    if (points && duels.some(d => d.side >= 0)) blocks.push({ lines: [[`Set points: ${[...points].sort((a, b) => b[1] - a[1]).map(([name, n]) => `${name} ${n}`).join(', ')}`]] });
                 }
             } else if (state.knockout === 'gauntlet') {
                 blocks.push({ lines: [[{ b: 'The gauntlet' }]] }, { list: 'ol', items: state.rounds.map(([m]) => [...(tierOf(state, m) ? [`${tierOf(state, m)}: `] : []), ...(m.known ? line(m) : [...(lastDraw.tags === false ? [] : [`[${m.tags[0]}] `]), `${m.sides[0]} vs the winner`])]) });
@@ -538,8 +540,8 @@
         const nextTiers = by => { const list = lastDraw.tierOrder || []; return { tiers: [...list.slice(by), ...list.slice(0, by)].join(', '), tierDraw: false }; };
         // Whoever is left of a bracket that has no winner yet, in the order of their seeds now: one that stopped early, or a round that was drawn on its own. was: whether they were seeded
         function stillIn(state) {
-            const last = state.goOn ? state.rounds.at(-1) : [...state.all], seeded = new Set(parsePlayers(state.entry?.seeded || ''));
-            return last.filter(m => m.through !== null).sort((a, b) => a.after[0].seed - b.after[0].seed).map(m => m.through).map(id => ({ id, ...holder(state.log, id), letter: '-', was: seeded.has(id) })).filter(p => !p.gone).map((p, i) => ({ ...p, place: i + 1 }));
+            const seeded = new Set(parsePlayers(state.entry?.seeded || '')), team = isTeamKind(state.knockout), now = id => team ? teamHolder(state.log, id) : holder(state.log, id);
+            return (state.goOn || lastStanding([state.all])).map(id => ({ id, ...now(id), letter: '-', was: seeded.has(id) })).filter(p => !p.gone).map((p, i) => ({ ...p, place: i + 1 }));
         }
         // What the next stage is made of. seeds and drawn: who is in it, in order. settings: for the groups, the rounds of a Swiss tournament and so on
         const canHaveExtra = state => !!state.groups && state.tables.length > 1;
@@ -551,13 +553,13 @@
             // A tie matters when it touches a place that goes through
             const level = (tables || []).filter(({ table }) => table.some(r => r.level && r.set <= count + (extra ? 1 : 0))).map(({ g }) => g.letter);
             // A team goes on with the players it has now
-            const teams = state.teams || !!state.pool;
+            const teams = state.teams || !!state.pool || isTeamKind(state.knockout);
             if (teams) tiers.forEach(t => t.forEach(p => { p.entry = p.line && `${p.name}: ${teamMembers(p.line).map(n => holder(state.log, n).name).join(', ')}`; }));
-            const seeds = !tiers.length || mode === 'full' ? [] : mode === 'part' ? state.groups ? tiers[0] : people.filter(p => p.was) : line || groups || !state.groups ? people : fixedSeeds(tiers, bo3, kind === 'trio' || kind === 'three' && threeFits(n, 0, STAGE_BYES)), drawn = people.filter(p => !seeds.includes(p)), three = kind === 'trio' || kind === 'three' && threeFits(seeds.length, drawn.length, STAGE_BYES);
+            const seeds = !tiers.length || mode === 'full' ? [] : mode === 'part' ? state.groups ? tiers[0] : people.filter(p => p.was) : line || groups || !state.groups ? people : fixedSeeds(tiers, bo3, /trio$/.test(kind) || /three$/.test(kind) && threeFits(n, 0, STAGE_BYES)), drawn = people.filter(p => !seeds.includes(p)), three = /trio$/.test(kind) || /three$/.test(kind) && threeFits(seeds.length, drawn.length, STAGE_BYES);
             const canPart = !bo3 && !line && !swiss && !fixed && count + extra > 1 && (tables?.length || 0) > 1, apart = canPart && get('stage-apart').checked;   // whether there is anybody to keep apart in a draw
             const G = Number(get('stage-groups').value) || 1, settings = groups ? { groups: G, groupMax: Math.min(MAX_GROUP_SIZE, Math.max(3, Math.ceil(n / G))) } : swiss ? { rounds: Number(get('stage-rounds').value) || 1 } : {};
             const problem = count < 2 && state.swiss?.until && !left ? 'Fewer than 2 players are through.' : short ? 'Too many players withdrew from one of the groups.' : left ? `${plural(left, 'match', 'matches')} still to be played.`
-                : open.length ? `${open[0].sides.join(' and ')} tied. Click that match and choose who goes through.` : level.length ? state.pool ? 'Teams are level in the table. Choose who goes first there.' : `Players are level in ${level.length === 1 ? 'group' : 'groups'} ${listed(level)}. Choose who goes first there.` : more?.level.length ? `${listed(more.level.map(r => r.name))} are exactly level for the last ${more.places === 1 ? 'place' : `${more.places} places`}.` : n < 2 ? 'Fewer than 2 players are left.' : kind === 'trio' && n < 4 ? 'A three-way final needs at least 4 players.' : /double1?$/.test(kind) && n < 3 ? `Double elimination needs at least 3 ${teams ? 'teams' : 'players'}.`
+                : open.length ? `${open[0].sides.join(' and ')} tied. Click that match and choose who goes through.` : level.length ? state.pool ? 'Teams are level in the table. Choose who goes first there.' : `Players are level in ${level.length === 1 ? 'group' : 'groups'} ${listed(level)}. Choose who goes first there.` : more?.level.length ? `${listed(more.level.map(r => r.name))} are exactly level for the last ${more.places === 1 ? 'place' : `${more.places} places`}.` : n < 2 ? 'Fewer than 2 players are left.' : /trio$/.test(kind) && n < 4 ? `A three-way final needs at least 4 ${teams ? 'teams' : 'players'}.` : /double1?$/.test(kind) && n < 3 ? `Double elimination needs at least 3 ${teams ? 'teams' : 'players'}.`
                 : groups && n < 3 ? 'Groups need at least 3 players.' : groups && n > MAX_GROUPS * MAX_GROUP_SIZE || swiss && n > MAX_SWISS_PLAYERS ? 'These are too many players for that.' : line ? gauntletProblem(people.map(p => p.entry || p.name), teams) : apart && groups ? groupsApartProblem([...seeds, ...drawn].map(p => p.letter), seeds.length, drawn.length, settings) : '';
             return { kind, three, extra, more, mode, fixed, tiers, seeds, drawn, problem, settings, groups, swiss, canPart, apart };
         }
@@ -583,7 +585,7 @@
         }
         function renderStage(state) {
             const get = id => document.getElementById(id);
-            const teams = !!state?.teams || !!state?.pool, oneTable = !!state?.swiss || !!state?.pool;
+            const teams = !!state?.teams || !!state?.pool || isTeamKind(state?.knockout), oneTable = !!state?.swiss || !!state?.pool;
             const oneRound = isOneRound(state) && !!state.entry && lastDraw.pairs.length > 1;
             get('stage').classList.toggle('hidden', !(state?.groups && state.over) && !state?.goOn && !(oneRound && lastDraw.pairs.length > 2));
             get('next-round').classList.toggle('hidden', !oneRound && (!state?.swiss || state.over));
@@ -644,7 +646,7 @@
             const pick = (text, names) => { const b = element('button', 'px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 break-words', text); b.type = 'button'; b.dataset.pick = JSON.stringify(names); return b; };
             get('stage-level').replaceChildren(...(more && !(state.total - state.played) && (more.level.length || more.chosen) ? [element('div', 'p-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 space-y-2', element('p', 'font-semibold', more.level.length ? `${listed(more.level.map(r => r.name))} are exactly level. Who goes through${more.places > 1 ? ' first' : ''}?` : 'You chose who goes through among players who were exactly level.'), element('div', 'flex flex-wrap gap-2', ...more.level.map(r => pick(`${r.name} (${r.letter}${r.place})`, [r.id, more.tied.filter(id => id !== r.id)])), ...(more.chosen ? [pick('Choose again', [])] : [])))] : []));
             const few = mode === 'part' && byes > seeds.length;
-            get('stage-note').textContent = `${plural(players, teams ? 'team' : 'player')}${groups ? `, in ${groupSizesText(groupPlan(0, Math.max(players, 2 * settings.groups), settings).sizes)}` : byes ? `, so ${mode === 'full' || few && !seeds.length ? `${byes} drawn at random` : few ? `the ${seeds.length} seeds and ${byes - seeds.length} drawn at random` : `the top ${byes}`} ${byes === 1 ? 'has' : 'have'} a bye in the first round` : ''}. ${kind === 'three' ? three ? 'It ends in a three-way final, because that means fewer byes. ' : 'It has one final match, because a three-way final would not mean fewer byes. ' : ''}` + (fixed
+            get('stage-note').textContent = `${plural(players, teams ? 'team' : 'player')}${groups ? `, in ${groupSizesText(groupPlan(0, Math.max(players, 2 * settings.groups), settings).sizes)}` : byes ? `, so ${mode === 'full' || few && !seeds.length ? `${byes} drawn at random` : few ? `the ${seeds.length} seeds and ${byes - seeds.length} drawn at random` : `the top ${byes}`} ${byes === 1 ? 'has' : 'have'} a bye in the first round` : ''}. ${/three$/.test(kind) ? three ? 'It ends in a three-way final, because that means fewer byes. ' : 'It has one final match, because a three-way final would not mean fewer byes. ' : ''}` + (fixed
                 ? `Everyone's place follows from the ${state.pool ? 'table' : state.groups ? 'groups' : 'seeds they have now'}, so there is nothing to draw. ` + (isGauntlet({ format: kind }) ? 'The best of them comes in last.' : state.groups && !oneTable ? 'Players from the same group only meet again as late as possible.' : '')
                 : 'You announce a draw time and post the list as for any draw.' + (swiss ? ' Everyone starts again without points, and can meet anyone.' : groups ? `${seeds.length ? ' Seeds are spread over the groups.' : ''}${apart ? ' Players who come from the same group go to different groups, as far as there are enough of them.' : canPart ? ' Players from the same group can meet again.' : ''}`
                     : apart ? ' Every bracket in which nobody meets a player from their own group in the first round is equally likely.' : canPart || isBo3({ format: kind }) && state.groups?.length > 1 && Number(select.value) + extra > 1 ? ' Players from the same group can meet in the first round.' : ''));

@@ -2,18 +2,18 @@
         const setThree = (on, always = false) => { const box = document.getElementById('opt-three'); box.checked = on; box.dataset.always = on && always ? '1' : ''; };
         const alwaysThree = () => document.getElementById('opt-three').dataset.always === '1';
         function getOptions() {
-            const format = document.getElementById('opt-format').value, apart = ['swiss', 'teamswiss', 'bo3', 'teambo3', 'gauntlet', 'teamgauntlet', 'teamdiv', 'order'].includes(format) ? '' : apartLetters(),
-                wish = isThree({ format, pad: document.getElementById('opt-pad').checked, three: document.getElementById('opt-three').checked }), byeCap = document.getElementById('opt-bye-cap').value, fcfs = Number(document.getElementById('opt-fcfs').value),
+            const format = document.getElementById('opt-format').value, pad = PADDED.includes(format) || document.getElementById('opt-pad').checked, apart = ['swiss', 'teamswiss', 'bo3', 'teambo3', 'gauntlet', 'teamgauntlet', 'teamdiv', 'order'].includes(format) ? '' : apartLetters(),
+                wish = isThree({ format, pad, three: document.getElementById('opt-three').checked }), byeCap = document.getElementById('opt-bye-cap').value, fcfs = Number(document.getElementById('opt-fcfs').value),
                 // It is only used if it means fewer byes, except in a draw that was posted or announced as one (setThree)
                 three = wish && (alwaysThree() || threeFits(...['gen-seeded', 'gen-players'].map(id => parsePlayers(document.getElementById(id).value).length), { byeCap, fcfs })),
-                left = !wish && isLeft({ format, pad: document.getElementById('opt-pad').checked, left: document.getElementById('opt-left').value }) ? leftOf(document.getElementById('opt-left').value) : 0,
+                left = !wish && isLeft({ format, pad, left: document.getElementById('opt-left').value }) ? leftOf(document.getElementById('opt-left').value) : 0,
                 swiss = isSwiss({ format }) ? swissOptions(parsePlayers(document.getElementById('gen-players').value), swissLength(document.getElementById('opt-rounds').value), isTeamSwiss({ format })) : undefined;
             return {
                 version: apart || three || left || hasTiers({ format, tiers: document.getElementById('opt-tiers').value }) || PADDED.includes(format) ? VERSION : drawVersion, swiss,
                 apart, format, teamSize: hasTeams({ format }) ? teamSizeOf(['gen-seeded', 'gen-players'].flatMap(id => parsePlayers(document.getElementById(id).value))) : 0, rules: announced.text, rulesHash: announced.hash,
                 groups: Number(document.getElementById('opt-groups').value),
                 groupMax: Number(document.getElementById('opt-group-max').value),
-                pad: PADDED.includes(format) || document.getElementById('opt-pad').checked,
+                pad,
                 reset: document.getElementById('opt-reset').checked,   // double elimination: a second set in the grand final if the player from the losers bracket wins the first
                 three,   // the last three players play a round robin instead of a semifinal and a final
                 left,   // the bracket stops when this many players are left
@@ -67,13 +67,13 @@
             const teamRow = l => ({ name: teamName(l), rank: null });
             // The two sides of a match, with the score of each if it has a result
             const entriesOf = m => m.ids.map((id, side) => id === null ? null : { ...(slots.get(id) || slot(id, null)), ...(m.sides[side] === id ? {} : slot(m.sides[side], slots.get(id)?.rank ?? null)), ...(m.tags && slots.get(id)?.rank ? { rank: shortTag(m.tags[side]) } : {}), ...(m.result ? { won: m.side === side, score: scoreOf(m, side) } : {}) });
-            const tagRoom = opts.tags === false ? 0 : Math.max(...(teams && !/^teams-(double|reset|bo3)/.test(kind) ? [size] : teams ? played.flat().flatMap(m => m.duel.ranks.map(t => shortTag(String(t)))) : played.flat().flatMap(m => m.tags.map(shortTag))).map(t => textWidth(`[${t}]`, 10))) + 8;
-            const W = Math.ceil(Math.min(240, Math.max(128, ...[...slots.values(), ...(teams ? pairs.flatMap(p => p.slice(0, 2)).map(teamRow) : []), ...(teams ? played.flat().flatMap(m => m.sides).filter(Boolean).map(n => slot(n, null)) : []), ...log.filter(e => e.in).map(e => teams ? teamRow(e.in) : slot(e.in, null))].map(x => textWidth(x.name, 13, 600) + tagRoom + scoreRoom + 20)))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
+            const tagRoom = opts.tags === false ? 0 : Math.max(...(teams ? played.flat().flatMap(m => m.duel.ranks.map(t => shortTag(String(t)))) : played.flat().flatMap(m => m.tags.map(shortTag))).map(t => textWidth(`[${t}]`, 10))) + 8;
+            const W = Math.ceil(Math.min(240, Math.max(128, ...[...slots.values(), ...(teams ? pairs.flatMap(p => p.slice(0, 2)).map(teamRow) : []), ...(teams ? played.flat().flatMap(m => m.sides).filter(Boolean).map(n => slot(n, null)) : []), ...log.filter(e => e.in).map(e => teams ? teamRow(e.in) : slot(e.in, null))].map(x => textWidth(x.name, 13, 600) + tagRoom + scoreRoom + 20), ...(teams ? played.flat().flatMap(m => m.duel.names).filter(Boolean).map(n => textWidth(n, 17, 400, TITLE_FONT) + tagRoom + 26 + 20) : [])))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
             const half = Math.max(1, size / 4) * unit, columns = two && played.at(-1)[0].part === 'S' ? cols + 1 : cols, gap = 58;   // gap: between the two brackets of a double elimination
             const labels = teams && opts.labels || [], tierW = labels.length ? Math.ceil(Math.min(130, Math.max(...labels.map(t => textWidth(t, 11, 600))))) + 10 : 0;   // a column for what each position is for
             const bands = three ? bo3Bands() : teams ? teamBands() : null;
             const step = Math.min(44, 560 / Math.max(1, pairs.length - 1)), rise = 2 * H + 22;   // of the stairs of a gauntlet
-            const width = line ? Math.max(460, 2 * M + W + (pairs.length - 1) * step) : bands ? bands.width : Math.max(460, M * 2 + columns * W + (columns - 1) * G), height = line ? top + 24 + (pairs.length - 1) * rise + 2 * H + 24 : trio ? top + Math.max(pairs.length * unit, open ? 0 : 330) + M : bands ? bands.height : two ? top + size * unit * 0.75 + gap + M : top + Math.max(half, unit * 2, third ? 224 : 0) + M;
+            const width = line ? Math.max(460, 2 * M + W + (pairs.length - 1) * step) : bands ? bands.width : Math.max(460, M * 2 + columns * W + (columns - 1) * G), height = line ? top + 24 + (pairs.length - 1) * rise + 2 * H + 24 : trio && !teams ? top + Math.max(pairs.length * unit, open ? 0 : 330) + M : bands ? bands.height : two ? top + size * unit * 0.75 + gap + M : top + Math.max(half, unit * 2, third ? 224 : 0) + M;
             const mid = top + (height - top - M) / 2, left = (width - columns * W - (columns - 1) * G) / 2;
             const { svg, add } = startPicture(width, height, line ? `Gauntlet of ${plural(pairs.length + 1, 'player')}` : `Bracket for ${size} slots`, eventTitle(event, 'Bracket'), caption);
             // Each quarter of the bracket has a colour, so a path to the final is easy to follow
@@ -94,7 +94,7 @@
             const tierIn = r => tierNumber(opts.tierOrder, tierIndex(kind, played, played[r][0]));
             const head = (c, text) => add('text', { x: colX(c) + W / 2, y: top - 12, 'font-size': 18, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#e2e8f0' }, text);
             if (line) { drawGauntlet(); return { svg, hits }; }
-            if (trio) { drawTrio(); return { svg, hits }; }
+            if (trio && !teams) { drawTrio(); return { svg, hits }; }
             if (three) { drawBo3(); return { svg, hits }; }
             if (teams) { drawTeams(); return { svg, hits }; }
             if (two) { drawTwoBrackets(); return { svg, hits }; }
@@ -190,7 +190,7 @@
                     list.push({ cards, cols, y, rows });
                     y += 36 + rows.reduce((sum, h) => sum + h + G / 2, 0) + 14;
                 }
-                return { list, cardW, crownY: crownY || y, width: Math.max(460, M * 2 + across * cardW + (across - 1) * G), height: y + (crownY ? 0 : 44) };
+                return { list, cardW, crownY: crownY || y, width: Math.max(460, M * 2 + across * cardW + (across - 1) * G), height: y + (crownY || open ? 0 : 44) };
             }
             function drawTeams() {
                 const { list, cardW } = bands;
@@ -224,7 +224,7 @@
                         if (ties.length) { add('text', { x: x + cardW / 2, y: at + 4, 'font-size': 12, 'font-weight': 600, 'text-anchor': 'middle', fill: '#94a3b8' }, 'fate' in duel ? 'Winners against each other' : ties.length > 1 ? 'Tiebreakers' : 'Tiebreaker'); at += 22; ties.forEach(row); }
                     });
                 });
-                champion(width / 2, bands.crownY + 20, bracketWinner(played), width - 2 * M);
+                if (!open) champion(width / 2, bands.crownY + 20, bracketWinner(played), width - 2 * M);
             }
 
             // A Bo3 bracket: one band for every round, with a card for every group of four: set 1, set 2 and the tiebreaker next to each other.
@@ -346,7 +346,7 @@
                 head.textContent = `Set ${idx ? 2 : 1}`;
                 return [head, row];
             }));
-            document.getElementById('pair-note').textContent = isTeamBracket(opts) ? `Numbered rows are matches between two teams${tags ? ', and [n] is the slot in the bracket' : ''}. Below each are the matches between their players: ${teamsText(opts.teamSize, isTeams(opts))}.${isBo3(opts) ? ' Every team plays both sets, against different opponents, and whoever wins one of the two plays a tiebreaker.' : isDouble(opts) ? ' A team that loses goes on in the losers bracket, and is out after losing there.' : ''} Enter the results on the Results tab.` : isBo3(opts) ? 'Everyone plays both sets, against different opponents. ' + (tags ? '[n] is the seed. ' : '') + 'Whoever wins one of the two plays a tiebreaker. Enter the results on the Results tab, which fills in the tiebreakers and the next rounds.' : isSwiss(opts) ? `Listed from the most points down.${isTeamSwiss(opts) ? ' Below each match between two teams are the matches of their players.' : ''}${opts.bye ? ` ${isTeamSwiss(opts) ? teamName(opts.bye) : opts.bye} has the bye, which counts as a win.` : ''}${opts.rematches ? ` ${plural(opts.rematches, 'rematch', 'rematches')} could not be avoided.` : ''} Enter the results on the Results tab, and set up the next round from there.` : isGauntlet(opts) ? `${isTeamGauntlet(opts) ? `When two teams meet, ${teamsText(opts.teamSize)}. ` : ''}Row 1 is played first. Its winner meets the player in row 2, and so on, up to the ${tags ? 'top seed. [n] is the place, where [1] comes in last' : 'last row'}. Enter the results on the Results tab.` : 'Row numbers are matches. ' + (tags ? '[n] is the slot in the seed order, where [1] is the top seed. ' : '') +
+            document.getElementById('pair-note').textContent = isTeamBracket(opts) ? `Numbered rows are matches between two teams${tags ? ', and [n] is the slot in the bracket' : ''}. Below each are the matches between their players: ${teamsText(opts.teamSize, isTeams(opts))}.${isBo3(opts) ? ' Every team plays both sets, against different opponents, and whoever wins one of the two plays a tiebreaker.' : isDouble(opts) ? ' A team that loses goes on in the losers bracket, and is out after losing there.' : isThree(opts) ? ' The last three teams play a round robin, repeated until one of them wins both matches in a round.' : isLeft(opts) ? ` It stops when ${opts.left} teams are left. Then set up the next stage on the Results tab.` : ''} Enter the results on the Results tab.` : isBo3(opts) ? 'Everyone plays both sets, against different opponents. ' + (tags ? '[n] is the seed. ' : '') + 'Whoever wins one of the two plays a tiebreaker. Enter the results on the Results tab, which fills in the tiebreakers and the next rounds.' : isSwiss(opts) ? `Listed from the most points down.${isTeamSwiss(opts) ? ' Below each match between two teams are the matches of their players.' : ''}${opts.bye ? ` ${isTeamSwiss(opts) ? teamName(opts.bye) : opts.bye} has the bye, which counts as a win.` : ''}${opts.rematches ? ` ${plural(opts.rematches, 'rematch', 'rematches')} could not be avoided.` : ''} Enter the results on the Results tab, and set up the next round from there.` : isGauntlet(opts) ? `${isTeamGauntlet(opts) ? `When two teams meet, ${teamsText(opts.teamSize)}. ` : ''}Row 1 is played first. Its winner meets the player in row 2, and so on, up to the ${tags ? 'top seed. [n] is the place, where [1] comes in last' : 'last row'}. Enter the results on the Results tab.` : 'Row numbers are matches. ' + (tags ? '[n] is the slot in the seed order, where [1] is the top seed. ' : '') +
                 (pad ? `${isThree(opts) && pairs.length === 3 ? 'The three winners' : `Winners of rows 1 and 2 meet, then rows 3 and 4, and so on.${isThree(opts) ? ' The last three' : ''}`}${isThree(opts) ? ' play a round robin, repeated until one of them wins both matches in a round.' : isLeft(opts) ? ` It stops when ${opts.left} players are left. Then set up the next stage on the Results tab.` : ''}${isDouble(opts) ? ' Whoever loses goes on in the losers bracket, and is out after losing there.' : ''}`
                      : 'Players are paired first against last, second against second-last, and so on. There is no bracket beyond this round.');
         }

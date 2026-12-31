@@ -238,10 +238,11 @@
             }
             if (isOrder({ format }) && orderProblem(parsePlayers(val('seeded')).length, names.length)) return orderProblem(parsePlayers(val('seeded')).length, names.length);
             if (isGauntlet({ format }) && gauntletProblem(names, teams)) return gauntletProblem(names, teams);
-            if (format === 'bracket' && document.getElementById(`${tab}-pad`).checked && document.getElementById(`${tab}-three`).checked && (tab === 'ver' || alwaysThree()) && names.length < 4) return 'A three-way final needs at least 4 players.';
-            const left = format === 'bracket' && document.getElementById(`${tab}-pad`).checked && !document.getElementById(`${tab}-three`).checked ? document.getElementById(`${tab}-left`) : null;
-            if (left && (left.value.trim() || left.validity?.badInput) && !leftOf(left.value.trim() || 0)) return `A bracket can stop with 2 to ${MAX_LEFT} players left. Leave the field empty to play to a winner.`;
-            if (left && leftOf(left.value) && names.length <= leftOf(left.value)) return `To stop with ${leftOf(left.value)} players left, a bracket needs more players than that.`;
+            const single = format === 'bracket' && document.getElementById(`${tab}-pad`).checked || format === 'teams', who = teams ? 'teams' : 'players';
+            if (single && document.getElementById(`${tab}-three`).checked && (tab === 'ver' || alwaysThree()) && names.length < 4) return `A three-way final needs at least 4 ${who}.`;
+            const left = single && !document.getElementById(`${tab}-three`).checked ? document.getElementById(`${tab}-left`) : null;
+            if (left && (left.value.trim() || left.validity?.badInput) && !leftOf(left.value.trim() || 0)) return `A bracket can stop with 2 to ${MAX_LEFT} ${who} left. Leave the field empty to play to a winner.`;
+            if (left && leftOf(left.value) && names.length <= leftOf(left.value)) return `To stop with ${leftOf(left.value)} ${who} left, a bracket needs more ${who} than that.`;
             if (isDouble({ format }) && names.length < 3) return `Double elimination needs at least 3 ${teams ? 'teams' : 'players'}.`;
             if (prefix !== 'ver') return apartProblem(getOptions(), parsePlayers(val('seeded')).length, parsePlayers(val('players')).length);
             let maxBracket = 2;

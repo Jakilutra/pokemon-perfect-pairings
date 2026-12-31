@@ -71,4 +71,10 @@
                 try { localStorage.setItem('pp-intro', folded ? 'hide' : 'show'); } catch (e) { /* storage blocked */ }
             });
             document.querySelectorAll('[data-open-guide]').forEach(b => b.addEventListener('click', () => fold(false)));
+            document.querySelectorAll('[data-open-formats]').forEach(b => b.addEventListener('click', () => {
+                fold(false);
+                const guide = document.getElementById('guide-formats'); guide.open = true;
+                guide.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+                guide.querySelector('summary').focus({ preventScroll: true });
+            }));
         }

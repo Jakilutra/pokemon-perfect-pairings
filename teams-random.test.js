@@ -7,7 +7,8 @@ const wd=(c,out,how,name='')=>{c.$('wd-open').click();ch(c,'wd-out',out);ch(c,'w
 const outs=c=>{c.$('wd-open').click();const o=[...c.$('wd-out').options].map(x=>x.value);c.$('wd-cancel').click();return o;};
 const rnd=mulberry32(77),R=n=>Math.floor(rnd()*n),pick=a=>a[R(a.length)];
 test('who is in every match, after any mix of results, line-ups, substitutes and teams that are replaced or put back',async()=>{const count={};const did=k=>count[k]=(count[k]||0)+1;let checked=0;
- for(let game=0;game<72;game++){const c=await boot();H.closeOld(2);const k=2+R(3),n=3+R(3),format=['teams','teamrr','teamdouble','teamrr','teambo3','teamrr'][game%6],bracket=format!=='teamrr',lines=Array.from({length:n},(_,t)=>`T${t}: ${Array.from({length:k},(_,j)=>`t${t}${'abcd'[j]}`).join(', ')}`);
+ for(let game=0;game<96;game++){const c=await boot();H.closeOld(2);const k=2+R(3),n=3+R(3),format=['teams','teamrr','teamdouble','teamrr','teambo3','teamrr'][game%6],bracket=format!=='teamrr',lines=Array.from({length:n},(_,t)=>`T${t}: ${Array.from({length:k},(_,j)=>`t${t}${'abcd'[j]}`).join(', ')}`);
+  if(format==='teams'){c.$('opt-kind').value='bracket';fire(c,'opt-kind','change');ch(c,'opt-team-size',String(k));if(n===5&&R(2)){c.$('opt-three').checked=true;fire(c,'opt-three','change');}else if(R(2))ch(c,'opt-left','2');}
   await H.hostDraw(c,{format,groups:1,players:lines.join('\n')});c.$('tab-play').click();ch(c,'play-swaps','subs');const extra=game%12<6?(format==='teamdouble'?'':bracket?'play-third':'play-playoff'):'';if(extra){c.$(extra).checked=true;fire(c,extra,'change');}
   // the model: who holds every place, what line-ups were set and for which holder of the team, and who was in a match when its result went in
   const T=Object.fromEntries(lines.map(l=>[l,{name:l.split(': ')[0],era:0,now:l.split(': ')[1].split(', '),gone:Array(k).fill(false)}])),ids=l=>l.split(': ')[1].split(', '),lu={},froze={};let fresh=0;

@@ -183,13 +183,14 @@ describe('the introduction: short summary, then click-to-open sections', () => {
     return { c, card, kids: [...card.children], section: id => c.$(id) };
   };
 
-  test('the card is a heading, a short summary, and four sections in reading order', async () => {
+  test('the card is a heading, a short summary, and five sections in reading order', async () => {
     const { kids } = await intro();
-    assert.deepEqual(kids.map(k => k.tagName), ['H2', 'P', 'DETAILS', 'DETAILS', 'DETAILS', 'DETAILS']);
-    assert.deepEqual(kids.slice(2).map(k => k.id), ['guide-why', 'guide-steps', 'guide-inside', 'hash-guide']);
+    assert.deepEqual(kids.map(k => k.tagName), ['H2', 'P', 'DETAILS', 'DETAILS', 'DETAILS', 'DETAILS', 'DETAILS']);
+    assert.deepEqual(kids.slice(2).map(k => k.id), ['guide-why', 'guide-steps', 'guide-formats', 'guide-inside', 'hash-guide']);
     assert.deepEqual(kids.slice(2).map(k => clean(k.querySelector('summary'))), [
       'Why this tool exists',
       'How to use it, step by step',
+      'The formats, and what each of them can do',
       'What happens inside the draw',
       'Exactly how every hash is calculated (to check by hand or with a chatbot)']);
     assert.equal(clean(kids[0]), 'How provably fair pairings work');
@@ -200,11 +201,11 @@ describe('the introduction: short summary, then click-to-open sections', () => {
     const sections = kids.slice(2);
     assert.ok(sections.every(d => d.open === false), 'all closed by default');
     sections[1].open = true;
-    assert.deepEqual(sections.map(d => d.open), [false, true, false, false]);
+    assert.deepEqual(sections.map(d => d.open), [false, true, false, false, false]);
     sections[1].open = false;
   });
 
-  test('only the heading, one short summary line and the four section titles show while everything is closed', async () => {
+  test('only the heading, one short summary line and the section titles show while everything is closed', async () => {
     const { kids } = await intro();
     const shown = clean(kids[0]) + ' ' + clean(kids[1]) + ' ' + kids.slice(2).map(d => clean(d.querySelector('summary'))).join(' ');
     assert.ok(shown.length < 700, `${shown.length} characters are visible before anything is opened`);

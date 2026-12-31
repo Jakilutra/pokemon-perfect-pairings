@@ -200,7 +200,8 @@ describe('folded options', () => {
     assert.equal(text(c, 'opt-more'), 'Options: RBY, GSC in a drawn order; stops when 4 are left');
     set(c, 'opt-tiers', 'A, B, C, D, E'); assert.match(text(c, 'opt-more'), /^Options: 5 tiers in a drawn order;/);
     set(c, 'opt-format', 'double'); assert.doesNotMatch(text(c, 'opt-more'), /are left/, 'a field that is not used is not in it');
-    set(c, 'opt-format', 'teams'); assert.ok(c.$('opt-more').classList.contains('hidden'), 'nothing to set');
+    set(c, 'opt-format', 'teams'); assert.equal(text(c, 'opt-more'), 'Options: stops when 4 are left', 'teams have no tier for each round');
+    set(c, 'opt-format', 'teamdouble'); assert.ok(c.$('opt-more').classList.contains('hidden'), 'nothing to set');
     set(c, 'ann-on', true); set(c, 'ann-format', 'bracket');
     assert.equal(text(c, 'ann-more'), 'Longer sets, tiers, stopping early, third place: none set');
     set(c, 'ann-length-1', '5'); set(c, 'ann-third', true);

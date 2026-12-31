@@ -11,11 +11,13 @@
             : names.some(n => /^@?winner of match \d+$/i.test(teams ? teamName(n) : n)) ? 'Names like "Winner of match 1" are reserved in a gauntlet.' : '';
         // Three-way final: single elimination down to three players instead of two. It has 6, 12, 24 or another 3 x 2^n slots. The last three play a round robin, again and again until one of them
         // has more set points than the others: a set always has a winner here, so either somebody wins both of theirs, or everybody has won one.
-        const isThree = opts => !!opts?.three && (opts.format || 'bracket') === 'bracket' && opts.pad !== false;
+        const isSingle = opts => (opts?.format || 'bracket') === 'bracket' || isTeams(opts);   // single elimination, of players or teams
+        const isThree = opts => !!opts?.three && isSingle(opts) && opts.pad !== false;
         // A bracket that stops when a number of players are left, who go on to a stage of its own: 8 left means 16, 32 or another 8 x 2^n slots.
         const MAX_LEFT = 128, leftOf = v => Number.isInteger(Number(v)) && Number(v) >= 2 && Number(v) <= MAX_LEFT ? Number(v) : 0;
-        const isLeft = opts => !!leftOf(opts?.left) && (opts.format || 'bracket') === 'bracket' && opts.pad !== false && !opts.three;
-        const leftText = opts => `${leftOf(opts.left)} players left, who go on to the next stage`;
+        const isLeft = opts => !!leftOf(opts?.left) && isSingle(opts) && opts.pad !== false && !opts.three;
+        const ofTeams = (text, opts) => hasTeams(opts) ? text.replace(/\bplayers\b/g, 'teams') : text;   // the same rule for teams
+        const leftText = opts => ofTeams(`${leftOf(opts.left)} players left, who go on to the next stage`, opts);
         // How many are left at the end of the slots that a bracket grows from: 2 for the final
         const endOf = opts => isThree(opts) ? 3 : isLeft(opts) ? leftOf(opts.left) : 2;
         const THREE_FINAL = 'Three-way final', THREE_RULE = 'three-way. The last 3 players play a round robin, repeated until one of them wins both matches in a round';
@@ -42,14 +44,14 @@
         }
 
         // third: whoever has won it still leaves the other two to play each other, for third place. Without that, their match is not needed any more.
-        // The rounds of a three-way final. three: who is in it, as {id, at, seat}, in the order of their seeds. first: the number of its first round
-        function threeWayRounds(three, first, results, log, third = false) {
+        // The rounds of a three-way final. meet: plays a match in another way, see teamThreeRounds. three: who is in it, as {id, at, seat}, in the order of their seeds. first: the number of its first round
+        function threeWayRounds(three, first, results, log, third = false, meet = null) {
             const rounds = [], names = three.map(x => x.id);
             for (let n = 0; ; n++) {
                 const title = n ? `${THREE_FINAL}, replay ${n}` : THREE_FINAL, at = Math.max(...(n ? rounds[n - 1].map(m => m.since) : [0]));
                 const list = [[1, 2], [0, 2], [0, 1]].map(([a, b], i) => {
                     const two = [three[a], three[b]], seats = two.map(x => x.id === null ? null : x.seat);
-                    return { ...playedMatch(`${first + n}.${i + 1}`, two.map(x => x.id), Math.max(at, ...two.map(x => x.at)), results, log, true), round: first + n, title, part: 'R', sources: null, seats, after: seats, tags: seats.map(s => s ? s.tag : ''), out: false, skip: false };
+                    return { ...(meet ? meet(first + n, i, two, { phase: title, since: at }) : playedMatch(`${first + n}.${i + 1}`, two.map(x => x.id), Math.max(at, ...two.map(x => x.at)), results, log, true)), round: first + n, title, part: 'R', sources: null, seats, after: seats, tags: seats.map(s => s ? s.tag : ''), out: false, skip: false };
                 });
                 rounds.push(list);
                 const wins = names.map(id => id === null ? 0 : list.filter(m => m.through === id).length), best = wins.indexOf(2), done = list.every(m => m.side >= 0);
