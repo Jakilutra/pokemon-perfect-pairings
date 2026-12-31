@@ -55,8 +55,8 @@
 
         // Without results only byes are known in advance: whoever has one is already in round two. Also returns where each match is, to click on.
         function bracketPicture(pairs, opts, event, caption, results = {}, log = []) {
-            const kind = bracketKind(opts) || true, two = isTwoLives(kind), third = hasThird(kind) && pairs.length > 1, three = isBo3Kind(kind), teams = isTeamKind(kind), played = bracketRounds(pairs, results, kind, log, opts.lineups), solo = opts.solo ? bracketSolo(played, results, log) : null, hits = [];
-            const scoreOf = (m, side) => m.result ? scorePart(m.result, side) : '', scores = [...played.flat(), ...(solo ? [solo] : [])].flatMap(m => [scoreOf(m, 0), scoreOf(m, 1)]).filter(Boolean);
+            const kind = bracketKind(opts) || true, two = isTwoLives(kind), third = hasThird(kind) && pairs.length > 1, three = isBo3Kind(kind), teams = isTeamKind(kind), played = bracketRounds(pairs, results, kind, log, opts.lineups), solo = opts.solo ? { ...bracketSolo(played, results, log), early: !!opts.title } : null, title = opts.title ? bracketTitle(played, solo, opts.title, results, log, opts.lineups) : null, hits = [];
+            const scoreOf = (m, side) => m.result ? scorePart(m.result, side) : '', scores = [...played.flat(), ...(solo ? [solo] : []), ...(title ? title.matches : [])].flatMap(m => [scoreOf(m, 0), scoreOf(m, 1)]).filter(Boolean);
             const scoreRoom = scores.length ? Math.ceil(Math.max(14, ...scores.map(t => textWidth(t, 14, 700)))) + 10 : 0;
             const line = kind === 'gauntlet', open = isLeftKind(kind), trio = isThreeKind(kind) || open, size = pairs.length * 2, rounds = Math.round(Math.log2(trio ? size / endOfKind(kind) : size)), cols = trio ? played.length + (open ? 1 : 0) : rounds * 2 - 1;
             const slot = (name, rank) => ({ name: atSign(name, opts.at && 'post') + name,
@@ -68,14 +68,16 @@
             // The two sides of a match, with the score of each if it has a result
             const entriesOf = m => m.ids.map((id, side) => id === null ? null : { ...(slots.get(id) || slot(id, null)), ...(m.sides[side] === id ? {} : slot(m.sides[side], slots.get(id)?.rank ?? null)), ...(m.tags && slots.get(id)?.rank ? { rank: shortTag(m.tags[side]) } : {}), ...(m.result ? { won: m.side === side, score: scoreOf(m, side) } : {}) });
             const tagRoom = opts.tags === false ? 0 : Math.max(...(teams ? played.flat().flatMap(m => m.duel.ranks.map(t => shortTag(String(t)))) : played.flat().flatMap(m => m.tags.map(shortTag))).map(t => textWidth(`[${t}]`, 10))) + 8;
-            const W = Math.ceil(Math.min(240, Math.max(128, ...[...slots.values(), ...(teams ? pairs.flatMap(p => p.slice(0, 2)).map(teamRow) : []), ...(teams ? played.flat().flatMap(m => m.sides).filter(Boolean).map(n => slot(n, null)) : []), ...log.filter(e => e.in).map(e => teams ? teamRow(e.in) : slot(e.in, null))].map(x => textWidth(x.name, 13, 600) + tagRoom + scoreRoom + 20), ...(teams ? played.flat().flatMap(m => m.duel.names).filter(Boolean).map(n => textWidth(n, 17, 400, TITLE_FONT) + tagRoom + 26 + 20) : [])))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
+            const W = Math.ceil(Math.min(240, Math.max(128, ...[...slots.values(), ...(teams ? pairs.flatMap(p => p.slice(0, 2)).map(teamRow) : []), ...(teams ? played.flat().flatMap(m => m.sides).filter(Boolean).map(n => slot(n, null)) : []), ...(title ? [...title.matches.flatMap(m => m.sides), ...(title.duel?.names || [])].filter(Boolean).map(n => slot(n, null)) : []), ...log.filter(e => e.in).map(e => teams ? teamRow(e.in) : slot(e.in, null))].map(x => textWidth(x.name, 13, 600) + tagRoom + scoreRoom + 20), ...(teams ? played.flat().flatMap(m => m.duel.names).filter(Boolean).map(n => textWidth(n, 17, 400, TITLE_FONT) + tagRoom + 26 + 20) : [])))), G = 28, H = 24, unit = 62, M = 16, top = 62 + caption.length * 15 + 28;
             const half = Math.max(1, size / 4) * unit, columns = two && played.at(-1)[0].part === 'S' ? cols + 1 : cols, gap = 58;   // gap: between the two brackets of a double elimination
             const labels = teams && opts.labels || [], tierW = labels.length ? Math.ceil(Math.min(130, Math.max(...labels.map(t => textWidth(t, 11, 600))))) + 10 : 0;   // a column for what each position is for
             const bands = three ? bo3Bands() : teams ? teamBands() : null;
             const step = Math.min(44, 560 / Math.max(1, pairs.length - 1)), rise = 2 * H + 22;   // of the stairs of a gauntlet
             const width = line ? Math.max(460, 2 * M + W + (pairs.length - 1) * step) : bands ? bands.width : Math.max(460, M * 2 + columns * W + (columns - 1) * G), height = line ? top + 24 + (pairs.length - 1) * rise + 2 * H + 24 : bands ? bands.height : trio ? top + Math.max(pairs.length * unit, open ? 0 : 330) + M : two ? top + size * unit * 0.75 + gap + M : top + Math.max(half, unit * 2, third ? 224 : 0) + M;
             const mid = top + (height - top - M) / 2, left = (width - columns * W - (columns - 1) * G) / 2;
-            const { svg, add } = startPicture(width, height, line ? `Gauntlet of ${plural(pairs.length + 1, 'player')}` : `Bracket for ${size} slots`, eventTitle(event, 'Bracket'), caption);
+            // Under everything else: the winner against the reigning champion
+            const titleCards = title?.duel ? { duel: title.duel, boards: title.matches.filter(m => m.part === 'M'), ties: title.matches.filter(m => m.part === 'T' && m.known) } : null, titleRoom = title ? (titleCards ? cardHeight(titleCards) : 2 * H + 6) + 108 : 0;
+            const { svg, add } = startPicture(width, height + titleRoom, line ? `Gauntlet of ${plural(pairs.length + 1, 'player')}` : `Bracket for ${size} slots`, eventTitle(event, 'Bracket'), caption);
             // Each quarter of the bracket has a colour, so a path to the final is easy to follow
             const quarter = (side, r, i) => rounds > 2 && r < rounds - 2 ? GROUP_COLOURS[side * 2 + (i >= (size >> (r + 3)) ? 1 : 0)][0] : '#64748b';
             const label = r => bracketRoundName(r + 1, size >> (r + 1));
@@ -93,6 +95,7 @@
             const colX = c => left + c * (W + G);
             const tierIn = r => tierNumber(opts.tierOrder, tierIndex(kind, played, played[r][0]));
             const head = (c, text) => add('text', { x: colX(c) + W / 2, y: top - 12, 'font-size': 18, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#e2e8f0' }, text);
+            if (title) drawTitle();
             if (line) { drawGauntlet(); return { svg, hits }; }
             if (trio && !teams && !three) { drawTrio(); return { svg, hits }; }
             if (three) { drawBo3(); return { svg, hits }; }
@@ -131,6 +134,23 @@
                 entriesOf(m).forEach((entry, side) => box(colX(c), y + (side ? H / 2 : -H / 2), entry, '#cd7f32'));
             }
             return { svg, hits };
+
+            function drawTitle() {
+                const y = height + 14, x = width / 2 - W - 2;
+                add('line', { x1: M, x2: width - M, y1: height - 4, y2: height - 4, stroke: '#334155' });
+                add('text', { x: width / 2, y: y + 14, 'font-size': 22, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: '#F6C927' }, TITLE_MATCH);
+                ['The winner', REIGNING].forEach((text, side) => add('text', { x: width / 2 + (side ? 1 : -1) * (W / 2 + 2) + (titleCards ? tierW / 2 : 0), y: y + 34, 'font-size': 12, 'font-weight': 600, 'text-anchor': 'middle', fill: '#94a3b8' }, text));
+                let low = y + 40;
+                if (titleCards) { drawCard(titleCards, width / 2 - bands.cardW / 2, low, '#F6C927'); low += cardHeight(titleCards); }
+                else {
+                    const [m] = title.matches;
+                    add('rect', { x: x - 8, y: low, width: 2 * W + 20, height: H + 16, rx: 8, fill: 'none', stroke: '#F6C927', 'stroke-opacity': 0.6 });
+                    entriesOf(m).forEach((entry, side) => box(x + side * (W + 4), low + 8 + H / 2, entry && { ...entry, rank: null }, '#F6C927'));   // the seeds are over
+                    hits.push({ m, x, y: low + 8, width: 2 * W + 4, height: H });
+                    low += H + 16;
+                }
+                champion(width / 2, low + 34, title.winner, width - 2 * M);
+            }
 
             // A gauntlet: stairs, from the first match at the bottom to the last at the top
             function drawGauntlet() {
@@ -193,36 +213,40 @@
                 }
                 return { list, cardW, crownY: crownY || y, width: Math.max(460, M * 2 + across * cardW + (across - 1) * G), height: y + (crownY || open ? 0 : 44 + room) };
             }
+            // One match between two teams: the teams with their score, and below them the matches of their players
+            function drawCard(card, x, cy, colour) {
+                const { duel, boards, ties } = card, { cardW } = bands, cardH = cardHeight(card);
+                add('rect', { x, y: cy, width: cardW, height: cardH, rx: 8, fill: 'none', stroke: colour, 'stroke-opacity': 0.6 });
+                const sign = duel.set ? `Set ${duel.set}` : duel.number ? String(duel.number) : '';
+                if (sign) add('text', { x: x + 8, y: cy - 3, 'font-size': 10, 'font-weight': 600, fill: '#94a3b8' }, sign);
+                [0, 1].forEach(side => {
+                    const name = duel.names[side], bx = x + 8 + tierW + side * (W + 4), rank = opts.tags !== false && name && !isBye(name) && duel.ranks[side] ? `[${shortTag(String(duel.ranks[side]))}]` : '', room = duel.started ? 26 : 0;
+                    add('rect', { x: bx, y: cy + 8, width: W, height: 30, rx: 4, fill: name && !isBye(name) ? '#334155' : '#0f172a', stroke: colour });
+                    if (name) add('text', { x: bx + 10, y: cy + 29, 'font-size': 17, 'font-family': TITLE_FONT, fill: isBye(name) || duel.side === 1 - side ? '#94a3b8' : '#ffffff' }, shorten(name, W - 20 - room - (rank ? textWidth(rank, 10) + 6 : 0), 17, 400, TITLE_FONT)).append(Object.assign(document.createElementNS(SVG_NS, 'title'), { textContent: name }));
+                    else if (duel.comes?.[side]) add('text', { x: bx + 10, y: cy + 27, 'font-size': 12, 'font-style': 'italic', fill: '#94a3b8' }, duel.comes[side]);
+                    if (rank) add('text', { x: bx + W - 8 - room, y: cy + 27, 'font-size': 10, 'text-anchor': 'end', fill: '#94a3b8' }, rank);
+                    if (duel.started) add('text', { x: bx + W - 9, y: cy + 29, 'font-size': 16, 'font-weight': 700, 'text-anchor': 'end', fill: duel.side === side ? '#fde047' : '#94a3b8' }, String(duel.score[side]));
+                });
+                if (duel.bye) return;
+                let at = cy + 48 + H / 2;
+                const row = m => {
+                    entriesOf(m).forEach((entry, side) => box(x + 8 + tierW + side * (W + 4), at, entry || (m.skip && duel.side >= 0 ? { name: 'Not needed', bye: true } : null), colour));
+                    if (tierW && m.part === 'M' && labels[m.place]) add('text', { x: x + 8, y: at + 4, 'font-size': 11, 'font-weight': 600, fill: '#cbd5e1' }, shorten(labels[m.place], tierW - 6, 11, 600));
+                    hits.push({ m, x: x + 8 + tierW, y: at - H / 2, width: 2 * W + 4, height: H });
+                    at += 29;
+                };
+                boards.forEach(row);
+                if (ties.length) { add('text', { x: x + cardW / 2, y: at + 4, 'font-size': 12, 'font-weight': 600, 'text-anchor': 'middle', fill: '#94a3b8' }, 'fate' in duel ? 'Winners against each other' : ties.length > 1 ? 'Tiebreakers' : 'Tiebreaker'); at += 22; ties.forEach(row); }
+            }
             function drawTeams() {
                 const { list, cardW } = bands;
                 list.forEach(({ cards, cols, y, rows }) => {
                     const { duel: { final }, boards: [{ phase, forThird }] } = cards[0], x0 = (width - cols * cardW - (cols - 1) * G) / 2;
                     add('text', { x: width / 2, y: y + 18, 'font-size': 22, 'font-family': TITLE_FONT, 'text-anchor': 'middle', fill: final ? '#F6C927' : '#e2e8f0' }, phase.replace(THIRD_PLACE, 'Third place'));
                     cards.forEach((card, i) => {
-                        const { duel, boards, ties } = card;
-                        const x = x0 + (i % cols) * (cardW + G), cardH = cardHeight(card), cy = y + 34 + rows.slice(0, Math.floor(i / cols)).reduce((sum, h) => sum + h + G / 2, 0);
+                        const x = x0 + (i % cols) * (cardW + G), cy = y + 34 + rows.slice(0, Math.floor(i / cols)).reduce((sum, h) => sum + h + G / 2, 0);
                         const colour = final ? '#F6C927' : forThird ? '#cd7f32' : cards.length > 1 ? GROUP_COLOURS[i % GROUP_COLOURS.length][0] : '#64748b';
-                        add('rect', { x, y: cy, width: cardW, height: cardH, rx: 8, fill: 'none', stroke: colour, 'stroke-opacity': 0.6 });
-                        const sign = duel.set ? `Set ${duel.set}` : duel.number ? String(duel.number) : '';
-                        if (sign) add('text', { x: x + 8, y: cy - 3, 'font-size': 10, 'font-weight': 600, fill: '#94a3b8' }, sign);
-                        [0, 1].forEach(side => {
-                            const name = duel.names[side], bx = x + 8 + tierW + side * (W + 4), rank = opts.tags !== false && name && !isBye(name) ? `[${shortTag(String(duel.ranks[side]))}]` : '', room = duel.started ? 26 : 0;
-                            add('rect', { x: bx, y: cy + 8, width: W, height: 30, rx: 4, fill: name && !isBye(name) ? '#334155' : '#0f172a', stroke: colour });
-                            if (name) add('text', { x: bx + 10, y: cy + 29, 'font-size': 17, 'font-family': TITLE_FONT, fill: isBye(name) || duel.side === 1 - side ? '#94a3b8' : '#ffffff' }, shorten(name, W - 20 - room - (rank ? textWidth(rank, 10) + 6 : 0), 17, 400, TITLE_FONT)).append(Object.assign(document.createElementNS(SVG_NS, 'title'), { textContent: name }));
-                            else if (duel.comes?.[side]) add('text', { x: bx + 10, y: cy + 27, 'font-size': 12, 'font-style': 'italic', fill: '#94a3b8' }, duel.comes[side]);
-                            if (rank) add('text', { x: bx + W - 8 - room, y: cy + 27, 'font-size': 10, 'text-anchor': 'end', fill: '#94a3b8' }, rank);
-                            if (duel.started) add('text', { x: bx + W - 9, y: cy + 29, 'font-size': 16, 'font-weight': 700, 'text-anchor': 'end', fill: duel.side === side ? '#fde047' : '#94a3b8' }, String(duel.score[side]));
-                        });
-                        if (duel.bye) return;
-                        let at = cy + 48 + H / 2;
-                        const row = m => {
-                            entriesOf(m).forEach((entry, side) => box(x + 8 + tierW + side * (W + 4), at, entry || (m.skip && duel.side >= 0 ? { name: 'Not needed', bye: true } : null), colour));
-                            if (tierW && m.part === 'M' && labels[m.place]) add('text', { x: x + 8, y: at + 4, 'font-size': 11, 'font-weight': 600, fill: '#cbd5e1' }, shorten(labels[m.place], tierW - 6, 11, 600));
-                            hits.push({ m, x: x + 8 + tierW, y: at - H / 2, width: 2 * W + 4, height: H });
-                            at += 29;
-                        };
-                        boards.forEach(row);
-                        if (ties.length) { add('text', { x: x + cardW / 2, y: at + 4, 'font-size': 12, 'font-weight': 600, 'text-anchor': 'middle', fill: '#94a3b8' }, 'fate' in duel ? 'Winners against each other' : ties.length > 1 ? 'Tiebreakers' : 'Tiebreaker'); at += 22; ties.forEach(row); }
+                        drawCard(card, x, cy, colour);
                     });
                 });
                 if (!open) champion(width / 2, bands.crownY + 20, bracketWinner(played), width - 2 * M);

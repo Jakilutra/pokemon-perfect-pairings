@@ -18,7 +18,7 @@
         // How late in the bracket a match is, as the number of matches in its round. The match for third place is as long as the semifinals.
         function lateness(state, m) {
             const kind = state.knockout, n = lastDraw.pairs.length;
-            if (m.part === 'C') return 1;   // the players of the winning team, in a set as long as the final
+            if (m.part === 'C' || m.titled) return 1;   // what comes after the final is as long as the final
             if (!kind || isLeftKind(kind)) return Infinity;
             if (m.duel?.late) return m.duel.late;
             if (isTwoLives(kind)) return m.part === 'F' || m.part === 'S' ? 1 : m.part === 'L' && m.title === 'Losers final' || m.part === 'W' && state.rounds[m.round - 1].length === 1 ? 2 : Infinity;
@@ -31,6 +31,7 @@
         // The length of the set in a match: {bestOf, playAll}
         function setOf(state, m) {
             let { bestOf, playAll } = state;
+            if (m.titled && state.titleSets) return { bestOf: state.titleSets, playAll: 0 };
             if (!state.groups) { const late = lateness(state, m); for (const k of LENGTH_ROUNDS) if (late <= k && state.lengths[k]) bestOf = state.lengths[k]; }
             return { bestOf, playAll };
         }
@@ -53,5 +54,7 @@
                 if (name) document.querySelector(`#${prefix}-length-${k}-field span`).textContent = `Sets in the ${name}`;
             }
         }
+        // The menu for the title match, which can have a length of its own
+        const titleSetsMenu = prefix => document.getElementById(`${prefix}-defence-sets`).replaceChildren(new Option('As long as the match before it', ''), ...BEST_OF.map(n => new Option(firstTo(n), String(n))));
         const readLengths = (prefix, kind) => lengthsIn(kind, Object.fromEntries(LENGTH_ROUNDS.map(k => [k, Number(document.getElementById(`${prefix}-length-${k}`).value)])));
         const fillLengths = (prefix, lengths = {}) => LENGTH_ROUNDS.forEach(k => { document.getElementById(`${prefix}-length-${k}`).value = lengths[k] ? String(lengths[k]) : ''; });

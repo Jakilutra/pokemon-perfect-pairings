@@ -139,6 +139,7 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
         ['Team Bo3 bracket with a three-way final', { 'opt-format': 'teambo3', 'opt-three': true, 'gen-players': teams(5) }], ['Team three-way final', { 'opt-format': 'teams', 'opt-three': true, 'gen-players': teams(6) }], ['Team bracket that stops early', { 'opt-format': 'teams', 'opt-left': '3', 'gen-players': teams(6) }, { goesOn: 'teamrr' }],
         ['Team double elimination', { 'opt-format': 'teamdouble', 'gen-players': teams(5) }], ['Team Bo3 bracket', { 'opt-format': 'teambo3', 'gen-players': teams(5) }],
         ['Team round robin', { 'opt-format': 'teamrr', 'opt-groups': '1', 'gen-players': teams(4) }], ['Divisions', { 'opt-format': 'teamdiv', 'opt-groups': '2', 'gen-players': teams(8) }, { goesOn: 'teams' }], ['Team Swiss', { 'opt-format': 'teamswiss', 'opt-rounds': '1', 'gen-players': teams(5) }],
+        ['Double elimination for pairs', { 'opt-format': 'teamdouble', 'gen-players': 'Rocket: Jessie, James\nAqua: Archie, Shelly\nMagma: Maxie, Tabitha' }], ['Team round robin for pairs', { 'opt-format': 'teamrr', 'opt-groups': '1', 'gen-players': 'Rocket: Jessie, James\nAqua: Archie, Shelly\nMagma: Maxie, Tabitha' }],
         ['Team gauntlet', { 'opt-format': 'teamgauntlet', 'gen-players': teams(4) }], ['Order', { 'opt-format': 'order', 'gen-players': people(16) }]
       ]) {
         await draw(what, fields);
@@ -146,6 +147,18 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
         await page.click('#tab-play');
         assert.equal(await playOn(), true, `${name}: ${what} was played to the end`);
         await noSideScroll(`Results, ${what}`);
+        // The two partners who won against each other, and the winner against the reigning champion
+        if (!more) {
+          const pairs = /pairs/.test(what), alone = pairs || !fields['opt-format']?.startsWith('team');
+          await page.evaluate(() => { document.getElementById('play-more').open = true; });
+          if (pairs) await page.check('#play-solo');
+          await page.check('#play-defence');
+          await page.fill('#play-reigning', alone ? 'Cynthia' : 'Champions: Cynthia, Steven, Wallace'); await page.press('#play-reigning', 'Tab');
+          await playOn();
+          assert.equal(await playOn(), true, `${name}: the title match of ${what} was played`);
+          assert.match(await page.textContent('#play-winner'), pairs ? /Winner: .* · Partner match: .* · Champion: / : /Winner: .* · Champion: /, `${name}: champion of ${what}`);
+          await noSideScroll(`Title match, ${what}`);
+        }
         const [picture] = await Promise.all([page.waitForEvent('download'), page.click('#play-picture .picture-download')]);
         assert.ok(fs.statSync(await picture.path()).size > 1000, `${name}: picture of ${what} is empty`);
         if (!more) continue;

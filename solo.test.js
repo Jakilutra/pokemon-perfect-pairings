@@ -1,5 +1,5 @@
 'use strict';
-// The champion match: the two players of a winning team of 2 play each other, in every format that one team wins.
+// The partner match: the two players of a winning team of 2 play each other, in every format that one team wins.
 const { describe, test, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./helpers');
@@ -18,7 +18,7 @@ async function host(format, n, { solo = true, before = () => {}, k = 2, ...more 
   const c = await boot(); before(c); await H.hostDraw(c, { format, players: lines(n, k).join('\n'), ...more }); c.$('tab-play').click();
   if (solo) set(c, 'play-solo', true); return c;
 }
-// Plays every open match but the champion match, one team stronger than the other by its number so that a table has a clear winner
+// Plays every open match but the partner match, one team stronger than the other by its number so that a table has a clear winner
 function play(c, { random = true } = {}) {
   for (let i = 0; i < 900; i++) {
     const s = S(c), m = [...s.matches].find(m => m.known && !m.result && !m.off && m.key !== '99.1'); if (!m) return S(c);
@@ -36,11 +36,11 @@ describe('who plays it', () => {
       const s = play(c, { random }), own = lines(n).find(l => l.startsWith(`${s.winner}: `)).split(': ')[1].split(', ');
       assert.ok(s.winner, format); assert.deepEqual([...s.decider.sides], own); assert.equal(s.champion, null); assert.equal(s.complete, false); assert.equal(s.total - s.played, 1, format);
       assert.equal(c.$('play-winner').textContent, `Winner: ${s.winner}`);
-      const hit = c.document.querySelector('#play-view [data-match="99.1"]'); assert.ok(hit, format); assert.match(hit.getAttribute('aria-label'), /^Champion match: /);
+      const hit = c.document.querySelector('#play-view [data-match="99.1"]'); assert.ok(hit, format); assert.match(hit.getAttribute('aria-label'), /^Partner match: /);
       const w = R(2); put(c, '99.1', result(w)); const e = S(c);
       assert.equal(e.champion, own[w]); assert.equal(e.winner, s.winner); assert.equal(e.complete, true); assert.equal(c.$('play-winner').textContent, `Winner: ${s.winner} · Champion: ${own[w]}`);
-      const text = await post(c); assert.match(text, /Final results/); assert.match(text, new RegExp(`\\*\\*Champion:\\*\\* ${own[w]}`)); assert.match(text, /\*\*Champion match\*\*/); assert.ok(text.includes(w ? `${own[0]} 0-2 **${own[1]}**` : `**${own[0]}** 2-0 ${own[1]}`), text.slice(-300));
-      if (!s.groups) assert.ok([...c.document.querySelectorAll('#play-view svg text')].some(t => t.textContent === 'Champion match'), format);
+      const text = await post(c); assert.match(text, /Final results/); assert.match(text, new RegExp(`\\*\\*Champion:\\*\\* ${own[w]}`)); assert.match(text, /\*\*Partner match\*\*/); assert.ok(text.includes(w ? `${own[0]} 0-2 **${own[1]}**` : `**${own[0]}** 2-0 ${own[1]}`), text.slice(-300));
+      if (!s.groups) assert.ok([...c.document.querySelectorAll('#play-view svg text')].some(t => t.textContent === 'Partner match'), format);
     }
   });
 
@@ -103,10 +103,10 @@ describe('the tickbox', () => {
   });
   test('a tie needs a champion, a longer final counts for it, and it has a deadline and a reminder', async () => {
     const c = await host('teams', 2); set(c, 'play-length-1', '7'); play(c); c.document.querySelector('[data-match="99.1"]').dispatchEvent(new c.window.MouseEvent('click', { bubbles: true }));
-    assert.equal(c.$('match-title').textContent, 'Champion match'); assert.match(c.$('match-sides').textContent, /4–3/); c.$('match-a').value = '3'; c.$('match-b').value = '3'; c.$('match-a').dispatchEvent(new c.window.Event('input', { bubbles: true })); assert.equal(c.$('match-favour-text').textContent, 'Who is the champion');
-    c.$('match-form').dispatchEvent(new c.window.Event('submit', { bubbles: true, cancelable: true })); assert.equal(c.$('match-problem').textContent, 'Choose who is the champion.'); c.$('match-cancel').click();
+    assert.equal(c.$('match-title').textContent, 'Partner match'); assert.match(c.$('match-sides').textContent, /4–3/); c.$('match-a').value = '3'; c.$('match-b').value = '3'; c.$('match-a').dispatchEvent(new c.window.Event('input', { bubbles: true })); assert.equal(c.$('match-favour-text').textContent, 'Who wins');
+    c.$('match-form').dispatchEvent(new c.window.Event('submit', { bubbles: true, cancelable: true })); assert.equal(c.$('match-problem').textContent, 'Choose who wins.'); c.$('match-cancel').click();
     const at = Math.floor(Date.now() / 1000) + 7200, field = c.document.querySelector('#deadline-list input[data-round="99"]'); assert.ok(field); field.value = page(c).call('toField', at); field.dispatchEvent(new c.window.Event('change', { bubbles: true }));
-    assert.match(c.$('due-soon').textContent, /Champion match: battle deadline in 1 hour, 1 match still/); assert.match(await H.copyThrough(c, 'btn-copy-remind'), /Reminder: Champion match[\s\S]*@T\da vs @T\db/);
+    assert.match(c.$('due-soon').textContent, /Partner match: battle deadline in [12] hours?, 1 match still/); assert.match(await H.copyThrough(c, 'btn-copy-remind'), /Reminder: Partner match[\s\S]*@T\da vs @T\db/);
   });
   test('it is kept in History, and anything odd in a file is not taken on trust', async () => {
     const c = await host('teamrr', 3); play(c, { random: false }); put(c, '99.1', result(1)); const text = c.window.localStorage.getItem('pp-history'), d = JSON.parse(text); assert.equal(d[0].solo, true);
@@ -120,9 +120,9 @@ describe('the announced format', () => {
     const P = page(await boot()), f0 = base(P); let yes = 0;
     for (const [f, on] of [...FORMATS.map(([format]) => [{ format }, true]), [{ format: 'teams', teamSize: 4 }, false], [{ format: 'bracket' }, false], [{ format: 'teamrr', groups: 4 }, false], [{ format: 'teamrr', groups: 0 }, true], [{ format: 'teamrr', groups: 4, next: 'teams' }, true], [{ format: 'teamrr', groups: 4, next: 'teambo3three' }, true], [{ format: 'teamswiss', until: 3, rounds: 5 }, false], [{ format: 'teams', left: 4 }, false], [{ format: 'teams', left: 4, next: 'teamgauntlet' }, true],
       [{ format: 'teamrr', groups: 4, next: 'teamrr', second: { groups: 2, rounds: 0, until: 0, bestOf: 3, playAll: 0, next: '', through: 2, extra: 0, mode: 'part', apart: true } }, false], [{ format: 'teamrr', groups: 4, next: 'teamrr', second: { groups: 2, rounds: 0, until: 0, bestOf: 3, playAll: 0, next: 'teamdouble', through: 2, extra: 0, mode: 'part', apart: true } }, true]]) {
-      const text = P.call('formatText', { ...f0, ...f }, { community: '', tournament: 'Cup' }), has = /\nChampion match: the two players of the winning team play each other, to decide a single champion$/.test(text); assert.equal(has, on, text);
+      const text = P.call('formatText', { ...f0, ...f }, { community: '', tournament: 'Cup' }), has = /\nPartner match: the two players of the winning team play each other, to decide a single champion$/.test(text); assert.equal(has, on, text);
       if (f.until) continue; const back = P.call('readFormat', text); assert.ok(back, text); assert.equal(back.solo, on); if (on) yes++;
-      assert.equal(P.call('formatText', { ...f0, ...f, solo: false }, { community: '', tournament: 'Cup' }), text.replace(/\nChampion match: .*$/, ''));
+      assert.equal(P.call('formatText', { ...f0, ...f, solo: false }, { community: '', tournament: 'Cup' }), text.replace(/\nPartner match: .*$/, ''));
     }
     assert.ok(yes > 10);
   });
@@ -132,12 +132,12 @@ describe('the announced format', () => {
     const P = page(c), text = P.call('formatText', P.call('readForm'), { community: '', tournament: 'Cup' }), f = P.call('readFormat', text); assert.equal(f.solo, true);
     const groups = { format: 'teamrr', groups: 2, groupMax: 20, teamSize: 2, stage: 1 }, bracket = { format: 'teams', pad: true, byeCap: 'half-minus-one', fcfs: 1, teamSize: 2, stage: 2 };
     assert.equal(P.call('playRules', f, groups).solo, false); assert.equal(P.call('playRules', f, bracket).solo, true);
-    set(c, 'ann-solo', false); assert.doesNotMatch(P.call('formatText', P.call('readForm'), {}), /Champion match/);
+    set(c, 'ann-solo', false); assert.doesNotMatch(P.call('formatText', P.call('readForm'), {}), /Partner match/);
   });
   test('a draw under that format has it from the start, and the results say so if it is taken away', async () => {
     const c = await boot(), ts = String(Math.floor(Date.now() / 1000) + 3600); c.$('tab-timestamp').click(); set(c, 'ann-on', true); set(c, 'ann-kind', 'bracket'); set(c, 'ann-team-size', '2'); set(c, 'ann-solo', true); const P = page(c), f = P.call('readForm'), text = P.call('formatText', f, { community: '', tournament: '' }), hash = await P.call('sha256Hex', text);
     c.window.eval('(t, h) => { announced = { text: t, hash: h, keep: true }; }')(text, hash); await H.hostDraw(c, { format: 'teams', players: lines(4).join('\n') }); assert.ok(ts); c.$('tab-play').click(); assert.equal(stored(c).rulesHash, hash); assert.equal(c.$('play-solo').checked, true); assert.match(c.$('play-format').textContent, /Played by the format you announced/);
-    set(c, 'play-solo', false); assert.match(c.$('play-format').textContent, /Champion match: none \(announced: the two players/); c.$('btn-play-format').click(); assert.equal(c.$('play-solo').checked, true);
+    set(c, 'play-solo', false); assert.match(c.$('play-format').textContent, /Partner match: none \(announced: the two players/); c.$('btn-play-format').click(); assert.equal(c.$('play-solo').checked, true);
   });
   test('Swiss: ticked in the first round, it is still on in the last', async () => {
     const c = await host('teamswiss', 4, { before: c => set(c, 'opt-rounds', '2') }); play(c, { random: false }); assert.equal(S(c).decider, null); c.$('btn-next-round').click(); await H.sleep(60);

@@ -9,13 +9,14 @@
         const tiersSet = id => ({ field: `${id}-tiers-field`, name: 'tiers', set: () => { const tiers = cleanTiers(document.getElementById(`${id}-tiers`).value); return tiers.length ? `${few(tiers, 'tiers')}${document.getElementById(`${id}-tier-draw`).checked ? ' in a drawn order' : ''}` : ''; } });
         const leftSet = id => ({ field: `${id}-left-field`, name: 'stopping early', set: () => { const left = document.getElementById(`${id}-left`).value.trim(); return left && `stops when ${left} are left`; } });
         const boxSet = (field, box, name) => ({ field, name, set: () => document.getElementById(box).checked ? name : '' });
+        const titleSet = id => ({ field: `${id}-defence-field`, name: 'a title match', set: () => { const who = cleanReigning(document.getElementById(`${id}-reigning`).value); return document.getElementById(`${id}-defence`).checked ? `title match against ${who ? hasTeams({ format: id === 'ann' ? document.getElementById('ann-format').value : lastDraw?.format }) ? teamName(who) : who : id === 'ann' ? 'the reigning champion' : 'a champion you have not named yet'}` : ''; } });
         const teamSet = id => [boxSet(`${id}-playoff-field`, `${id}-playoff`, 'winners play it out when level'), boxSet(`${id}-solo-field`, `${id}-solo`, 'a single champion'),
             { field: `${id}-labels-field`, name: 'what each position plays', set: () => few(cleanTiers(document.getElementById(`${id}-labels`).value), 'positions') },
             { field: `${id}-swaps-field`, name: 'changing line-ups', set: () => ({ order: 'order can change', subs: 'substitutes can come in' })[document.getElementById(`${id}-swaps`).value] || '' }];
         const FOLDS = {
             'opt-more': [tiersSet('opt'), leftSet('opt')],
-            'ann-more': [LENGTHS_SET('ann'), tiersSet('ann'), leftSet('ann'), boxSet('ann-third-field', 'ann-third', 'third place'), ...teamSet('ann')],
-            'play-more': [LENGTHS_SET('play'), boxSet('play-third-field', 'play-third', 'third place'), ...teamSet('play')],
+            'ann-more': [LENGTHS_SET('ann'), tiersSet('ann'), leftSet('ann'), boxSet('ann-third-field', 'ann-third', 'third place'), ...teamSet('ann'), titleSet('ann')],
+            'play-more': [LENGTHS_SET('play'), boxSet('play-third-field', 'play-third', 'third place'), ...teamSet('play'), titleSet('play')],
         };
         const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
 

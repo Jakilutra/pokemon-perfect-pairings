@@ -12,6 +12,15 @@
             // Not where the announced format goes on with another stage: the match belongs to the last one
             get('play-solo-field').classList.toggle('hidden', !canSolo(lastDraw) || !state.solo && !!announcedNext(readFormat(lastDraw.rules), { ...lastDraw, stage: drawStage(state) }));
             get('play-solo').checked = state.solo;
+            const title = get('play-reigning'), oneChampion = !size || state.solo;
+            get('play-defence-field').classList.toggle('hidden', !canTitle(lastDraw) || !state.title && !!announcedNext(readFormat(lastDraw.rules), { ...lastDraw, stage: drawStage(state) }));
+            get('play-defence').checked = !!state.title;
+            get('play-defence-more').classList.toggle('hidden', !state.title);
+            if (document.activeElement !== title || title.dataset.draw !== lastDraw.policyHash) title.value = state.entry?.reigning || '';
+            title.dataset.draw = lastDraw.policyHash;
+            title.placeholder = oneChampion ? 'Red' : `Champions: ${['Red', 'Blue', 'Green', 'Yellow', 'Gold', 'Silver', 'Crystal', 'Ruby', 'Sapphire', 'Emerald', 'Diamond', 'Pearl'].slice(0, size).join(', ')}`;
+            get('play-defence-sets').value = state.titleSets ? String(state.titleSets) : '';
+            get('play-reigning-problem').textContent = state.reigningIssue || (state.title && !state.reigning && state.winner ? `Enter the reigning champion${oneChampion ? '' : 's, as a team with its players'}, so that the title match can be played.` : '');
             get('play-labels-field').classList.toggle('hidden', !size);
             if (document.activeElement !== field || field.dataset.draw !== lastDraw.policyHash) field.value = state.labels.join(', ');
             field.dataset.draw = lastDraw.policyHash;
@@ -23,7 +32,8 @@
 
         // Every match between two teams that are known, in the same shape for a group and a bracket: the first is the first to be played
         function teamDuels(state) {
-            if (state.groups) return state.groups.flatMap(x => x.matches).filter(m => m.boards && !m.off).map(m => ({ key: m.key, round: m.round, where: `round ${m.round}`, sides: m.sides, duel: m.duel, boards: m.boards }));
+            const own = state.groups && state.title?.known && state.title.duel ? [titleRow(state)] : [];
+            if (state.groups) return [...state.groups.flatMap(x => x.matches), ...own].filter(m => m.boards && !m.off).map(m => ({ key: m.key, round: m.round, where: m.title ? `the ${m.title.toLowerCase()}` : `round ${m.round}`, sides: m.sides, duel: m.duel, boards: m.boards }));
             const lists = new Map();
             state.all.filter(m => m.part === 'M' && m.duel && !m.duel.bye && m.duel.teams.every(Boolean)).forEach(m => lists.set(m.duel, [...(lists.get(m.duel) || []), m]));
             return [...lists].map(([duel, boards]) => { const { phase } = boards[0]; return { key: duel.key, round: boards[0].round, phase, where: `${/^Round \d/.test(phase) ? '' : 'the '}${phase.toLowerCase()}`, sides: duel.names, duel, boards }; });
@@ -55,8 +65,19 @@
             });
             get('play-solo').addEventListener('change', e => {
                 const state = playState(), on = e.target.checked;
-                if (!on && state?.decider?.result && !state.decider.walkover) { e.target.checked = true; showToast('The champion match has a result. Remove that first.', 'error'); return; }
+                if (!on && state?.decider?.result && !state.decider.walkover) { e.target.checked = true; showToast('The partner match has a result. Remove that first.', 'error'); return; }
                 if (!saveResults(() => ({ solo: on }))) e.target.checked = !on;
+            });
+            titleSetsMenu('play');
+            const titlePlayed = () => playState()?.title?.matches.some(m => m.result && !m.walkover);
+            const keepTitle = () => { if (!titlePlayed()) return false; showToast('The title match has a result. Remove that first.', 'error'); return true; };
+            get('play-defence').addEventListener('change', e => { const on = e.target.checked; if (!on && keepTitle() || !saveResults(() => ({ defence: on }))) e.target.checked = !on; });
+            get('play-defence-sets').addEventListener('change', e => saveResults(() => ({ titleSets: Number(e.target.value) || 0 })));
+            get('play-reigning').addEventListener('change', e => {
+                const now = lastSavedDraw()?.reigning || '', raw = lastDraw?.teamSize ? tidyTeams(e.target.value) : e.target.value, text = cleanReigning(raw);
+                if (e.target.dataset.draw !== lastDraw?.policyHash) return;
+                if (text !== now && keepTitle()) e.target.value = now;
+                else if (text === now || saveResults(() => ({ reigning: text }))) e.target.value = text;
             });
             // Saved while typing: leaving the field by clicking a button would otherwise draw that button again, and the click would be lost
             let typing = null;

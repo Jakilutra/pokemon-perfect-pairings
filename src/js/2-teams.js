@@ -143,10 +143,10 @@
         // Every match between two teams is made of the matches between their players, and those are what results are kept for. It takes two rounds of them:
         // all players, and after that the winners' matches for teams that are level. A level team of 4 has two winners on each side. If those are level again, the two winners of that meet, and so on.
         // Every player match has: duel: {teams: the two places, names: as they are called now, ranks: their seeds, with the ones they took over, side: which team wins or -1, score: matches won, gone: the players of the team that is out}
+        const extraBoards = size => { let extra = 0; for (let k = size; k && k % 2 === 0; k /= 2) extra += k / 2; return extra; };   // the most matches that a level score can lead to
         function teamContext(pairs, results, log, lineups) {
             const size = teamSizeOf(pairs.flatMap(p => p.slice(0, 2)).filter(l => !isBye(l)));
-            let extra = 0; for (let k = size; k && k % 2 === 0; k /= 2) extra += k / 2;   // the most matches that a level score can lead to
-            return { size, extra, results, log, lineups };
+            return { size, extra: extraBoards(size), results, log, lineups };
         }
         // Match i of a round. two: the teams, as {id: the line of the team, a bye or null, at: since when that is known, seat}. phase: what the round is called, title: the same for the match, more: the same for the winners' matches.
         // later: it may never be played, so it does not count until both teams are known
@@ -169,9 +169,9 @@
         }
         // Who won it all, kept with the first match of the last round
         const crown = (boards, ties, duel) => Object.assign(ties[0] || boards[0], duel?.side >= 0 ? { championId: duel.teams[duel.side], champion: duel.names[duel.side] } : { champion: null });
-        // The champion match: once a team of 2 has won it all, its two players can play each other, so that there is a single champion. It is a setting of the results, and changes nothing about the draw.
+        // The partner match: once a team of 2 has won it all, its two players can play each other, so that there is a single champion. It is a setting of the results, and changes nothing about the draw.
         // It has a number of its own for its round, which no bracket or group comes to.
-        const SOLO_MATCH = 'Champion match', SOLO_RULE = 'the two players of the winning team play each other, to decide a single champion', SOLO_ROUND = 99, SOLO_KEY = `${SOLO_ROUND}.1`, SOLO_KIND = '+solo';
+        const SOLO_MATCH = 'Partner match', SOLO_RULE = 'the two players of the winning team play each other, to decide a single champion', SOLO_ROUND = 99, SOLO_KEY = `${SOLO_ROUND}.1`, SOLO_KIND = '+solo';
         // Only for a draw that a single team can win: not one that stops early, has several groups, or is a Swiss tournament in which everyone with enough wins is through
         const canSolo = draw => hasTeams(draw) && draw.teamSize === 2 && !isLeft(draw) && !(isTeamRR(draw) && Number(draw.groups) > 1) && !(isTeamSwiss(draw) && draw.swiss?.until);
         // line: the team that won, or null while nobody has. since: when that was known

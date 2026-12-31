@@ -203,14 +203,14 @@ describe('folded options', () => {
     set(c, 'opt-format', 'teams'); assert.equal(text(c, 'opt-more'), 'Options: stops when 4 are left', 'teams have no tier for each round');
     set(c, 'opt-format', 'teamdouble'); assert.ok(c.$('opt-more').classList.contains('hidden'), 'nothing to set');
     set(c, 'ann-on', true); set(c, 'ann-format', 'bracket');
-    assert.equal(text(c, 'ann-more'), 'Longer sets, tiers, stopping early, third place: none set');
+    assert.equal(text(c, 'ann-more'), 'Longer sets, tiers, stopping early, third place, a title match: none set');
     set(c, 'ann-length-1', '5'); set(c, 'ann-third', true);
     assert.match(text(c, 'ann-more'), /^Options: First-to-3-wins.* in the final; third place$/);
   });
 
   test('on Results, and again after the draw is opened from History', async () => {
     const c = await boot(); await H.hostDraw(c, { players: 'Ann\nBob\nCy\nDee\nEve\nFay\nGus\nHal' }); c.$('tab-play').click();
-    assert.equal(text(c, 'play-more'), 'Longer sets, third place: none set');
+    assert.equal(text(c, 'play-more'), 'Longer sets, third place, a title match: none set');
     set(c, 'play-third', true); assert.equal(text(c, 'play-more'), 'Options: third place');
     const later = await boot({ storage: { 'pp-history': c.window.localStorage.getItem('pp-history') } });
     later.$('btn-history').click(); later.document.querySelector('#history-list [data-action="open"]').click();
