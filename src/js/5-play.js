@@ -41,16 +41,16 @@
         function cleanResults(raw) {
             const out = {};
             if (raw && typeof raw === 'object' && !Array.isArray(raw)) for (const [key, value] of Object.entries(raw).slice(0, 1e5)) {
-                const r = /^(?:(?:[1-9]|1[0-2])?[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key) && cleanResult(value);
+                const r = /^(?:(?:[1-9]|1[0-2])?[A-P]\.)?(?:[1-9]\d?|10[123])\.[1-9]\d{0,5}$/.test(key) && cleanResult(value);
                 if (r) out[key] = r;
             }
             return out;
         }
         // The deadline of each round, by its number: by when its matches are to be played, or by when the players are to have contacted each other
-        const cleanDeadlines = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).filter(([r, at]) => /^[1-9]\d?$/.test(r) && unixTime(at)));
+        const cleanDeadlines = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).filter(([r, at]) => /^(?:[1-9]\d?|10[123])$/.test(r) && unixTime(at)));
         // What the players of a match have arranged: {who: the two of them, as it no longer applies once somebody else plays it, at: when they will play, 0 if they have only been in touch}
         const cleanArranged = a => a && typeof a === 'object' && typeof a.who === 'string' && a.who.length < 500 && a.who.includes('\n') ? { who: a.who, at: unixTime(a.at) } : null;
-        const cleanAllArranged = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).slice(0, 1e5).filter(([key]) => /^(?:(?:[1-9]|1[0-2])?[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key)).map(([key, a]) => [key, cleanArranged(a)]).filter(([, a]) => a));
+        const cleanAllArranged = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).slice(0, 1e5).filter(([key]) => /^(?:(?:[1-9]|1[0-2])?[A-P]\.)?(?:[1-9]\d?|10[123])\.[1-9]\d{0,5}$/.test(key)).map(([key, a]) => [key, cleanArranged(a)]).filter(([, a]) => a));
         const arrangedFor = (a, sides) => a && a.who === sides.join('\n') ? a : null;
         const walkoverFor = (side, at) => ({ win: side, go: null, a: 0, b: 0, t: 0, how: 'W', at, note: '' });
         const goesOn = r => r ? r.win ?? r.go : null;   // the side that goes through

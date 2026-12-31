@@ -3,9 +3,9 @@
         // THE TITLE MATCH: whoever wins the tournament plays the reigning champion, who was not in it
         // ============================================================
         // It is a setting of the results, like the match for third place, and changes nothing about the draw. Its matches have rounds of their own, which no bracket or group comes to:
-        // 97 for the match itself, or for all players if it is between two teams, and 98 for the winners' matches if two teams are level. 99 is the match between two partners, see soloMatch.
-        const TITLE_MATCH = 'Title match', TITLE_RULE = 'the winner plays the reigning champion for the title', REIGNING = 'Reigning champion', TITLE_SETS = 'Sets in the title match', TITLE_ROUND = 97, TITLE_KIND = '+title:';
-        const isAfterKey = key => /^9[789]\.\d+$/.test(key);
+        // 101 for the match itself, or for all players if it is between two teams, and 102 for the winners' matches if two teams are level. 103 is the match between two partners, see soloMatch.
+        const TITLE_MATCH = 'Title match', TITLE_RULE = 'the winner plays the reigning champion for the title', REIGNING = 'Reigning champion', TITLE_SETS = 'Sets in the title match', TITLE_ROUND = 101, TITLE_KIND = '+title:';
+        const isAfterKey = key => /^10[123]\.\d+$/.test(key);
         const cleanReigning = v => cleanLabel(v).slice(0, 2000);
         // Only for a draw that one player or one team can win. Rounds that are drawn one by one have a winner once a single match is left.
         const canTitle = draw => !isOrder(draw) && !isLeft(draw) && !(isRR(draw) && !isTeamDiv(draw) && Number(draw.groups) > 1) && !(isSwiss(draw) && draw.swiss?.until) && !(!isRanked(draw) && bracketKind(draw) === false && draw.pairs?.length > 1);

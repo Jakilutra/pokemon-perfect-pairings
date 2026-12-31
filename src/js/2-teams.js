@@ -86,7 +86,7 @@
         function cleanLineups(raw) {
             const out = {}, side = s => s && typeof s === 'object' && typeof s.team === 'string' && Array.isArray(s.who) && s.who.length <= MAX_TEAM && s.who.every(n => typeof n === 'string' && cleanLabel(n)) ? { team: s.team.slice(0, 2000), who: s.who.map(n => cleanLabel(n).slice(0, 200)) } : null;
             if (raw && typeof raw === 'object' && !Array.isArray(raw)) for (const [key, two] of Object.entries(raw).slice(0, 1e4)) {
-                const both = /^(?:[A-P]\.)?[1-9]\d?\.[1-9]\d{0,5}$/.test(key) && Array.isArray(two) ? [side(two[0]), side(two[1])] : [];
+                const both = /^(?:[A-P]\.)?(?:[1-9]\d?|10[123])\.[1-9]\d{0,5}$/.test(key) && Array.isArray(two) ? [side(two[0]), side(two[1])] : [];
                 if (both.some(Boolean)) out[key] = both;
             }
             return out;
@@ -170,8 +170,8 @@
         // Who won it all, kept with the first match of the last round
         const crown = (boards, ties, duel) => Object.assign(ties[0] || boards[0], duel?.side >= 0 ? { championId: duel.teams[duel.side], champion: duel.names[duel.side] } : { champion: null });
         // The partner match: once a team of 2 has won it all, its two players can play each other, so that there is a single champion. It is a setting of the results, and changes nothing about the draw.
-        // It has a number of its own for its round, which no bracket or group comes to.
-        const SOLO_MATCH = 'Partner match', SOLO_RULE = 'the two players of the winning team play each other, to decide a single champion', SOLO_ROUND = 99, SOLO_KEY = `${SOLO_ROUND}.1`, SOLO_KIND = '+solo';
+        // It has a number of its own for its round, which no bracket or group comes to: the longest is a gauntlet of 100 players, with 99 rounds.
+        const SOLO_MATCH = 'Partner match', SOLO_RULE = 'the two players of the winning team play each other, to decide a single champion', SOLO_ROUND = 103, SOLO_KEY = `${SOLO_ROUND}.1`, SOLO_KIND = '+solo';
         // Only for a draw that a single team can win: not one that stops early, has several groups, or is a Swiss tournament in which everyone with enough wins is through
         const canSolo = draw => hasTeams(draw) && draw.teamSize === 2 && !isLeft(draw) && !(isTeamRR(draw) && Number(draw.groups) > 1) && !(isTeamSwiss(draw) && draw.swiss?.until);
         // line: the team that won, or null while nobody has. since: when that was known
