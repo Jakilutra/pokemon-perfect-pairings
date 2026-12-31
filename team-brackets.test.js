@@ -16,15 +16,15 @@ const stored = c => JSON.parse(c.window.localStorage.getItem('pp-history') || '[
 const set = (c, id, v) => { const el = c.$(id); if (typeof v === 'boolean') el.checked = v; else el.value = v; for (const t of ['input', 'change']) el.dispatchEvent(new c.window.Event(t, { bubbles: true })); };
 const verify = async (posts, change) => { const v = await H.verifierFrom(posts, change), r = await H.runVerify(v); return { v, text: r.banner || r.toast }; };
 // Written out by hand from steps 5 and 9 of the guide
-const GOLDEN = [['teamdouble', true, ['elimination=double', 'secondSet=1', 'entrants=teams']], ['teamdouble', false, ['elimination=double', 'secondSet=0', 'entrants=teams']], ['teambo3', true, ['elimination=bo3', 'entrants=teams']], ['teams', true, ['elimination=teams', 'final=3'], { three: true }], ['teams', true, ['elimination=teams', 'left=2'], { left: 2 }], ['teams', true, ['elimination=teams'], {}]]
+const GOLDEN = [['teamdouble', true, ['elimination=double', 'secondSet=1', 'entrants=teams']], ['teamdouble', false, ['elimination=double', 'secondSet=0', 'entrants=teams']], ['teambo3', true, ['elimination=bo3', 'entrants=teams']], ['teams', true, ['elimination=teams', 'final=3'], { three: true }], ['teams', true, ['elimination=teams', 'left=2'], { left: 2 }], ['teams', true, ['elimination=teams'], {}], ['teambo3', true, ['elimination=bo3', 'entrants=teams', 'final=3'], { three: true }]]
   .map(([format, reset, more, end = {}]) => [format, reset, sha(['version 2', 'community ', 'tournament Cup', 'round ', 'ts 1765985580', 'seeded 1', 'Rocket: Jessie, James', 'unseeded 2', 'Aqua: Archie, Shelly', 'Magma: Maxie, Tabitha', 'pad=1', 'byeCap=half-minus-one', 'fcfs=1', ...more].join('\n')), end]);
-const PINNED = ['47b9155700a2', 'efef7a022135', 'b0b0d0233d9c', '9e4ab7eac02a', '4d3e6267c1f9', '839c74620c83'];
-const KINDS = [['teams-double', 'double'], ['teams-reset', 'reset'], ['teams-bo3', 'bo3'], ['teams-bo3-third', 'bo3-third'], ['teams-three', 'three'], ['teams-three-third', 'three-third'], ['teams-left 2', 'left 2'], ['teams-left 3', 'left 3'], ['teams-left 4', 'left 4']];
+const PINNED = ['47b9155700a2', 'efef7a022135', 'b0b0d0233d9c', '9e4ab7eac02a', '4d3e6267c1f9', '839c74620c83', '35ba74242091'];
+const KINDS = [['teams-double', 'double'], ['teams-reset', 'reset'], ['teams-bo3', 'bo3'], ['teams-bo3-third', 'bo3-third'], ['teams-bo3-three', 'bo3-three'], ['teams-bo3-three-third', 'bo3-three-third'], ['teams-three', 'three'], ['teams-three-third', 'three-third'], ['teams-left 2', 'left 2'], ['teams-left 3', 'left 3'], ['teams-left 4', 'left 4']];
 
 describe('the draw', () => {
   test('it is the draw of players with these names, and the policy has one more line', async () => {
     const P = page(await boot());
-    for (let i = 0; i < 60; i++) for (const [format, solo, end] of [['teamdouble', 'double', {}], ['teambo3', 'bo3', {}], ['teams', 'bracket', {}], ['teams', 'bracket', { three: true }], ['teams', 'bracket', { left: 2 + R(4) }]]) {
+    for (let i = 0; i < 60; i++) for (const [format, solo, end] of [['teamdouble', 'double', {}], ['teambo3', 'bo3', {}], ['teambo3', 'bo3', { three: true }], ['teams', 'bracket', {}], ['teams', 'bracket', { three: true }], ['teams', 'bracket', { left: 2 + R(4) }]]) {
       const n = 3 + R(14), all = teams(n, 2 + R(4)).sort(() => rnd() - 0.5), s = R(Math.min(n, 5)), opts = { byeCap: pick(['half-minus-one', '0.25', '0']), fcfs: pick([1, 0.625, 0]), reset: rnd() < 0.5, tags: true, ...end, version: 2, ...(rnd() < 0.3 ? { rulesHash: 'ab'.repeat(32), rules: 'x' } : {}) };
       const run = f => P.call('computeDraw', sha(`seed ${i}`), all.slice(0, s), all.slice(s), { ...opts, format: f });
       let a, b; try { b = await run(solo); } catch (e) { await assert.rejects(run(format)); continue; }
@@ -66,7 +66,7 @@ describe('the matches', () => {
   for (const [kind, solo] of KINDS) test(`${kind}: at every step it stands where a bracket of players would`, async () => {
     const P = page(await boot()); let ties = 0, ends = 0, changes = 0;
     for (let i = 0; i < 90; i++) {
-      const k = 2 + R(5), n = 2 + R(i % 15 ? 9 : 30), end = /three/.test(kind) ? 3 : /left/.test(kind) ? Number(kind.at(-1)) : 1, pairs = pairsOf(kind.includes('bo3') ? n : Math.max(3, end + 1, n), s => team(s, k), end); let results = {}, champion = null;
+      const k = 2 + R(5), n = 2 + R(i % 15 ? 9 : 30), end = /three/.test(kind) ? 3 : /left/.test(kind) ? Number(kind.at(-1)) : 1, pairs = pairsOf(end === 1 && kind.includes('bo3') ? n : Math.max(3, end + 1, n), s => team(s, k), end); let results = {}, champion = null;
       for (let step = 0; step < 400; step++) {
         const all = [...P.call('bracketRounds', pairs, results, kind)].flatMap(r => [...r]), open = all.filter(m => m.known && !m.result && !m.skip); if (!open.length) break;
         for (const m of open.sort(() => rnd() - 0.5).slice(0, 1 + R(open.length))) results[m.key] = result(R(2));

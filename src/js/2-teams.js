@@ -205,19 +205,21 @@
         const lastDuels = rounds => duelsOf(rounds.findLast(r => r[0].part === 'M'));
         // A match between two teams in the shape of one between two players, for the rules that are the same for both
         const asOne = (m, two) => { const { duel, side } = m, ids = two.map(t => t.id); return { ids, sides: duel.names, bye: duel.bye, known: !duel.bye && ids.every(id => id !== null), result: side >= 0 && !duel.bye ? duel : null, at: 0, since: m.at, side, through: side < 0 ? null : ids[side], dropped: side < 0 ? null : ids[1 - side], winner: side < 0 ? null : duel.names[side], teams: m }; };
+        // The matches of the players in one round of a three-way final, and then their winners' matches if there can be any
+        function threeWayTeams(list, extra) {
+            const { champion, championId, last, points } = list[0];
+            for (const m of list) {
+                Object.assign(m.teams.duel, { out: false, final: true, late: 1, needless: m.skip });
+                // Somebody has won it already, so this one is not needed
+                if (m.skip) [...m.teams.boards, ...m.teams.ties].forEach(b => { if (!b.result) { b.skip = true; b.known = false; } });
+            }
+            const { boards, ties, duel } = list[0].teams;
+            duel.points = points; Object.assign(ties[0] || boards[0], { champion, last }, championId ? { championId } : {});
+            return [list.flatMap(m => m.teams.boards), ...(extra ? [list.flatMap(m => m.teams.ties)] : [])];
+        }
         function teamThreeRounds(pairs, results, log, lineups = {}, third = false) {
             const context = teamContext(pairs, results, log, lineups), rounds = teamRounds(pairs, results, log, lineups, false, false, 3), three = lastDuels(rounds).map(d => d.next), before = Math.round(Math.log2(pairs.length / 3)) + 1;
-            for (const list of threeWayRounds(three, before + 1, results, log, third, (round, i, two, info) => asOne(teamMeeting(context, 2 * round - 1, i, two, info), two))) {
-                const { champion, championId, last, points } = list[0];
-                for (const m of list) {
-                    Object.assign(m.teams.duel, { out: false, final: true, late: 1, needless: m.skip });
-                    // Somebody has won it already, so this one is not needed
-                    if (m.skip) [...m.teams.boards, ...m.teams.ties].forEach(b => { if (!b.result) { b.skip = true; b.known = false; } });
-                }
-                const { boards, ties, duel } = list[0].teams;
-                duel.points = points; Object.assign(ties[0] || boards[0], { champion, last }, championId ? { championId } : {});
-                rounds.push(list.flatMap(m => m.teams.boards)); if (context.extra) rounds.push(list.flatMap(m => m.teams.ties));
-            }
+            for (const list of threeWayRounds(three, before + 1, results, log, third, (round, i, two, info) => asOne(teamMeeting(context, 2 * round - 1, i, two, info), two))) rounds.push(...threeWayTeams(list, context.extra));
             return rounds;
         }
 
@@ -250,13 +252,14 @@
 
         // A Bo3 bracket with teams. bo3Rounds decides who meets whom and who goes through, and here each of its matches is one between two teams. So a round has four parts:
         // both sets, their winners' matches, the tiebreakers for teams at 1-1, and the winners' matches of those. set: which of the two sets a duel is, fate: what it means for each side
-        function teamBo3Rounds(pairs, results, log, lineups = {}, third = false) {
+        function teamBo3Rounds(pairs, results, log, lineups = {}, third = false, three = false) {
             const context = teamContext(pairs, results, log, lineups);
             const meet = (round, i, two, info) => {
                 const m = teamMeeting(context, 2 * round - 1, i, two.map(t => ({ ...t, seat: { tag: t.tag ?? '' } })), { ...info, more: [', winners\' match', ', winners\' matches'] });
                 return asOne(m, two);
             };
-            return bo3Rounds(pairs, results, log, third, meet).flatMap(list => {
+            return bo3Rounds(pairs, results, log, third, meet, three).flatMap(list => {
+                if (list[0].part === 'R') return threeWayTeams(list, context.extra);
                 for (const m of list) {
                     const { duel, boards, ties } = m.teams, count = pairs.length / 2 ** (Math.ceil(m.round / 2) - 1);
                     Object.assign(duel, { fate: m.fate, out: m.out, needless: !!m.needless, set: { A: 1, B: 2 }[m.part] || 0, final: count === 1 && !m.forThird, late: m.forThird ? 2 : count });

@@ -9,10 +9,11 @@
         const GAUNTLET_ORDER = 'the last two places meet first, and the winner meets the next one up. Seeds have the first places, and the others are drawn';
         const gauntletProblem = (names, teams = false) => names.length > (teams ? MAX_TEAM_GAUNTLET : MAX_GAUNTLET) ? `A ${teams ? 'team ' : ''}gauntlet can have up to ${teams ? `${MAX_TEAM_GAUNTLET} teams` : `${MAX_GAUNTLET} players`}.`
             : names.some(n => /^@?winner of match \d+$/i.test(teams ? teamName(n) : n)) ? 'Names like "Winner of match 1" are reserved in a gauntlet.' : '';
-        // Three-way final: single elimination down to three players instead of two. It has 6, 12, 24 or another 3 x 2^n slots. The last three play a round robin, again and again until one of them
+        // Three-way final: single elimination, or a Bo3 bracket, down to three players instead of two. It has 6, 12, 24 or another 3 x 2^n slots. The last three play a round robin, again and again until one of them
         // has more set points than the others: a set always has a winner here, so either somebody wins both of theirs, or everybody has won one.
         const isSingle = opts => (opts?.format || 'bracket') === 'bracket' || isTeams(opts);   // single elimination, of players or teams
-        const isThree = opts => !!opts?.three && isSingle(opts) && opts.pad !== false;
+        const canThree = opts => isSingle(opts) || isBo3(opts);   // the brackets that can end in one
+        const isThree = opts => !!opts?.three && canThree(opts) && opts.pad !== false;
         // A bracket that stops when a number of players are left, who go on to a stage of its own: 8 left means 16, 32 or another 8 x 2^n slots.
         const MAX_LEFT = 128, leftOf = v => Number.isInteger(Number(v)) && Number(v) >= 2 && Number(v) <= MAX_LEFT ? Number(v) : 0;
         const isLeft = opts => !!leftOf(opts?.left) && isSingle(opts) && opts.pad !== false && !opts.three;

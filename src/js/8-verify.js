@@ -239,7 +239,7 @@
             if (isOrder({ format }) && orderProblem(parsePlayers(val('seeded')).length, names.length)) return orderProblem(parsePlayers(val('seeded')).length, names.length);
             if (isGauntlet({ format }) && gauntletProblem(names, teams)) return gauntletProblem(names, teams);
             const single = format === 'bracket' && document.getElementById(`${tab}-pad`).checked || format === 'teams', who = teams ? 'teams' : 'players';
-            if (single && document.getElementById(`${tab}-three`).checked && (tab === 'ver' || alwaysThree()) && names.length < 4) return `A three-way final needs at least 4 ${who}.`;
+            if ((single || isBo3({ format })) && document.getElementById(`${tab}-three`).checked && (tab === 'ver' || alwaysThree()) && names.length < 4) return `A three-way final needs at least 4 ${who}.`;
             const left = single && !document.getElementById(`${tab}-three`).checked ? document.getElementById(`${tab}-left`) : null;
             if (left && (left.value.trim() || left.validity?.badInput) && !leftOf(left.value.trim() || 0)) return `A bracket can stop with 2 to ${MAX_LEFT} ${who} left. Leave the field empty to play to a winner.`;
             if (left && leftOf(left.value) && names.length <= leftOf(left.value)) return `To stop with ${leftOf(left.value)} ${who} left, a bracket needs more ${who} than that.`;

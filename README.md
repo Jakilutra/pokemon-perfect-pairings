@@ -173,9 +173,13 @@ never "the draw is no longer fair".
 **formats-guide.test.js** (the table of formats in the introduction)
 - Every cell is compared with what the page does, for players and for teams: seeds, byes, substitutes, next stages, sizes and so on. If a format learns something new, this fails until the table says so.
 
+**bo3-three.test.js** (a Bo3 bracket that ends in a three-way final)
+- A second implementation, written from the words of the guide only, gives the same slots, sets, tiebreakers, replays and champion, step by step in 300 random tournaments with corrections.
+- The fingerprint of its draw policy is pinned. Posts, verifier, tiers, set lengths, announcements, and as the stage after groups, with and without teams.
+
 **team-brackets.test.js** (team double elimination, team Bo3 bracket, and team brackets with a three-way final or that stop early)
 - The draw is the one of players with these names, and the draw policy has one more line. Its fingerprints are pinned, from a text written out by hand from the guide.
-- 810 random tournaments with corrections: after every step each match between two teams has the names, seeds, winner and way out of the same match in a bracket of players.
+- 990 random tournaments with corrections: after every step each match between two teams has the names, seeds, winner and way out of the same match in a bracket of players.
 - From the announcement through groups to the bracket, and posts, verifier, results, line-ups, pictures and History.
 
 **teams.test.js** (team bracket and team round robin)
@@ -291,6 +295,7 @@ New posts carry "Version: 2". A copy of the page that is too old for a post says
 - **Team bracket.** Every entrant is a team, written on one line: `Team Rocket: Jessie, James`. That line is what is hashed and drawn, so the players are part of the commitment, and the draw policy has the line `elimination=teams`.
   The players meet in the order of the list. The team that wins more matches goes through. Teams with an even number can be level: then the winners from both teams play each other, and again if those are level (2-2, then 1-1, then one match).
   An odd number needs no tiebreaker. The size of the teams is read from the list. Results are kept per player match, and what is left once a team is through is optional.
+- **Bo3 bracket with a three-way final.** 3 x 2^n slots and `final=3` at the end of the draw policy, after `entrants=teams` for teams. The round before the final has six players in one group: set 1 as usual, set 2 is 1 v 4, 2 v 6, 3 v 5. As many players have two wins as two losses, and those at 1-1 are an even number, so three are always left.
 - **Team double elimination and team Bo3 bracket.** The draws of double elimination and of a Bo3 bracket with the lines of the teams in place of players, and `entrants=teams` in the draw policy. Every match in them is one between two teams, played as in a team bracket. A loss in the winners bracket sends the whole team to the losers bracket.
 - **Team brackets with a three-way final, or that stop early.** As for players, with `final=3` or `left=` right after `elimination=teams`. In the three-way final every match is one between two teams, so somebody always wins it. Whoever is left goes on to another stage for teams.
 - **Format menus.** On the page a format and "Players per team" (1 means no teams) are separate menus, and a round robin of teams can be played by division. Together they set one of the formats above, whose names in posts stay as they are.

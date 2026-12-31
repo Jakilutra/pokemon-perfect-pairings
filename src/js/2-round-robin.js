@@ -9,7 +9,8 @@
         const isBo3 = opts => opts?.format === 'bo3' || opts?.format === 'teambo3';         // a bracket in which everyone has two opponents a round, and a tiebreaker if they win one of the two sets. The slots are drawn like those of any other bracket.
         const PADDED = ['double', 'teamdouble', 'bo3', 'teambo3', 'teams', 'swiss', 'teamswiss', 'gauntlet', 'teamgauntlet', 'order'];   // the formats that do not ask whether the bracket is padded
         // The opponent of one of the better seeds in the second set: one seed away from the usual one. 1 v 16 and 2 v 15 are followed by 1 v 15 and 2 v 16.
-        const secondOpponent = (seed, size) => size === 2 ? 3 - seed : seed % 2 ? size - seed : size + 2 - seed;
+        // Six is the last round before a three-way final, where three seeds share the other three: then it is 1 v 4, 2 v 6 and 3 v 5, so that a single bye goes to the seeds 1 and 2 as in any other round.
+        const secondOpponent = (seed, size) => size === 2 ? 3 - seed : size === 6 ? [4, 6, 5, 1, 3, 2][seed - 1] : seed % 2 ? size - seed : size + 2 - seed;
         const OTHER_FORMATS = ['rr', 'teamrr', 'teamdiv', ...PADDED], formatOf = f => OTHER_FORMATS.includes(f) ? f : 'bracket';   // every format but single elimination
         const groupLetter = i => String.fromCharCode(65 + i);
         const plural = (n, one, many = one + 's') => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;

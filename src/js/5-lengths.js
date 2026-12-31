@@ -9,7 +9,7 @@
         function lengthRounds(kind) {
             if (/^(team)?double1?$|^(teams-)?(double|reset)$/.test(kind)) return [[2, 'winners final and losers final'], [1, 'grand final']];
             if (/gauntlet$/.test(kind)) return [[1, 'final']];
-            if (kind === 'trio') return [[4, 'last round before the three-way final'], [1, 'three-way final']];
+            if (/trio$/.test(kind)) return [[4, 'last round before the three-way final'], [1, 'three-way final']];
             return [[4, 'quarterfinals'], [2, 'semifinals'], [1, 'final']];
         }
         const LENGTH_LABELS = Object.fromEntries(['', 'double', 'gauntlet', 'trio'].flatMap(kind => lengthRounds(kind).map(([k, name]) => [`Sets in the ${name}`, k])));
@@ -23,7 +23,8 @@
             if (isTwoLives(kind)) return m.part === 'F' || m.part === 'S' ? 1 : m.part === 'L' && m.title === 'Losers final' || m.part === 'W' && state.rounds[m.round - 1].length === 1 ? 2 : Infinity;
             if (m.forThird || m.part === 'P') return 2;
             if (kind === 'gauntlet' || kind === 'teams-gauntlet') return Math.ceil(m.round / (kind === 'gauntlet' ? 1 : 2)) === n ? 1 : Infinity;
-            if (isThreeKind(kind)) return m.title.startsWith(THREE_FINAL) ? 1 : state.rounds[m.round - 1].length;
+            if (isThreeKind(kind) && m.title.startsWith(THREE_FINAL)) return 1;
+            if (isThreeKind(kind) && !isBo3Kind(kind)) return state.rounds[m.round - 1].length;
             return isBo3Kind(kind) || isTeamKind(kind) ? n / 2 ** (Math.ceil(m.round / 2) - 1) : state.rounds[m.round - 1].length;
         }
         // The length of the set in a match: {bestOf, playAll}

@@ -38,7 +38,7 @@
             if (isRR(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=round-robin', ...(isTeamRR(opts) ? ['entrants=teams'] : isTeamDiv(opts) ? ['entrants=divisions'] : []), `groups=${opts.groups}`, `groupMax=${opts.groupMax}`, `fcfs=${Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : []), ...rules].join('\n');
             if (isOrder(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=order', ...rules].join('\n');
             if (isGauntlet(opts)) return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), 'format=gauntlet', ...(isTeamGauntlet(opts) ? ['entrants=teams'] : []), ...rules].join('\n');
-            return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : []), ...(isDouble(opts) ? ['elimination=double', `secondSet=${opts.reset === false ? 0 : 1}`] : isBo3(opts) ? ['elimination=bo3'] : isTeams(opts) ? ['elimination=teams', ...(isThree(opts) ? ['final=3'] : isLeft(opts) ? [`left=${leftOf(opts.left)}`] : [])] : isThree(opts) ? ['final=3'] : isLeft(opts) ? [`left=${leftOf(opts.left)}`] : []), ...(isTeamDouble(opts) || isTeamBo3(opts) ? ['entrants=teams'] : []), ...rules].join('\n');
+            return [canonicalList(seeded, unseeded, ts, opts.event, versionOf(opts)), `pad=${opts.pad === false ? 0 : 1}`, `byeCap=${opts.pad === false ? 'n/a' : (opts.byeCap ?? 'half-minus-one')}`, `fcfs=${opts.pad === false ? 'n/a' : Number(opts.fcfs ?? 0)}`, ...(apartOf(opts) ? [`apart=${apartOf(opts)}`] : []), ...(isDouble(opts) ? ['elimination=double', `secondSet=${opts.reset === false ? 0 : 1}`] : isBo3(opts) ? ['elimination=bo3'] : isTeams(opts) ? ['elimination=teams', ...(isThree(opts) ? ['final=3'] : isLeft(opts) ? [`left=${leftOf(opts.left)}`] : [])] : isThree(opts) ? ['final=3'] : isLeft(opts) ? [`left=${leftOf(opts.left)}`] : []), ...(isTeamDouble(opts) || isTeamBo3(opts) ? ['entrants=teams'] : []), ...(isBo3(opts) && isThree(opts) ? ['final=3'] : []), ...rules].join('\n');
         }
         const drawPolicyHash = (seeded, unseeded, opts, ts = '') => sha256Hex(canonicalPolicy(seeded, unseeded, opts, ts));
 
@@ -50,13 +50,13 @@
             show(`${tab}-groups-fields`, rr);
             document.getElementById(`${tab}-groups-text`).textContent = isTeamDiv({ format }) ? 'Groups per division' : 'Groups';
             show(`${tab}-swiss-fields`, swiss); show(`${tab}-tiers-field`, canHaveTiers({ format }));
-            show(`${tab}-pad-field`, format === 'bracket'); show(`${tab}-three-field`, isSingle({ format }) && pad); show(`${tab}-left-field`, isSingle({ format }) && pad && !document.getElementById(`${tab}-three`).checked);
+            show(`${tab}-pad-field`, format === 'bracket'); show(`${tab}-three-field`, canThree({ format }) && pad); show(`${tab}-left-field`, isSingle({ format }) && pad && !document.getElementById(`${tab}-three`).checked);
             show(`${tab}-reset-field`, two);
             show(`${tab}-bye-cap-field`, !rr && !swiss && !line);
             show(`${tab}-fcfs-field`, !swiss && !line);
             if (tab === 'ver') { show('ver-version-field', format === 'bracket'); show('ver-apart-field', rr && !isTeamDiv({ format }) || two || format === 'teams' || format === 'bracket' && document.getElementById('ver-version').value === '2'); }
             show(tab === 'opt' ? 'pad-policy-selects' : 'ver-pad-policy', rr || pad && !(line && tab === 'ver') || swiss);
-            if (tab === 'opt') { show('opt-tags-field', !rr && !swiss && !isOrder({ format })); show('opt-bracket-note', !rr && !swiss && !line); show('opt-gauntlet-note', isGauntlet({ format })); show('opt-order-note', isOrder({ format })); show('btn-to-play', !isOrder({ format })); show('opt-three-note', isSingle({ format }) && pad && document.getElementById('opt-three').checked); show('opt-swiss-note', swiss); show('opt-double-note', two); show('opt-bo3-note', isBo3({ format })); show('opt-teams-note', hasTeams({ format })); show('opt-teams-bracket-note', isTeamBracket({ format })); show('opt-teamrr-note', isTeamLeague({ format })); show('opt-groups-note', rr && !isTeamDiv({ format })); show('opt-teamdiv-note', isTeamDiv({ format })); show('opt-teams-order', !isTeamDiv({ format })); show('opt-playoff-field', isTeamLeague({ format })); }
+            if (tab === 'opt') { show('opt-tags-field', !rr && !swiss && !isOrder({ format })); show('opt-bracket-note', !rr && !swiss && !line); show('opt-gauntlet-note', isGauntlet({ format })); show('opt-order-note', isOrder({ format })); show('btn-to-play', !isOrder({ format })); show('opt-three-note', canThree({ format }) && pad && document.getElementById('opt-three').checked); show('opt-swiss-note', swiss); show('opt-double-note', two); show('opt-bo3-note', isBo3({ format })); show('opt-teams-note', hasTeams({ format })); show('opt-teams-bracket-note', isTeamBracket({ format })); show('opt-teamrr-note', isTeamLeague({ format })); show('opt-groups-note', rr && !isTeamDiv({ format })); show('opt-teamdiv-note', isTeamDiv({ format })); show('opt-teams-order', !isTeamDiv({ format })); show('opt-playoff-field', isTeamLeague({ format })); }
             renderFolds();
         }
 
@@ -78,13 +78,13 @@
                 } catch (e) { text = e.message; bad = true; }
             }
             // Whether the players fit a bracket that ends with three or more of them, next to an ordinary one
-            const who = hasTeams(opts) ? 'team' : 'player', wish = isSingle(opts) && opts.pad && document.getElementById('opt-three').checked;
+            const who = hasTeams(opts) ? 'team' : 'player', wish = canThree(opts) && opts.pad && document.getElementById('opt-three').checked;
             if ((wish || isLeft(opts)) && seeded + unseeded > endOf(opts)) {
                 const about = o => { try { const p = planOf(seeded, unseeded, o), subs = unseeded - p.admitted; return `${p.bracketSize} slots, ${plural(p.bracketSize - seeded - p.admitted, 'bye')}${subs ? `, ${plural(subs, 'substitute')}` : ''}`; } catch (e) { return ''; } };
                 const own = about(opts), other = about({ ...opts, three: wish && !opts.three, left: 0 }), name = three => three ? 'three-way final' : 'one final match';
                 if (own) text = `${plural(seeded + unseeded, who)}: ${wish ? `${name(opts.three)}, ` : ''}${own}.${other ? ` With ${wish && !opts.three ? 'a ' : ''}${name(wish && !opts.three)}: ${other}.` : ''}`;
             }
-            if (isSingle(opts) && opts.pad && !wish && !opts.left && threeFits(seeded, unseeded, opts)) {
+            if (canThree(opts) && opts.pad && !wish && !opts.left && threeFits(seeded, unseeded, opts)) {
                 const p = planOf(seeded, unseeded, { ...opts, three: true }), q = planOf(seeded, unseeded, opts);
                 text = `A three-way final would fit ${plural(seeded + unseeded, who)} better: ${plural(p.bracketSize - seeded - p.admitted, 'bye')} instead of ${q.bracketSize - seeded - q.admitted}${q.admitted < p.admitted ? `, and ${plural(unseeded - p.admitted, 'substitute')} instead of ${unseeded - q.admitted}` : ''}.`;
             }

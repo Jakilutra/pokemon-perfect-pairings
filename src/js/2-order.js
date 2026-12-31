@@ -37,6 +37,7 @@
         // Which tier a round of a bracket has, counted from 0. The third-place match has the one of the final, and whatever is played again keeps its own.
         function tierIndex(kind, rounds, m) {
             const final = k => rounds.findIndex(k);
+            if (isBo3Kind(kind) && isThreeKind(kind) && m.title.startsWith(THREE_FINAL)) return final(r => r[0].part === 'R') / 2;   // every round before it is two in the list
             if (isBo3Kind(kind)) return Math.ceil(m.round / 2) - 1 - (m.forThird ? 1 : 0);
             if (m.part === 'P') return m.round - 2;
             if (m.part === 'S') return final(r => r[0].part === 'F');

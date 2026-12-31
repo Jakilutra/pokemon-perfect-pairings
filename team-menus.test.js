@@ -77,7 +77,7 @@ describe('the format menus', () => {
     const c = await boot(); set(c, 'ann-on', true); set(c, 'ann-kind', 'rr'); set(c, 'ann-team-size', '4');
     const src = () => c.window.eval('formatText(readForm(), {})');
     assert.match(src(), /Format: team round robin/); assert.match(src(), /Players per team: 4/);
-    assert.deepEqual([...c.$('ann-next-kind').options].map(o => o.textContent), ['Nothing, the table decides', 'Single elimination', 'Single elimination, three-way final if it means fewer byes', 'Double elimination', 'Double elimination, one grand final set', 'Bo3 bracket', 'Round robin', 'Swiss', 'Gauntlet']);
+    assert.deepEqual([...c.$('ann-next-kind').options].map(o => o.textContent), ['Nothing, the table decides', 'Single elimination', 'Single elimination, three-way final if it means fewer byes', 'Double elimination', 'Double elimination, one grand final set', 'Bo3 bracket', 'Bo3 bracket, three-way final if it means fewer byes', 'Round robin', 'Swiss', 'Gauntlet']);
     set(c, 'ann-meet', 'division'); assert.match(src(), /Format: team round robin by division/);
     set(c, 'ann-team-size', '1'); assert.match(src(), /Format: round robin/); assert.doesNotMatch(src(), /Players per team/);
     await H.sleep(300);   // the preview is still being written
