@@ -78,8 +78,8 @@
                     if (king === x.name) { king = null; run = 0; said.push('nobody has the title, so the next battle decides it'); }
                     if (alive().length === 1) { champion = alive()[0].name; if (king !== champion) { crown(alive()[0]); } said.length = 0; said.push(`${champion} wins`); }
                 } });
-            const table = [...players.values()].sort((p, q) => p.out - q.out || (q.name === champion) - (p.name === champion) || (q.name === king) - (p.name === king) || q.best - p.best || q.defences - p.defences || q.won - p.won || p.lost - q.lost);
-            return { players, table, king, run, champion, over: !!champion || alive().length < 2, left: alive().length, steps, problem,
+            const byPlace = (p, q) => p.out - q.out || (q.name === champion) - (p.name === champion) || (q.name === king) - (p.name === king) || q.best - p.best || q.defences - p.defences || q.won - p.won || p.lost - q.lost, table = [...players.values()].sort(byPlace);
+            return { players, table, byPlace, king, run, champion, over: !!champion || alive().length < 2, left: alive().length, steps, problem,
                 about: king ? `${king} has the title, ${run ? `${plural(run, 'defence')} in a row` : 'not defended yet'}` : 'Nobody has the title', note: champion || king ? '' : 'Nobody has the title. The next battle decides who gets it.' };
         }
 
@@ -97,8 +97,8 @@
             steps.filter(s => s.event.r && !s.problem).forEach(({ event: { a, b, r } }, i) => { const m = matches[i]; m.low ??= a; m.high = m.low === a ? b : a; m.r = r; m.flip = a !== m.low; });
             const run = king ? players.get(king).won : 0, waiting = alive().filter(x => x.name !== king).map(x => x.name), turn = champion ? null : d.pending.find(x => x.locked && !problem(x.a, x.b));
             const plan = [...matches, ...(champion ? [] : [{ low: king || turn?.b || null, high: turn?.a || null }])];
-            const table = [...players.values()].sort((p, q) => p.out - q.out || (p.out ? p.place - q.place : (q.name === king) - (p.name === king) || q.won - p.won));
-            return { players, table, king, run, waiting, plan, champion, over: !!champion, left: alive().length, steps, problem, about: champion ? plural(matches.length, 'match', 'matches') : `${king ? `${king} is on` : 'Nobody is on'}, ${waiting.length} still to come`, note: champion || king ? '' : 'Nobody is on. The first two who come forward play each other.' };
+            const byPlace = (p, q) => p.out - q.out || (p.out ? p.place - q.place : (q.name === king) - (p.name === king) || q.won - p.won), table = [...players.values()].sort(byPlace);
+            return { players, table, byPlace, king, run, waiting, plan, champion, over: !!champion, left: alive().length, steps, problem, about: champion ? plural(matches.length, 'match', 'matches') : `${king ? `${king} is on` : 'Nobody is on'}, ${waiting.length} still to come`, note: champion || king ? '' : 'Nobody is on. The first two who come forward play each other.' };
         }
 
         // Gauntlet: the two lowest seeds meet, and the winner meets the next one up, until somebody has met the top seed. The list has the top seed first.
@@ -115,8 +115,8 @@
             const next = champion ? null : { low: climber, high: waiting.at(-1) };
             // Those that are still to come, with only the one who is waiting known
             const plan = [...matches, ...(next ? [next, ...waiting.slice(0, -1).reverse().map(high => ({ low: null, high }))] : [])];
-            const table = [...players.values()].sort((p, q) => p.out - q.out || (p.out ? p.place - q.place : p.seed - q.seed));
-            return { players, table, next, plan, champion, over: !!champion, left: alive().length, steps, problem, about: countsText(matchCounts(matches.map(m => m.r)), plan.length), note: next ? `Next: ${next.low} vs ${next.high}.` : '' };
+            const byPlace = (p, q) => p.out - q.out || (p.out ? p.place - q.place : p.seed - q.seed), table = [...players.values()].sort(byPlace);
+            return { players, table, byPlace, next, plan, champion, over: !!champion, left: alive().length, steps, problem, about: countsText(matchCounts(matches.map(m => m.r)), plan.length), note: next ? `Next: ${next.low} vs ${next.high}.` : '' };
         }
 
         // Gym challenge: players challenge gym leaders and get a badge for every one they beat. Both have a record.
@@ -143,9 +143,9 @@
                 },
                 leave(x, said) { x.out = true; if (x.leader) { said.push(`the gym of ${x.name} is closed`); if (!d.needed) finish(said); } } });
             const first = challengers.filter(x => x.finished === 1).map(x => x.name), done = challengers.filter(x => x.finished).length, rate = x => x.won + x.lost ? x.won / (x.won + x.lost) : 0;
-            const table = [...challengers].sort((p, q) => p.out - q.out || !p.finished - !q.finished || p.finished - q.finished || q.badges.length - p.badges.length || rate(q) - rate(p) || q.won - p.won);
+            const byPlace = (p, q) => p.out - q.out || !p.finished - !q.finished || p.finished - q.finished || q.badges.length - p.badges.length || rate(q) - rate(p) || q.won - p.won, table = [...challengers].sort(byPlace);
             const over = !challengers.some(x => leaders.some(g => !problem(x.name, g.name)));
-            return { players, table, leaders, goal, needs, champion: first.length ? listed(first) : null, over, left: challengers.filter(x => !x.out).length, steps, problem, about: `${done} of ${plural(names.length, 'player')} finished`, note: over && !done ? 'Nobody can play on, and nobody has finished.' : '' };
+            return { players, table, byPlace, leaders, goal, needs, champion: first.length ? listed(first) : null, over, left: challengers.filter(x => !x.out).length, steps, problem, about: `${done} of ${plural(names.length, 'player')} finished`, note: over && !done ? 'Nobody can play on, and nobody has finished.' : '' };
         }
 
         // The challenges that are open after something changed. In king of the hill and an open gauntlet they are a queue for whoever is the champion or has stayed on then, and in a gauntlet the next match follows from the results.
@@ -234,9 +234,9 @@
             const all = [...players.values()], held_ = Object.fromEntries(all.filter(x => !x.out && !x.over).map(x => [x.name, held(x.name).map(y => y.name)]));
             // Those still in first: by points, or by how many they have and their extra lives. Then the others, the last to go out first.
             const rank = possession ? x => x.over ? -1 : held_[x.name].length * 1e3 + x.lives : x => x.points;
-            const table = [...all].sort((p, q) => p.out - q.out || (p.out ? p.place - q.place : (q.name === champion) - (p.name === champion) || rank(q) - rank(p)));
+            const byPlace = (p, q) => p.out - q.out || (p.out ? p.place - q.place : (q.name === champion) - (p.name === champion) || rank(q) - rank(p)), table = [...all].sort(byPlace);
             const note = champion ? '' : alive().length < 2 ? 'Nobody is left, so you decide who wins.' : final ? `The final: ${final.top} vs ${final.under}. ${final.won ? 'One win each, so the next one decides it.' : `${final.top} needs one win, ${final.under} needs two.`}` : '';
-            return { possession, about: `${alive().length} of ${names.length} still in`, note, players, table, held: held_, final, champion, over: alive().length < 2, left: alive().length, steps, problem };
+            return { possession, about: `${alive().length} of ${names.length} still in`, note, players, table, byPlace, held: held_, final, champion, over: alive().length < 2, left: alive().length, steps, problem };
         }
 
         // The rules in the words of a post

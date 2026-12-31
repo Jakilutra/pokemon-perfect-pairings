@@ -227,7 +227,7 @@
             const tab = prefix === 'gen' ? 'opt' : 'ver', format = document.getElementById(`${tab}-format`).value, swiss = isSwiss({ format }), rr = isRanked({ format });
             if (swiss) {
                 if (parsePlayers(val('seeded')).length) return 'Swiss has no seeds. Put everyone in the list of unseeded players.';
-                const problem = swissProblem(prefix === 'ver' ? swissFields() : getOptions().swiss, names.length);
+                const problem = swissProblem(prefix === 'ver' ? swissFields() : getOptions().swiss, names.length, teams ? teamSizeOf(names) : 1);
                 if (problem) return problem;
             } else if (rr) {
                 const count = id => parsePlayers(val(id)).length;

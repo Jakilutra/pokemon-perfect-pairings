@@ -23,9 +23,11 @@
         // What the table says about someone: 'through', 'out', or nothing yet
         const swissFate = (row, until) => !until || row.gone ? '' : row.won + (row.byes || 0) >= until ? 'through' : row.lost >= until ? 'out' : '';
         // Why such a round cannot be paired, or nothing
-        function swissProblem(s, count) {
+        // size: the players in a team. Results have room for 1000 matches between players in a round, and the winners' matches of level teams are numbered from 1001.
+        function swissProblem(s, count, size = 1) {
             if (count < 2) return 'Enter at least 2 players.';
             if (count > MAX_SWISS_PLAYERS) return `Swiss works with up to ${MAX_SWISS_PLAYERS} players.`;
+            if (Math.floor(count / 2) * size > 1000) return `Team Swiss with ${size} players per team works with up to ${2 * Math.floor(1000 / size) + 1} teams.`;
             if (!Number.isInteger(s.round) || !Number.isInteger(s.rounds) || s.round < 1 || s.rounds > MAX_SWISS_ROUNDS || s.round > s.rounds) return `The round has to be from 1 to the number of rounds, which is at most ${MAX_SWISS_ROUNDS}.`;
             if (s.until && (!UNTIL.includes(s.until) || s.rounds !== mostRounds(s.until))) return `It ends at ${UNTIL[0]} to ${UNTIL.at(-1)} wins or losses, after one round less than twice that number at most.`;
             for (const [k, re] of Object.entries(SWISS_TEXT)) if (s[k] && !re.test(s[k])) return `Could not read the ${{ points: 'points', met: 'list of who already met', byes: 'list of byes' }[k]}.`;
@@ -41,7 +43,7 @@
         // No player is treated differently from another with the same points and opponents, whatever the order of the list.
         const swissText = (randomness, ...what) => ['swiss', randomness, ...what].join('|');
         async function computeSwiss(randomness, seededPlayers, players, opts) {
-            const s = opts.swiss, count = players.length, teams = isTeamSwiss(opts), shown = teams ? teamName : n => n, problem = seededPlayers.length ? 'Swiss has no seeds. Put everyone in the list of unseeded players.' : swissProblem(s, count) || (teams ? teamsProblem(players) : '');
+            const s = opts.swiss, count = players.length, teams = isTeamSwiss(opts), shown = teams ? teamName : n => n, problem = seededPlayers.length ? 'Swiss has no seeds. Put everyone in the list of unseeded players.' : swissProblem(s, count, teams ? teamSizeOf(players) : 1) || (teams ? teamsProblem(players) : '');
             if (problem) throw new Error(problem);
             const points = s.points ? numbersIn(s.points).map(p => Math.round(p * 10)) : players.map(() => 0), had = new Set(numbersIn(s.byes)), met = new Set(pairsIn(s.met).map(p => p.join('-')));
             const everyone = players.map((_, i) => i + 1), at = i => points[i - 1], name = i => shown(players[i - 1]), line = i => players[i - 1], streams = [];

@@ -60,3 +60,8 @@ describe('team swiss', () => {
     assert.match(t, /^Format: team Swiss, then team bracket\nPlayers per team: 3\nPositions: RBY OU\nLine-ups: .*\nEach match: .*to decide it.*\nRounds: 5\n/); assert.match(t, /Ranking: team points, then opponents' points/); assert.ok(f); assert.deepEqual([f.format, f.playoff, f.teamSize, f.next], ['teamswiss', true, 3, 'teams']);
   });
 });
+
+test('team Swiss stops at the number of matches in a round that results have room for', async () => {
+  const P = page(await boot()), swiss = { round: 1, rounds: 3, until: 0, points: '', met: '', byes: '' }, teams = (n, k) => Array.from({ length: n }, (_, i) => `T${i}: ${Array.from({ length: k }, (_, j) => `t${i}x${j}`).join(', ')}`);
+  assert.equal((await P.call('computeDeterministicPairings', hex(), [], teams(167, 12), { format: 'teamswiss', swiss })).pairs.length, 83); await assert.rejects(P.call('computeDeterministicPairings', hex(), [], teams(168, 12), { format: 'teamswiss', swiss }), /12 players per team works with up to 167 teams/); assert.equal((await P.call('computeDeterministicPairings', hex(), [], teams(256, 7), { format: 'teamswiss', swiss })).pairs.length, 128);
+});

@@ -78,6 +78,9 @@ describe('only an order', () => {
     const first = {}; for (let i = 0; i < 2000; i++) { const d = await P.call('computeDeterministicPairings', sha(`p${i}`), [], names(4), { format: 'order' }); first[d.order[0]] = (first[d.order[0]] || 0) + 1; } for (const x of Object.values(first)) assert.ok(Math.abs(x - 500) < 100);
     assert.equal(await P.call('drawPolicyHash', [], ['A', 'B'], { format: 'order', event: {}, tiers: 'RBY' }, '5'), sha('version 2\ncommunity \ntournament \nround \nts 5\nseeded 0\nunseeded 2\nA\nB\nformat=order')); await assert.rejects(P.call('computeDeterministicPairings', SEED, ['A'], ['B'], { format: 'order' }), /has no seeds/);
   });
+  test('names with bars are not hidden as a spoiler on Discord, and are read back', async () => {
+    const people = ['||Ann||', 'Bob | Red', 'C||y', 'D\\|e', '|', 'Eve'], c = await boot(), posts = await H.hostDraw(c, { format: 'gauntlet', players: people.join('\n') }); assert.match(posts.listPost, /^- \\\|\\\|Ann\\\|\\\|$/m); assert.match(posts.listPost, /^- Bob \| Red$/m); const good = await check([posts.listPost, posts.resultsPost]); assert.match(good.text, /VERIFIED/); assert.deepEqual(good.v.$('ver-players').value.split('\n'), people);
+  });
   test('posts, checking them, a swapped name, BBCode, the link, History and the picture-less page', async () => {
     const people = ['Ann', 'Bob vs Cy', '3. Dee', 'Eve_', 'Flo', '1) Gus', 'Hal (x)', 'Ida'];
     for (const fmt of ['md', 'bb']) {

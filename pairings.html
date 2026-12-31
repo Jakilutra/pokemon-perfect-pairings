@@ -2597,9 +2597,11 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // What the table says about someone: 'through', 'out', or nothing yet
         const swissFate = (row, until) => !until || row.gone ? '' : row.won + (row.byes || 0) >= until ? 'through' : row.lost >= until ? 'out' : '';
         // Why such a round cannot be paired, or nothing
-        function swissProblem(s, count) {
+        // size: the players in a team. Results have room for 1000 matches between players in a round, and the winners' matches of level teams are numbered from 1001.
+        function swissProblem(s, count, size = 1) {
             if (count < 2) return 'Enter at least 2 players.';
             if (count > MAX_SWISS_PLAYERS) return `Swiss works with up to ${MAX_SWISS_PLAYERS} players.`;
+            if (Math.floor(count / 2) * size > 1000) return `Team Swiss with ${size} players per team works with up to ${2 * Math.floor(1000 / size) + 1} teams.`;
             if (!Number.isInteger(s.round) || !Number.isInteger(s.rounds) || s.round < 1 || s.rounds > MAX_SWISS_ROUNDS || s.round > s.rounds) return `The round has to be from 1 to the number of rounds, which is at most ${MAX_SWISS_ROUNDS}.`;
             if (s.until && (!UNTIL.includes(s.until) || s.rounds !== mostRounds(s.until))) return `It ends at ${UNTIL[0]} to ${UNTIL.at(-1)} wins or losses, after one round less than twice that number at most.`;
             for (const [k, re] of Object.entries(SWISS_TEXT)) if (s[k] && !re.test(s[k])) return `Could not read the ${{ points: 'points', met: 'list of who already met', byes: 'list of byes' }[k]}.`;
@@ -2615,7 +2617,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         // No player is treated differently from another with the same points and opponents, whatever the order of the list.
         const swissText = (randomness, ...what) => ['swiss', randomness, ...what].join('|');
         async function computeSwiss(randomness, seededPlayers, players, opts) {
-            const s = opts.swiss, count = players.length, teams = isTeamSwiss(opts), shown = teams ? teamName : n => n, problem = seededPlayers.length ? 'Swiss has no seeds. Put everyone in the list of unseeded players.' : swissProblem(s, count) || (teams ? teamsProblem(players) : '');
+            const s = opts.swiss, count = players.length, teams = isTeamSwiss(opts), shown = teams ? teamName : n => n, problem = seededPlayers.length ? 'Swiss has no seeds. Put everyone in the list of unseeded players.' : swissProblem(s, count, teams ? teamSizeOf(players) : 1) || (teams ? teamsProblem(players) : '');
             if (problem) throw new Error(problem);
             const points = s.points ? numbersIn(s.points).map(p => Math.round(p * 10)) : players.map(() => 0), had = new Set(numbersIn(s.byes)), met = new Set(pairsIn(s.met).map(p => p.join('-')));
             const everyone = players.map((_, i) => i + 1), at = i => points[i - 1], name = i => shown(players[i - 1]), line = i => players[i - 1], streams = [];
@@ -3241,7 +3243,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             let text = '', bad = false;
             if (isOrder(opts) && seeded + unseeded) { text = orderProblem(seeded, unseeded); bad = !!text; }
             if (isSwiss(opts) && seeded + unseeded) {
-                const n = seeded + unseeded, s = opts.swiss, problem = seeded ? 'Swiss has no seeds. Put everyone in the list of unseeded players.' : swissProblem(s, n), wanted = swissRounds(n);
+                const n = seeded + unseeded, s = opts.swiss, problem = seeded ? 'Swiss has no seeds. Put everyone in the list of unseeded players.' : swissProblem(s, n, opts.teamSize || 1), wanted = swissRounds(n);
                 text = problem || [`Round ${roundOf(s)}`, plural(Math.floor(n / 2), 'match', 'matches'), n % 2 ? 'one bye' : 'everyone plays'].join(' · ') + (s.round === 1 && !s.until && s.rounds !== wanted ? `. For ${n} players ${plural(wanted, 'round')} ${wanted === 1 ? 'is' : 'are'} usual: at most one of them can win every match then.` : '');
                 bad = !!problem;
             }
@@ -4474,8 +4476,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     if (king === x.name) { king = null; run = 0; said.push('nobody has the title, so the next battle decides it'); }
                     if (alive().length === 1) { champion = alive()[0].name; if (king !== champion) { crown(alive()[0]); } said.length = 0; said.push(`${champion} wins`); }
                 } });
-            const table = [...players.values()].sort((p, q) => p.out - q.out || (q.name === champion) - (p.name === champion) || (q.name === king) - (p.name === king) || q.best - p.best || q.defences - p.defences || q.won - p.won || p.lost - q.lost);
-            return { players, table, king, run, champion, over: !!champion || alive().length < 2, left: alive().length, steps, problem,
+            const byPlace = (p, q) => p.out - q.out || (q.name === champion) - (p.name === champion) || (q.name === king) - (p.name === king) || q.best - p.best || q.defences - p.defences || q.won - p.won || p.lost - q.lost, table = [...players.values()].sort(byPlace);
+            return { players, table, byPlace, king, run, champion, over: !!champion || alive().length < 2, left: alive().length, steps, problem,
                 about: king ? `${king} has the title, ${run ? `${plural(run, 'defence')} in a row` : 'not defended yet'}` : 'Nobody has the title', note: champion || king ? '' : 'Nobody has the title. The next battle decides who gets it.' };
         }
 
@@ -4493,8 +4495,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             steps.filter(s => s.event.r && !s.problem).forEach(({ event: { a, b, r } }, i) => { const m = matches[i]; m.low ??= a; m.high = m.low === a ? b : a; m.r = r; m.flip = a !== m.low; });
             const run = king ? players.get(king).won : 0, waiting = alive().filter(x => x.name !== king).map(x => x.name), turn = champion ? null : d.pending.find(x => x.locked && !problem(x.a, x.b));
             const plan = [...matches, ...(champion ? [] : [{ low: king || turn?.b || null, high: turn?.a || null }])];
-            const table = [...players.values()].sort((p, q) => p.out - q.out || (p.out ? p.place - q.place : (q.name === king) - (p.name === king) || q.won - p.won));
-            return { players, table, king, run, waiting, plan, champion, over: !!champion, left: alive().length, steps, problem, about: champion ? plural(matches.length, 'match', 'matches') : `${king ? `${king} is on` : 'Nobody is on'}, ${waiting.length} still to come`, note: champion || king ? '' : 'Nobody is on. The first two who come forward play each other.' };
+            const byPlace = (p, q) => p.out - q.out || (p.out ? p.place - q.place : (q.name === king) - (p.name === king) || q.won - p.won), table = [...players.values()].sort(byPlace);
+            return { players, table, byPlace, king, run, waiting, plan, champion, over: !!champion, left: alive().length, steps, problem, about: champion ? plural(matches.length, 'match', 'matches') : `${king ? `${king} is on` : 'Nobody is on'}, ${waiting.length} still to come`, note: champion || king ? '' : 'Nobody is on. The first two who come forward play each other.' };
         }
 
         // Gauntlet: the two lowest seeds meet, and the winner meets the next one up, until somebody has met the top seed. The list has the top seed first.
@@ -4511,8 +4513,8 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const next = champion ? null : { low: climber, high: waiting.at(-1) };
             // Those that are still to come, with only the one who is waiting known
             const plan = [...matches, ...(next ? [next, ...waiting.slice(0, -1).reverse().map(high => ({ low: null, high }))] : [])];
-            const table = [...players.values()].sort((p, q) => p.out - q.out || (p.out ? p.place - q.place : p.seed - q.seed));
-            return { players, table, next, plan, champion, over: !!champion, left: alive().length, steps, problem, about: countsText(matchCounts(matches.map(m => m.r)), plan.length), note: next ? `Next: ${next.low} vs ${next.high}.` : '' };
+            const byPlace = (p, q) => p.out - q.out || (p.out ? p.place - q.place : p.seed - q.seed), table = [...players.values()].sort(byPlace);
+            return { players, table, byPlace, next, plan, champion, over: !!champion, left: alive().length, steps, problem, about: countsText(matchCounts(matches.map(m => m.r)), plan.length), note: next ? `Next: ${next.low} vs ${next.high}.` : '' };
         }
 
         // Gym challenge: players challenge gym leaders and get a badge for every one they beat. Both have a record.
@@ -4539,9 +4541,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 },
                 leave(x, said) { x.out = true; if (x.leader) { said.push(`the gym of ${x.name} is closed`); if (!d.needed) finish(said); } } });
             const first = challengers.filter(x => x.finished === 1).map(x => x.name), done = challengers.filter(x => x.finished).length, rate = x => x.won + x.lost ? x.won / (x.won + x.lost) : 0;
-            const table = [...challengers].sort((p, q) => p.out - q.out || !p.finished - !q.finished || p.finished - q.finished || q.badges.length - p.badges.length || rate(q) - rate(p) || q.won - p.won);
+            const byPlace = (p, q) => p.out - q.out || !p.finished - !q.finished || p.finished - q.finished || q.badges.length - p.badges.length || rate(q) - rate(p) || q.won - p.won, table = [...challengers].sort(byPlace);
             const over = !challengers.some(x => leaders.some(g => !problem(x.name, g.name)));
-            return { players, table, leaders, goal, needs, champion: first.length ? listed(first) : null, over, left: challengers.filter(x => !x.out).length, steps, problem, about: `${done} of ${plural(names.length, 'player')} finished`, note: over && !done ? 'Nobody can play on, and nobody has finished.' : '' };
+            return { players, table, byPlace, leaders, goal, needs, champion: first.length ? listed(first) : null, over, left: challengers.filter(x => !x.out).length, steps, problem, about: `${done} of ${plural(names.length, 'player')} finished`, note: over && !done ? 'Nobody can play on, and nobody has finished.' : '' };
         }
 
         // The challenges that are open after something changed. In king of the hill and an open gauntlet they are a queue for whoever is the champion or has stayed on then, and in a gauntlet the next match follows from the results.
@@ -4630,9 +4632,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
             const all = [...players.values()], held_ = Object.fromEntries(all.filter(x => !x.out && !x.over).map(x => [x.name, held(x.name).map(y => y.name)]));
             // Those still in first: by points, or by how many they have and their extra lives. Then the others, the last to go out first.
             const rank = possession ? x => x.over ? -1 : held_[x.name].length * 1e3 + x.lives : x => x.points;
-            const table = [...all].sort((p, q) => p.out - q.out || (p.out ? p.place - q.place : (q.name === champion) - (p.name === champion) || rank(q) - rank(p)));
+            const byPlace = (p, q) => p.out - q.out || (p.out ? p.place - q.place : (q.name === champion) - (p.name === champion) || rank(q) - rank(p)), table = [...all].sort(byPlace);
             const note = champion ? '' : alive().length < 2 ? 'Nobody is left, so you decide who wins.' : final ? `The final: ${final.top} vs ${final.under}. ${final.won ? 'One win each, so the next one decides it.' : `${final.top} needs one win, ${final.under} needs two.`}` : '';
-            return { possession, about: `${alive().length} of ${names.length} still in`, note, players, table, held: held_, final, champion, over: alive().length < 2, left: alive().length, steps, problem };
+            return { possession, about: `${alive().length} of ${names.length} still in`, note, players, table, byPlace, held: held_, final, champion, over: alive().length < 2, left: alive().length, steps, problem };
         }
 
         // The rules in the words of a post
@@ -6343,7 +6345,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
 
         // ==== PURE ====
         function escMd(t, lineStart = false) {
-            t = t.replace(/([\\`*_\[\]<>~])/g, '\\$1');
+            t = t.replace(/([\\`*_\[\]<>~])/g, '\\$1').replace(/\|\|/g, '\\|\\|');   // two bars hide a text as a spoiler on Discord
             if (lineStart) t = t.replace(/^([-+#])/, '\\$1').replace(/^(\d+)([.)])/, '$1\\$2');
             return t;
         }
@@ -6425,7 +6427,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 line = line.trim();
                 if (!bb) line = line.replace(/^(?:#{1,6}|-#)\s+/, '');
                 if (!quote && !/^(?:[-*+]|\d+[.)])\s/.test(line) && !/^(?:\*\*)?(?:community|tournament|round):/i.test(line)) line = line.replace(/\*\*/g, '').replace(/`/g, '');
-                if (!bb) line = line.replace(/\\([\\`*_\[\]<>~#+\-.)])/g, '$1');
+                if (!bb) line = line.replace(/\\([\\`*_\[\]<>~|#+\-.)])/g, '$1');
                 out.push({ text: line.replace(/\u200B/g, '').trim(), quote, raw });
             }
             return out;
@@ -6895,7 +6897,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 const keep = !isItem && OWN_LINE.test(line.replace(bb ? /\[\/?(?:B|ICODE)\]/gi : /\*\*|\\/g, '').trim());
                 const tokens = bb
                     ? /\[(\/?)(B|S|U|I)\]|\[ICODE\](.*?)\[\/ICODE\]|\[URL=([^\]]*)\](.*?)\[\/URL\]|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/gi
-                    : /\\([\\`*_\[\]<>~#+\-.)])|(\*\*|~~|__|\*)|`([^`]*)`|\[((?:\\.|[^\]\\])*)\]\(([^)\s]*)\)|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/g;
+                    : /\\([\\`*_\[\]<>~|#+\-.)])|(\*\*|~~|__|\*)|`([^`]*)`|\[((?:\\.|[^\]\\])*)\]\(([^)\s]*)\)|(https?:\/\/[^\s<>[\]*]+(?<![.,;:!?)'"]))/g;
                 let res = '', run = '', last = 0;
                 let open = [], reopen = [];
                 const TAGS = { '**': 'B', '~~': 'S', __: 'U', '*': 'I' }, MARKS = { B: '**', S: '~~', U: '__', I: '*' }, paired = bb ? null : pairedMarks(line, tokens);
@@ -7206,7 +7208,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const tab = prefix === 'gen' ? 'opt' : 'ver', format = document.getElementById(`${tab}-format`).value, swiss = isSwiss({ format }), rr = isRanked({ format });
             if (swiss) {
                 if (parsePlayers(val('seeded')).length) return 'Swiss has no seeds. Put everyone in the list of unseeded players.';
-                const problem = swissProblem(prefix === 'ver' ? swissFields() : getOptions().swiss, names.length);
+                const problem = swissProblem(prefix === 'ver' ? swissFields() : getOptions().swiss, names.length, teams ? teamSizeOf(names) : 1);
                 if (problem) return problem;
             } else if (rr) {
                 const count = id => parsePlayers(val(id)).length;
@@ -7320,8 +7322,8 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const settings = groups ? { groups: G, groupMax: Math.min(MAX_GROUP_SIZE, Math.max(3, Math.ceil(n / G))) } : swiss ? { rounds: Number(get('rounds').value) || 1 } : {};
             const problem = kind.startsWith('double') && n < 3 ? 'Double elimination needs at least 3 players.' : groups && n < 3 ? 'Groups need at least 3 players.' : line ? gauntletProblem(people.map(x => x.name)) : '';
             // Who is level on the last place that goes on, so that the order of the list decided it
-            const worth = x => d.type === 'points' ? x.points : d.type === 'gym' ? x.badges.length : null, last = people.at(-1), next = table[n], level = last && next && !last.out && !next.out && !last.finished && worth(last) !== null && worth(last) === worth(next) ? table.filter(x => !x.out && !x.finished && worth(x) === worth(last)).map(x => x.name) : [];
-            return { kind, table, people, seeded, fixed: seeded && !groups, settings, problem, groups, swiss, level };
+            const same = (a, b) => state.byPlace(a, b) === 0, last = people.at(-1), next = table[n], level = last && next && same(last, next) ? table.filter(x => same(x, last)).map(x => x.name) : [], byList = people.some((x, i) => i && same(people[i - 1], x));   // byList: whether that decided the order of any two who go on
+            return { kind, table, people, seeded, fixed: seeded && !groups, settings, problem, groups, swiss, level, byList };
         }
         function renderChallengeStage(d, state) {
             const get = id => document.getElementById(`ch-stage-${id}`), show = (id, on) => get(id).classList.toggle('hidden', !on), kinds = get('kind'), select = get('count');
@@ -7335,10 +7337,10 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const again = isRankedKind(kinds.value), key = `${select.value} ${kinds.value}`;
             get('mode').options[0].textContent = again ? 'Everyone seeded by where they stand, then drawn' : 'Everyone seeded by where they stand, no draw';
             stageLengths(Number(select.value), get('card').dataset.size !== key ? {} : null, 'ch-stage'); get('card').dataset.size = key;
-            const { kind, people, fixed, problem, groups, swiss, level, seeded } = challengeStage(d, state), name = get('name');
+            const { kind, people, fixed, problem, groups, swiss, level, byList, seeded } = challengeStage(d, state), name = get('name');
             show('groups-field', groups); show('rounds-field', swiss); show('mode-field', !swiss);
             if (['Knockout', 'Second stage', 'Gauntlet'].includes(name.value) && document.activeElement !== name) name.value = again ? 'Second stage' : isGauntlet({ format: kind }) ? 'Gauntlet' : 'Knockout';
-            get('note').textContent = [!state.over && 'It is still going on, so this goes by where everyone stands now.', level.length && `${listed(level)} are level for the last place. You can change who is in on the Generate tab before the draw${fixed ? ', if you choose one that is drawn' : ''}.`, fixed ? 'The seeds follow from the standings, so there is nothing to draw.' : 'You announce a draw time and post the list as for any draw.'].filter(Boolean).join(' ');
+            get('note').textContent = [!state.over && 'It is still going on, so this goes by where everyone stands now.', level.length && `${listed(level)} are level for the last place. You can change who is in on the Generate tab before the draw${fixed ? ', if you choose one that is drawn' : ''}.`, seeded && byList && 'Players who are level are in the order of the player list.', fixed ? 'The seeds follow from the standings, so there is nothing to draw.' : 'You announce a draw time and post the list as for any draw.'].filter(Boolean).join(' ');
             get('players').textContent = `${seeded ? 'Seeds, in order' : 'To be drawn'}: ${people.map(x => x.name).join(', ')}`;
             get('problem').textContent = problem;
             get('go').disabled = !!problem;

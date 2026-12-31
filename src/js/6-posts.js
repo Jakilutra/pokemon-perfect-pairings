@@ -4,7 +4,7 @@
 
         // ==== PURE ====
         function escMd(t, lineStart = false) {
-            t = t.replace(/([\\`*_\[\]<>~])/g, '\\$1');
+            t = t.replace(/([\\`*_\[\]<>~])/g, '\\$1').replace(/\|\|/g, '\\|\\|');   // two bars hide a text as a spoiler on Discord
             if (lineStart) t = t.replace(/^([-+#])/, '\\$1').replace(/^(\d+)([.)])/, '$1\\$2');
             return t;
         }
@@ -86,7 +86,7 @@
                 line = line.trim();
                 if (!bb) line = line.replace(/^(?:#{1,6}|-#)\s+/, '');
                 if (!quote && !/^(?:[-*+]|\d+[.)])\s/.test(line) && !/^(?:\*\*)?(?:community|tournament|round):/i.test(line)) line = line.replace(/\*\*/g, '').replace(/`/g, '');
-                if (!bb) line = line.replace(/\\([\\`*_\[\]<>~#+\-.)])/g, '$1');
+                if (!bb) line = line.replace(/\\([\\`*_\[\]<>~|#+\-.)])/g, '$1');
                 out.push({ text: line.replace(/\u200B/g, '').trim(), quote, raw });
             }
             return out;

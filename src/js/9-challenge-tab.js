@@ -65,8 +65,8 @@
             const settings = groups ? { groups: G, groupMax: Math.min(MAX_GROUP_SIZE, Math.max(3, Math.ceil(n / G))) } : swiss ? { rounds: Number(get('rounds').value) || 1 } : {};
             const problem = kind.startsWith('double') && n < 3 ? 'Double elimination needs at least 3 players.' : groups && n < 3 ? 'Groups need at least 3 players.' : line ? gauntletProblem(people.map(x => x.name)) : '';
             // Who is level on the last place that goes on, so that the order of the list decided it
-            const worth = x => d.type === 'points' ? x.points : d.type === 'gym' ? x.badges.length : null, last = people.at(-1), next = table[n], level = last && next && !last.out && !next.out && !last.finished && worth(last) !== null && worth(last) === worth(next) ? table.filter(x => !x.out && !x.finished && worth(x) === worth(last)).map(x => x.name) : [];
-            return { kind, table, people, seeded, fixed: seeded && !groups, settings, problem, groups, swiss, level };
+            const same = (a, b) => state.byPlace(a, b) === 0, last = people.at(-1), next = table[n], level = last && next && same(last, next) ? table.filter(x => same(x, last)).map(x => x.name) : [], byList = people.some((x, i) => i && same(people[i - 1], x));   // byList: whether that decided the order of any two who go on
+            return { kind, table, people, seeded, fixed: seeded && !groups, settings, problem, groups, swiss, level, byList };
         }
         function renderChallengeStage(d, state) {
             const get = id => document.getElementById(`ch-stage-${id}`), show = (id, on) => get(id).classList.toggle('hidden', !on), kinds = get('kind'), select = get('count');
@@ -80,10 +80,10 @@
             const again = isRankedKind(kinds.value), key = `${select.value} ${kinds.value}`;
             get('mode').options[0].textContent = again ? 'Everyone seeded by where they stand, then drawn' : 'Everyone seeded by where they stand, no draw';
             stageLengths(Number(select.value), get('card').dataset.size !== key ? {} : null, 'ch-stage'); get('card').dataset.size = key;
-            const { kind, people, fixed, problem, groups, swiss, level, seeded } = challengeStage(d, state), name = get('name');
+            const { kind, people, fixed, problem, groups, swiss, level, byList, seeded } = challengeStage(d, state), name = get('name');
             show('groups-field', groups); show('rounds-field', swiss); show('mode-field', !swiss);
             if (['Knockout', 'Second stage', 'Gauntlet'].includes(name.value) && document.activeElement !== name) name.value = again ? 'Second stage' : isGauntlet({ format: kind }) ? 'Gauntlet' : 'Knockout';
-            get('note').textContent = [!state.over && 'It is still going on, so this goes by where everyone stands now.', level.length && `${listed(level)} are level for the last place. You can change who is in on the Generate tab before the draw${fixed ? ', if you choose one that is drawn' : ''}.`, fixed ? 'The seeds follow from the standings, so there is nothing to draw.' : 'You announce a draw time and post the list as for any draw.'].filter(Boolean).join(' ');
+            get('note').textContent = [!state.over && 'It is still going on, so this goes by where everyone stands now.', level.length && `${listed(level)} are level for the last place. You can change who is in on the Generate tab before the draw${fixed ? ', if you choose one that is drawn' : ''}.`, seeded && byList && 'Players who are level are in the order of the player list.', fixed ? 'The seeds follow from the standings, so there is nothing to draw.' : 'You announce a draw time and post the list as for any draw.'].filter(Boolean).join(' ');
             get('players').textContent = `${seeded ? 'Seeds, in order' : 'To be drawn'}: ${people.map(x => x.name).join(', ')}`;
             get('problem').textContent = problem;
             get('go').disabled = !!problem;

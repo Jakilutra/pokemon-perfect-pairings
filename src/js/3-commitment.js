@@ -62,7 +62,7 @@
             let text = '', bad = false;
             if (isOrder(opts) && seeded + unseeded) { text = orderProblem(seeded, unseeded); bad = !!text; }
             if (isSwiss(opts) && seeded + unseeded) {
-                const n = seeded + unseeded, s = opts.swiss, problem = seeded ? 'Swiss has no seeds. Put everyone in the list of unseeded players.' : swissProblem(s, n), wanted = swissRounds(n);
+                const n = seeded + unseeded, s = opts.swiss, problem = seeded ? 'Swiss has no seeds. Put everyone in the list of unseeded players.' : swissProblem(s, n, opts.teamSize || 1), wanted = swissRounds(n);
                 text = problem || [`Round ${roundOf(s)}`, plural(Math.floor(n / 2), 'match', 'matches'), n % 2 ? 'one bye' : 'everyone plays'].join(' · ') + (s.round === 1 && !s.until && s.rounds !== wanted ? `. For ${n} players ${plural(wanted, 'round')} ${wanted === 1 ? 'is' : 'are'} usual: at most one of them can win every match then.` : '');
                 bad = !!problem;
             }

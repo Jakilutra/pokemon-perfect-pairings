@@ -82,6 +82,16 @@ describe('played', () => {
     assert.ok(replays > 60 && left > 40 && fixed > 60 && needless > 40, `${replays} ${left} ${fixed}`);
   });
 
+  test('three-way final without a match for third place: every order of results, and every result taken away again', async () => {
+    const P = page(await boot()), pairs = [['A', 'D', 1, 6], ['B', 'E', 2, 5], ['C', 'F', 3, 4]], rounds = r => [...P.call('bracketRounds', pairs, r, 'three', [])].map(x => [...x]), winner = list => { const w = {}; list.forEach(m => { if (m.result) w[m.through] = (w[m.through] || 0) + 1; }); return Object.keys(w).find(x => w[x] === 2) || null; }; let states = 0;
+    const walk = (results, depth) => {
+      const last = rounds(results).at(-1), champion = winner(last); states++; for (const m of last) assert.equal(!!m.skip, !!champion && !m.result);
+      for (const key of Object.keys(results).filter(k => k[0] !== '1')) { const kept = plain(P.call('changeBracket', pairs, results, key, null, 'three', []).results), round = parseInt(key), own = rounds(kept).find(l => l[0].round === round); assert.deepEqual(Object.keys(kept).sort(), Object.keys(results).filter(k => k !== key && parseInt(k) <= round).sort()); assert.equal(own.find(m => m.key === key).known, !winner(own), 'it can be played again unless somebody has still won'); }
+      if (!champion && depth < 6) for (const m of last) if (m.known && !m.result) for (const w of [0, 1]) walk({ ...results, [m.key]: res(w) }, depth + 1);
+    };
+    walk({ '1.1': res(0), '1.2': res(0), '1.3': res(0) }, 0); assert.ok(states > 500);
+  });
+
   test('gauntlet: whoever wins stays in, for 2 to 100 players, and a correction takes back what came after', async () => {
     const P = page(await boot());
     for (const n of [2, 3, 4, 5, 8, 13, 40, 100]) for (let again = 0; again < 4; again++) {
