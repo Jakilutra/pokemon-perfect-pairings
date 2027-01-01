@@ -236,7 +236,7 @@
                 const last = t.draws.at(-1), link = make('a', 't-title font-title text-2xl leading-tight text-slate-900 dark:text-white hover:underline underline-offset-4', t.title || 'Tournament');
                 link.href = `#${t.id}`;
                 return make('li', 'py-4 grid gap-x-6 gap-y-1 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] sm:items-baseline',
-                    make('div', 'min-w-0', link, make('p', 'text-sm text-slate-600 dark:text-slate-300 break-words', [view.community === null || !chosen ? t.community : '', last && (view.community === null && t.community ? last.about : kind(last)), last && size(last), t.draws.length > 1 ? many(t.draws.length, 'stage') : ''].filter(Boolean).join(', '))),
+                    make('div', 'min-w-0', link, make('p', 'text-sm text-slate-600 dark:text-slate-300 break-words', [view.community === null || !chosen ? t.community : '', last && (view.community === null && t.community ? last.about : kind(last)), last && size(last), t.draws.length > 1 ? many(t.draws.length, 'draw') : ''].filter(Boolean).join(', '))),
                     last ? make('div', 'min-w-0 sm:text-right', make('p', 'font-semibold text-slate-900 dark:text-white break-words', progress(last)), make('p', 'text-sm text-slate-600 dark:text-slate-300 break-words', [last.round && (/^\d+$/.test(last.round) ? `Round ${last.round}` : last.round), last.draw_time ? `draw ${when(last.draw_time)}` : `updated ${when(last.updated)}`].filter(Boolean).join(', '))) : '');
             }));
             const elsewhere = fits.length;

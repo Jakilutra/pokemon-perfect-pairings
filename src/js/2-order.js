@@ -25,8 +25,9 @@
         const canHaveTiers = opts => !hasTeams(opts) && !isOrder(opts);   // the players of a team can have a tier each, see "Positions"
         const hasTiers = opts => canHaveTiers(opts) && cleanTiers(opts?.tiers).length > 0;
         const tierLines = opts => hasTiers(opts) ? [`tiers=${cleanTiers(opts.tiers).join(', ')}`, ...(opts.tierDraw ? ['tierOrder=drawn'] : [])] : [];
-        const TIERS_SET = 'one for each round, in this order', TIERS_DRAWN = 'one for each round, in an order that is drawn';
-        const tiersText = opts => `${cleanTiers(opts.tiers).join(', ')} (${opts.tierDraw ? TIERS_DRAWN : TIERS_SET})`;
+        const TIERS_SET = 'one for each round, in this order', TIERS_DRAWN = 'one for each round, in an order that is drawn', ONE_TIER = 'every round';
+        const oneTier = opts => cleanTiers(opts.tiers).length === 1 && !opts.tierDraw, tierLabel = opts => oneTier(opts) ? 'Tier' : 'Tiers';
+        const tiersText = opts => `${cleanTiers(opts.tiers).join(', ')} (${oneTier(opts) ? ONE_TIER : opts.tierDraw ? TIERS_DRAWN : TIERS_SET})`;
         // The order they are played in, and the row for the table of hashes if it was drawn
         async function drawTiers(seed, opts) {
             const list = cleanTiers(opts.tiers);
@@ -43,7 +44,9 @@
             if (m.part === 'S') return final(r => r[0].part === 'F');
             return isThreeKind(kind) && m.title.startsWith(THREE_FINAL) ? final(r => r[0].title.startsWith(THREE_FINAL)) : m.round - 1;
         }
-        const tierNumber = (tiers, i) => tiers?.length ? tiers[i % tiers.length] : '';
+        // With one tier for everything there is nothing to tell apart, so it stands once with the draw and not at every round
+        const tierNumber = (tiers, i) => tiers?.length > 1 ? tiers[i % tiers.length] : '';
+        const onlyTier = d => hasTiers(d) && oneTier(d) ? cleanTiers(d.tiers)[0] : '';
         const withTier = (text, tier) => tier ? `${text}, ${tier}` : text;
         // The tier of a match on the Results tab
         const tierOf = (state, m) => !lastDraw?.tierOrder?.length ? '' : tierNumber(lastDraw.tierOrder, state.groups ? m.round - 1 : state.knockout ? tierIndex(state.knockout, state.rounds, m) : 0);

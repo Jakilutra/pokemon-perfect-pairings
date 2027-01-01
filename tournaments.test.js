@@ -30,6 +30,7 @@ const LIST = [tournament(1, 'Winter Cup', 'Pokémon Perfect', false, [draw(1), d
 describe('the list', () => {
   test('communities are filters with their number of tournaments, and the one in use has a cross to take it off', async () => {
     const p = await visit(LIST);
+    assert.match(p.$('tournaments').textContent, /8 players, 2 draws/);
     assert.deepEqual(p.chips(), ['Pokémon Perfect (2 tournaments)', 'Smogon (2 tournaments)']); assert.deepEqual(p.shelves(), ['Current (3)', 'Archive (1)']);
     p.click(p.$('communities').children[0]); assert.deepEqual(p.chips(), ['Pokémon Perfect (2 tournaments)×']); assert.deepEqual(p.titles(), ['Winter Cup']); assert.deepEqual(p.shelves(), ['Current (1)', 'Archive (1)']);
     assert.match(p.$('communities').children[0].getAttribute('aria-label'), /Show all communities/); assert.equal(p.document.activeElement, p.$('communities').children[0]);

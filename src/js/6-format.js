@@ -61,7 +61,7 @@
                 ...(swiss ? [['Rounds', f.until ? `${UNTIL_START}${untilText(f.until)}, at most ${f.rounds}` : enough(f.rounds)]] : rr ? [['Groups', enough(f.groups)], ['Maximum group size', String(f.groupMax)]]
                     : line ? [] : two || three ? [['Maximum bye percentage', byeText(f.byeCap)], ...(!isTeams(f) && !(isBo3(f) && (maybe || isThree(f))) ? [] : maybe ? [...perhaps, ...third] : isThree(f) ? trio : left ? [['Ends with', leftText(f)]] : [])] : [['Bracket', f.pad ? slotsText(f) : 'not padded to a power of 2 (first plays last)'], ...(f.pad ? [['Maximum bye percentage', byeText(f.byeCap)], ...(maybe ? [...perhaps, ...third] : isThree(f) ? trio : left ? [['Ends with', leftText(f)]] : third)] : [])]),
                 ...(!swiss && !line && (rr || two || three || f.pad) ? [['First-Come-First-Serve percentage', `${f.fcfs * 100}%`]] : []),
-                ['Sets', rr ? setLength(f) : firstTo(f.bestOf)], ...(rr || left ? [] : lengthRules(f.three === true ? 'trio' : f.format, f.format === 'bracket' && !f.pad ? {} : f.lengths)), ...(hasTiers(f) ? [['Tiers', `${tiersText(f)}${next ? TIERS_AGAIN : ''}`]] : []),
+                ['Sets', rr ? setLength(f) : firstTo(f.bestOf)], ...(rr || left ? [] : lengthRules(f.three === true ? 'trio' : f.format, f.format === 'bracket' && !f.pad ? {} : f.lengths)), ...(hasTiers(f) ? [[tierLabel(f), `${tiersText(f)}${next && !oneTier(f) ? TIERS_AGAIN : ''}`]] : []),
                 ...(ranked ? [['Ranking', names.length ? names.join(', then ') : BY_HOST], ['Walkovers and adjudged wins', POINTS[!!f.diagonal]]] : []),
                 ...(next && !left ? [[oneTable(f) ? 'Going through' : 'Going through from each group', swiss && f.until ? `everyone with ${f.until} wins` : String(f.through)], ...extraRule(isRR(f) && !oneTable(f), f)] : []),
                 ...(second ? [...(isRR({ format: next }) ? [['Places in the second stage', PLACES_GROUPS[f.mode] + (isRR(f) && !oneTable(f) && f.through > 1 ? APART_GROUPS[!!f.apart] : '')], ['Groups in the second stage', enough(second.groups)]] : [['Rounds in the second stage', enough(second.rounds)]]), ['Sets in the second stage', setLength(second)],
@@ -85,7 +85,8 @@
 
         // The settings that a text stands for, or null if this page would not have written it like that
         function readFormat(text) {
-            const [lines, other] = splitFormat(String(text ?? '')), head = lines.map(l => l.replace(/^(Format: (?:.*, then )?)(?:a )?bracket$/, '$1single elimination')).map(l => l === `Champion match: ${SOLO_RULE}` ? `${SOLO_MATCH}: ${SOLO_RULE}` : l === `Final: ${THREE_RULE_FIRST}` ? `Final: ${THREE_RULE}` : l === `${THIRD_PLACE}: ${THIRD_RULE}` && lines.includes(`Final: ${THREE_MAYBE}`) ? `${THIRD_PLACE}: ${THIRD_RULE_MAYBE}` : l);   // as they were written at first
+            const [lines, other] = splitFormat(String(text ?? '')), head = lines.map(l => l.replace(/^(Format: (?:.*, then )?)(?:a )?bracket$/, '$1single elimination')).map(l => l === `Champion match: ${SOLO_RULE}` ? `${SOLO_MATCH}: ${SOLO_RULE}` : l === `Final: ${THREE_RULE_FIRST}` ? `Final: ${THREE_RULE}` : l === `${THIRD_PLACE}: ${THIRD_RULE}` && lines.includes(`Final: ${THREE_MAYBE}`) ? `${THIRD_PLACE}: ${THIRD_RULE_MAYBE}` : l)
+                .map(l => { const one = l.replace(TIERS_AGAIN, '').match(/^Tiers: ([^,]+) \((.*)\)$/); return one && one[2] === TIERS_SET ? `Tier: ${one[1]} (${ONE_TIER})` : l; });   // as they were written at first
             text = [...head, ...(other.length ? [OTHER_RULES, ...other] : [])].join('\n');
             const said = new Map(head.map(l => l.match(/^([^:]+): (.*)$/)).filter(Boolean).map(m => [m[1], m[2]]));
             const which = (options, value, write) => options.find(o => write(o) === value);
@@ -94,7 +95,7 @@
             const until = isSwiss({ format: first }) ? UNTIL.find(n => said.get('Rounds')?.startsWith(UNTIL_START + untilText(n))) ?? 0 : 0, left = leftOf(said.get('Ends with')?.match(/^\d+/)?.[0]);
             const placesOf = (value, texts) => Object.keys(texts).find(k => (value ?? '').startsWith(texts[k])) ?? 'part', setsOf = label => ({ bestOf: which(BEST_OF, said.get(label), firstTo) ?? 3, playAll: which(PLAY_ALL, said.get(label), n => setLength({ playAll: n })) ?? 0 });
             const extraOf = where => Number(said.get(`Best of the next place${where}`)?.match(/^the best (\d+) /)?.[1] ?? 0);
-            const tiers = said.get('Tiers')?.replace(TIERS_AGAIN, '').match(/^(.*) \((.*)\)$/);
+            const tiers = (said.get('Tiers') ?? said.get('Tier'))?.replace(TIERS_AGAIN, '').match(/^(.*) \((.*)\)$/);
             const names = said.get('Ranking') ?? BY_HOST, places = said.get('Places in the bracket'), to = { mode: placesOf(places, left && !isRankedKind(next) ? Object.fromEntries(Object.entries(PLACES_LEFT).map(([k, t]) => [k, ofTeams(t, { format: first })])) : PLACES), apart: !(places ?? '').endsWith(APART.false) };
             const second = !isRankedKind(next) ? null : { ...NO_SECOND, groups: enough(said.get('Groups in the second stage') ?? 0), rounds: enough(said.get('Rounds in the second stage') ?? 0), ...setsOf('Sets in the second stage'), next: kindOf(kinds[2]), through: Number(said.get('Going through from each group of the second stage') ?? said.get('Going through from the second stage') ?? 2), extra: extraOf(' in the second stage'), ...to };
             const before = second ? { mode: placesOf(said.get('Places in the second stage'), PLACES_GROUPS), apart: !(said.get('Places in the second stage') ?? '').endsWith(APART_GROUPS.false) } : to;
@@ -187,7 +188,7 @@
 
         // Takes a format announcement out of pasted lines. Its own fingerprint is only what the post says; whoever checks it has to hash the text.
         const FORMAT_LINE = /^format fingerprint:[\s`]*([0-9a-f]{64})\b/i, FORMAT_PART = /^format announcement, part \d+ of \d+$/i;
-        const FORMAT_LABELS = /^(?:community|tournament|format|final|order|partner match|champion match|title match|reigning champion|sets in the title match|grand final|each round|each match|each match in the bracket|players per team|positions|divisions|tiers|each division|line-ups|third-place match|rounds|groups|maximum group size|bracket|best of the next place(?: in the second stage)?|sets in the (?:quarterfinals|semifinals|final|grand final|three-way final|winners final and losers final|last round before the three-way final)|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through|going through from each group|places in the bracket|sets in the bracket|ends with|(?:places|groups|rounds|sets) in the second stage|going through from (?:each group of )?the second stage): /i;
+        const FORMAT_LABELS = /^(?:community|tournament|format|final|order|partner match|champion match|title match|reigning champion|sets in the title match|grand final|each round|each match|each match in the bracket|players per team|positions|divisions|tiers?|each division|line-ups|third-place match|rounds|groups|maximum group size|bracket|best of the next place(?: in the second stage)?|sets in the (?:quarterfinals|semifinals|final|grand final|three-way final|winners final and losers final|last round before the three-way final)|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through|going through from each group|places in the bracket|sets in the bracket|ends with|(?:places|groups|rounds|sets) in the second stage|going through from (?:each group of )?the second stage): /i;
         // The lines that the page itself writes under the fingerprint, as they are read back
         let belowLines = null;
         function belowFormat() {
@@ -371,6 +372,13 @@
         function syncNames() {
             for (const k of ['community', 'tournament']) { const from = document.getElementById(`gen-${k}`), to = document.getElementById(`ann-${k}`); if (to.value !== from.value && document.activeElement !== to) to.value = from.value; }
         }
+        // The text of the form. An announcement that is open keeps the words it was posted with, as long as they stand for the same rules: its fingerprint depends on them.
+        function formNow() {
+            const text = formatText(readForm(), formNames()), posted = !generateLocked() && announced.hash && !stageFrom ? announced.text : '';
+            if (!posted || posted === text) return text;
+            const said = k => splitFormat(posted)[0].find(l => l.startsWith(`${k}: `))?.slice(k.length + 2), f = readFormat(posted);
+            return f && formatText(f, { community: said('Community'), tournament: said('Tournament') }) === text ? posted : text;
+        }
         // The post on the Announcement tab: only the draw time, or the format with it
         async function renderAnnouncement() {
             const out = document.getElementById('tp-output').textContent, ts = /^\d+$/.test(out) ? Number(out) : null, note = document.getElementById('ann-note');
@@ -381,10 +389,10 @@
                 if (announced.hash && stageFrom && !generateLocked()) blocks.splice(2, 0, { lines: [[{ b: 'Format fingerprint:' }, ' ', { code: announced.hash }]] });   // the rules announced for the groups go on
                 note.textContent = ''; setPreview('tp-preview', blocks); return;
             }
-            const text = formatText(readForm(), formNames());
+            const text = formNow();
             if (text !== shownFormat.text || !shownFormat.hash) {
                 const hash = await sha256Hex(text);
-                if (!formOn() || text !== formatText(readForm(), formNames())) return renderAnnouncement();   // changed while hashing. Copying waits for what is on the form now.
+                if (!formOn() || text !== formNow()) return renderAnnouncement();   // changed while hashing. Copying waits for what is on the form now.
                 shownFormat = { text, hash };
             }
             const posted = !generateLocked() && announced.hash && !stageFrom ? announced.hash : '', long = document.getElementById('ann-other').value.split('\n').some(l => cleanLabel(l).length > RULE_LENGTH);

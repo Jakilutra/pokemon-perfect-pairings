@@ -25,7 +25,7 @@
             get('play-empty').classList.toggle('hidden', !!state);
             get('play-body').classList.toggle('hidden', !state);
             if (!state) return;
-            get('play-title').textContent = eventTitle(lastDraw.event, state.swiss ? 'Swiss' : state.pool ? 'Team round robin' : state.groups ? 'Groups' : 'Bracket');
+            get('play-title').textContent = withTier(eventTitle(lastDraw.event, state.swiss ? 'Swiss' : state.pool ? 'Team round robin' : state.groups ? 'Groups' : 'Bracket'), onlyTier(lastDraw));
             get('play-count').textContent = countsText(countsOf(state), state.total);
             const length = get('play-best-of'), kind = state.groups ? 'groups' : 'bracket';
             if (length.dataset.kind !== kind) {
@@ -244,7 +244,7 @@
                 return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), ...label, ...[seed(m, 0), side(m, 0), ` ${scoreFor(m.result, 0, '-')} `, side(m, 1), seed(m, 1)].filter(Boolean), ...(why ? [` (${why})`] : [])];
             };
             const blocks = [{ h: state.complete && !state.goOn ? 'Final results' : 'Results so far' }];
-            const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner], [`${SOLO_MATCH}:`, state.title && state.decider?.winner ? `won by ${state.decider.winner}` : ''], ['Champion:', state.champion], ['Through:', state.goOn && state.complete ? stillIn(state).map(p => p.name).join(', ') : ''], ['Third place:', state.third], [state.pool ? 'Divisions:' : 'Positions:', state.labels.join(', ')], ['Line-ups:', SWAPS[state.swaps]], ['Tiers:', lastDraw.tierOrder?.join(', ')], ['Sets:', setLength(state)], ...(state.groups ? [] : playedLengths(state)), [`${TITLE_SETS}:`, state.titleSets ? firstTo(state.titleSets) : '']].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
+            const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner], [`${SOLO_MATCH}:`, state.title && state.decider?.winner ? `won by ${state.decider.winner}` : ''], ['Champion:', state.champion], ['Through:', state.goOn && state.complete ? stillIn(state).map(p => p.name).join(', ') : ''], ['Third place:', state.third], [state.pool ? 'Divisions:' : 'Positions:', state.labels.join(', ')], ['Line-ups:', SWAPS[state.swaps]], [`${tierLabel(lastDraw)}:`, lastDraw.tierOrder?.join(', ')], ['Sets:', setLength(state)], ...(state.groups ? [] : playedLengths(state)), [`${TITLE_SETS}:`, state.titleSets ? firstTo(state.titleSets) : '']].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
             if (lastDraw.rulesHash) about.push([{ b: 'Format fingerprint:' }, ' ', { code: lastDraw.rulesHash }], ...changedLine(playChanges(readFormat(lastDraw.rules), { ...lastDraw, stage: drawStage(state) }, state)));
             if (about.length) blocks.push({ lines: about });
             const due = roundNames(state).flatMap(([round, name]) => [...(state.contacts[round] ? [[{ b: `Contact deadline for ${name.toLowerCase()}:` }, ` ${utcText(state.contacts[round])}`]] : []), ...(state.deadlines[round] ? [[{ b: `Deadline for ${name.toLowerCase()}:` }, ` ${utcText(state.deadlines[round])}`]] : [])]);

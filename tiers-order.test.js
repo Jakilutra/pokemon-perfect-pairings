@@ -66,7 +66,7 @@ describe('a tier for every round', () => {
 
   test('announced as part of the format, for every stage', async () => {
     const c = await boot(); c.window.eval(`Date.now = () => ${Number(H.TS) * 1000 - 3600e3}`); for (const [k, v] of Object.entries({ 'ann-on': true, 'ann-tournament': 'Cup', 'ann-format': 'rr', 'ann-groups': '2', 'ann-next-kind': 'bracket', 'ann-tiers': T.join(', '), 'ann-tier-draw': true })) change(c, k, v); c.$('tp-output').textContent = H.TS; await c.window.eval('renderAnnouncement()'); await settle(); const post = await H.copyThrough(c, 'btn-copy-announcement'); await settle(); assert.match(post, /\*\*Tiers:\*\* RBY OU, GSC OU, ADV OU \(one for each round, in an order that is drawn\)\. Every stage starts/);
-    change(c, 'gen-players', names(8).join('\n')); assert.equal(c.$('opt-tiers').value, T.join(', ')); assert.equal(c.$('opt-tier-draw').checked, true); const posts = await H.hostDraw(c, { format: 'rr', groups: 2, players: names(8).join('\n') }); assert.doesNotMatch(posts.listPost, /Changed from/); const r = await check([post, posts.listPost, posts.resultsPost]); assert.match(r.text, /VERIFIED/); assert.doesNotMatch(r.v.$('verify-result-container').textContent, /different from the format/); c.$('tab-play').click(); playAll(c); c.$('btn-stage').click(); await settle(); assert.equal(c.$('opt-tiers').value, T.join(', ')); assert.match(c.$('format-note').textContent, /belongs to the format/); change(c, 'opt-tiers', 'RBY OU'); assert.match(c.$('format-note').textContent, /Tiers: RBY OU \(one for each round, in this order\) \(announced: RBY OU, GSC OU, ADV OU/);
+    change(c, 'gen-players', names(8).join('\n')); assert.equal(c.$('opt-tiers').value, T.join(', ')); assert.equal(c.$('opt-tier-draw').checked, true); const posts = await H.hostDraw(c, { format: 'rr', groups: 2, players: names(8).join('\n') }); assert.doesNotMatch(posts.listPost, /Changed from/); const r = await check([post, posts.listPost, posts.resultsPost]); assert.match(r.text, /VERIFIED/); assert.doesNotMatch(r.v.$('verify-result-container').textContent, /different from the format/); c.$('tab-play').click(); playAll(c); c.$('btn-stage').click(); await settle(); assert.equal(c.$('opt-tiers').value, T.join(', ')); assert.match(c.$('format-note').textContent, /belongs to the format/); change(c, 'opt-tiers', 'RBY OU'); assert.match(c.$('format-note').textContent, /Tiers: RBY OU \(every round\) \(announced: RBY OU, GSC OU, ADV OU/);
     const P = page(c), base = { format: 'bracket', next: '', reset: true, pad: true, byeCap: '0', fcfs: 1, groups: 2, groupMax: 6, rounds: 0, teamSize: 3, bestOf: 3, playAll: 0, ranking: [{ id: 'setPoints', on: true }], diagonal: false, through: 2, mode: 'part', apart: true, nextBestOf: 3, other: [] }; for (const f of [{}, { format: 'rr', next: 'bracket' }, { format: 'swiss' }, { format: 'bo3' }]) for (const tierDraw of [false, true]) { const t = P.call('formatText', { ...base, ...f, tiers: 'RBY (OU), GSC', tierDraw }, {}), b = P.call('readFormat', t); assert.ok(b, t); assert.deepEqual([b.tiers, b.tierDraw], ['RBY (OU), GSC', tierDraw]); } assert.doesNotMatch(P.call('formatText', { ...base, format: 'teams', tiers: 'RBY' }, {}), /Tiers/);
     const e = await boot(); assert.equal(visible(e, 'opt-tiers-field'), true); change(e, 'opt-format', 'teams'); assert.equal(visible(e, 'opt-tiers-field'), false); change(e, 'opt-tiers', 'RBY'); change(e, 'opt-format', 'bracket'); assert.equal(e.window.eval('getOptions')().tiers, 'RBY'); assert.doesNotMatch(e.window.localStorage.getItem('pp-options'), /RBY/);
   });
@@ -89,5 +89,40 @@ describe('only an order', () => {
       if (fmt === 'bb') continue; const l = await boot({ hash: posts.resultsPost.match(/#v=[A-Za-z0-9_-]+/)[0] }); await H.waitFor(() => H.resultVisible(l)); assert.match(l.$('verify-status-banner').textContent, /MATCH/); assert.deepEqual([...c.$('pair-boxes').querySelectorAll('li')].map(x => x.textContent), order); assert.equal(c.$('results-match-count').textContent, '8 names'); assert.equal(visible(c, 'btn-to-play') || visible(c, 'bracket-section'), false); assert.equal(c.window.eval('playState')(), null); c.$('tab-play').click(); assert.equal(visible(c, 'play-empty'), true); assert.match(c.$('history-list').textContent, /8 players · order/); const d = stored(c)[0]; c.window.eval('openSavedDraw')(d.id); await settle(); await settle(); assert.equal(c.$('opt-format').value, 'order'); assert.equal(posts.plain, c.$('plain-text-output').value);
     }
     const c = await boot(); change(c, 'opt-format', 'order'); for (const id of ['opt-tiers-field', 'opt-bye-cap-field', 'opt-fcfs-field', 'opt-tags-field', 'opt-gauntlet-note', 'opt-bracket-note', 'opt-pad-field']) assert.equal(visible(c, id), false, id); assert.equal(visible(c, 'opt-order-note'), true); change(c, 'gen-players', 'A\nB\nC'); assert.match(c.$('draw-count-total').textContent, /^6$/); change(c, 'gen-seeded', 'D'); change(c, 'gen-timestamp', H.TS); assert.match(c.window.eval('inputError')('gen', true), /has no seeds/); for (const id of ['opt-format', 'ver-format']) assert.equal([...c.$(id).options].at(-1).value, 'order'); assert.ok(![...c.$('ann-format').options].some(o => o.value === 'order')); await settle(); await settle();
+  });
+});
+
+describe('one tier for everything', () => {
+  const OLD = 'one for each round, in this order', oldWay = post => post.replace('**Tier:** RBY OU (every round)', `**Tiers:** RBY OU (${OLD})`);
+  test('the posts say so without an order, and both ways of writing it verify', async () => {
+    for (const draw of [false, true]) {
+      const { posts } = await host({ players: names(8).join('\n') }, 'RBY OU', draw);
+      for (const post of [posts.listPost, posts.resultsPost]) { assert.match(post, /^\*\*Tier:\*\* RBY OU \(every round\) *$/m); assert.doesNotMatch(post, /in this order|is drawn\)|Order of the tiers/); }
+      for (const way of [x => x, oldWay]) { const r = await check([way(posts.listPost), way(posts.resultsPost)]); assert.match(r.text, /VERIFIED/); assert.equal(r.v.$('ver-tiers').value, 'RBY OU'); assert.equal(r.v.$('ver-tier-draw').checked, false); }
+      assert.match((await check([oldWay(posts.listPost), posts.resultsPost])).text, /VERIFIED/); assert.doesNotMatch((await check([posts.listPost.replace('RBY OU (every', 'GSC OU (every'), posts.resultsPost])).text, /VERIFIED/);
+    }
+  });
+  test('it stands once with the draw, and not at every round, in every format', async () => {
+    for (const d of [{ format: 'bracket' }, { format: 'double' }, { format: 'bo3' }, { format: 'gauntlet' }, { format: 'rr', groups: 2 }, { format: 'swiss' }]) {
+      const many = (await host({ ...d, players: names(6).join('\n') }, 'RBY OU, GSC OU')).c, { c, posts } = await host({ ...d, players: names(6).join('\n') }, 'RBY OU'), count = t => (t.match(/RBY OU/g) || []).length;
+      for (const x of [many, c]) x.$('tab-play').click(); const view = x => x.$('play-view').textContent, labels = x => [...x.document.querySelectorAll('#play-view [aria-label]')].map(e => e.getAttribute('aria-label')).join(' ');
+      assert.ok(count(view(many)) + count(labels(many)) > 0, `${d.format}: with two tiers they stand at the rounds`);
+      assert.equal(count(c.window.eval('playPicture()').textContent), 1, `${d.format}: the picture`); assert.match(c.window.eval('playPicture()').textContent, /Tier: RBY OU/); assert.equal(count(labels(c)), 0, d.format);
+      assert.match(c.$('play-title').textContent, /, RBY OU$/); assert.equal(count(posts.resultsPost.split('#v=')[0]), 1, `${d.format}: the pairings post`);
+      playAll(c); assert.equal(count(source(c)), 1, `${d.format}: the results post`); assert.match(source(c), /\*\*Tier:\*\* RBY OU/); assert.equal(count(c.window.eval('playPicture()').textContent), 1, d.format);
+    }
+  });
+  test('a line of the host about a tier is not taken for one of the page', async () => {
+    const { posts } = await host({ players: names(8).join('\n') }, ''), r = await check([`Tier: RBY OU\n\n${posts.listPost}`, posts.resultsPost]); assert.match(r.text, /VERIFIED/); assert.equal(r.v.$('ver-tiers').value, '');
+  });
+  test('announcements: the new words, the old ones are still read, and one that is open keeps its own', async () => {
+    const c = await boot(); for (const [k, v] of Object.entries({ 'ann-on': true, 'ann-tournament': 'Cup', 'ann-format': 'rr', 'ann-groups': '2', 'ann-next-kind': 'bracket', 'ann-tiers': 'RBY OU' })) change(c, k, v); await settle();
+    const now = c.window.eval('shownFormat.text'), old = now.replace('Tier: RBY OU (every round)', `Tiers: RBY OU (${OLD}). Every stage starts with the first one again, or with a draw of its own`); assert.notEqual(now, old); assert.match(now, /^Tier: RBY OU \(every round\)$/m);
+    const read = c.window.eval('readFormat'); assert.deepEqual(plain(read(old)), plain(read(now))); assert.equal(read(old).tiers, 'RBY OU'); assert.equal(read(now.replace('(every round)', '(each round)')), null);
+    assert.equal(read(now.replace('Tier: RBY OU (every round)', `Tiers: RBY OU, GSC OU (${OLD})`)), null, 'with more stages it says how each one starts');
+    // Announced with the old words before this page was updated
+    await H.copyThrough(c, 'btn-copy-announcement'); await settle(); const [d] = stored(c); Object.assign(d, { rules: old, rulesHash: sha(old) });
+    const b = await boot({ storage: { 'pp-history': JSON.stringify([d]) } }); b.document.querySelector('#history-list [data-action="open"]').click(); await settle(); await settle();
+    assert.equal(b.window.eval('shownFormat.hash'), sha(old)); assert.equal(b.$('ann-note').textContent, ''); change(b, 'ann-sets', '5'); await settle(); assert.match(b.window.eval('shownFormat.text'), /^Tier: RBY OU \(every round\)$/m); assert.match(b.$('ann-note').textContent, /already copied a format/);
   });
 });
