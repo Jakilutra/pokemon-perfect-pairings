@@ -1,6 +1,6 @@
         // The list post is the commitment. A pairings post or a verify link is written after the draw, so its fingerprints
         // prove nothing on their own: the form remembers where its values came from
-        const verifyContext = { list: null, other: null, conflicts: [], format: null, unconfirmed: new Set() };   // format: a pasted format announcement
+        const verifyContext = { list: null, other: null, conflicts: [], format: null, source: '', unconfirmed: new Set() };   // format: a pasted format announcement. source: what the tournament list says about the list post, as HTML
         let verifyEpoch = 0; // goes up whenever the form changes, so a check that is still running knows its result is out of date
 
         function invalidateVerifyResult() {
@@ -17,7 +17,7 @@
         }
 
         function resetVerifyContext() {
-            Object.assign(verifyContext, { list: null, other: null, conflicts: [], format: null });
+            Object.assign(verifyContext, { list: null, other: null, conflicts: [], format: null, source: '' });
             verifyContext.unconfirmed.clear();
         }
 
@@ -43,6 +43,7 @@
             // A whole list post (it has the draw time) settles every value; a fragment of one settles only what it states
             const settled = k => !!list && (list.ts !== undefined || list[k] !== undefined);
             if (found.listPost) {
+                verifyContext.source = '';   // from now on it is the pasted post that counts
                 if (found.ts) EVENT_KEYS.forEach(k => { stated[k] ??= ''; }); // no round given is part of the commitment too
                 if (found.ts && found.format && !isSwiss(found) && !found.keepsApart) stated.apart ??= '';   // and so is keeping nobody apart
                 if (found.ts) { stated.three ??= ''; stated.left ??= ''; stated.tiers ??= ''; }
@@ -146,10 +147,33 @@
         }
 
         function loadVerifyFromHash() {
-            const m = location.hash.match(/^#v=([A-Za-z0-9_-]+)$/);
-            if (!m) return;
+            const own = location.hash.match(/^#v=([A-Za-z0-9_-]+)$/), listed = location.hash.match(/^#t=([0-9a-f]{16})\.([0-9a-f]{16})$/);
+            if (own) loadVerifyLink(own[1]);
+            else if (listed) loadPublishedDraw(listed[1], listed[2]);
+        }
+
+        // A draw on the tournament list: its values, the format announcement and the player list post, as they were published there.
+        // The list knows when it first had this fingerprint. If that was before the draw time, the fingerprints do not come from after the draw.
+        async function loadPublishedDraw(tournament, id) {
+            const hash = location.hash;
+            let d = null;
+            try { d = (await askList(`tournament&id=${tournament}`)).tournament?.draws.find(x => x.id === id); } catch (e) { /* said below */ }
+            if (location.hash !== hash) return;   // another link was opened meanwhile
+            if (!d || !d.verify) { switchTab('verify'); showToast(d ? 'The pairings of this draw have not been published yet.' : 'This draw could not be read from the tournament list. Reload the page to try again, or paste the host\'s posts.', 'error'); return; }
+            loadVerifyLink(d.verify, link => {
+                const early = Number(link.t) - d.list_at, inTime = !!d.list_at && early > 0 && link.g === d.policy_hash, { announcement, list } = d.posts || {};
+                if (announcement && d.format_hash) verifyContext.format = { text: announcement, stated: d.format_hash, extra: [] };
+                document.getElementById('ver-paste').value = [announcement && d.format_hash ? `Format announcement\n\n${announcement}\n\nFormat fingerprint: ${d.format_hash}` : '', inTime && list ? list : ''].filter(Boolean).join('\n\n');
+                if (inTime) verifyContext.unconfirmed.clear();
+                verifyContext.source = `<p class="text-xs mt-2 font-semibold">${inTime ? `The tournament list had this fingerprint ${formatDuration(early)} before the draw time. That is by the clock of this site, so compare it with the host's own post as well.`
+                    : 'The tournament list did not have this fingerprint before the draw time, so it cannot show that the player list was posted in time. Look for the host\'s own post.'}</p>`;
+            });
+        }
+
+        // before: called with the link's values when the form is filled in, before it is checked
+        function loadVerifyLink(code, before) {
             try {
-                const d = JSON.parse(b64urlDecode(m[1]));
+                const d = JSON.parse(b64urlDecode(code));
                 if (versionProblem(d.v)) { showToast(versionProblem(d.v), 'error'); return; }
                 const str = v => typeof v === 'string' ? v : '';
                 document.getElementById('ver-paste').value = '';
@@ -187,6 +211,7 @@
                 verifyContext.other = commitmentOf({ ts: str(d.t), hash: str(d.h), policyHash: str(d.g), version,
                     ...(isSwiss({ format: d.k }) ? { format: d.k, swissRound: `${w.round} of ${w.rounds}`, swissUntil: w.until ? String(w.until) : '', ...(w.points ? { swissFrom: JSON.stringify([w.points, w.met, w.byes]) } : {}) } : isRR({ format: d.k }) ? { format: d.k, groups: String(d.n), groupMax: String(d.m), apart: cleanApart(d.a) } : isBare({ format: d.k }) ? { format: d.k } : { format: formatOf(d.k), three: d.l === 3 ? 'yes' : '', left: leftOf(d.j) ? String(leftOf(d.j)) : '', ...(isDouble({ format: d.k }) ? { decider: d.e === 1 ? 'one set' : 'a second set' } : {}), pad: d.p !== 0, byeCap: str(d.q), ...(version === '2' ? { apart: cleanApart(d.a) } : {}) }),
                     tiers: y[0] ? tiersText({ tiers: str(y[0]), tierDraw: y[1] === 1 }) : '', tierOrder: cleanTiers(str(y[2])).join(', '), formatHash: str(d.x), fcfs: d.f === undefined || isBare({ format: d.k }) ? undefined : String(d.f), community: str(d.cm), tournament: str(d.tn), round: str(d.rd) });
+                before?.(d);
                 invalidateVerifyResult();
                 switchTab('verify');
                 document.getElementById('btn-verify').click();

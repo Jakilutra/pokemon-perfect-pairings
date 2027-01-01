@@ -74,6 +74,34 @@ describe('publishing', () => {
     assert.match(v.$('verify-status-banner').textContent, /match/i); assert.doesNotMatch(v.$('verify-status-banner').textContent, /do not match|mismatch/i);
   });
 
+  test('the check from the list brings the format announcement and the list post with it', async () => {
+    const T = '1'.repeat(16), D = '2'.repeat(16), s = fakeList(), c = await device(s); named(c, 'Cup');
+    const set = (id, v, type) => { const e = c.$(id); if (type === 'change') e.checked = v; else e.value = v; e.dispatchEvent(new c.window.Event(type, { bubbles: true })); };
+    set('ann-on', true, 'change'); set('ann-community', 'PP', 'input'); set('ann-tournament', 'Cup', 'input'); await H.sleep(40); await H.copyThrough(c, 'btn-copy-announcement'); await H.sleep(40);
+    const [ann] = drawn(c); assert.ok(ann.rulesHash, 'a format was announced');
+    c.$('btn-tp-use').click(); c.$('gen-players').value = names(4); await H.copyThrough(c, 'btn-copy-listpost');
+    const real = c.window.Date.now; c.window.eval(`{ const was = Date.now, ahead = ${Number(ann.ts) * 1000 + 60000} - Date.now(); Date.now = () => was() + ahead; }`); await H.fetchDrand(c); await H.generate(c); await publish(c);
+    const [p] = s.draws.values(), ts = Number(ann.ts), sum = p.summary;
+    const check = async (more, { hash = `#t=${T}.${D}`, fail = false } = {}) => { const v = await boot({ hash, list: async what => { if (what === 'me') return { status: 200, host: null }; if (fail) throw new Error('offline'); return { status: 200, tournament: { id: T, draws: [{ id: D, ...sum, draw_time: ts, ...more }] } }; } }); await waitFor(() => H.resultVisible(v) || /\S/.test(v.$('toast').textContent), { message: 'the check' }); return { v, banner: v.$('verify-status-banner').textContent.replace(/\s+/g, ' ') }; };
+    const good = await check({ list_at: ts - 7200 });
+    assert.match(good.banner, /VERIFIED.*The format announcement is the one committed with this draw.*had this fingerprint .*2.* before the draw time.*by the clock of this site/); assert.match(good.v.$('ver-paste').value, /^Format announcement\n\nCommunity: PP\nTournament: Cup\nFormat: /); assert.match(good.v.$('ver-paste').value, /Final player list/);
+    // The posts in the box are whole: filling in from them gives the same
+    good.v.$('btn-fill-post').click(); assert.match((await H.runVerify(good.v)).banner, /VERIFIED.*the one committed/);
+    // The list cannot vouch for a player list it got later, or for another one
+    for (const late of [{ list_at: ts }, { list_at: ts + 5 }, { list_at: null }, { list_at: ts - 7200, policy_hash: 'd'.repeat(64) }]) { const r = await check(late); assert.match(r.banner, /Now Check The List Post.*the one committed.*did not have this fingerprint before the draw time/); assert.doesNotMatch(r.v.$('ver-paste').value, /Final player list/); }
+    assert.match((await check({ list_at: ts - 7200, posts: { ...sum.posts, announcement: sum.posts.announcement + ' changed' } })).banner, /PAIRINGS MATCH.*does not match its own fingerprint/);
+    assert.match((await check({ verify: '' })).v.$('toast').textContent, /have not been published yet/); assert.match((await check({}, { fail: true })).v.$('toast').textContent, /could not be read from the tournament list/);
+    assert.match((await check({}, { hash: `#v=${sum.verify}` })).banner, /Now Check The List Post/, 'the link in a post stays as it was');
+  });
+
+  test('the published list post is the one the host posted, for every format', async () => {
+    const teams = n => Array.from({ length: n }, (_, i) => `Team ${i + 1}: T${i + 1}a, T${i + 1}b`).join('\n');
+    for (const [format, players] of [['bracket', names(5)], ['double', names(5)], ['bo3', names(5)], ['gauntlet', names(4)], ['rr', names(4)], ['swiss', names(4)], ['order', names(4)], ['teams', teams(3)], ['teamdouble', teams(3)], ['teambo3', teams(4)], ['teamgauntlet', teams(3)], ['teamrr', teams(3)], ['teamdiv', teams(4)], ['teamswiss', teams(4)]]) {
+      const c = await boot(); named(c, 'Cup'); await H.hostDraw(c, { players, format }); await c.window.eval('updateFingerprint()');
+      assert.equal(c.window.eval('publication(publishEntry()).summary.posts.list'), c.window.eval(`plainDoc(document.getElementById('list-preview')._blocks)`), format);
+    }
+  });
+
   test('what only the host needs is not public', async () => {
     const s = fakeList(), c = await device(s); await H.hostDraw(c, { players: names(4) }); c.$('tab-play').click();
     const d = drawn(c)[0]; d.contacts = { 1: 1234567890 }; d.name = 'Shown'; c.window.eval('storeHistory')([d]); await publish(c);

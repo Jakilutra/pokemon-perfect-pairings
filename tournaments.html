@@ -271,7 +271,7 @@
             }
             parts.push(facts(d));
             const links = [];
-            if (d.verify) { const a = make('a', 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-pp-blue text-white shadow-sm hover:brightness-90 transition', 'Check this draw'); a.href = `pairings.html#v=${d.verify}`; links.push(a); }
+            if (d.verify) { const a = make('a', 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-pp-blue text-white shadow-sm hover:brightness-90 transition', 'Check this draw'); a.href = `pairings.html#t=${t.id}.${d.id}`; links.push(a); }
             if (t.mine) links.push(twice('Take it off the list', async () => { await ask('remove', { id: d.id }); await load(); }));
             if (links.length) parts.push(make('div', 'flex flex-wrap items-center gap-x-5 gap-y-2', ...links));
             const posts = d.posts || {};

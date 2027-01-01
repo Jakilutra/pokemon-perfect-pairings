@@ -77,7 +77,7 @@ const shots = process.env.PP_SHOTS || '';
     assert.equal(await list.locator('#detail b').count(), 0, 'names are text');
     const text = await list.textContent('#detail'); assert.match(text, /Player list published/); assert.match(text, /before the draw/); assert.match(text, /Böb 🦊/);
     await list.click('text=Check this draw'); await list.waitForSelector('#verify-result-container:not(.hidden)');
-    assert.match(await list.textContent('#verify-result-container'), /match/i); await shot(list, 'checked');
+    assert.match(await list.textContent('#verify-status-banner'), /VERIFIED[\s\S]*The tournament list had this fingerprint .* before the draw time/); assert.match(await list.inputValue('#ver-paste'), /Final player list/); await shot(list, 'checked');
 
     // The next stage of the same tournament stands under it, and a phone can read it all
     const phone = await device({ viewport: { width: 360, height: 740 }, isMobile: true, colorScheme: 'dark' }); await phone.addInitScript(() => { try { localStorage.setItem('pp-theme', 'dark'); } catch (e) { /* a blank page */ } });

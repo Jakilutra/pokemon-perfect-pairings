@@ -52,7 +52,7 @@ describe('the list', () => {
 describe('one tournament', () => {
   test('its stages are there, the newest first, with a link to check each', async () => {
     const p = await visit(LIST, { hash: `#${id(1)}` }), heads = [...p.document.querySelectorAll('#detail h3')].map(h => h.textContent); assert.deepEqual(heads, ['Final', 'Round 1']);
-    assert.equal(p.document.querySelector('#detail section a').getAttribute('href'), 'pairings.html#v=abc'); assert.match(p.$('detail').textContent, /Player list published.*, an? hour before|60 minutes before the draw/); assert.match(p.$('detail').textContent, /Players \(2\)Ann\nBob/);
+    assert.equal(p.document.querySelector('#detail section a').getAttribute('href'), `pairings.html#t=${id(1)}.${id(11)}`); assert.match(p.$('detail').textContent, /Player list published.*, an? hour before|60 minutes before the draw/); assert.match(p.$('detail').textContent, /Players \(2\)Ann\nBob/);
   });
   test('it does not claim more than it can show about the time of the list', async () => {
     const late = tournament(5, 'Late', 'X', false, [draw(5, { list_at: now - 60, other_lists: [{ hash: 'd'.repeat(64), at: now - 7200 }] })]), p = await visit([late], { hash: `#${id(5)}` }), text = p.$('detail').textContent;

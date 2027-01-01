@@ -694,7 +694,7 @@
                     ? `<p class="text-xs mt-2 break-all">No published draw policy fingerprint was supplied. Computed policy fingerprint: ${policyFp}</p>`
                     : policyMatches
                         ? `<p class="text-xs mt-2 break-all">✅ Draw policy fingerprint matches.<br>${policyFp}</p>`
-                        : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The ${isBare(verifyOpts) ? 'format' : swiss ? 'round, points, opponents' : rr ? 'group' : apartOf(verifyOpts) ? 'bracket, bye-limit, kept-apart' : 'bracket, bye-limit'}${isBare(verifyOpts) ? ' or format fingerprint differs' : `${swiss ? ' or byes' : ' and First-Come-First-Serve settings'} differ`} from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}${format.note}`;
+                        : `<p class="text-xs mt-2 break-all font-semibold">⚠️ Draw policy fingerprint mismatch. The ${isBare(verifyOpts) ? 'format' : swiss ? 'round, points, opponents' : rr ? 'group' : apartOf(verifyOpts) ? 'bracket, bye-limit, kept-apart' : 'bracket, bye-limit'}${isBare(verifyOpts) ? ' or format fingerprint differs' : `${swiss ? ' or byes' : ' and First-Come-First-Serve settings'} differ`} from the published commitment.<br>Computed: ${policyFp}<br>Published: ${escapeHtml(publishedPolicy)}</p>`}${format.note}${verifyContext.source}`;
                 const banner = document.getElementById('verify-status-banner');
                 // Fingerprints only cover one set of event names, so posts that disagree never earn a green pass
                 const conflicts = [...new Set([...(parsePost(document.getElementById('ver-paste').value).conflicts || []), ...verifyContext.conflicts])];
@@ -848,6 +848,7 @@
 
             // A result describes the form as it was checked, so any edit takes it down
             document.getElementById('panel-verify').addEventListener('input', e => {
+                if (['ver-listhash', 'ver-policyhash'].includes(e.target.id)) verifyContext.source = '';
                 verifyContext.unconfirmed.delete(e.target.id); // a fingerprint typed in by the person checking counts
                 invalidateVerifyResult();
             });

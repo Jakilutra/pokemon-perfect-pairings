@@ -51,10 +51,12 @@
             }
             const posts = d.rules ? { announcement: d.rules } : {}, time = Number(d.ts);
             if (isAnnounced(d)) return { state: 'announced', final: false, draw_time: time, picture: '', summary: { ...base, posts } };
-            const names = [...parsePlayers(d.seeded), ...parsePlayers(d.players)], list = document.getElementById('list-preview')._blocks;
+            const names = [...parsePlayers(d.seeded), ...parsePlayers(d.players)], drawnHere = lastDraw?.policyHash === d.id;
+            // The player list post of this very draw, never what the form still shows of another one
+            const list = drawnHere ? listPostDoc(time, parsePlayers(d.seeded), parsePlayers(d.players), lastDraw.hash, d.id, lastDraw) : fpCache?.policyHash === d.id ? document.getElementById('list-preview')._blocks : null;
             const listed = { ...base, players: names.length, teams: hasTeams(d), names, policy_hash: d.id, posts: { ...posts, ...(list ? { list: plainDoc(list) } : {}) } };
             if (!d.seed) return { state: 'listed', final: false, draw_time: time, picture: '', summary: listed };
-            if (lastDraw?.policyHash !== d.id) return { problem: 'Press Generate Pairings first, so that the pairings can go with it.' };
+            if (!drawnHere) return { problem: 'Press Generate Pairings first, so that the pairings can go with it.' };
             const state = playState(), winner = state ? String(state.champion || state.winner || '') : '', final = !state || !!state.complete && !!winner;
             const through = state?.goOn && state.complete ? stillIn(state).map(p => p.name) : [];
             Object.assign(listed, { verify: drawLink().split('#v=')[1], winner, status: !state ? '' : through.length ? `Through: ${through.join(', ')}`.slice(0, 500) : `${state.played} of ${plural(state.total, 'match', 'matches')} played` });
