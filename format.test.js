@@ -479,3 +479,46 @@ describe('several tournaments and rounds', () => {
     assert.equal(stored(c)[0].author, 'Someone'); assert.deepEqual(stored(c)[0].results, kept);
   });
 });
+
+describe('what an announcement takes over from the one before', () => {
+  const TITLE = { defence: true, reigning: 'Old Champ', 'defence-sets': '5' }, ticked = c => [c.$('ann-defence').checked, c.$('ann-reigning').value, c.$('ann-defence-sets').value], text = c => c.window.eval('shownFormat.text');
+  const put = (c, v, how = 'change') => { c.$('ann-other').value = v; c.$('ann-other').dispatchEvent(new c.window.InputEvent('input', { bubbles: true, inputType: how === 'paste' ? 'insertFromPaste' : 'insertText' })); if (how === 'change') c.$('ann-other').dispatchEvent(new c.window.Event('change', { bubbles: true })); };
+
+  test('a title match is for one tournament: a new draw and a new visit start without it, and everything else stays', async () => {
+    const c = await boot(); await announce(c, { ...TITLE, sets: '5', other: 'Gen 9 OU' }); assert.match(text(c), /Title match: /); assert.deepEqual(ticked(c), [true, 'Old Champ', '5'], 'it stays on the form of its own announcement');
+    const later = await boot({ storage: { 'pp-format': c.window.localStorage.getItem('pp-format') } }); assert.deepEqual(ticked(later), [false, '', '']); assert.equal(later.$('ann-sets').value, '5'); assert.equal(later.$('ann-other').value, 'Gen 9 OU');
+    c.$('btn-history').click(); c.$('btn-history-new').click(); await settle(); assert.deepEqual(ticked(c), [false, '', '']); assert.doesNotMatch(text(c), /Title match/); assert.equal(c.$('ann-sets').value, '5'); assert.equal(c.$('ann-other').value, 'Gen 9 OU');
+    // Opened from History it is there again, as it was posted
+    c.document.querySelector('#history-list [data-action="open"]').click(); await settle(); await settle(); assert.deepEqual(ticked(c), [true, 'Old Champ', '5']); assert.equal(sha(text(c)), stored(c)[0].rulesHash);
+  });
+  test('it is not lost by reloading before the announcement is copied', async () => {
+    const c = await boot(); fill(c, TITLE); await settle(); assert.deepEqual(ticked(await boot({ storage: { 'pp-format': c.window.localStorage.getItem('pp-format') } })), [true, 'Old Champ', '5']);
+  });
+
+  test('a whole format in the box for other rules is not written twice', async () => {
+    const first = await boot(), post = await announce(first, { ...TITLE, other: 'Gen 9 OU\nFinal: streamed on Twitch' }), rules = text(first);
+    for (const [name, pasted] of [['the text', rules], ['as the forum has it', await (async () => { useFormat(first, 'bb'); return H.copyThrough(first, 'btn-copy-announcement'); })()], ['with bullets', rules.split('\n').map(l => `* ${l}`).join('\n')], ['the whole post', post]]) for (const how of ['paste', 'change']) {
+      const c = await boot(); fill(c, {}); put(c, `My own rule\n${pasted}`, how); await settle();
+      assert.equal(text(c).match(/^Format: /gm).length, 1, name); assert.doesNotMatch(text(c), /Title match|Reigning/, name); assert.match(text(c), /\nOther rules\nMy own rule\nGen 9 OU$/, `${name}: ${text(c)}`); assert.match(c.$('toast').textContent, /already writes from the fields above/);
+    }
+    // One that this browser kept from before
+    const c = await boot({ storage: { 'pp-format': JSON.stringify({ on: true, settings: { ...plain(first.window.eval('readForm()')), defence: false, other: rules.split('\n') } }) } }); assert.equal(c.$('ann-other').value, 'Gen 9 OU');
+  });
+  test('a host\'s own rules are left alone, also if they are called like one of the page\'s', async () => {
+    const own = 'Final: streamed on Twitch\nFormat: Gen 9 OU\nSets: sleep clause\nRanking: see the ladder thread', c = await boot(); fill(c, {}); put(c, own); await settle(); assert.equal(c.$('ann-other').value, own); assert.ok(text(c).endsWith(`Other rules\n${own}`));
+  });
+  test('an announcement that was posted with its rules twice still opens and checks as it was', async () => {
+    const c = await boot(); fill(c, { tournament: '' }); await settle(); const once = text(c), twice = `${once}\nOther rules\n${once}`, read = c.window.eval('readFormat')(twice); assert.ok(read); assert.equal(c.window.eval('formatText')(read, { community: 'PP' }), twice);
+  });
+
+  test('every rule that the page writes is known by its name, also in a part of a split post', async () => {
+    const c = await boot(), labels = c.window.eval('FORMAT_LABELS'), seen = new Set(), rand = mulberry32(5), pick = a => a[Math.floor(rand() * a.length)];
+    for (let i = 0; i < 1500; i++) {
+      Object.entries({ format: pick(['bracket', 'double', 'bo3', 'gauntlet', 'rr', 'swiss', 'teams', 'teamdouble', 'teambo3', 'teamrr', 'teamdiv', 'teamswiss', 'teamgauntlet']), pad: rand() < 0.8, third: rand() < 0.5, solo: true, defence: true, reigning: 'X', 'defence-sets': '5', tiers: 'OU, UU', labels: 'OU, UU', swaps: 'subs', extra: pick(['0', '1']) }).forEach(([id, v]) => { const e = c.$(`ann-${id}`); if (e.type === 'checkbox') e.checked = v; else e.value = v; }); c.window.eval('showFormFields()');   // without the events, which would work out 1500 fingerprints
+      for (const id of ['next-kind', 'then-kind', 'three', 'team-size', 'left']) { const e = c.$(`ann-${id}`), o = [...(e.options || [])].filter(x => !x.hidden && !x.disabled); if (o.length) { e.value = pick(o).value; } }
+      c.window.eval('showFormFields()'); c.window.eval('formatRules(readForm())').forEach(([k]) => seen.add(k));
+    }
+    assert.ok(seen.size > 25, `only ${seen.size}`); for (const k of ['Title match', 'Reigning champion', 'Sets in the title match', 'Partner match']) assert.ok(seen.has(k), k);
+    assert.deepEqual([...seen].filter(k => !labels.test(`${k}: x`)), []);
+  });
+});

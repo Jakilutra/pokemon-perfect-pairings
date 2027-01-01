@@ -187,7 +187,7 @@
 
         // Takes a format announcement out of pasted lines. Its own fingerprint is only what the post says; whoever checks it has to hash the text.
         const FORMAT_LINE = /^format fingerprint:[\s`]*([0-9a-f]{64})\b/i, FORMAT_PART = /^format announcement, part \d+ of \d+$/i;
-        const FORMAT_LABELS = /^(?:community|tournament|format|final|order|grand final|each round|each match|each match in the bracket|players per team|positions|divisions|tiers|each division|line-ups|third-place match|rounds|groups|maximum group size|bracket|best of the next place(?: in the second stage)?|sets in the (?:quarterfinals|semifinals|final|grand final|three-way final|winners final and losers final|last round before the three-way final)|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through|going through from each group|places in the bracket|sets in the bracket|ends with|(?:places|groups|rounds|sets) in the second stage|going through from (?:each group of )?the second stage): /i;
+        const FORMAT_LABELS = /^(?:community|tournament|format|final|order|partner match|champion match|title match|reigning champion|sets in the title match|grand final|each round|each match|each match in the bracket|players per team|positions|divisions|tiers|each division|line-ups|third-place match|rounds|groups|maximum group size|bracket|best of the next place(?: in the second stage)?|sets in the (?:quarterfinals|semifinals|final|grand final|three-way final|winners final and losers final|last round before the three-way final)|maximum bye percentage|first-come-first-serve percentage|sets|ranking|walkovers and adjudged wins|going through|going through from each group|places in the bracket|sets in the bracket|ends with|(?:places|groups|rounds|sets) in the second stage|going through from (?:each group of )?the second stage): /i;
         // The lines that the page itself writes under the fingerprint, as they are read back
         let belowLines = null;
         function belowFormat() {
@@ -392,6 +392,24 @@
             const now = document.getElementById('tp-output').textContent;
             setPreview('tp-preview', /^\d+$/.test(now) ? formatDoc(Number(now), shownFormat.text, shownFormat.hash, cleanLabel(document.getElementById('gen-author').value)) : null);
         }
+        // A whole format in the box for other rules, such as one copied from an earlier tournament, would stand in the post twice, and could say something else than
+        // the fields. So the lines that this page writes itself are taken out. Single lines are left alone: a host can have a rule called "Final".
+        function withoutFormat(lines) {
+            // Without the markup, in case a post was copied as it is written
+            const bare = lines.map(l => ownRules(l.replace(/\*\*|`|^\s*(?:>|#+ )\s*|\[\/?[A-Z]+(?:=[^\]]*)?\]|\[\*\]/g, ''))[0] ?? ''), kind = l => /^Format: /.test(l) && Object.values(FIRST).includes(l.slice(8).split(', then ')[0].replace(/^(?:a )?bracket$/, 'single elimination'));
+            if (!bare.some(kind) || bare.filter(l => FORMAT_LABELS.test(l)).length < 3) return lines;
+            return bare.filter(l => l && !FORMAT_LABELS.test(l) && !FORMAT_LINE.test(l) && !belowFormat().has(l) && !/^(?:format announcement$|other rules$|(?:author|draw time|randomness): )/i.test(l));
+        }
+        // What the form is the next time. An announced title match is for that tournament only, so it is not kept.
+        function keepForm(title = true) {
+            const form = { ...readForm(), other: document.getElementById('ann-other').value.split('\n') };
+            try { localStorage.setItem('pp-format', JSON.stringify({ on: formOn(), settings: title ? form : { ...form, defence: false, reigning: '', titleSets: 0 } })); } catch (e) { /* storage blocked */ }
+        }
+        // For a new draw
+        function forgetTitle() {
+            fillFormatForm({ ...readForm(), defence: false, reigning: '', titleSets: 0 }, formOn());
+            keepForm(); renderAnnouncement();
+        }
         function setupFormat() {
             const el = id => document.getElementById(id), add = (id, options) => el(id).replaceChildren(...options);
             add('ann-groups', [new Option('Decided when signups close', '0'), ...Array.from({ length: MAX_GROUPS }, (_, i) => new Option(String(i + 1), String(i + 1)))]);
@@ -406,13 +424,13 @@
             add('ann-next-sets', BEST_OF.map(n => new Option(firstTo(n), String(n))));
             for (const [to, from] of [['ann-bye-cap', 'opt-bye-cap'], ['ann-fcfs', 'opt-fcfs'], ['ann-mode', 'stage-mode']]) add(to, [...el(from).options].map(o => new Option(o.textContent, o.value, o.defaultSelected)));
             let saved = {};
-            try { saved = JSON.parse(localStorage.getItem('pp-format') || '{}') || {}; } catch (e) { /* storage blocked */ }
+            try { saved = JSON.parse(localStorage.getItem('pp-format') || '{}') || {}; if (Array.isArray(saved.settings?.other)) saved.settings.other = withoutFormat(saved.settings.other.filter(l => typeof l === 'string')); } catch (e) { /* storage blocked */ }
             const opts = getOptions();
             el('ann-through').value = '2'; el('ann-next-sets').value = '3'; el('ann-mode').value = 'part';
             fillFormatForm({ ...opts, groups: 0, rounds: 0, bestOf: 3, ranking: usualRanking(isSwiss(opts)), diagonal: usualDiagonal(), ...(saved.settings && typeof saved.settings === 'object' ? saved.settings : {}) }, saved.on === true);
             const changed = () => {
                 showFormFields();
-                try { localStorage.setItem('pp-format', JSON.stringify({ on: formOn(), settings: { ...readForm(), other: el('ann-other').value.split('\n') } })); } catch (e) { /* storage blocked */ }
+                keepForm();
                 renderAnnouncement();
             };
             bindRankingList(el('ann-ranking'), rows => { formRanking = cleanRanking(rows); el('ann-ranking').replaceChildren(...rankingRows(formRanking, isSwiss({ format: el('ann-format').value }), isTeamLeague({ format: el('ann-format').value }))); changed(); });
@@ -425,7 +443,14 @@
                 if (e.target.id === 'ann-then-mode') el('ann-then-apart').checked = e.target.value !== 'full';
                 changed();
             });
-            el('ann-other').addEventListener('input', changed);
+            const tidy = () => {
+                const lines = el('ann-other').value.split('\n'), own = withoutFormat(lines);
+                if (own === lines) return;
+                el('ann-other').value = own.join('\n').trim();
+                showToast('That was the format itself, which this page already writes from the fields above. So only your own rules were kept. Check that the fields are right.', 'info');
+            };
+            el('ann-other').addEventListener('input', e => { if (e.inputType === 'insertFromPaste') tidy(); changed(); });
+            el('ann-other').addEventListener('change', tidy);   // before the form's own listener, which then reads what is left
             el('ann-labels').addEventListener('input', changed); el('ann-left').addEventListener('input', changed);
             // Typing a name here is typing it on the Generate tab, unless that holds a committed draw
             for (const k of ['community', 'tournament']) el(`ann-${k}`).addEventListener('input', e => {

@@ -261,6 +261,7 @@
                 setPicker();
                 for (const [id, key] of [['gen-community', 'pp-community'], ['gen-author', 'pp-author']]) { try { el(id).value = localStorage.getItem(key) || ''; } catch (e) { /* storage blocked */ } }
                 restoreOptions();
+                forgetTitle();
                 showSettings();
                 switchTab('timestamp');
                 showToast('New draw started. Your other draws are in History.', 'info');

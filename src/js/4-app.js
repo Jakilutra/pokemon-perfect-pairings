@@ -540,6 +540,7 @@
                 const post = part === undefined ? renderDoc(blocks, copyFormat) : postParts('tp-preview')[part], name = part === undefined ? format ? 'Format announcement' : 'Announcement' : `Part ${part + 1}`;
                 if (!await copyText(post)) return;
                 const saved = saveAnnouncement(ts, format);
+                if (format) keepForm(false);
                 if (part !== undefined) partCopied('tp-preview', part);
                 if (saved) showToast(copiedMessage(post, `${name} copied, and saved in History.`), 'success');
                 if (ts * 1000 <= Date.now()) showToast('Copied, but that time has already passed. Announce a future time.', 'error');
