@@ -102,18 +102,17 @@
             });
 
             // ---- line-ups ----
-            let open = null, before = '';
+            let open = null, before = '', back = () => {};
             const find = key => { const state = playState(); return state?.swaps ? teamDuels(state).find(m => m.key === key) : undefined; };
             const seen = m => JSON.stringify([m.duel.holds, m.boards.map(b => b.sides), m.duel.lineup]);
             const outsiders = team => [...new Set(Object.values(lastSavedDraw()?.lineups || {}).flat().filter(s => s?.team === team).flatMap(s => s.who))].filter(n => !teamsPlaces().has(n));
             const teamsPlaces = () => new Map(allTeams().flatMap(line => teamMembers(line).map(n => [n, line])));
             const OTHER = 'other', selects = side => [...get('lineup-sides').querySelectorAll(`select[data-side="${side}"]`)], typedBox = s => s.parentElement.querySelector('input');
             function close() {
-                const key = open;
                 open = null;
                 dialog.classList.add('hidden');
                 document.querySelectorAll('body > header, body > main, body > footer').forEach(x => { x.inert = false; });
-                document.querySelector(`#play-view [data-lineup="${key}"]`)?.focus();
+                back();
             }
             // who: the player in each position, as in a line-up
             function fill(side, who) {
@@ -125,7 +124,7 @@
             function show(key) {
                 const m = find(key), state = playState();
                 if (!m) return;
-                open = key; before = seen(m);
+                open = key; before = seen(m); back = holdPlace(`#play-view [data-lineup="${key}"]`);
                 get('lineup-title').textContent = `Line-ups for ${m.where}: ${m.sides.join(' vs ')}`;
                 get('lineup-problem').textContent = '';
                 const input = 'mt-1 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm font-normal text-slate-800 dark:text-slate-100';

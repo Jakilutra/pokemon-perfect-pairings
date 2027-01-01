@@ -716,7 +716,7 @@
 
         function setupPlay() {
             const get = id => document.getElementById(id), dialog = get('match-dialog');
-            let open = null, started = 0, bracket = false, players = '';
+            let open = null, started = 0, bracket = false, players = '', back = () => {};
             const playersOf = key => JSON.stringify(playState()?.matches.find(x => x.key === key && x.known && !x.off)?.sides ?? null);
             // The form for everything that is not a plain score
             const battles = id => get(id).value.trim() === '' ? null : Number(get(id).value);
@@ -735,11 +735,10 @@
             // An untouched time keeps its seconds, so matches entered one after the other stay in order
             const details = () => ({ at: get('match-at').value === toField(started) ? started : fromField(get('match-at').value), note: cleanLabel(get('match-text').value) });
             const close = () => {
-                const key = open;
                 open = null;
                 dialog.classList.add('hidden');
                 document.querySelectorAll('body > header, body > main, body > footer').forEach(x => { x.inert = false; });
-                document.querySelector(`#play-view [data-match="${key}"]`)?.focus();
+                back();
             };
             const save = result => {
                 const key = open;
@@ -751,6 +750,7 @@
                 const state = playState(), m = state?.matches.find(x => x.key === key && x.known && !x.off);
                 if (!m) return;
                 open = key;
+                back = holdPlace(`#play-view [data-match="${key}"]`);
                 players = playersOf(key);
                 get('match-title').textContent = withPosition(state, m);
                 const { bestOf, playAll: all } = setOf(state, m), need = battlesToWin(bestOf), r = m.walkover ? null : m.result, same = x => r && ['win', 'a', 'b', 't', 'how'].every(k => x[k] === r[k]);

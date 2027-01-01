@@ -76,7 +76,32 @@
                 .replace(/'/g, '&#39;');
         }
 
+        const scrollDown = by => { if (Math.abs(by) > 1) window.scrollBy({ top: by, behavior: 'instant' }); };
+        // Remembers where something is on the screen. The function it gives puts the focus back on it and holds it at that place, also when
+        // something above it has become taller. Safari does not do that by itself.
+        function holdPlace(selector) {
+            const top = document.querySelector(selector)?.getBoundingClientRect().top ?? 0;
+            return () => {
+                const now = document.querySelector(selector);
+                if (!now) return;
+                now.focus({ preventScroll: true });
+                scrollDown(now.getBoundingClientRect().top - Math.max(0, Math.min(top, window.innerHeight - 80)));
+            };
+        }
+
+        // A tab is empty or short for a moment before it is filled, and the browser then moves the page up. So the row of tabs is put back where it was,
+        // or to the top if it was out of view: then the new tab starts there.
         function switchTab(active) {
+            const bar = document.getElementById('tabbar'), main = bar.parentElement, header = Math.max(0, document.querySelector('body > header').getBoundingClientRect().bottom), was = bar.getBoundingClientRect().top;
+            const top = was >= header || active === activeTab ? was : header + 12;
+            showTab(active);
+            main.style.minHeight = '';
+            const by = bar.getBoundingClientRect().top - top, missing = Math.ceil(window.scrollY + by + window.innerHeight - document.documentElement.scrollHeight);
+            if (missing > 0 && window.scrollY + by > 0) main.style.minHeight = `${main.offsetHeight + missing}px`;   // room under a short tab, so that it can stay there
+            scrollDown(by);
+        }
+
+        function showTab(active) {
             activeTab = active;
             const tabs = {
                 generate: { btn: document.getElementById('tab-generate'), panel: document.getElementById('panel-generate') },

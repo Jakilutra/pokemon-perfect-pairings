@@ -1926,7 +1926,32 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                 .replace(/'/g, '&#39;');
         }
 
+        const scrollDown = by => { if (Math.abs(by) > 1) window.scrollBy({ top: by, behavior: 'instant' }); };
+        // Remembers where something is on the screen. The function it gives puts the focus back on it and holds it at that place, also when
+        // something above it has become taller. Safari does not do that by itself.
+        function holdPlace(selector) {
+            const top = document.querySelector(selector)?.getBoundingClientRect().top ?? 0;
+            return () => {
+                const now = document.querySelector(selector);
+                if (!now) return;
+                now.focus({ preventScroll: true });
+                scrollDown(now.getBoundingClientRect().top - Math.max(0, Math.min(top, window.innerHeight - 80)));
+            };
+        }
+
+        // A tab is empty or short for a moment before it is filled, and the browser then moves the page up. So the row of tabs is put back where it was,
+        // or to the top if it was out of view: then the new tab starts there.
         function switchTab(active) {
+            const bar = document.getElementById('tabbar'), main = bar.parentElement, header = Math.max(0, document.querySelector('body > header').getBoundingClientRect().bottom), was = bar.getBoundingClientRect().top;
+            const top = was >= header || active === activeTab ? was : header + 12;
+            showTab(active);
+            main.style.minHeight = '';
+            const by = bar.getBoundingClientRect().top - top, missing = Math.ceil(window.scrollY + by + window.innerHeight - document.documentElement.scrollHeight);
+            if (missing > 0 && window.scrollY + by > 0) main.style.minHeight = `${main.offsetHeight + missing}px`;   // room under a short tab, so that it can stay there
+            scrollDown(by);
+        }
+
+        function showTab(active) {
             activeTab = active;
             const tabs = {
                 generate: { btn: document.getElementById('tab-generate'), panel: document.getElementById('panel-generate') },
@@ -8638,18 +8663,17 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             });
 
             // ---- line-ups ----
-            let open = null, before = '';
+            let open = null, before = '', back = () => {};
             const find = key => { const state = playState(); return state?.swaps ? teamDuels(state).find(m => m.key === key) : undefined; };
             const seen = m => JSON.stringify([m.duel.holds, m.boards.map(b => b.sides), m.duel.lineup]);
             const outsiders = team => [...new Set(Object.values(lastSavedDraw()?.lineups || {}).flat().filter(s => s?.team === team).flatMap(s => s.who))].filter(n => !teamsPlaces().has(n));
             const teamsPlaces = () => new Map(allTeams().flatMap(line => teamMembers(line).map(n => [n, line])));
             const OTHER = 'other', selects = side => [...get('lineup-sides').querySelectorAll(`select[data-side="${side}"]`)], typedBox = s => s.parentElement.querySelector('input');
             function close() {
-                const key = open;
                 open = null;
                 dialog.classList.add('hidden');
                 document.querySelectorAll('body > header, body > main, body > footer').forEach(x => { x.inert = false; });
-                document.querySelector(`#play-view [data-lineup="${key}"]`)?.focus();
+                back();
             }
             // who: the player in each position, as in a line-up
             function fill(side, who) {
@@ -8661,7 +8685,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             function show(key) {
                 const m = find(key), state = playState();
                 if (!m) return;
-                open = key; before = seen(m);
+                open = key; before = seen(m); back = holdPlace(`#play-view [data-lineup="${key}"]`);
                 get('lineup-title').textContent = `Line-ups for ${m.where}: ${m.sides.join(' vs ')}`;
                 get('lineup-problem').textContent = '';
                 const input = 'mt-1 block w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm font-normal text-slate-800 dark:text-slate-100';
@@ -9927,7 +9951,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
 
         function setupPlay() {
             const get = id => document.getElementById(id), dialog = get('match-dialog');
-            let open = null, started = 0, bracket = false, players = '';
+            let open = null, started = 0, bracket = false, players = '', back = () => {};
             const playersOf = key => JSON.stringify(playState()?.matches.find(x => x.key === key && x.known && !x.off)?.sides ?? null);
             // The form for everything that is not a plain score
             const battles = id => get(id).value.trim() === '' ? null : Number(get(id).value);
@@ -9946,11 +9970,10 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             // An untouched time keeps its seconds, so matches entered one after the other stay in order
             const details = () => ({ at: get('match-at').value === toField(started) ? started : fromField(get('match-at').value), note: cleanLabel(get('match-text').value) });
             const close = () => {
-                const key = open;
                 open = null;
                 dialog.classList.add('hidden');
                 document.querySelectorAll('body > header, body > main, body > footer').forEach(x => { x.inert = false; });
-                document.querySelector(`#play-view [data-match="${key}"]`)?.focus();
+                back();
             };
             const save = result => {
                 const key = open;
@@ -9962,6 +9985,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 const state = playState(), m = state?.matches.find(x => x.key === key && x.known && !x.off);
                 if (!m) return;
                 open = key;
+                back = holdPlace(`#play-view [data-match="${key}"]`);
                 players = playersOf(key);
                 get('match-title').textContent = withPosition(state, m);
                 const { bestOf, playAll: all } = setOf(state, m), need = battlesToWin(bestOf), r = m.walkover ? null : m.result, same = x => r && ['win', 'a', 'b', 't', 'how'].every(k => x[k] === r[k]);

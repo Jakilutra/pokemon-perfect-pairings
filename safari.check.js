@@ -73,6 +73,19 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       // Results: play the first match, then the whole bracket
       const drawnLink = await page.inputValue('#plain-text-output');
       await page.click('#btn-to-play');
+      // The page does not jump: the tabs stay where they are when one is chosen, and so does a match when its result is entered
+      const placeOf = selector => page.evaluate(x => document.querySelector(x).getBoundingClientRect().top, selector);
+      for (const y of [0, 150, 300]) for (const tab of ['timestamp', 'play', 'challenge', 'verify', 'play']) {
+        await page.evaluate(at => window.scrollTo(0, at), y); const before = await placeOf('#tabbar');
+        if (before < await page.evaluate(() => document.querySelector('body > header').getBoundingClientRect().bottom)) continue;   // the tabs are under the header here
+        await page.evaluate(id => document.getElementById(id).click(), `tab-${tab}`); const after = await placeOf('#tabbar');
+        assert.ok(Math.abs(after - before) <= 1, `${name}: the tabs moved from ${before} to ${after} when ${tab} was opened`);
+      }
+      const row = `#play-view [data-match="${await page.evaluate(() => [...playState().matches].find(m => m.known !== false && !m.result && !m.off && !m.walkover).key)}"]`;
+      await page.locator(row).evaluate(e => e.scrollIntoView({ block: 'center' })); const place = await placeOf(row);
+      await page.locator(row).click(); await page.locator('#match-sides button').first().click();
+      assert.ok(Math.abs(await placeOf(row) - place) <= 1, `${name}: the match moved from ${place} to ${await placeOf(row)} when its result was entered`);
+      await page.locator(row).click(); await page.click('#match-clear');
       await page.waitForSelector('#play-bracket svg');
       await page.click('#wd-open');
       await page.selectOption('#wd-in', 'other');
