@@ -96,8 +96,10 @@
         function switchTab(active) {
             const bar = document.getElementById('tabbar'), main = bar.parentElement, header = Math.max(0, document.querySelector('body > header').getBoundingClientRect().bottom), was = bar.getBoundingClientRect().top;
             const top = was >= header || active === activeTab ? was : header + 12;
-            const before = main.dataset.view;
+            const before = main.dataset.view, box = document.getElementById('progress'), tall = box.offsetHeight;
+            box.style.minHeight = '';
             showTab(active);
+            if (before === 'work' && box.offsetHeight < tall) box.style.minHeight = `${tall}px`;   // at the top of the page scrolling could not hold the tabs in place
             main.style.minHeight = '';
             if (before !== 'work') { window.scrollTo?.(0, 0); return; }   // from the start screen, so at the top
             const by = bar.getBoundingClientRect().top - top, missing = Math.ceil(window.scrollY + by + window.innerHeight - document.documentElement.scrollHeight);

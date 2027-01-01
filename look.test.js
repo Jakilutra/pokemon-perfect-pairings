@@ -150,8 +150,8 @@ describe('the next step', () => {
 
   test('somebody who only checks a draw is not asked to do anything, and a host sees their draw on every tab', async () => {
     const c = await boot(), d = await H.hostDraw(c, { players: 'Ann\nBob' }), v = await H.verifierFrom([d.listPost, d.resultsPost]), shown = (p, id) => !p.$(id).classList.contains('hidden');
-    for (const tab of ['verify', 'names']) { v.$(`tab-${tab}`).click(); assert.ok(!shown(v, 'next-step'), tab); assert.ok(!shown(v, 'btn-all-draws')); }
-    for (const tab of ['timestamp', 'generate', 'verify', 'play', 'names']) { c.$(`tab-${tab}`).click(); assert.ok(shown(c, 'next-step'), tab); assert.ok(shown(c, 'btn-all-draws')); }
+    for (const tab of ['verify', 'names']) { v.$(`tab-${tab}`).click(); assert.deepEqual([step(v).key, step(v).tone, step(v).buttons], ['about', 'wait', []], tab); assert.match(c.window.eval(`TAB_NOTES.${tab}.title`), new RegExp(v.$('progress-title').textContent)); assert.ok(!shown(v, 'btn-all-draws')); }
+    for (const tab of ['timestamp', 'generate', 'verify', 'play', 'names']) { c.$(`tab-${tab}`).click(); assert.notEqual(step(c).key, 'about', tab); assert.ok(shown(c, 'btn-all-draws')); }
   });
 
   test('a button that is being used is never swapped for another', async () => {

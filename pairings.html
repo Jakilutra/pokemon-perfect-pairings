@@ -2051,8 +2051,10 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         function switchTab(active) {
             const bar = document.getElementById('tabbar'), main = bar.parentElement, header = Math.max(0, document.querySelector('body > header').getBoundingClientRect().bottom), was = bar.getBoundingClientRect().top;
             const top = was >= header || active === activeTab ? was : header + 12;
-            const before = main.dataset.view;
+            const before = main.dataset.view, box = document.getElementById('progress'), tall = box.offsetHeight;
+            box.style.minHeight = '';
             showTab(active);
+            if (before === 'work' && box.offsetHeight < tall) box.style.minHeight = `${tall}px`;   // at the top of the page scrolling could not hold the tabs in place
             main.style.minHeight = '';
             if (before !== 'work') { window.scrollTo?.(0, 0); return; }   // from the start screen, so at the top
             const by = bar.getBoundingClientRect().top - top, missing = Math.ceil(window.scrollY + by + window.innerHeight - document.documentElement.scrollHeight);
@@ -8969,14 +8971,23 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             return copied;
         }
 
-        // The step of what is open now, or null if nothing is
+        // On a tab that has nothing to do with a draw of one's own, the box says what the tab is for. It keeps its place, so that the tabs do not move.
+        const TAB_NOTES = {
+            verify: { title: 'Check a draw', head: 'Paste the host\'s posts below', note: 'The format announcement, the player list post and the pairings post, in any order. What you paste stays in this browser.' },
+            play: { title: 'Results', head: 'No draw is open', note: 'Open one from History, or make the pairings of a new one first.' },
+            challenge: { title: 'Challenges', head: 'Start a challenge below', note: 'Nothing is drawn: the players challenge whoever they like.' },
+            names: { title: 'Name Converter', head: 'Turn Discord names into forum names, or back', note: 'Paste a post below. Your two lists of names are remembered.' }
+        };
+        const tabNote = tab => ({ key: 'about', tone: 'wait', after: '', ...TAB_NOTES[tab] });
+
+        // The step of what is open now
         function currentStep() {
             const { ts, entry, done } = drawProgress(), draws = loadHistory(), el = id => document.getElementById(id);
             if (activeTab === 'challenge') {
                 const c = openChallengeEntry();
-                return c ? { key: 'challenge', tone: 'wait', head: challengeState(c).about, note: 'Write down every match on this tab as it is played.', after: '', entry: c } : null;
+                return c ? { key: 'challenge', tone: 'wait', head: challengeState(c).about, note: 'Write down every match on this tab as it is played.', after: '', entry: c, title: drawTitle(c) } : tabNote('challenge');
             }
-            if (!entry && !lastDraw && ['verify', 'names', 'play'].includes(activeTab) && !draftId && !ts) return null;
+            if (!entry && !lastDraw && ['verify', 'names', 'play'].includes(activeTab) && !draftId && !ts) return tabNote(activeTab);
             const away = postponed && entry?.id === postponed, state = lastDraw ? playState() : null, base = entry && !isAnnounced(entry) ? factsOf(entry, draws, standingOf(state) || entry.standing) : {};
             const players = countIn(el('gen-seeded').value, el('gen-players').value);
             return { entry, players, ...stepOf({ ...base, postponed: away, ts: away ? 0 : Number(ts), announced: done[0], committed: !!entry && !isAnnounced(entry), listed: done[1], drawn: !!lastDraw, order: lastDraw ? isOrder(lastDraw) : isOrder({ format: el('opt-format').value }), teams: hasTeams({ format: el('opt-format').value }), players,
@@ -9369,15 +9380,17 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
 
         // The name of the open draw, what comes next for it, and whether it is saved
         function renderProgress() {
-            const { ts, title, entry } = drawProgress();
-            keepStanding(entry);
-            const typed = cleanLabel(document.getElementById('gen-tournament').value);
-            document.getElementById('progress-title').textContent = title || typed || (ts ? 'Your draw' : 'New draw');
+            keepStanding(drawProgress().entry);
             renderSaved();
             document.getElementById('btn-all-draws').classList.toggle('hidden', !loadHistory().length && !loadDrafts().length);   // somebody who only checks a draw has none
             renderStep();
             renderPublish();
             if (mainView() === 'start') renderStart();
+        }
+
+        function titleNow() {
+            const { ts, title } = drawProgress();
+            return title || cleanLabel(document.getElementById('gen-tournament').value) || (ts ? 'Your draw' : 'New draw');
         }
 
         // How far the open draw has been played is kept with it, for the start screen
@@ -9389,11 +9402,9 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         // Only what is different is written: a screen reader would say it again otherwise, and a button that has the focus keeps it
         function renderStep() {
             const get = id => document.getElementById(id), step = currentStep(), put = (id, text) => { if (get(id).textContent !== text) get(id).textContent = text; };
-            get('next-step').classList.toggle('hidden', !step); get('progress-title').classList.toggle('hidden', !step);
-            if (!step) return;
             const [main, other] = stepButtons(step), left = step.until ? Number(drawProgress().ts) - Date.now() / 1000 : 0;
             get('next-step').dataset.tone = step.tone; get('next-step').dataset.step = step.key;
-            if (step.key === 'challenge') put('progress-title', drawTitle(step.entry));
+            put('progress-title', step.title || titleNow());
             put('next-head', step.head); put('progress-note', step.note); put('next-after', step.after ? `After this: ${step.after}.` : '');
             put('progress-clock', left > 0 ? `${formatDuration(left)} left` : '');
             for (const [id, b] of [['btn-next', main], ['btn-next-other', other]]) {

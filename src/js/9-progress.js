@@ -21,15 +21,17 @@
 
         // The name of the open draw, what comes next for it, and whether it is saved
         function renderProgress() {
-            const { ts, title, entry } = drawProgress();
-            keepStanding(entry);
-            const typed = cleanLabel(document.getElementById('gen-tournament').value);
-            document.getElementById('progress-title').textContent = title || typed || (ts ? 'Your draw' : 'New draw');
+            keepStanding(drawProgress().entry);
             renderSaved();
             document.getElementById('btn-all-draws').classList.toggle('hidden', !loadHistory().length && !loadDrafts().length);   // somebody who only checks a draw has none
             renderStep();
             renderPublish();
             if (mainView() === 'start') renderStart();
+        }
+
+        function titleNow() {
+            const { ts, title } = drawProgress();
+            return title || cleanLabel(document.getElementById('gen-tournament').value) || (ts ? 'Your draw' : 'New draw');
         }
 
         // How far the open draw has been played is kept with it, for the start screen
@@ -41,11 +43,9 @@
         // Only what is different is written: a screen reader would say it again otherwise, and a button that has the focus keeps it
         function renderStep() {
             const get = id => document.getElementById(id), step = currentStep(), put = (id, text) => { if (get(id).textContent !== text) get(id).textContent = text; };
-            get('next-step').classList.toggle('hidden', !step); get('progress-title').classList.toggle('hidden', !step);
-            if (!step) return;
             const [main, other] = stepButtons(step), left = step.until ? Number(drawProgress().ts) - Date.now() / 1000 : 0;
             get('next-step').dataset.tone = step.tone; get('next-step').dataset.step = step.key;
-            if (step.key === 'challenge') put('progress-title', drawTitle(step.entry));
+            put('progress-title', step.title || titleNow());
             put('next-head', step.head); put('progress-note', step.note); put('next-after', step.after ? `After this: ${step.after}.` : '');
             put('progress-clock', left > 0 ? `${formatDuration(left)} left` : '');
             for (const [id, b] of [['btn-next', main], ['btn-next-other', other]]) {

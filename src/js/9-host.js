@@ -144,14 +144,23 @@
             return copied;
         }
 
-        // The step of what is open now, or null if nothing is
+        // On a tab that has nothing to do with a draw of one's own, the box says what the tab is for. It keeps its place, so that the tabs do not move.
+        const TAB_NOTES = {
+            verify: { title: 'Check a draw', head: 'Paste the host\'s posts below', note: 'The format announcement, the player list post and the pairings post, in any order. What you paste stays in this browser.' },
+            play: { title: 'Results', head: 'No draw is open', note: 'Open one from History, or make the pairings of a new one first.' },
+            challenge: { title: 'Challenges', head: 'Start a challenge below', note: 'Nothing is drawn: the players challenge whoever they like.' },
+            names: { title: 'Name Converter', head: 'Turn Discord names into forum names, or back', note: 'Paste a post below. Your two lists of names are remembered.' }
+        };
+        const tabNote = tab => ({ key: 'about', tone: 'wait', after: '', ...TAB_NOTES[tab] });
+
+        // The step of what is open now
         function currentStep() {
             const { ts, entry, done } = drawProgress(), draws = loadHistory(), el = id => document.getElementById(id);
             if (activeTab === 'challenge') {
                 const c = openChallengeEntry();
-                return c ? { key: 'challenge', tone: 'wait', head: challengeState(c).about, note: 'Write down every match on this tab as it is played.', after: '', entry: c } : null;
+                return c ? { key: 'challenge', tone: 'wait', head: challengeState(c).about, note: 'Write down every match on this tab as it is played.', after: '', entry: c, title: drawTitle(c) } : tabNote('challenge');
             }
-            if (!entry && !lastDraw && ['verify', 'names', 'play'].includes(activeTab) && !draftId && !ts) return null;
+            if (!entry && !lastDraw && ['verify', 'names', 'play'].includes(activeTab) && !draftId && !ts) return tabNote(activeTab);
             const away = postponed && entry?.id === postponed, state = lastDraw ? playState() : null, base = entry && !isAnnounced(entry) ? factsOf(entry, draws, standingOf(state) || entry.standing) : {};
             const players = countIn(el('gen-seeded').value, el('gen-players').value);
             return { entry, players, ...stepOf({ ...base, postponed: away, ts: away ? 0 : Number(ts), announced: done[0], committed: !!entry && !isAnnounced(entry), listed: done[1], drawn: !!lastDraw, order: lastDraw ? isOrder(lastDraw) : isOrder({ format: el('opt-format').value }), teams: hasTeams({ format: el('opt-format').value }), players,
