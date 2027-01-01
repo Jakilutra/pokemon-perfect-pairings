@@ -1,5 +1,5 @@
 'use strict';
-// The look of a draw: group colours, grids, pictures, the progress bar and the seal. What they show must be true.
+// The look of a draw: group colours, grids, pictures, the next step and the seal. What they show must be true.
 const { describe, test, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./helpers');
@@ -8,7 +8,6 @@ after(H.closeAll);
 afterEach(() => H.closeOld(4));
 
 const names = n => Array.from({ length: n }, (_, i) => `P${i + 1}`);
-const steps = c => [...c.document.querySelectorAll('#progress-steps li')].map(li => li.dataset.state).join(' ');
 const light = hex => { const [r, g, b] = hex.match(/\w\w/g).map(x => parseInt(x, 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
@@ -81,104 +80,83 @@ describe('pictures', () => {
   });
 });
 
-describe('the progress bar', () => {
-  test('follows a draw from the announcement to the green check', async () => {
-    const c = await boot(), change = id => c.$(id).dispatchEvent(new c.window.Event('change'));
-    assert.equal(steps(c), 'next later later later later');
-    assert.match(c.$('progress-note').textContent, /Pick a draw time/);
-    c.$('btn-copy-announcement').click();
-    await H.waitFor(() => steps(c) === 'done next later later later');
-    assert.match(c.$('progress-clock').textContent, /^1h|^\d+m/);
-    assert.equal(c.document.querySelector('#progress-steps [aria-current="step"]').textContent, '2List posted');
-    c.$('btn-tp-use').click();
-    c.$('gen-players').value = 'Ann\nBob\nCy'; c.$('gen-players').dispatchEvent(new c.window.Event('input', { bubbles: true }));
-    c.$('btn-copy-listpost').click();
-    await H.waitFor(() => steps(c) === 'done done next later later');
-    await H.fetchDrand(c);
-    await H.generate(c);
-    assert.equal(steps(c), 'done done done next later');
-    c.$('btn-send-to-verify').click();
-    assert.match((await H.runVerify(c)).banner, /VERIFIED/);
-    assert.equal(steps(c), 'done done done done next');
+describe('the next step', () => {
+  // What it is, how it looks, and the buttons
+  const step = c => ({ key: c.$('next-step').dataset.step, tone: c.$('next-step').dataset.tone, head: c.$('next-head').textContent, clock: c.$('progress-clock').textContent, buttons: ['btn-next', 'btn-next-other'].filter(id => !c.$(id).classList.contains('hidden')).map(id => c.$(id).textContent) });
+  const clock = (c, at) => { c.window.eval(`Date.now = () => ${at * 1000}`); c.window.eval('updateCountdowns()'); };
+  const type = (c, id, v) => { c.$(id).value = v; c.$(id).dispatchEvent(new c.window.Event('input', { bubbles: true })); };
+
+  test('goes from the announcement to the final results, and its button does each step', async () => {
+    const c = await boot(), at = Number(TS); clock(c, at - 7200);
+    assert.deepEqual(step(c), { key: 'announce', tone: 'do', head: 'Announce the draw', clock: '', buttons: ['Copy post'] });
+    c.window.eval(`setPicker(${at})`.replace('setPicker', 'hostActions.setPicker')); c.$('btn-next').click();
+    await H.waitFor(() => step(c).key === 'signups'); assert.match(c.copied.at(-1), /Pairings announcement/);
+    assert.deepEqual([step(c).tone, step(c).head, step(c).clock], ['wait', 'Nothing to do until signups close', '2h 0m 0s left']);
+    c.$('btn-next').click(); assert.equal(c.$('tab-generate').getAttribute('aria-selected'), 'true'); assert.deepEqual(step(c).buttons, [], 'the players are typed here');
+    clock(c, at - 1800); assert.equal(step(c).tone, 'do'); assert.match(step(c).head, /^Add the players before/);
+    type(c, 'gen-players', 'Ann\nBob\nCy'); assert.equal(step(c).key, 'list'); assert.match(step(c).head, /^Post the player list before .*UTC$/);
+    clock(c, at - 540); assert.deepEqual([step(c).tone, step(c).head, step(c).clock], ['stop', 'Post the player list now', '9m 0s left']);
+    c.$('btn-next').click(); await H.waitFor(() => step(c).key === 'wait'); assert.match(c.copied.at(-1), /Final player list/);
+    assert.equal(step(c).tone, 'wait'); assert.match(c.$('progress-note').textContent, /^You copied the player list at \d\d:\d\d\. Make sure it is in your thread/); assert.deepEqual(step(c).buttons, ['Copy it again']);
+    clock(c, at + 10); assert.deepEqual([step(c).key, step(c).clock], ['draw', '']);
+    c.$('btn-next').click(); await H.waitFor(() => step(c).key === 'post'); assert.equal(step(c).head, 'Post the pairings');
+    c.$('btn-next').click(); await H.waitFor(() => step(c).key === 'play'); assert.match(c.copied.at(-1), /## Pairings/); assert.equal(step(c).head, '0 of 2 matches played');
+    c.$('btn-next').click(); assert.equal(c.$('tab-play').getAttribute('aria-selected'), 'true');
+    for (const key of ['1.1', '1.2', '2.1']) if (c.window.eval(`playState().matches.some(m => m.key === '${key}')`)) c.window.eval('setResult')(key, { win: 0, go: null, a: 2, b: 0, t: 0, how: '', at: 0, note: '' });
+    await H.waitFor(() => step(c).key === 'done'); assert.match(step(c).head, / won$/); assert.equal(step(c).tone, 'do');
+    clock(c, at + 60); c.$('btn-next').click(); await H.waitFor(() => step(c).tone === 'wait'); assert.match(c.copied.at(-1), /Final results/); assert.deepEqual(step(c).buttons, []);
     // and it is remembered
-    const later = await boot({ storage: { 'pp-history': c.window.localStorage.getItem('pp-history') } });
+    const later = await boot({ storage: { 'pp-history': c.window.localStorage.getItem('pp-history') } }); clock(later, at + 120);
     later.$('btn-history').click(); later.document.querySelector('#history-list [data-action="open"]').click();
-    await H.waitFor(() => steps(later) === 'done done done done next');
-    c.$('btn-new-commitment').click(); c.$('btn-new-commitment').click();
-    assert.doesNotMatch(steps(c), /done later$|done next$/);
-    change('opt-pad');
+    await H.waitFor(() => step(later).key === 'done' && step(later).tone === 'wait');
   });
 
-  test('a check in another tab counts, and deleting the draw from History does not rewrite what happened', async () => {
-    const c = await boot();
-    await H.hostDraw(c, { players: 'Ann\nBob\nCy' });
-    const key = 'pp-history', stored = JSON.parse(c.window.localStorage.getItem(key));
-    c.window.localStorage.setItem(key, JSON.stringify(stored.map(d => ({ ...d, verified: true }))));   // what another tab would save
-    c.window.dispatchEvent(new c.window.StorageEvent('storage', { key }));
-    assert.equal(steps(c), 'missed done done done next');
-    const title = c.$('progress-title').textContent;
-    c.$('btn-history').click();
-    const del = () => c.document.querySelector('#history-list [data-action="delete"]').click();
-    del(); del();
-    assert.equal(JSON.parse(c.window.localStorage.getItem(key)).length, 0);
-    assert.equal(steps(c), 'missed done done done next');
-    assert.equal(c.$('progress-title').textContent, title);
-    c.$('btn-new-commitment').click(); c.$('btn-new-commitment').click();
-    assert.equal(steps(c), 'next later later later later');
+  test('a time that passed without a player list asks for a new one, in the same entry', async () => {
+    const c = await boot(), at = Number(TS), draws = () => JSON.parse(c.window.localStorage.getItem('pp-history')); clock(c, at - 7200);
+    type(c, 'gen-tournament', 'Cup'); c.window.eval(`hostActions.setPicker(${at})`); await H.copyThrough(c, 'btn-copy-announcement'); await H.waitFor(() => step(c).key === 'signups');
+    type(c, 'gen-players', 'Ann\nBob'); clock(c, at + 5);
+    assert.deepEqual([step(c).key, step(c).tone], ['late', 'stop']); assert.deepEqual(step(c).buttons, ['Choose a new time', 'Draw as a test']);
+    c.$('btn-next').click(); assert.equal(step(c).head, 'Announce the new draw time'); assert.equal(c.$('tab-timestamp').getAttribute('aria-selected'), 'true');
+    await H.copyThrough(c, 'btn-next'); await H.waitFor(() => step(c).key === 'list');
+    assert.equal(draws().length, 1); assert.ok(Number(draws()[0].ts) > at); assert.equal(c.$('gen-timestamp').value, draws()[0].ts); assert.equal(c.$('gen-players').value, 'Ann\nBob');
   });
 
-  test('steps that were passed over are marked as skipped, not as done', async () => {
-    const c = await boot();
-    H.fillGenerate(c, { players: 'Ann\nBob\nCy' });
-    await H.fetchDrand(c); await H.generate(c);
-    assert.equal(steps(c), 'missed missed done next later');
-    assert.match(c.$('progress-steps').textContent, /List posted \(skipped\)/);
+  test('a draw without a player list post says so, and that is never passed over', async () => {
+    const c = await boot(); H.fillGenerate(c, { players: 'Ann\nBob\nCy' }); await H.fetchDrand(c); await H.generate(c);
+    assert.equal(step(c).key, 'post'); assert.match(c.$('progress-note').textContent, /No player list was copied before this draw/);
   });
 
-  test('a check that is not green, or of another draw, does not complete it', async () => {
-    const c = await boot();
+  test('only a green check of this very draw is remembered, and only that gets the seal', async () => {
+    const c = await boot(), stored = () => JSON.parse(c.window.localStorage.getItem('pp-history'));
     await H.hostDraw(c, { players: 'Ann\nBob\nCy\nDee' });
-    c.$('btn-send-to-verify').click();
-    c.$('ver-listhash').value = '0'.repeat(64);
+    c.$('btn-send-to-verify').click(); c.$('ver-listhash').value = '0'.repeat(64);
     assert.doesNotMatch((await H.runVerify(c)).banner, /VERIFIED/);
-    assert.equal(c.$('verify-status-banner').querySelector('.seal-check'), null, 'no seal');
-    assert.equal(steps(c), 'missed done done next later');
+    assert.equal(c.$('verify-status-banner').querySelector('.seal-check'), null, 'no seal'); assert.equal(stored()[0].verified, false);
     const other = await H.hostDraw(await boot(), { players: 'Xi\nYu\nZoe' });
-    c.$('btn-clear-verify').click();
-    c.$('ver-paste').value = [other.listPost, other.resultsPost].join('\n\n'); c.$('btn-fill-post').click();
-    assert.match((await H.runVerify(c)).banner, /VERIFIED/);
-    assert.ok(c.$('verify-status-banner').querySelector('.seal-check'), 'the seal');
-    assert.equal(steps(c), 'missed done done next later', 'the draw on the Generate tab was not the one checked');
+    c.$('btn-clear-verify').click(); c.$('ver-paste').value = [other.listPost, other.resultsPost].join('\n\n'); c.$('btn-fill-post').click();
+    assert.match((await H.runVerify(c)).banner, /VERIFIED/); assert.ok(c.$('verify-status-banner').querySelector('.seal-check'), 'the seal');
+    assert.equal(stored()[0].verified, false, 'the draw on the Generate tab was not the one checked');
+    c.$('btn-clear-verify').click(); c.$('btn-send-to-verify').click(); assert.match((await H.runVerify(c)).banner, /VERIFIED/); assert.equal(stored()[0].verified, true);
   });
 
-  test('an imported draw is not taken as verified, and the bar is on every tab', async () => {
-    const c = await boot(), d = await H.hostDraw(c, { players: 'Ann\nBob' });
-    const [entry] = JSON.parse(c.window.localStorage.getItem('pp-history'));
-    const other = await boot();
-    await H.page(other).call('importHistory', JSON.stringify({ app: 'pokemon-perfect-pairings', format: 1, draws: [{ ...entry, verified: true }] }));
+  test('deleting the open draw from History does not rewrite what happened, and an imported one is not taken as verified', async () => {
+    const c = await boot(); await H.hostDraw(c, { players: 'Ann\nBob\nCy' }); await H.copyThrough(c, 'btn-copy-results');
+    const [entry] = JSON.parse(c.window.localStorage.getItem('pp-history')), before = step(c), title = c.$('progress-title').textContent;
+    c.$('btn-history').click(); const del = () => c.document.querySelector('#history-list [data-action="delete"]').click(); del(); del();
+    assert.equal(JSON.parse(c.window.localStorage.getItem('pp-history')).length, 0); assert.deepEqual(step(c), before); assert.equal(c.$('progress-title').textContent, title);
+    const other = await boot(); await H.page(other).call('importHistory', JSON.stringify({ app: 'pokemon-perfect-pairings', format: 1, draws: [{ ...entry, verified: true }] }));
     assert.equal(JSON.parse(other.window.localStorage.getItem('pp-history'))[0].verified, false);
-    const v = await H.verifierFrom([d.listPost, d.resultsPost]);
-    for (const tab of ['timestamp', 'generate', 'verify', 'play', 'challenge', 'names']) {
-      for (const page of [v, c]) {
-        page.$(`tab-${tab}`).click();
-        assert.ok(!page.$('progress').closest('.hidden'), tab);
-        assert.equal(page.document.querySelectorAll('#progress-steps li').length, 5, tab);
-      }
-    }
-    assert.equal(steps(v), 'next later later later later', 'checking a post of someone else is not a step of a draw of your own');
   });
 
-  test('a step opens the tab where it is done, and keeps the focus', async () => {
-    const c = await boot(), buttons = [...c.document.querySelectorAll('#progress-steps button')];
-    for (const [i, tab] of ['timestamp', 'generate', 'generate', 'verify', 'play'].entries()) {
-      buttons[i].focus(); buttons[i].click();
-      assert.equal(c.$(`tab-${tab}`).getAttribute('aria-selected'), 'true', tab);
-      assert.equal(c.document.activeElement, buttons[i], 'the step is still there');
-    }
-    // typing on the form redraws the bar, which must not swap the button that is being pressed
-    H.fillGenerate(c, { players: 'Ann\nBob' }); await H.fetchDrand(c); await H.generate(c);
-    assert.equal(c.document.querySelectorAll('#progress-steps button')[2], buttons[2]);
-    assert.equal(steps(c), 'missed missed done next later');
+  test('somebody who only checks a draw is not asked to do anything, and a host sees their draw on every tab', async () => {
+    const c = await boot(), d = await H.hostDraw(c, { players: 'Ann\nBob' }), v = await H.verifierFrom([d.listPost, d.resultsPost]), shown = (p, id) => !p.$(id).classList.contains('hidden');
+    for (const tab of ['verify', 'names']) { v.$(`tab-${tab}`).click(); assert.ok(!shown(v, 'next-step'), tab); assert.ok(!shown(v, 'btn-all-draws')); }
+    for (const tab of ['timestamp', 'generate', 'verify', 'play', 'names']) { c.$(`tab-${tab}`).click(); assert.ok(shown(c, 'next-step'), tab); assert.ok(shown(c, 'btn-all-draws')); }
+  });
+
+  test('a button that is being used is never swapped for another', async () => {
+    const c = await boot(), b = c.$('btn-next'); b.focus(); H.fillGenerate(c, { players: 'Ann\nBob' }); await H.fetchDrand(c); await H.generate(c);
+    assert.equal(c.$('btn-next'), b); assert.equal(c.document.activeElement, b);
   });
 
   test('the arrow keys reach every tab', async () => {

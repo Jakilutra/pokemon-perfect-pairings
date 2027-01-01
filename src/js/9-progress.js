@@ -1,8 +1,7 @@
 
         // ============================================================
-        // PROGRESS OF THE DRAW ON THE GENERATE TAB, above the tabs
+        // THE DRAW THAT IS OPEN, above the tabs
         // ============================================================
-        const STEPS = [['Announced', 'timestamp'], ['List posted', 'generate'], ['Drawn', 'generate'], ['Verified', 'verify'], ['Played', 'play']];
         let activeTab = 'timestamp', lastEntry;
 
         // The draw time, and which steps are done. A step that was passed over (a test draw is never announced) stays marked as missing.
@@ -14,43 +13,48 @@
             const typed = document.getElementById('gen-timestamp').value.trim();
             const ts = /^\d+$/.test(typed) && !timestampRangeProblem(typed) ? typed : entry && isAnnounced(entry) ? entry.ts : '';
             const committed = entry && !isAnnounced(entry);
-            return { ts, title: entry ? drawTitle(entry) : '', done: [
+            return { ts, entry, title: entry ? drawTitle(entry) : '', done: [
                 !!ts && (committed ? entry.announced : !!findAnnouncement(draws, ts, eventFrom('gen'))),
                 !!committed && entry.listed, !!lastDraw, !!lastDraw && !!committed && entry.verified,
                 !!lastDraw && !!playState()?.complete] };
         }
 
-        // On every tab, so that the page keeps its shape and the host can see where the draw is. A step opens the tab where it is done.
+        // The name of the open draw, what comes next for it, and whether it is saved
         function renderProgress() {
-            const { ts, title, done } = drawProgress(), last = done.lastIndexOf(true), list = document.getElementById('progress-steps');
-            document.getElementById('progress-title').textContent = title || (ts ? 'Your draw' : 'New draw');
-            // Made once and then only updated: a step that is replaced while it is being clicked, or has the focus, would lose both
-            if (!list.children.length) list.append(...STEPS.map(([name, tab]) => {
-                const li = document.createElement('li'), button = document.createElement('button'), mark = document.createElement('span'), text = document.createElement('span'), note = document.createElement('span');
-                li.className = 'step'; button.type = 'button'; button.className = 'step-button';
-                mark.className = 'step-mark'; mark.setAttribute('aria-hidden', 'true'); note.className = 'sr-only';
-                button.addEventListener('click', () => switchTab(tab));
-                text.append(name, note); button.append(mark, text); li.append(button);
-                return li;
-            }));
-            [...list.children].forEach((li, i) => {
-                const state = done[i] ? 'done' : i < last ? 'missed' : i === last + 1 ? 'next' : 'later', button = li.firstElementChild;
-                li.dataset.state = state;
-                if (state === 'next') button.setAttribute('aria-current', 'step'); else button.removeAttribute('aria-current');
-                button.querySelector('.step-mark').textContent = { done: '✓', missed: '–' }[state] || i + 1;
-                button.querySelector('.sr-only').textContent = { done: ' (done)', missed: ' (skipped)' }[state] || '';
-            });
-            updateProgressClock();
+            const { ts, title, entry } = drawProgress();
+            keepStanding(entry);
+            const typed = cleanLabel(document.getElementById('gen-tournament').value);
+            document.getElementById('progress-title').textContent = title || typed || (ts ? 'Your draw' : 'New draw');
+            renderSaved();
+            document.getElementById('btn-all-draws').classList.toggle('hidden', !loadHistory().length && !loadDrafts().length);   // somebody who only checks a draw has none
+            renderStep();
             renderPublish();
+            if (mainView() === 'start') renderStart();
         }
 
-        function updateProgressClock() {
-            const clock = document.getElementById('progress-clock'), note = document.getElementById('progress-note'), { ts, done } = drawProgress();
-            const left = Number(ts) - Date.now() / 1000;
-            clock.textContent = !ts || done[2] || left <= 0 ? '' : formatDuration(left);
-            note.textContent = !ts ? 'Pick a draw time on the Announcement tab to start.' : done[2] ? `Drawn for ${new Date(Number(ts) * 1000).toUTCString()}`
-                : left > 0 ? 'until the draw' : done[1] ? 'It is time to draw: click Fetch drand, then Generate Pairings.' : 'This draw time has passed.';
+        // How far the open draw has been played is kept with it, for the start screen
+        function keepStanding(entry) {
+            const draws = loadHistory(), now = lastDraw && entry?.id === lastDraw.policyHash && draws.some(d => d.id === entry.id) ? standingOf(playState()) : null;
+            if (now && JSON.stringify(now) !== JSON.stringify(entry.standing)) storeHistory(draws.map(d => d.id === entry.id ? { ...d, standing: now } : d));
         }
+
+        // Only what is different is written: a screen reader would say it again otherwise, and a button that has the focus keeps it
+        function renderStep() {
+            const get = id => document.getElementById(id), step = currentStep(), put = (id, text) => { if (get(id).textContent !== text) get(id).textContent = text; };
+            get('next-step').classList.toggle('hidden', !step); get('progress-title').classList.toggle('hidden', !step);
+            if (!step) return;
+            const [main, other] = stepButtons(step), left = step.until ? Number(drawProgress().ts) - Date.now() / 1000 : 0;
+            get('next-step').dataset.tone = step.tone; get('next-step').dataset.step = step.key;
+            if (step.key === 'challenge') put('progress-title', drawTitle(step.entry));
+            put('next-head', step.head); put('progress-note', step.note); put('next-after', step.after ? `After this: ${step.after}.` : '');
+            put('progress-clock', left > 0 ? `${formatDuration(left)} left` : '');
+            for (const [id, b] of [['btn-next', main], ['btn-next-other', other]]) {
+                get(id).classList.toggle('hidden', !b);
+                if (b) put(id, publishBusy && b.publishes ? 'Publishing…' : b.text);
+                get(id).disabled = publishBusy;
+            }
+        }
+        const updateProgressClock = renderStep;
 
         // A green check of the draw that is open on the Generate tab
         function markVerified(policyFingerprint) {

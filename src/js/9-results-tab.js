@@ -457,6 +457,12 @@
                 asked = about(); b.textContent = again; timer = setTimeout(reset, 5000);
             });
         }
+        async function copyResults() {
+            const blocks = document.getElementById('play-preview')._blocks;
+            if (!blocks) { showToast('Enter a result or a withdrawal first.', 'error'); return false; }
+            const post = renderDoc(blocks, copyFormat);
+            return markPosted(await copyText(post, copiedMessage(post, 'Results post copied.')));
+        }
         const closeWithdrawal = () => { document.getElementById('wd-form').classList.add('hidden'); document.getElementById('wd-buttons').classList.remove('hidden'); };
         // Substitutes who are not in yet, in the order they were drawn
         const freeSubstitutes = state => lastDraw.substitutes.map((name, i) => ({ name, number: i + 1 })).filter(s => !state.log.some(e => e.in === s.name));
@@ -878,15 +884,10 @@
                     groups: plan.apart ? new Map([...plan.seeds, ...plan.drawn].map(p => [p.entry || p.name, p.letter])) : null,
                     event: { ...lastDraw.event, round: cleanLabel(get('stage-name').value) } });
             });
-            get('btn-copy-play').addEventListener('click', () => {
-                const blocks = get('play-preview')._blocks;
-                if (!blocks) { showToast('Enter a result or a withdrawal first.', 'error'); return; }
-                const post = renderDoc(blocks, copyFormat);
-                copyText(post, copiedMessage(post, 'Results post copied.'));
-            });
+            get('btn-copy-play').addEventListener('click', copyResults);
             get('play-parts').addEventListener('click', async e => {
                 const b = e.target.closest('[data-part]'), i = Number(b?.dataset.part);
-                if (b && await copyText(postParts('play-preview')[i], `Part ${i + 1} copied.`)) partCopied('play-preview', i);
+                if (b && await copyText(postParts('play-preview')[i], `Part ${i + 1} copied.`)) { partCopied('play-preview', i); markPosted(); }
             });
             askTwice('btn-clear-play', 'Click again to clear them', () => lastDraw?.policyHash || '', () => {
                 saveResults(() => ({ results: {}, order: {} }));

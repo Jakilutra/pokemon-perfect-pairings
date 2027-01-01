@@ -54,12 +54,12 @@ describe('publishing', () => {
 
   test('a draw keeps its place on the list from its players to its winner', async () => {
     const s = fakeList(), c = await device(s); named(c, 'Winter Cup', 'Round 1');
-    assert.match(status(c), /No draw is open/); assert.ok(c.$('btn-publish').disabled);
+    assert.match(status(c), /once you have copied its announcement/); assert.ok(!shown(c, 'btn-publish'));
     H.fillGenerate(c, { players: names(4), ts: H.TS }); await H.fetchDrand(c); c.$('gen-drand-seed').value = '';
     await H.copyThrough(c, 'btn-copy-listpost');
-    assert.match(status(c), /is not on the list\.$/); await publish(c);
+    assert.match(status(c), /is not on the tournament list\.$/); await publish(c);
     const [first] = s.draws.values(); assert.equal(first.state, 'listed'); assert.equal(first.summary.policy_hash, drawn(c)[0].id); assert.deepEqual(first.summary.names, ['P1', 'P2', 'P3', 'P4']); assert.match(first.summary.posts.list, /Draw policy fingerprint: [0-9a-f]{64}/);
-    assert.match(status(c), /The list is up to date/); assert.ok(c.$('btn-publish').disabled);
+    assert.match(status(c), /The list is up to date/); assert.ok(!shown(c, 'btn-publish'));
     await H.fetchDrand(c); await H.generate(c);
     assert.match(status(c), /What changed since then/); await publish(c);
     let d = s.draws.get(first.id); assert.equal(s.draws.size, 1); assert.equal(d.state, 'drawn'); assert.match(d.picture, /^<svg /); assert.match(d.summary.posts.pairings, /P\d vs P\d/); assert.ok(!d.summary.posts.results);
@@ -161,14 +161,14 @@ describe('publishing', () => {
 
   test('taking it off needs two clicks and keeps the draw', async () => {
     const s = fakeList(), c = await device(s); await H.hostDraw(c, { players: names(4) }); await publish(c);
-    c.$('btn-publish-remove').click(); await H.sleep(5); assert.equal(s.draws.size, 1); c.$('btn-publish-remove').click(); await waitFor(() => !drawn(c)[0].pub); assert.equal(s.draws.size, 0); assert.match(status(c), /is not on the list/);
+    c.$('btn-publish-remove').click(); await H.sleep(5); assert.equal(s.draws.size, 1); c.$('btn-publish-remove').click(); await waitFor(() => !drawn(c)[0].pub); assert.equal(s.draws.size, 0); assert.match(status(c), /is not on the tournament list/);
     // Taken off on another device: publishing again is a choice
     await publish(c); s.draws.clear(); c.$('tab-play').click(); put(c, '1.1'); await publish(c); assert.match(status(c), /was taken off the list\. Publish it again\?/); await publish(c); assert.equal(s.draws.size, 1); assert.match(status(c), /up to date/);
   });
 
   test('a challenge can be published too', async () => {
-    const s = fakeList(), c = await device(s); c.$('tab-challenge').click(); assert.match(status(c), /No draw is open/);
-    c.$('ch-players').value = 'Ash\nBrock\nMisty'; c.$('ch-setup').dispatchEvent(new c.window.Event('submit', { cancelable: true, bubbles: true })); await waitFor(() => /is not on the list/.test(status(c))); await publish(c);
+    const s = fakeList(), c = await device(s); c.$('tab-challenge').click(); assert.ok(!shown(c, 'publish'));
+    c.$('ch-players').value = 'Ash\nBrock\nMisty'; c.$('ch-setup').dispatchEvent(new c.window.Event('submit', { cancelable: true, bubbles: true })); await waitFor(() => /is not on the tournament list/.test(status(c))); await publish(c);
     const [p] = s.draws.values(); assert.equal(p.draw_time, 0); assert.deepEqual(p.summary.names, ['Ash', 'Brock', 'Misty']); assert.match(p.picture, /^<svg /);
     const b = await device(s); assert.match(await get(b), /Added 1 draw/); assert.equal(drawn(b)[0].id, drawn(c)[0].id);
   });
@@ -205,7 +205,7 @@ describe('the same draws on every device', () => {
       a.$('tab-play').click(); put(a, '1.1'); put(a, '1.2'); await publish(a);
       const b = await device(s, { 'pp-history': file }), results = () => Object.keys(JSON.parse([...s.draws.values()][0].draw).results).length;
       if (first === 'get') { assert.match(await get(b), /1 draw changed here and on another device: open it and press Publish to choose/, name); assert.ok(!drawn(b)[0].pub); }
-      b.document.querySelector('#history-list [data-action="open"]').click(); await waitFor(() => b.window.eval('playState()?.entry')); assert.match(status(b), /is not on the list/, name);
+      b.document.querySelector('#history-list [data-action="open"]').click(); await waitFor(() => b.window.eval('playState()?.entry')); assert.match(status(b), /is not on the tournament list/, name);
       await publish(b); assert.match(status(b), /on the list already, published from another device. Which one do you want to keep/, name); assert.equal(results(), 2, name);
       if (keep === 'mine') await publish(b); else b.$('btn-publish-load').click();
       await waitFor(() => /up to date/.test(status(b)), { message: name });

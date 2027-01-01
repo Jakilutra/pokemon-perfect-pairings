@@ -154,15 +154,30 @@
         // A list entry. Markdown and BBCode write "-" or "1.", and some browsers copy a shown list with bullets
         const LIST_ITEM = /^(?:[-*+•◦‣]|\d+[.)])\s+(.+)$/;
 
-        function parsePost(raw) {
+        // A post that leaves its settings to the format announcement gets them back from there, as if it had said them itself
+        const SETTINGS_LINE = /^settings:\s*as in the format announcement\b/i;
+        function withAnnounced(lines, rules) {
+            const f = rules ? readFormat(rules) : null, said = f && announcedLines(f).map(lineText);
+            return lines.flatMap((l, i) => {
+                if (!said || l.quote || !SETTINGS_LINE.test(l.text)) return [l];
+                const after = lines.slice(i + 1), end = after.findIndex(x => /fingerprint|^(?:seeded|unseeded) (?:players|teams)\b|^names$|^draw audit/i.test(x.text)), own = new Set((end < 0 ? after : after.slice(0, end)).map(x => lineLabel(x.text)));
+                return [l, ...said.filter(t => !own.has(lineLabel(t))).map(text => ({ text, quote: false, raw: text }))];
+            });
+        }
+
+        // known: the text of a format announcement that was pasted before
+        function parsePost(raw, known = '') {
             const bb = /(^|[^\\])\[(?:QUOTE|HEADING|LIST)/i.test(raw); // an escaped \[ in a Markdown post is a player name, not a BBCode tag
-            const pasted = postLines(raw, bb), { lines, announcement } = takeFormat(pasted);
+            const pasted = postLines(raw, bb), { lines: posted, announcement } = takeFormat(pasted), rules = announcement?.text || known, short = posted.some(l => !l.quote && SETTINGS_LINE.test(l.text)), lines = short ? withAnnounced(posted, rules) : posted;
             const plain = lines.map(l => l.text).join('\n');
             const listPart = listPostLines(lines);
             const all = statedValues(lines);
             const own = listPart && statedValues(listPart);
             const res = { listPost: !!listPart };
             if (announcement) res.announcement = announcement;
+            if (short && !(rules && readFormat(rules))) res.needsFormat = true;   // its settings are only in the announcement
+            // A single line about byes does not say which kind of bracket it is
+            if (res.needsFormat && !posted.some(l => !l.quote && /^format:/i.test(l.text))) for (const from of [all, own]) if (from) from.format = from.pad = [];
             // Whether it says that groups are kept apart, even if the letters cannot be read. A whole bracket list post that does not say so keeps nobody apart.
             res.keepsApart = (listPart ?? lines).some(l => /^kept apart in (?:round one|the groups):|^the draw policy is committed\b.*\bthe groups kept apart\b/i.test(l.text));
             const nobodyApart = !!own?.ts.length && !isSwiss({ format: own.format[0] }) && !res.keepsApart;
@@ -320,16 +335,31 @@
         const tierPostLines = (d, order) => hasTiers(d) ? [[{ b: `${tierLabel(d)}:` }, ` ${tiersText(d)}`], ...(order && d.tierDraw ? [[{ b: 'Order of the tiers:' }, ` ${order.join(', ')}`]] : [])] : [];
         const apartLine = (opts, seeded) => apartOf(opts) ? [[{ b: isRR(opts) ? 'Kept apart in the groups:' : 'Kept apart in round one:' }, ` ${apartText(apartOf(opts), seeded)} (the group of each player, in list order)`]] : [];
 
+        // ---- settings that were announced are not said again ----
+        // The settings of a draw as its posts give them
+        const settingLines = (d, size) => [...doubleLines(d, size), ...(isSwiss(d) ? swissSettings(d, size) : isRR(d) ? groupSettings(d, size) : isBare(d) ? [] : [[{ b: 'Bracket:' }, d.pad === false ? ' not padded to a power of 2 (first plays last)' : ` ${slotsText(d)}`]]),
+            ...(isRanked(d) || isBare(d) || d.pad === false ? [] : [[{ b: 'Maximum bye percentage:' }, ` ${byeText(d.byeCap)}`], [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(d.fcfs) * 100}%`]]), ...tierPostLines(d)];
+        const lineText = line => line.map(x => typeof x === 'string' ? x : x.b ?? x.code ?? x.t).join(''), lineLabel = text => text.split(':')[0];
+        // The same for a format, as if it was drawn exactly as announced
+        const announcedLines = f => settingLines({ ...f, three: f.three === true, swiss: isSwiss(f) ? { round: 1, rounds: f.rounds, until: f.until } : undefined }, f.teamSize);
+        const AS_ANNOUNCED = [{ b: 'Settings:' }, ' as in the format announcement'];
+        // Leaves out every line that the announcement settles, so that it is the only place for them. Whatever it did not settle, or is different now, stays.
+        // A later stage has other settings than the first, and then all of them are given: every label of the announcement has to be in this draw too.
+        function asAnnounced(lines, d) {
+            const f = d.rulesHash ? readFormat(d.rules) : null, own = f ? announcedLines(f).map(lineText) : [], labels = new Set(lines.map(l => lineLabel(lineText(l))));
+            if (!own.length || own.some(t => !labels.has(lineLabel(t)))) return lines;
+            const left = lines.filter(l => /^Swiss round:/.test(lineText(l)) || !own.includes(lineText(l)));
+            return left.length < lines.length ? [AS_ANNOUNCED, ...left] : lines;
+        }
+
         function listPostDoc(ts, seeded, unseeded, hash, policyFingerprint, opts) {
+            const settings = settingLines(opts, teamSizeOf([...seeded, ...unseeded])), short = asAnnounced(settings, opts);
             const blocks = [
                 { h: 'Final player list' },
                 ...eventBlocks(opts),
                 { lines: [
                     [{ b: 'Draw time:' }, ` ${new Date(ts * 1000).toUTCString()} (Unix timestamp `, { code: String(ts) }, ')'],
-                    ...doubleLines(opts, teamSizeOf([...seeded, ...unseeded])),
-                    ...(isSwiss(opts) ? swissSettings(opts, teamSizeOf(unseeded)) : isRR(opts) ? groupSettings(opts, teamSizeOf([...seeded, ...unseeded])) : isBare(opts) ? [] : [[{ b: 'Bracket:' }, opts.pad === false ? ' not padded to a power of 2 (first plays last)' : ` ${slotsText(opts)}`]]),
-                    ...(isRanked(opts) || isBare(opts) || opts.pad === false ? [] : [[{ b: 'Maximum bye percentage:' }, ` ${opts.byeCap === 'half-minus-one' ? '50% [-1]' : Number(opts.byeCap) * 100 + '%'}`], [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(opts.fcfs) * 100}%`]]),
-                    ...apartLine(opts, seeded.length), ...tierPostLines(opts),
+                    ...short, ...apartLine(opts, seeded.length),
                     ...(opts.rulesHash ? changedLine(drawChanges(readFormat(opts.rules), { ...opts, stage: stageNow(), counts: [seeded.length, unseeded.length] })) : [])
                 ] }
             ];
@@ -337,7 +367,8 @@
             if (unseeded.length) blocks.push({ lines: [[{ b: isOrder(opts) ? 'Names' : `Unseeded ${hasTeams(opts) ? 'teams' : 'players'}` }]] }, { list: isSwiss(opts) ? 'ol' : 'ul', items: unseeded.map(n => [n]) });
             if (isSwiss(opts) && opts.swiss.round > 1) blocks.push({ lines: [[{ b: 'Standings before this round' }]] }, { list: 'ol', items: swissLines(isTeamSwiss(opts) ? unseeded.map(teamName) : unseeded, opts.swiss).map(l => [l]) });
             blocks.push({ quote: true, lines: [['SHA-256 fingerprint of this list: ', { code: hash }], ['Draw policy fingerprint: ', { code: policyFingerprint }], ...(opts.rulesHash ? [['Format fingerprint: ', { code: opts.rulesHash }]] : [])] });
-            blocks.push({ quote: true, lines: [['The draw policy is committed with this fingerprint. ' + (hasTiers(opts) ? 'Changing the tiers also changes it. ' : '') + (isBare(opts) ? `Changing the format${opts.rulesHash ? ' or the format announcement' : ''}` : '') + (isBare(opts) ? '' : (isSwiss(opts) ? 'Changing the round, the points, who already met, who had a bye' : isRR(opts) ? `Changing the format, the number of groups, the maximum group size${apartOf(opts) ? ', the groups kept apart' : ''}` : `Changing ${isDouble(opts) ? 'the format, the grand final' : isBo3(opts) || isTeams(opts) ? `the format${isThree(opts) ? ', the three-way final' : isLeft(opts) ? ', the number of teams left' : ''}` : isThree(opts) ? 'bracket padding, the three-way final' : isLeft(opts) ? 'bracket padding, the number of players left' : 'bracket padding'}, the maximum bye percentage` + (apartOf(opts) ? ', the groups kept apart' : '')) + (opts.rulesHash ? ', the format announcement' : '') + (isSwiss(opts) ? ' or the number of rounds' : ' or the First-Come-First-Serve percentage')) + ' changes the policy fingerprint. Publish a new commitment if any setting must change.']] });
+            if (short !== settings) blocks.push({ quote: true, lines: [['The draw policy fingerprint covers this list, the draw time and every setting, those of the format announcement as well. Publish a new commitment if anything must change.']] });
+            else blocks.push({ quote: true, lines: [['The draw policy is committed with this fingerprint. ' + (hasTiers(opts) ? 'Changing the tiers also changes it. ' : '') + (isBare(opts) ? `Changing the format${opts.rulesHash ? ' or the format announcement' : ''}` : '') + (isBare(opts) ? '' : (isSwiss(opts) ? 'Changing the round, the points, who already met, who had a bye' : isRR(opts) ? `Changing the format, the number of groups, the maximum group size${apartOf(opts) ? ', the groups kept apart' : ''}` : `Changing ${isDouble(opts) ? 'the format, the grand final' : isBo3(opts) || isTeams(opts) ? `the format${isThree(opts) ? ', the three-way final' : isLeft(opts) ? ', the number of teams left' : ''}` : isThree(opts) ? 'bracket padding, the three-way final' : isLeft(opts) ? 'bracket padding, the number of players left' : 'bracket padding'}, the maximum bye percentage` + (apartOf(opts) ? ', the groups kept apart' : '')) + (opts.rulesHash ? ', the format announcement' : '') + (isSwiss(opts) ? ' or the number of rounds' : ' or the First-Come-First-Serve percentage')) + ' changes the policy fingerprint. Publish a new commitment if any setting must change.']] });
             if (pageUrl()) blocks.push({ lines: [['Check the result at ', { a: pageUrl(), t: pageUrl() }]] });
             return blocks;
         }
@@ -363,9 +394,9 @@
                     [{ b: `drand quicknet round #${round}:` }, ' ', { code: lastDraw.seed }],
                     [{ b: 'Check it:' }, ' ', { a: drandUrl(round), t: drandUrl(round) }],
                     [{ b: 'List fingerprint:' }, ' ', { code: lastDraw.hash }],
-                    ...doubleLines(lastDraw, lastDraw.teamSize),
-                    ...(swiss ? swissSettings(lastDraw, lastDraw.teamSize) : rr ? groupSettings(lastDraw, lastDraw.teamSize) : isBare(lastDraw) ? [] : lastDraw.pad === false ? [[{ b: 'Bracket:' }, ' not padded to a power of 2 (first plays last)']] : [[{ b: 'Maximum bye percentage:' }, ` ${lastDraw.byeCap === 'half-minus-one' ? '50% [-1]' : Number(lastDraw.byeCap) * 100 + '%'}`], [{ b: 'First-Come-First-Serve percentage:' }, ` ${Number(lastDraw.fcfs) * 100}%`]]),
-                    ...apartLine(lastDraw, lastDraw.seededCount), ...tierPostLines(lastDraw, lastDraw.tierOrder),
+                    // How large the bracket is stands below, with how many players got in
+                    ...asAnnounced(settingLines(lastDraw, lastDraw.teamSize), lastDraw).filter(l => !/^Bracket: (?!not )/.test(lineText(l))),
+                    ...apartLine(lastDraw, lastDraw.seededCount), ...tierPostLines(lastDraw, lastDraw.tierOrder).slice(1),
                     [{ b: 'Draw policy fingerprint:' }, ' ', { code: lastDraw.policyHash }],
                     ...(lastDraw.rulesHash ? [[{ b: 'Format fingerprint:' }, ' ', { code: lastDraw.rulesHash }]] : [])
                 ] },

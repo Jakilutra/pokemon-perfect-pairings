@@ -189,6 +189,7 @@
             if (!navigator.clipboard?.write || !window.ClipboardItem) { showToast('This browser cannot copy pictures. Use Download PNG instead.', 'error'); return; }
             try {
                 await navigator.clipboard.write([new ClipboardItem({ 'image/png': picturePng(svg) })]);   // Safari wants the promise, not the finished picture
+                markPosted();
                 showToast('Picture copied. Paste it into Discord.', 'success');
             } catch (e) {
                 showToast('Could not copy the picture. Use Download PNG instead.', 'error');

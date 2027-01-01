@@ -45,23 +45,83 @@
         #intro.folded .intro-text > :not(h2) { display: none; }
         #page-title { font-size: clamp(1.15rem, 5.4vw, 1.875rem); }
         @media (max-width: 379px) { #tabbar svg { display: none; } }
-        /* Progress: a track with one mark per step */
-        #progress-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-        .step { position: relative; text-align: center; font-size: .75rem; line-height: 1rem; font-weight: 600; color: rgb(var(--slate-500)); }
-        @media (max-width: 479px) { .step { font-size: .6875rem; padding: 0 .15rem; } }
-        .step + .step::before { content: ""; position: absolute; top: calc(1rem - 2px); right: calc(50% + 1rem); width: calc(100% - 2rem); height: 4px; background: rgb(var(--slate-200)); }
-        .step-button { position: relative; z-index: 1; display: inline-flex; flex-direction: column; align-items: center; gap: .35rem; font: inherit; color: inherit; cursor: pointer; border-radius: .5rem; }
-        .step-button:hover { text-decoration: underline; text-underline-offset: 3px; }
-        .step-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 9999px; border: 2px solid rgb(var(--slate-300)); font-size: .875rem; font-weight: 700; }
-        .step[data-state="done"], .step[data-state="next"] { color: rgb(var(--slate-900)); }
-        .step[data-state="done"] .step-mark { background: #047857; border-color: #047857; color: #fff; }
-        .step[data-state="done"]::before { background: #047857 !important; }
-        .step[data-state="next"] .step-mark { background: rgb(var(--pp-red)); border-color: rgb(var(--pp-red)); color: #fff; }
-        .step[data-state="missed"] .step-mark { border-style: dashed; }
-        .dark .step { color: rgb(var(--slate-400)); }
-        .dark .step-mark { border-color: rgb(var(--slate-600)); }
-        .dark .step + .step::before { background: rgb(var(--slate-700)); }
-        .dark .step[data-state="done"], .dark .step[data-state="next"] { color: #fff; }
+        /* The page shows the start screen, the choice for a new draw, or the draw itself */
+        main[data-view="start"] > :not(#start):not(#toast):not(#sr-live), main[data-view="new"] > :not(#new-draw):not(#toast):not(#sr-live), main[data-view="work"] > :is(#start, #new-draw) { display: none; }
+        main[data-view="new"] > #new-draw, main[data-view="work"] > #intro { margin-top: 0; }
+        .page-head { font-family: 'Jersey 15', Inter, system-ui, sans-serif; font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1; color: rgb(var(--slate-900)); outline: none; }
+        .dark .page-head { color: #fff; }
+        #start, #new-draw { max-width: 48rem; margin-inline: auto; display: grid; gap: 1.75rem; color: rgb(var(--slate-700)); line-height: 1.5; }
+        .dark #start, .dark #new-draw { color: rgb(var(--slate-300)); }
+        .start-top, .start-row, #start-first, .start-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.25rem; }
+        .start-tools { justify-content: flex-start; gap: .25rem 1.5rem; }
+        .start-text { flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; }
+        .start-text .font-bold, .start-name, .start-next, .start-heading, .new-choice b { color: rgb(var(--slate-900)); }
+        .dark :is(.start-text .font-bold, .start-name, .start-next, .start-heading, .new-choice b) { color: #fff; }
+        .start-heading { font-size: 1.125rem; font-weight: 700; margin-bottom: .25rem; }
+        .start-name { font-size: 1.375rem; line-height: 1.25; font-weight: 700; }
+        .start-next { margin-top: .5rem; font-size: 1.125rem; font-weight: 600; }
+        .start-due { font-weight: 600; }
+        .start-due.soon { color: rgb(var(--pp-red-dark)); }
+        .dark .start-due.soon { color: #fca5a5; }
+        .start-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; }
+        #start-first { background: rgb(var(--white)); border: 2px solid rgb(var(--pp-blue)); border-radius: 1rem; padding: 1.25rem 1.5rem; }
+        .dark #start-first { background: rgb(var(--slate-900)); }
+        .start-row { border-top: 1px solid rgb(var(--slate-300)); padding: .75rem 0; }
+        .start-row:last-child { border-bottom: 1px solid rgb(var(--slate-300)); }
+        .dark .start-row { border-color: rgb(var(--slate-700)); }
+        .start-link { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; color: rgb(var(--pp-blue)); text-align: left; }
+        .start-link:has(svg) { text-decoration: none; }
+        .start-link:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+        .dark .start-link { color: rgb(var(--blue-300)); }
+        .start-link.quiet { color: rgb(var(--slate-600)); }
+        .dark .start-link.quiet { color: rgb(var(--slate-300)); }
+        .start-main, .start-second { min-height: 3rem; padding: 0 1.75rem; border-radius: .75rem; font-weight: 700; border: 2px solid rgb(var(--pp-blue)); justify-self: start; }
+        .start-main { background: rgb(var(--pp-blue)); color: #fff; font-size: 1.0625rem; }
+        .start-second { background: rgb(var(--white)); color: rgb(var(--pp-blue)); min-height: 2.75rem; padding: 0 1.25rem; }
+        .dark .start-second { background: transparent; color: rgb(var(--blue-300)); border-color: rgb(var(--blue-300)); }
+        :is(.start-main, .start-second, #btn-next):hover { filter: brightness(.92); }
+        .new-choices { display: grid; gap: .75rem; }
+        .new-choice { display: flex; align-items: flex-start; gap: .875rem; padding: 1rem 1.25rem; border: 2px solid rgb(var(--pp-border)); border-radius: .875rem; background: rgb(var(--white)); cursor: pointer; }
+        .dark .new-choice { background: rgb(var(--slate-900)); border-color: rgb(var(--slate-700)); }
+        .new-choice:has(:checked) { border-color: rgb(var(--pp-blue)); }
+        .dark .new-choice:has(:checked) { border-color: rgb(var(--blue-300)); }
+        .new-choice input { width: 1.25rem; height: 1.25rem; margin-top: .15rem; flex: none; accent-color: rgb(var(--pp-blue)); }
+        .new-choice b, .new-choice b + span { display: block; }
+        .new-choice b { font-size: 1.125rem; }
+        #new-past { width: 100%; min-height: 2.75rem; padding: 0 .75rem; border: 1px solid rgb(var(--slate-400)); border-radius: .625rem; background: rgb(var(--slate-50)); color: rgb(var(--slate-900)); }
+        .dark #new-past { background: rgb(var(--slate-800)); color: #fff; }
+        #new-copied { display: flex; flex-wrap: wrap; gap: 1.5rem 2.5rem; }
+        #new-copied > div { flex: 1 1 18rem; min-width: 0; }
+        #new-copied ul { list-style: disc; padding-left: 1.25rem; line-height: 1.5; overflow-wrap: anywhere; }
+        .hidden:is(#start-first, #start-list-server, #new-past, #new-copied) { display: none; }
+        /* The next step. The theme's blue and red are darkened, so that white is easy to read on them in every theme. */
+        #next-step { display: grid; gap: .75rem; padding: 1.25rem 1.5rem; border-radius: 1rem; color: #fff; --ground: rgb(var(--pp-blue)); background: linear-gradient(rgb(0 0 0 / .24), rgb(0 0 0 / .24)), var(--ground); }
+        #next-step[data-tone="stop"] { --ground: rgb(var(--pp-red-dark)); background: linear-gradient(rgb(0 0 0 / .08), rgb(0 0 0 / .08)), var(--ground); }
+        #next-step[data-tone="wait"] { background: rgb(var(--slate-200)); color: rgb(var(--slate-900)); }
+        .dark #next-step[data-tone="wait"] { background: rgb(var(--slate-800)); color: #fff; }
+        .next-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1.5rem; }
+        #next-head { font-size: clamp(1.25rem, 3.4vw, 1.5rem); line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+        #progress-clock { font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        #next-step[data-tone="do"] #progress-clock { color: #fde68a; }
+        #progress-note { max-width: 62ch; }
+        #next-after { font-size: .875rem; }
+        #next-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; }
+        #next-buttons:not(:has(button:not(.hidden))) { display: none; }
+        #btn-next { min-height: 3rem; padding: 0 1.5rem; border-radius: .75rem; background: #fff; color: #0f172a; font-weight: 700; font-size: 1.0625rem; }
+        #btn-next:disabled { opacity: .65; }
+        #btn-next-other { min-height: 2.75rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+        #next-step :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+        #next-step #btn-next:focus-visible { outline-color: #fde68a; }
+        #saved-note { font-size: .9375rem; font-weight: 600; color: #047857; }
+        #saved-note::before { content: "\2713"; margin-right: .4rem; }
+        #saved-note:not([data-state="saved"]) { color: #b45309; }
+        #saved-note:not([data-state="saved"])::before { content: none; }
+        .dark #saved-note { color: #6ee7b7; }
+        .dark #saved-note:not([data-state="saved"]) { color: #fcd34d; }
+        @media (max-width: 479px) { #next-step { padding: 1.125rem; } #btn-next { width: 100%; } #btn-next-other { width: 100%; justify-content: center; } .start-buttons .start-main { width: 100%; } #start-first .start-buttons { flex: 1 1 100%; } }
+        /* Settings that were announced are not shown a second time. What the signups decide still is. */
+        .as-announced :is(#opt-kind-field, #opt-team-size-field, #opt-meet-field, #opt-group-max-field, #opt-pad-field, #opt-three-field, #opt-reset-field, #opt-playoff-field, #opt-bye-cap-field, #opt-fcfs-field, #opt-more, #btn-format-drop),
+        .as-announced #pad-policy-selects > [id$="-note"]:not(#opt-apart-note), .as-announced:not([data-needs="groups"]) #opt-groups-fields, .as-announced:not([data-needs="rounds"]) #opt-swiss-fields { display: none; }
         /* A group's grid: who meets whom in which round */
         .group-grid { border-collapse: collapse; font-size: .8125rem; font-variant-numeric: tabular-nums; }
         .group-grid th, .group-grid td { height: 1.75rem; }

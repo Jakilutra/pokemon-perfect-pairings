@@ -48,7 +48,7 @@
             const rulesHash = typeof d.rulesHash === 'string' && /^[0-9a-f]{64}$/.test(d.rulesHash) && typeof d.rules === 'string' && d.rules && d.rules.length <= 1e5 ? d.rulesHash : '';   // the announced format and its fingerprint
             const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)), kind: [...OTHER_FORMATS, 'double1', 'teamdouble1', 'teamthree', 'teamtrio', 'bo3three', 'bo3trio', 'teambo3three', 'teambo3trio', 'round', 'three', 'trio'].includes(w.kind) ? w.kind : 'bracket', settings: cleanStage(w.settings), ...(isSwiss({ format: w.kind }) ? { swiss: cleanSwiss(w.swiss, parsePlayers(w.players), w.kind === 'teamswiss'), carry: cleanPlay(w.carry || {}) } : {}) } : null;
             if (waiting && waiting.swiss === null) return null;
-            return { ...(waiting ? { waiting } : {}), ...(swiss ? { swiss } : {}), ...keptPub(d), id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
+            return { ...(waiting ? { waiting } : {}), ...(swiss ? { swiss } : {}), ...keptPub(d), ...keptSteps(d), id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
                 author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false || PADDED.includes(format), reset: d.reset !== false, three, left, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version, apart, tiers, tierDraw: !!tiers && d.tierDraw === true, rules: rulesHash && d.rules, rulesHash,
                 at: d.at === true, tags: d.tags !== false, seed: typeof d.seed === 'string' && /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
@@ -72,7 +72,7 @@
             const committed = draws.filter(d => !isAnnounced(d));
             draws = draws.filter(d => !isAnnounced(d) || !takenOver(d, committed));
             historyMemory = draws;
-            try { localStorage.setItem(HISTORY_KEY, JSON.stringify(draws)); historyStored = true; }
+            try { localStorage.setItem(HISTORY_KEY, JSON.stringify(draws)); historyStored = true; lastSaved = Date.now(); }
             catch (e) { historyStored = false; }
             renderHistory();
             renderProgress();
@@ -104,6 +104,7 @@
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;
             storeHistory([draw, ...draws.filter(d => d.id !== id && d.id !== announcement?.id).map(d => { if (d !== listed) return d; const { pub: _, ...rest } = d; return rest; })]);
+            draftBecame();
         }
 
         // Copying an announcement starts an entry, unless that draw is already further along or its time has passed
@@ -168,7 +169,7 @@
                 return row;
             }));
             const empty = document.getElementById('history-empty');
-            empty.textContent = all.length ? 'No draws match your search.' : 'No draws yet. A draw is saved here when you copy its announcement or player list post, or generate its pairings.';
+            empty.textContent = all.length ? 'No draws match your search.' : 'No draws yet. A draw is saved here when you copy its announcement or player list post, or generate its pairings. What you type before that is kept as a draft under All my draws.';
             empty.classList.toggle('hidden', shown.length > 0);
             document.getElementById('btn-history-export').disabled = !all.length;
         }
@@ -239,8 +240,10 @@
             window.addEventListener('storage', e => { if (e.key === HISTORY_KEY && !drawer.classList.contains('hidden') && !drawer.querySelector('form')) { disarm(); renderHistory(); } });
 
             const locked = () => el('gen-timestamp').disabled;
-            const unsaved = () => (el('gen-seeded').value.trim() || el('gen-players').value.trim()) && !(locked() && loadHistory().some(d => d.id === openDrawId));
+            // What is typed is kept as a draft, so only what could not be kept is lost
+            const unsaved = () => (el('gen-seeded').value.trim() || el('gen-players').value.trim()) && !(locked() ? loadHistory().some(d => d.id === openDrawId) : saveDraft());
             const fillForm = d => {
+                draftId = null; draftTouched = settingsOpen = false; postponed = null;
                 resetCommitment();
                 forgetTeamSize('opt');
                 groupOf = null;
@@ -256,21 +259,47 @@
             };
             const showSettings = () => { showFormat('opt'); updateTimestampPreview(); updatePlayerCounts(); };
 
-            const newDraw = inOrder(async () => {
+            const emptyForm = () => {
                 fillForm({ ts: '', seeded: '', players: '', event: { tournament: '', round: '' } });
                 setPicker();
                 for (const [id, key] of [['gen-community', 'pp-community'], ['gen-author', 'pp-author']]) { try { el(id).value = localStorage.getItem(key) || ''; } catch (e) { /* storage blocked */ } }
-                restoreOptions();
-                forgetTitle();
-                showSettings();
+            };
+            // from: the draw whose format and rules are used again, or null for the settings that the page comes with
+            hostDraws.fresh = inOrder(async from => {
+                saveDraft();
+                emptyForm();
+                const f = from ? formatToCopy(from) : blankFormat();
+                putOptions(optionDefaults);
+                if (from) { fillFormatSettings(f); el('opt-at').checked = from.at; el('opt-tags').checked = from.tags; if (from.event.community) el('gen-community').value = from.event.community; }
+                hostActions.keepOptions();
+                fillFormatForm(f, from?.rulesHash ? true : formOn());
+                keepForm();
+                syncNames(); showSettings();
                 switchTab('timestamp');
-                showToast('New draw started. Your other draws are in History.', 'info');
+                showToast(from ? `New draw, with the format of "${drawTitle(from)}".` : 'New draw started.', 'info');
+            });
+            hostDraws.clear = () => { emptyForm(); syncNames(); showSettings(); };
+            hostDraws.openDraft = inOrder(async id => {
+                const d = loadDrafts().find(x => x.id === id);
+                if (!d) { showToast('That draft is no longer here.', 'error'); return; }
+                const f = d.form, text = v => typeof v === 'string' ? v : '', time = Number(f.time);
+                saveDraft();
+                fillForm({ ts: text(f.ts), seeded: f['gen-seeded'], players: f['gen-players'], event: { tournament: text(f.names?.['gen-tournament']), round: text(f.names?.['gen-round']) } });
+                setPicker(time * 1000 > Date.now() ? time : undefined);
+                el('gen-community').value = text(f.names?.['gen-community']); el('gen-author').value = text(f.names?.['gen-author']);
+                putOptions(f.options);
+                fillFormatForm(f.format && typeof f.format === 'object' ? f.format : null, f.on === true);
+                redrawOf = text(f.redrawOf); draftId = id; draftTouched = true; lastSaved = d.at;
+                syncNames(); showSettings();
+                switchTab(f['gen-players'].trim() || f['gen-seeded'].trim() ? 'generate' : 'timestamp');
+                showToast('Opened your draft.', 'success');
             });
             // 'round': a bracket of one round
             const stageSettings = (kind = 'bracket', { groups, groupMax, rounds, left, tiers, tierDraw } = {}) => { const said = announced.hash ? readFormat(announced.text) : null; el('opt-tiers').value = tiers ?? cleanTiers(said?.tiers).join(', '); el('opt-tier-draw').checked = tiers === undefined ? !!said?.tierDraw : !!tierDraw; el('opt-format').value = formatOf(/double1$/.test(kind) ? kind.slice(0, -1) : plainKind(kind)); el('opt-left').value = left ? String(left) : ''; if (groups) { el('opt-groups').value = String(groups); el('opt-group-max').value = String(groupMax); } if (rounds) el('opt-rounds').value = String(rounds); setThree(/(three|trio)$/.test(kind), /trio$/.test(kind)); if (isSwiss({ format: kind }) && swissFrom) { el('opt-rounds').value = lengthValue(swissFrom); el('opt-playoff').checked = !!swissFrom.carry?.playoff; } el('opt-reset').checked = !/double1$/.test(kind); el('opt-pad').checked = kind !== 'round'; el('opt-bye-cap').value = 'half-minus-one'; el('opt-fcfs').value = '1'; };
             const openDraw = inOrder(async id => {
                 const d = loadHistory().find(x => x.id === id);
                 if (!d) { showToast('That draw is no longer in History.', 'error'); return; }
+                saveDraft();
                 if (await drawId(d) !== d.id) { showToast('That saved draw is damaged, so it was not opened.', 'error'); return; }
                 fillForm(d);
                 setPicker(Number(d.ts));
@@ -291,9 +320,18 @@
                     // The form shows what was posted: its format, or only a draw time
                     const own = hasFormat(d) && !(d.from && loadHistory().find(x => x.id === d.from)?.rulesHash === d.rulesHash);
                     fillFormatForm(own ? readFormat(d.rules) : null, own);
+                    // What was typed since it was announced
+                    const draft = !d.waiting && loadDrafts().find(x => x.id === id), typed = draft?.form;
+                    if (typed) {
+                        el('gen-seeded').value = typed['gen-seeded']; el('gen-players').value = typed['gen-players'];
+                        putOptions(typed.options);
+                        if (d.rulesHash) { if (typed.dropped === true) droppedFormat = { text: d.rules, hash: d.rulesHash, keep: false, here: true }; else announced = { text: d.rules, hash: d.rulesHash, keep: false }; }
+                        if (typed.format && typeof typed.format === 'object') fillFormatForm(typed.format, typed.on === true);
+                        draftTouched = true; lastSaved = Math.max(d.updated, draft.at);
+                    } else lastSaved = d.updated;
                     showSettings();
-                    switchTab('timestamp');
-                    showToast(`Opened "${drawTitle(d)}". Its player list has not been posted yet: ${d.waiting ? 'the players are' : 'add the players'} on the Generate tab.`, 'success');
+                    switchTab(!d.waiting && countIn(el('gen-seeded').value, el('gen-players').value) ? 'generate' : 'timestamp');
+                    showToast(`Opened "${drawTitle(d)}". ${typed && el('gen-players').value.trim() ? 'The players you typed are on the Generate tab.' : `Its player list has not been posted yet: ${d.waiting ? 'the players are' : 'add the players'} on the Generate tab.`}`, 'success');
                     return;
                 }
                 el('opt-pad').checked = d.pad; el('opt-reset').checked = d.reset; setThree(d.three, true); el('opt-left').value = d.left ? String(d.left) : ''; el('opt-tiers').value = d.tiers; el('opt-tier-draw').checked = d.tierDraw; el('opt-playoff').checked = d.playoff; el('opt-at').checked = d.at; el('opt-tags').checked = d.tags;
@@ -303,7 +341,7 @@
                 if (d.swiss) { swissFrom = d.swiss.round > 1 ? { names: parsePlayers(d.players), ...d.swiss, carry: carryOf(d) } : null; el('opt-rounds').value = lengthValue(d.swiss); }
                 el('opt-format').value = d.format; el('opt-groups').value = String(d.groups); el('opt-group-max').value = String(d.groupMax);
                 announced = { text: d.rules, hash: d.rulesHash, keep: true };
-                openDrawId = id;
+                openDrawId = id; lastSaved = d.updated;
                 setPolicyLock(true);   // it was committed, so it opens the way it was left
                 showSettings();
                 switchTab('generate');
@@ -330,7 +368,7 @@
                 if (lastDraw && (d.from || Object.keys(d.results).length || d.log.length)) switchTab('play');   // under way, so its results are what matters
                 if (lastDraw || !d.seed) showToast(`Opened "${drawTitle(d)}".` + (imported || (d.seed ? '' : Number(d.ts) * 1000 > Date.now() ? ' It is still waiting for its draw time.' : ' It is ready: click Fetch drand, then Generate Pairings.')), imported ? 'error' : 'success');
             });
-            openSavedDraw = openDraw;
+            openSavedDraw = hostDraws.open = openDraw;
             // Puts the players of the next stage on the Generate tab. With fixed places nothing is left to chance, so it is drawn at once.
             startStage = inOrder(async ({ from, seeded, players, event, author, fixed, groups, rules, rulesHash, kind, swiss, settings }) => {
                 fillForm({ ts: '', seeded: seeded.join('\n'), players: players.join('\n'), event });
@@ -362,7 +400,7 @@
             const REPLACE = 'Click again to replace the unsaved list on the Generate tab';
             el('btn-history-new').addEventListener('click', e => {
                 if (unsaved() && !confirmed(e.currentTarget, 'new', REPLACE)) return;
-                setOpen(false); newDraw();
+                setOpen(false); askNewDraw();
             });
 
             const rename = (row, d) => {
@@ -393,6 +431,7 @@
                 else if (btn.dataset.action === 'delete') {
                     if (!confirmed(btn, 'delete' + id, 'Sure?')) return;
                     storeHistory(loadHistory().filter(x => x.id !== id));
+                    storeDrafts(loadDrafts());   // without the one that belonged to it
                     if (id === challengeId) { rememberChallenge(null); renderChallenge(); }
                     say(`Deleted "${drawTitle(d)}".${d.pub ? ' It is still on the tournament list.' : ''}`);
                     el('btn-history-new').focus();

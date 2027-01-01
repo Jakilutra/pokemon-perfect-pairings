@@ -66,7 +66,39 @@
     </header>
 
     <!-- Main Container -->
-    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <main data-view="work" class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        <!-- What a host sees on coming back: every draw that still needs something -->
+        <section id="start" aria-labelledby="start-title">
+            <div class="start-top">
+                <h2 id="start-title" class="page-head" tabindex="-1">Your draws</h2>
+                <button type="button" id="btn-start-new" class="start-second">New draw</button>
+            </div>
+            <p id="start-none" class="hidden">Nothing is waiting for you. Start a new draw, or look back in History.</p>
+            <div id="start-first" class="hidden" role="group" aria-label="Most urgent"></div>
+            <div id="start-rest" class="hidden"><h3 class="start-heading">Your other open draws</h3><ul id="start-list"></ul></div>
+            <div id="start-finished" class="hidden"><h3 class="start-heading">Finished</h3><p><span id="start-finished-names"></span> <button type="button" id="btn-start-history" class="start-link">See all in History</button></p></div>
+            <div id="start-list-server" class="hidden"><h3 class="start-heading">On another device</h3><p>Draws you published can be opened here too. <button type="button" id="btn-start-get" class="start-link">Get my published draws</button></p><p id="start-status" role="status" class="empty:hidden"></p></div>
+            <div><h3 class="start-heading">Not hosting right now?</h3><p class="start-tools"><button type="button" data-start-tab="verify" class="start-link">Check a draw</button><button type="button" data-start-tab="challenge" class="start-link">Challenges</button><button type="button" data-start-tab="names" class="start-link">Name Converter</button></p></div>
+        </section>
+
+        <!-- What a new draw starts from -->
+        <section id="new-draw" aria-labelledby="new-title">
+            <button type="button" id="btn-new-back" class="start-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>All my draws</button>
+            <h2 id="new-title" class="page-head" tabindex="-1">What should the new draw start from?</h2>
+            <fieldset class="new-choices">
+                <legend class="sr-only">Start from</legend>
+                <label class="new-choice"><input type="radio" name="new-from" id="new-from-past" checked><span><b>A past tournament</b><span>Use its format and rules again.</span></span></label>
+                <select id="new-past" aria-label="Which tournament"></select>
+                <label class="new-choice"><input type="radio" name="new-from" id="new-from-blank"><span><b>Nothing</b><span>Every setting goes back to its default.</span></span></label>
+            </fieldset>
+            <div id="new-copied">
+                <div><h3 id="new-copied-title" class="start-heading"></h3><ul id="new-copied-list"></ul></div>
+                <div><h3 class="start-heading">Always starts empty</h3><ul><li>Tournament name and round</li><li>Draw time</li><li>Players and results</li><li>Title match</li></ul></div>
+            </div>
+            <p id="new-blank" class="hidden">Only your community and your name as the host are filled in. You can change both.</p>
+            <button type="button" id="btn-new-start" class="start-main">Start the draw</button>
+        </section>
+
 
         <!-- How It Works & Anti-Cherry-Picking Banner -->
         <section id="intro" class="relative bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm transition-colors duration-200">
@@ -99,11 +131,12 @@
                     <details id="guide-steps" class="pp-details rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
                         <summary class="text-xs sm:text-sm font-semibold text-pp-blue dark:text-blue-300">How to use it, step by step</summary>
                         <div class="mt-3">
+                            <p class="mb-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">The box above the tabs always says what comes next for the open draw, and its button does it. What you type is saved in this browser while you type. "All my draws" shows every draw that still needs something, and starts a new one from a past tournament or from nothing.</p>
                             <ol class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 list-decimal list-inside">
                                 <li><strong class="text-slate-800 dark:text-slate-100">Announcement tab: pick the draw time.</strong> Choose a date and time (UTC) that leaves you time to post the final list first. It starts at the next full hour. Click <strong class="text-slate-800 dark:text-slate-100">Copy announcement</strong> and post it before signups close. This fixes the moment the random number will come from. Tick "Announce the format too" to post the rules with it: the groups, the length of a set, how players are ranked, and rules of your own.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">Generate Pairings tab: publish the final list.</strong> When signups close, enter the seeded players (in seed order) and the unseeded players (in signup order, first signup at the top), then choose the format: single or double elimination, or a Bo3 bracket, with its bye limit, a gauntlet, a round robin with its groups, or Swiss with its number of rounds, or the wins and losses that end it. For teams, choose how many players each of them has: 1 means that there are no teams. Set the First-Come-First-Serve percentage. Click <strong class="text-slate-800 dark:text-slate-100">Copy player list post</strong> and publish it before the draw time. That is your commitment, and the form locks so the list and the rules can't quietly change.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">At the draw time: Fetch drand, then Generate.</strong> Once the time has passed, click <strong class="text-slate-800 dark:text-slate-100">Fetch drand</strong> to get the random number (it asks three public drand servers and only accepts matching answers), then <strong class="text-slate-800 dark:text-slate-100">Generate Pairings</strong>. Click <strong class="text-slate-800 dark:text-slate-100">Copy pairings post</strong> and publish it.</li>
-                                <li><strong class="text-slate-800 dark:text-slate-100">Verify Pairings tab: anyone can check.</strong> Paste the player list post published before the draw time, along with the pairings post, click <strong class="text-slate-800 dark:text-slate-100">Fill fields from post</strong>, then <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed. A pairings post or verify link on its own never earns it, because the host writes those after the draw.</li>
+                                <li><strong class="text-slate-800 dark:text-slate-100">Verify Pairings tab: anyone can check.</strong> Paste the player list post published before the draw time, along with the pairings post and the format announcement if there is one, click <strong class="text-slate-800 dark:text-slate-100">Fill fields from post</strong>, then <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed. A pairings post or verify link on its own never earns it, because the host writes those after the draw.</li>
                             </ol>
                             <p class="mt-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed"><strong class="text-slate-800 dark:text-slate-100">Challenges tab: no pairings at all.</strong> For tournaments in which players challenge whoever they like. Choose Points (battles trade points), Possession (whoever loses goes under the winner), King of the hill, a Gym challenge or an Open Gauntlet (the winner stays on for whoever comes forward next), then log the challenges and results. Nothing is drawn, so the steps above do not apply. The best can go on to a bracket or another stage from there.</p>
                             <p class="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Hosts: each draw is saved under History, at the top left of the page, when you copy its announcement or list post, or generate it. You can close the page and open the draw again later, even before its draw time. During the tournament, enter the scores on the Results tab: it fills in the bracket, ranks the groups, and sets up the next round of a Swiss tournament or the next stage, such as a bracket or new groups for the best of each group. A match for third place, tiers for the positions in a team, and weekly line-ups are set there too. So are the deadlines of every round, with reminders to copy for matches that are still to be played. If a post is too long for one Discord message, buttons to copy it in parts appear under it. When checking a draw, paste all of its parts together.</p>
@@ -257,6 +290,8 @@ The letters stand for the players in list order: the seeds, then the unseeded si
 
 If the posts have a line "Format fingerprint", the host announced the format while signups were open. Then there is one last line, both here and in step 10:
   rules=<the format fingerprint>
+
+If they also have a line "Settings: as in the format announcement", every setting that they do not give is the one in that announcement.
 
 The format fingerprint is the SHA-256 of the rules in the post "Format announcement", as plain text: the lines from the community (or whichever comes first, up to "Format") down to the last of the other rules. Leave out the empty lines, the bullets in front of the other rules, and the lines with the author, the draw time and the randomness. The line "Other rules" itself is included.
 
@@ -578,23 +613,33 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
         <div id="toast" class="hidden fixed bottom-5 md:bottom-16 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 transition-all duration-300"></div>
         <div id="sr-live" class="sr-only" role="status" aria-live="polite"></div>
 
-        <!-- Where the host's draw has got to -->
-        <section id="progress" aria-label="Progress of your draw" class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-center">
-            <div class="min-w-0">
-                <h2 id="progress-title" class="text-sm font-semibold text-slate-900 dark:text-white break-words"></h2>
-                <p id="progress-clock" class="font-title text-4xl sm:text-5xl leading-none text-pp-blue dark:text-blue-300 empty:hidden" role="timer"></p>
-                <p id="progress-note" class="text-xs text-slate-600 dark:text-slate-300"></p>
+        <!-- The draw that is open: whether it is saved, what comes next, and its place on the tournament list -->
+        <section id="progress" aria-label="Your draw" class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+                <button type="button" id="btn-all-draws" class="start-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>All my draws</button>
+                <p id="saved-note" class="empty:hidden"></p>
             </div>
-            <ol id="progress-steps"></ol>
-        </section>
-
-        <!-- The open draw on the tournament list. Only for hosts, and only where the page is kept next to that list. -->
-        <section id="publish" aria-label="Tournament list" class="hidden bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl px-4 sm:px-5 py-3 shadow-sm flex flex-wrap items-center gap-x-4 gap-y-2">
-            <p id="publish-status" class="flex-1 min-w-[14rem] text-sm text-slate-700 dark:text-slate-200 break-words" aria-live="polite"></p>
-            <a id="publish-see" href="tournaments.html" class="hidden text-xs font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2">See it on the list</a>
-            <button type="button" id="btn-publish-remove" class="hidden text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white underline underline-offset-2">Take it off</button>
-            <button type="button" id="btn-publish-load" class="hidden px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Use the published one</button>
-            <button type="button" id="btn-publish" class="px-4 py-2 rounded-xl text-xs font-semibold bg-pp-blue text-white shadow-sm hover:brightness-90 transition disabled:opacity-50">Publish</button>
+            <h2 id="progress-title" class="page-head break-words"></h2>
+            <div id="next-step" data-tone="do">
+                <div class="next-top">
+                    <h3 id="next-head"></h3>
+                    <p id="progress-clock" role="timer" class="empty:hidden"></p>
+                </div>
+                <p id="progress-note" class="empty:hidden"></p>
+                <div id="next-buttons">
+                    <button type="button" id="btn-next" class="hidden"></button>
+                    <button type="button" id="btn-next-other" class="hidden"></button>
+                </div>
+                <p id="next-after" class="empty:hidden"></p>
+            </div>
+            <!-- Only for hosts, and only where the page is kept next to the tournament list -->
+            <div id="publish" role="group" aria-label="Tournament list" class="hidden flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+                <p id="publish-status" class="min-w-0 text-slate-700 dark:text-slate-200 break-words" aria-live="polite"></p>
+                <button type="button" id="btn-publish" class="start-link">Publish</button>
+                <button type="button" id="btn-publish-load" class="hidden start-link">Use the published one</button>
+                <a id="publish-see" href="tournaments.html" class="hidden start-link">See it on the list</a>
+                <button type="button" id="btn-publish-remove" class="hidden start-link quiet">Take it off</button>
+            </div>
         </section>
 
         <!-- Tab Switcher -->
@@ -898,9 +943,9 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                     </div>
                 </div>
                 <div id="pad-policy-controls" class="mt-4 p-4 rounded-xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/60 space-y-3">
-                    <div id="format-note" class="hidden"><span class="flex-1 min-w-[14rem]" aria-live="polite"></span><button type="button" id="btn-format-drop" class="text-xs font-semibold underline underline-offset-2">Leave it out</button></div>
+                    <div id="format-note" class="hidden"><span class="flex-1 min-w-[14rem]" aria-live="polite"></span><button type="button" id="btn-settings" class="text-xs font-semibold underline underline-offset-2">Change for this draw</button><button type="button" id="btn-format-drop" class="text-xs font-semibold underline underline-offset-2">Leave it out</button></div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
+                        <div id="opt-kind-field">
                             <label for="opt-kind" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Format</label>
                             <select id="opt-kind" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"><option value="bracket">Single elimination</option><option value="double">Double elimination</option><option value="bo3">Bo3 bracket</option><option value="rr">Round robin</option><option value="swiss">Swiss</option><option value="gauntlet">Gauntlet</option><option value="order">Only an order (draft, giveaway)</option></select><select id="opt-format" class="hidden" aria-label="Format of the draw" tabindex="-1"><option value="bracket">Single elimination</option><option value="double">Double elimination</option><option value="bo3">Bo3 bracket</option><option value="teams">Team bracket</option><option value="teamdouble">Team double elimination</option><option value="teambo3">Team Bo3 bracket</option><option value="rr">Round robin</option><option value="teamrr">Team round robin</option><option value="teamdiv">Team round robin by division</option><option value="swiss">Swiss</option><option value="teamswiss">Team Swiss</option><option value="gauntlet">Gauntlet</option><option value="teamgauntlet">Team gauntlet</option><option value="order">Only an order (draft, giveaway)</option></select>
                             <p id="opt-challenge-hint" class="mt-1.5 text-xs text-slate-600 dark:text-slate-300">Players choose their own opponents? <button type="button" id="btn-open-challenge" class="font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2">Use an open challenge</button></p>
@@ -917,7 +962,7 @@ Verify Pairings tab: recomputes everything from the posts and compares it with w
                                 <label for="opt-groups" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5"><span id="opt-groups-text">Groups</span></label>
                                 <select id="opt-groups" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select>
                             </div>
-                            <div>
+                            <div id="opt-group-max-field">
                                 <label for="opt-group-max" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Largest group</label>
                                 <select id="opt-group-max" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-800 dark:text-slate-100"></select>
                             </div>

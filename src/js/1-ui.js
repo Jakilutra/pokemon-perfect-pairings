@@ -47,7 +47,9 @@
             return copied;
         }
 
+        let lastCopied = '';   // the last post, for what is said after it is published as well
         async function copyText(text, message = 'Copied to clipboard!') {
+            lastCopied = text;
             if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function' && window.isSecureContext) {
                 try {
                     await navigator.clipboard.writeText(text);
@@ -94,8 +96,10 @@
         function switchTab(active) {
             const bar = document.getElementById('tabbar'), main = bar.parentElement, header = Math.max(0, document.querySelector('body > header').getBoundingClientRect().bottom), was = bar.getBoundingClientRect().top;
             const top = was >= header || active === activeTab ? was : header + 12;
+            const before = main.dataset.view;
             showTab(active);
             main.style.minHeight = '';
+            if (before !== 'work') { window.scrollTo?.(0, 0); return; }   // from the start screen, so at the top
             const by = bar.getBoundingClientRect().top - top, missing = Math.ceil(window.scrollY + by + window.innerHeight - document.documentElement.scrollHeight);
             if (missing > 0 && window.scrollY + by > 0) main.style.minHeight = `${main.offsetHeight + missing}px`;   // room under a short tab, so that it can stay there
             scrollDown(by);
@@ -103,6 +107,7 @@
 
         function showTab(active) {
             activeTab = active;
+            document.querySelector('main').dataset.view = 'work';
             const tabs = {
                 generate: { btn: document.getElementById('tab-generate'), panel: document.getElementById('panel-generate') },
                 verify: { btn: document.getElementById('tab-verify'), panel: document.getElementById('panel-verify') },
@@ -130,6 +135,7 @@
                     btn.classList.add(...inactiveCls);
                 }
             });
+            if (active === 'generate') useAnnouncedTime();
             renderProgress();
             renderPlay();
             renderChallenge();

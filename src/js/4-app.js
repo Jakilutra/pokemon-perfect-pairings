@@ -196,6 +196,7 @@
             setupTeamMenus();
             document.getElementById('opt-rounds').replaceChildren(...lengthOptions());
             document.getElementById('opt-rounds').value = '5';
+            optionDefaults = readOptions();
             restoreOptions();
             const onOptionChange = () => {
                 saveOptions();
@@ -304,8 +305,8 @@
                 setGenTimestamp(Math.floor(Date.now() / 1000), true);
             });
 
-            // Fetch drand quicknet randomness
-            document.getElementById('btn-fetch-drand').addEventListener('click', async () => {
+            // Fetch drand quicknet randomness. Gives whether it got the number for the draw time on the form.
+            const runFetchDrand = async () => {
                 const tsRaw = genTsInput.value.trim();
                 const infoEl = document.getElementById('drand-round-info');
                 if (!/^\d+$/.test(tsRaw)) {
@@ -323,6 +324,7 @@
                 }
                 const roundTime = DRAND_GENESIS + (round - 1) * DRAND_PERIOD;
 
+                let got = false;
                 clearDrand();
                 infoEl.textContent = `Fetching drand round #${round}...`;
                 try {
@@ -335,6 +337,7 @@
                     }
                     if (genTsInput.value.trim() !== tsRaw) return; // timestamp changed while fetching
                     document.getElementById('gen-drand-seed').value = fetched.randomness;
+                    got = true;
                     infoEl.textContent = `drand quicknet round #${round} (${new Date(roundTime * 1000).toUTCString()}) · ${relayNote(fetched.relays)}`;
                     showToast(`Fetched drand round #${round}!`, 'success');
                 } catch (err) {
@@ -342,7 +345,9 @@
                     infoEl.textContent = err.message;
                     showToast(err.message, 'error');
                 }
-            });
+                return got;
+            };
+            document.getElementById('btn-fetch-drand').addEventListener('click', runFetchDrand);
 
             // Load sample players
             document.getElementById('btn-load-sample').addEventListener('click', () => {
@@ -459,10 +464,11 @@
             });
 
             // Copy Plain Text
-            document.getElementById('btn-copy-results').addEventListener('click', () => {
+            const copyPairings = async () => {
                 const post = buildResultsPost();
-                copyText(post, copiedMessage(post));
-            });
+                return markPosted(await copyText(post, copiedMessage(post)));
+            };
+            document.getElementById('btn-copy-results').addEventListener('click', copyPairings);
 
             document.getElementById('btn-copy-timestamp').addEventListener('click', () => {
                 if (!/^\d+$/.test(tpOutput.textContent)) {
@@ -478,13 +484,13 @@
             // part: which Discord message to copy, or nothing for the whole post
             const runCopyListPost = async part => {
                 const error = inputError('gen', true);
-                if (error) { showToast(error, 'error'); return; }
+                if (error) { showToast(error, 'error'); return false; }
                 const seededRaw = document.getElementById('gen-seeded').value;
                 const playersRaw = document.getElementById('gen-players').value;
                 const seeded = parsePlayers(seededRaw);
                 const unseeded = parsePlayers(playersRaw);
                 const dupes = findDuplicateNames(seeded, unseeded, true);
-                if (dupes.length) { showToast(`Duplicate player name(s) rejected: ${dupes.join(', ')}`, 'error'); return; }
+                if (dupes.length) { showToast(`Duplicate player name(s) rejected: ${dupes.join(', ')}`, 'error'); return false; }
                 const tsRaw = genTsInput.value.trim();
                 const opts = { ...getOptions(), event: eventFrom('gen') };
                 const wasLocked = !document.getElementById('btn-new-commitment').classList.contains('hidden');
@@ -500,9 +506,9 @@
                     copied = await copyText(post);
                     if (!copied) {
                         setPolicyLock(wasLocked);
-                        return;
+                        return false;
                     }
-                    saveDraw(policyFingerprint, { ...drawInputs(opts), listed: true });
+                    saveDraw(policyFingerprint, { ...drawInputs(opts), listed: true, listedAt: Date.now() });
                     if (part !== undefined) partCopied('list-preview', part);
                     if (ts * 1000 <= Date.now()) showToast('Copied and locked, but the draw time has already passed. The list must be posted before it.', 'error');
                     else if (part !== undefined) showToast(`Part ${part + 1} copied. Timestamp, player lists and draw policy are now locked.`, 'success');
@@ -510,40 +516,45 @@
                 } catch (err) {
                     setPolicyLock(wasLocked);
                     showToast('Failed to copy player list commitment: ' + err.message, 'error');
+                    return false;
                 }
+                return copied;
             };
             const queueCopyListPost = inOrder(runCopyListPost);
             document.getElementById('btn-copy-listpost').addEventListener('click', () => queueCopyListPost());
             document.getElementById('list-parts').addEventListener('click', e => { const b = e.target.closest('[data-part]'); if (b) queueCopyListPost(Number(b.dataset.part)); });
             document.getElementById('res-parts').addEventListener('click', async e => {
                 const b = e.target.closest('[data-part]'), i = Number(b?.dataset.part);
-                if (b && await copyText(postParts('res-preview')[i], `Part ${i + 1} copied.`)) partCopied('res-preview', i);
+                if (b && await copyText(postParts('res-preview')[i], `Part ${i + 1} copied.`)) { partCopied('res-preview', i); markPosted(); }
             });
 
             document.getElementById('btn-copy-pairings').addEventListener('click', () => {
                 copyText(document.getElementById('plain-text-output').value);
             });
 
-            document.getElementById('btn-copy-announcement').addEventListener('click', async () => {
+            const announce = () => {
                 if (!/^\d+$/.test(tpOutput.textContent)) {
                     showToast('Pick a valid date and time first.', 'error');
-                    return;
+                    return false;
                 }
-                await copyAnnouncement();
-            });
-            // part: which Discord message to copy, or nothing for the whole post
+                return copyAnnouncement();
+            };
+            document.getElementById('btn-copy-announcement').addEventListener('click', announce);
+            // part: which Discord message to copy, or nothing for the whole post. Gives whether it is copied and saved.
             const copyAnnouncement = async part => {
                 keepTime();
                 await renderAnnouncement();   // the fingerprint of what is on the form now
                 const ts = Number(tpOutput.textContent), blocks = document.getElementById('tp-preview')._blocks, format = formOn() ? { ...shownFormat, event: formNames() } : null;
-                if (!blocks) return;
+                if (!blocks) return false;
                 const post = part === undefined ? renderDoc(blocks, copyFormat) : postParts('tp-preview')[part], name = part === undefined ? format ? 'Format announcement' : 'Announcement' : `Part ${part + 1}`;
-                if (!await copyText(post)) return;
-                const saved = saveAnnouncement(ts, format);
+                if (!await copyText(post)) return false;
+                const moved = moveAnnouncement(ts, format), saved = moved || saveAnnouncement(ts, format);
+                if (moved) setGenTimestamp(String(ts));   // the time it had is over
                 if (format) keepForm(false);
                 if (part !== undefined) partCopied('tp-preview', part);
                 if (saved) showToast(copiedMessage(post, `${name} copied, and saved in History.`), 'success');
                 if (ts * 1000 <= Date.now()) showToast('Copied, but that time has already passed. Announce a future time.', 'error');
+                return saved;
             };
             document.getElementById('ann-parts').addEventListener('click', e => { const b = e.target.closest('[data-part]'); if (b) copyAnnouncement(Number(b.dataset.part)); });
 
@@ -855,7 +866,7 @@
             });
             // Menus and the tick box as well. Not text boxes: their "change" can arrive late, when you tap away, and hide a fresh result
             document.getElementById('panel-verify').addEventListener('change', e => {
-                if (e.target.matches('select, input[type="checkbox"]')) invalidateVerifyResult();
+                if (e.target.matches('select, input[type="checkbox"]')) { verifyContext.waiting = ''; invalidateVerifyResult(); }   // the settings are set by hand now
             });
 
             setupFormat();
@@ -905,7 +916,7 @@
                 if (formOn() && !generateLocked() && shownFormat.hash !== announced.hash) showToast('This format is not part of the draw yet. Go back and copy the format announcement first.', 'error');
             });
 
-            switchTab('timestamp');
+            showTab('timestamp');
 
             // Arrow keys move between tabs
             document.getElementById('tabbar').addEventListener('keydown', e => {
@@ -936,8 +947,17 @@
                 showToast(error, 'error');
             }, true);
 
+            hostActions = { announce, list: () => queueCopyListPost(), pairings: copyPairings, results: () => copyResults(), setPicker, pickedTime: () => defaultTime ? '' : tpOutput.textContent.replace(/\D/g, ''), keepOptions: saveOptions,
+                draw: inOrder(async () => {
+                    switchTab('generate');
+                    if (!document.getElementById('gen-drand-seed').value && !await runFetchDrand()) return;
+                    await runGenerate(false);
+                }) };
             setupHistory({ inOrder, runGenerate, setPicker });
+            setupHost();
             setupPublish();
+            syncNames();   // the community that was filled in above, on the Announcement tab as well
+            startPage();
             loadVerifyFromHash();
             window.addEventListener('hashchange', loadVerifyFromHash);
         });

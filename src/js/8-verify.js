@@ -1,6 +1,6 @@
         // The list post is the commitment. A pairings post or a verify link is written after the draw, so its fingerprints
         // prove nothing on their own: the form remembers where its values came from
-        const verifyContext = { list: null, other: null, conflicts: [], format: null, source: '', unconfirmed: new Set() };   // format: a pasted format announcement. source: what the tournament list says about the list post, as HTML
+        const verifyContext = { list: null, other: null, conflicts: [], format: null, source: '', waiting: '', unconfirmed: new Set() };   // format: a pasted format announcement. waiting: the posts that were pasted without the format announcement that has their settings. source: what the tournament list says about the list post, as HTML
         let verifyEpoch = 0; // goes up whenever the form changes, so a check that is still running knows its result is out of date
 
         function invalidateVerifyResult() {
@@ -17,7 +17,7 @@
         }
 
         function resetVerifyContext() {
-            Object.assign(verifyContext, { list: null, other: null, conflicts: [], format: null, source: '' });
+            Object.assign(verifyContext, { list: null, other: null, conflicts: [], format: null, source: '', waiting: '' });
             verifyContext.unconfirmed.clear();
         }
 
@@ -29,8 +29,14 @@
         // Why this page cannot check a post or link of that version, or nothing if it can
         const versionProblem = v => v > VERSION ? 'That post uses a newer version than this page. Get the latest page to verify it.' : '';
 
+        const needsFormatText = () => verifyContext.format ? 'The settings of this draw are in its format announcement, but this page cannot read them from the one you pasted. Paste the whole announcement, or set them by hand under "Format and settings".' : 'The settings of this draw are in its format announcement. Paste that post here too, and press Fill fields from post again.';
+
         function fillVerifyFromPost() {
-            const found = parsePost(document.getElementById('ver-paste').value);
+            const pasted = document.getElementById('ver-paste').value, known = verifyContext.format?.text || '';
+            let found = parsePost(pasted, known), raw = pasted;
+            // The announcement that earlier posts were waiting for: they are all read again with it, as how their lines are to be read can depend on the format
+            const { waiting } = verifyContext;
+            if (found.announcement && waiting && !pasted.includes(waiting)) { raw = `${pasted}\n\n${waiting}`; found = parsePost(raw, known); }
             const filled = [];
             const set = (id, v, label) => { document.getElementById(id).value = v; filled.push(label); };
             if (versionProblem(found.rules)) { showToast(versionProblem(found.rules), 'error'); return; }
@@ -40,13 +46,18 @@
             const from = found.swissFrom && found.swissFrom !== 'unread' ? found.swissFrom : null;
             const stated = commitmentOf({ ...found, swissFrom: from ? JSON.stringify([from.points, from.met, from.byes]) : '' });
             const list = found.listPost ? null : verifyContext.list; // a list post filled earlier
+            // A list post that says everything itself waits for nothing, and one of another draw starts afresh
+            const other = waiting && found.listPost && ![undefined, found.hash].includes(parsePost(waiting).hash);
+            if ((found.announcement || found.listPost) && !found.needsFormat) verifyContext.waiting = '';
+            else if (other) verifyContext.waiting = raw;
+            else if (waiting ? found.ts || found.pairings : found.needsFormat && (found.listPost || !list)) verifyContext.waiting = !waiting || raw.includes(waiting) ? raw : waiting.includes(raw) ? waiting : `${waiting}\n\n${raw}`;
             // A whole list post (it has the draw time) settles every value; a fragment of one settles only what it states
             const settled = k => !!list && (list.ts !== undefined || list[k] !== undefined);
             if (found.listPost) {
                 verifyContext.source = '';   // from now on it is the pasted post that counts
                 if (found.ts) EVENT_KEYS.forEach(k => { stated[k] ??= ''; }); // no round given is part of the commitment too
                 if (found.ts && found.format && !isSwiss(found) && !found.keepsApart) stated.apart ??= '';   // and so is keeping nobody apart
-                if (found.ts) { stated.three ??= ''; stated.left ??= ''; stated.tiers ??= ''; }
+                if (found.ts && !found.needsFormat) { stated.three ??= ''; stated.left ??= ''; stated.tiers ??= ''; }
                 if (found.ts && !found.formatUnread) stated.formatHash ??= '';
                 if (found.ts && isSwiss(found)) stated.swissUntil ??= '';
                 verifyContext.list = stated;
@@ -113,6 +124,7 @@
             if (!rr && !two && !swiss && !['bo3', 'teambo3', 'teams', 'gauntlet', 'teamgauntlet', 'order'].includes(document.getElementById('ver-format').value) && found.ts && !found.version && !settled('version')) unread.push('version');
             if (found.keepsApart && !found.apart && !settled('apart')) unread.push('list of kept-apart groups');
             if (found.formatUnread && !settled('formatHash')) unread.push('format fingerprint');
+            if (found.needsFormat) unread.length = 0;   // said below
             if (unread.length) document.getElementById('ver-more').open = true;
             const unreadNote = unread.length
                 ? ` Could not read the ${unread.join(' or ')} from the post, so check ${unread.length > 1 ? 'them' : 'it'} by hand (the policy fingerprint will flag a wrong setting).`
@@ -127,6 +139,7 @@
             else if (conflicts.length) showToast(`Warning: the host's posts give a different ${differ}. Ask the host which is right.${times}${namesNote}`, 'error');
             else if (!filled.length && list && Object.keys(stated).length) showToast('Nothing to change: the list post already gave those values.', 'info');
             else if (!filled.length) showToast((namesNote + partsNote).trim() || 'Could not find a timestamp, player list or pairings in that text.', 'error');
+            else if (found.needsFormat && verifyContext.waiting) showToast(needsFormatText(), 'error');
             else showToast(`Filled in: ${filled.join(', ')}.${unreadNote}${namesNote}${partsNote}`, namesNote || partsNote ? 'error' : unreadNote ? 'info' : 'success');
         }
 
@@ -161,7 +174,7 @@
             if (location.hash !== hash) return;   // another link was opened meanwhile
             if (!d || !d.verify) { switchTab('verify'); showToast(d ? 'The pairings of this draw have not been published yet.' : 'This draw could not be read from the tournament list. Reload the page to try again, or paste the host\'s posts.', 'error'); return; }
             loadVerifyLink(d.verify, link => {
-                const early = Number(link.t) - d.list_at, { announcement, list } = d.posts || {}, found = list ? parsePost(list) : null, lines = text => parsePlayers(String(text || '')).join('\n');
+                const early = Number(link.t) - d.list_at, { announcement, list } = d.posts || {}, found = list ? parsePost(list, d.format_hash ? announcement : '') : null, lines = text => parsePlayers(String(text || '')).join('\n');
                 // The post that is shown with the draw has to say the same as the draw that is checked
                 const other = found ? [...new Set([...(found.conflicts || []), ...differing(commitmentOf(found), verifyContext.other)])].map(k => COMMITTED[k]) : [];
                 if (found?.seeded && (lines(found.seeded.join('\n')) !== lines(link.s) || lines(found.unseeded.join('\n')) !== lines(link.u))) other.push('player list');
@@ -240,6 +253,7 @@
 
         function inputError(prefix, announcing = false) {
             const val = id => document.getElementById(`${prefix}-${id}`).value;
+            if (prefix === 'ver' && verifyContext.waiting) return needsFormatText();
             if (prefix === 'ver' && !/^[1-9]\d*$/.test(val('timestamp').trim())) return 'Enter the announced Unix timestamp (digits only).';
             if (prefix === 'ver' && timestampRangeProblem(val('timestamp').trim())) return timestampRangeProblem(val('timestamp').trim());
             if (prefix === 'gen' && !/^[1-9]\d*$/.test(val('timestamp').trim())) return 'Enter the draw time as a Unix timestamp (digits only).';

@@ -138,7 +138,7 @@ describe('the Results tab', () => {
     enter(c, '2.1', `${b} wins 2–0`);
     assert.equal(c.$('play-winner').textContent, `Winner: ${b}`);
     assert.equal(c.$('play-count').textContent, '3 of 3 matches processed: 3 played, 3 completed');
-    assert.match([...c.document.querySelectorAll('#progress-steps li')].at(-1).textContent, /Played \(done\)/);
+    assert.match(c.$('next-head').textContent, / won$/);
     // The other semifinalist after all: the final never happened
     enter(c, '1.1', `${a} wins 2–0`);
     assert.match(H.toastText(c), /1 later result on that path was removed/);
@@ -1051,8 +1051,7 @@ describe('from groups to a bracket', () => {
     assert.ok(c.window.eval('saveAnnouncement')(Number(ts)));
     const players = c.$('gen-players').value;
     // The plate: a new draw at the same time, with its own names
-    c.$('btn-history').click(); c.$('btn-history-new').click(); if (/again/.test(c.$('btn-history-new').textContent)) c.$('btn-history-new').click();
-    await H.waitFor(() => /New draw started/.test(H.toastText(c)));
+    await H.newDraw(c);
     c.$('gen-timestamp').value = ts; type('gen-tournament', 'Plate');
     assert.equal(announced().length, 1); assert.equal(find('Main Cup').waiting.players, players, 'typing the other name does not rename it');
     assert.equal(c.window.eval('drawProgress().done[0]'), false, 'the plate is not announced yet');
@@ -1135,7 +1134,7 @@ describe('the next round of a bracket that is drawn one round at a time', () => 
       c.$('gen-players').value = 'X\nY\nZ\nW'; c.$('gen-players').dispatchEvent(new c.window.Event('input')); await wait(); await H.copyThrough(c, 'btn-copy-listpost'); await wait();
       const other = stored(c).find(d => d.players.startsWith('X')); assert.deepEqual([other.from, other.bestOf], ['', 3]);
       // A new draw has nothing to do with it
-      c.$('btn-history-new').click(); await wait(); if (!/^$/.test(c.$('gen-players').value)) { c.$('btn-history-new').click(); await wait(); }
+      await H.newDraw(c);
       assert.equal(c.window.eval('stageFrom + redrawOf'), '');
     }
   });

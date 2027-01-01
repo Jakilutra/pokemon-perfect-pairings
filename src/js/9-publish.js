@@ -12,7 +12,7 @@
         const cleanPub = p => p && /^[0-9a-f]{16}$/.test(p.id) && /^[0-9a-f]{16}$/.test(p.t) && Number.isSafeInteger(p.v) && p.v > 0 && Number.isSafeInteger(p.at) ? { id: p.id, t: p.t, v: p.v, at: p.at, mark: typeof p.mark === 'string' ? p.mark.slice(0, 20) : '' } : null;
         // A short number for everything in a draw that the list or another device would show
         function pubMark(d) {
-            const { pub, updated, created, verified, unchecked, announced, listed, ...rest } = d, text = JSON.stringify(rest);
+            const { pub, updated, created, verified, unchecked, announced, listed, listedAt, postedAt, standing, ...rest } = d, text = JSON.stringify(rest);
             let a = 0xdeadbeef, b = 0x41c6ce57;
             for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
             return (a >>> 0).toString(16) + (b >>> 0).toString(16);
@@ -78,27 +78,29 @@
             get('footer-publish').textContent = ' until you publish them';
             show('btn-list-connect', !host); show('btn-list-get', !!host); show('btn-list-leave', !!host);
             get('list-host').textContent = host ? `Tournament list: connected as ${host.name}.` : 'Hosts can publish draws on the tournament list after connecting their forum account.';
-            const d = publishEntry(), pub = d?.pub, note = d && publishNote?.id === d.id ? publishNote : null;
-            show('publish', !!host || !!pub);
+            const d = publishEntry(), pub = d?.pub, open = d || draftId, note = d && publishNote?.id === d.id ? publishNote : null;
+            show('publish', open && (!!host || !!pub));
             const changed = pub && pub.mark !== pubMark(d);
-            get('publish-status').textContent = note ? note.text : !d ? 'No draw is open. Announce one, or open one from History.' : !pub ? `"${drawTitle(d)}" is not on the list.`
-                : `Published ${pubTime(pub.at)}. ${changed ? 'What changed since then is not on the list yet.' : 'The list is up to date.'}`;
+            get('publish-status').textContent = note ? note.text : !d ? 'Not on the tournament list. You can publish it once you have copied its announcement.' : !pub ? 'This draw is not on the tournament list.'
+                : `Published on the tournament list ${pubTime(pub.at)}. ${changed ? 'What changed since then is not on the list yet.' : 'The list is up to date.'}`;
             get('publish-status').classList.toggle('font-semibold', !!note);
             const btn = get('btn-publish');
             btn.textContent = publishBusy ? 'Publishing…' : !host ? 'Connect to publish' : note?.version ? 'Publish mine instead' : pub && !(note?.version === 0) ? 'Publish changes' : 'Publish';
-            btn.disabled = publishBusy || !d || (!!host && !note && !!pub && !changed);
+            btn.disabled = publishBusy || !d;
+            show('btn-publish', !!d && !(host && !note && pub && !changed && !publishBusy));
             show('btn-publish-load', !!host && !!note?.version && !publishBusy);
             show('btn-publish-remove', !!host && !!pub && !note && !publishBusy);
             show('publish-see', !!pub);
             if (pub) get('publish-see').href = `tournaments.html#${pub.t}`;
         }
 
-        async function publishDraw() {
+        // quiet: whoever asked says how it went. Gives whether it is on the list now.
+        async function publishDraw(quiet = false) {
             const d = publishEntry();
-            if (!d || publishBusy) return;
+            if (!d || publishBusy) return false;
             const note = publishNote?.id === d.id ? publishNote : null, pub = note?.pub || d.pub || { id: randomId(), t: tournamentIn(loadHistory(), d) || randomId(), v: 0 }, mark = pubMark(d), { pub: _, ...own } = d;
             const { problem, ...what } = publication(d);
-            if (problem) { showToast(problem, 'error'); return; }
+            if (problem) { publishNote = null; showToast(problem, 'error'); return false; }
             publishBusy = true; renderPublish();
             let r = null;
             try { r = await askList('publish', { ...what, id: pub.id, tournament: pub.t, version: note?.version ?? pub.v, draw: JSON.stringify(own) }); } catch (e) { /* said below */ }
@@ -106,13 +108,14 @@
             if (r?.status === 200) {
                 const saved = { id: r.id, t: r.tournament, v: r.version, at: r.at * 1000, mark };
                 storeHistory(loadHistory().map(x => x.id === d.id || x.pub?.id === r.id ? { ...x, pub: saved } : x));
-                showToast('Published on the tournament list.', 'success');
+                if (!quiet) showToast('Published on the tournament list.', 'success');
             } else {
                 if (r?.status === 401) listServer.host = null;
                 // Another device published it since, or it was taken off the list
                 publishNote = { id: d.id, ...(r?.status === 409 && r.id ? { pub: { id: r.id, t: r.tournament, v: r.version } } : {}), text: r?.status === 409 ? r.id ? 'This draw is on the list already, published from another device. Which one do you want to keep?' : r.version ? 'Another device published a newer version of this draw. Which one do you want to keep?' : 'This draw was taken off the list. Publish it again?' : r?.error || 'The tournament list could not be reached, so nothing was published. Try again.', ...(r?.status === 409 ? { version: r.version } : {}) };
             }
-            renderPublish();
+            renderProgress();
+            return r?.status === 200;
         }
 
         async function unpublishDraw() {
@@ -162,6 +165,8 @@
             return count;
         }
 
+        const publishedText = r => [r.added || !r.updated ? `Added ${plural(r.added, 'draw')}.` : '', r.updated ? `Updated ${r.updated}.` : '', r.clash ? `${plural(r.clash, 'draw')} changed here and on another device: open ${r.clash === 1 ? 'it' : 'them'} and press Publish to choose.` : '', r.bad ? `${r.bad} could not be read.` : ''].filter(Boolean).join(' ');
+
         // The forum opens in a window of its own, so nothing on this page is lost. This page then asks the server until it knows who it is.
         let connecting = 0;
         function connectHost() {
@@ -171,7 +176,7 @@
             const look = async () => {
                 if (mine !== connecting || Date.now() > end) return;
                 try { listServer = { host: (await askList('me')).host }; } catch (e) { /* asked again */ }
-                if (listServer.host) { publishNote = null; renderPublish(); showToast(`Connected as ${listServer.host.name}.`, 'success'); return; }
+                if (listServer.host) { publishNote = null; renderProgress(); showToast(`Connected as ${listServer.host.name}.`, 'success'); return; }
                 setTimeout(look, 1500);
             };
             setTimeout(look, 1500);
@@ -179,7 +184,7 @@
 
         function setupPublish() {
             const get = id => document.getElementById(id), say = text => { get('history-status').textContent = text; };
-            get('btn-publish').addEventListener('click', () => listServer?.host ? publishDraw() : connectHost());
+            get('btn-publish').addEventListener('click', async () => { if (listServer?.host) await publishDraw(); else connectHost(); });
             askTwice('btn-publish-remove', 'Click again to take it off', () => publishEntry()?.id || '', unpublishDraw);
             get('btn-publish-load').addEventListener('click', async () => {
                 const d = publishEntry(), id = publishNote?.pub?.id || d.pub.id;
@@ -192,9 +197,9 @@
                 say('Getting your draws…');
                 try {
                     const r = await getPublished();
-                    say(r.error || [r.added || !r.updated ? `Added ${plural(r.added, 'draw')}.` : '', r.updated ? `Updated ${r.updated}.` : '', r.clash ? `${plural(r.clash, 'draw')} changed here and on another device: open ${r.clash === 1 ? 'it' : 'them'} and press Publish to choose.` : '', r.bad ? `${r.bad} could not be read.` : ''].filter(Boolean).join(' '));
+                    say(r.error || publishedText(r));
                 } catch (e) { say('The tournament list could not be reached. Try again.'); }
             });
             // A copy of the page opened from a disk, or kept anywhere else, has no list next to it
-            if (/^https?:$/.test(location.protocol)) askList('me').then(r => { listServer = { host: r.host }; renderPublish(); }).catch(() => {});
+            if (/^https?:$/.test(location.protocol)) askList('me').then(r => { listServer = { host: r.host }; renderProgress(); }).catch(() => {});
         }

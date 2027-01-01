@@ -128,8 +128,7 @@ describe('groups kept apart in round one', () => {
     assert.equal(c.window.eval('lastDraw.apart'), '');
     c.window.eval(`groupOf = groupsFrom(['P1','P2','P3','P4'], 'AABB')`);
     assert.equal(c.window.eval('getOptions().apart'), 'AABB');
-    c.$('btn-history').click(); c.$('btn-history-new').click(); if (/again/.test(c.$('btn-history-new').textContent)) c.$('btn-history-new').click();
-    await H.waitFor(() => /New draw started/.test(H.toastText(c)));
+    await H.newDraw(c);
     H.fillGenerate(c, { players: names(4).join('\n') });
     assert.equal(c.window.eval('getOptions().apart'), '');
   });

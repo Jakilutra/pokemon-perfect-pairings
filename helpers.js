@@ -151,6 +151,17 @@ async function copyThrough(ctx, buttonId) {
   return ctx.copied[ctx.copied.length - 1];
 }
 
+// Starts a new draw through History: from nothing, or with the rules of the latest past tournament
+async function newDraw(ctx, past = false) {
+  ctx.$('btn-history-new').click(); await sleep(5);
+  if (/again/.test(ctx.$('btn-history-new').textContent)) ctx.$('btn-history-new').click();
+  if (ctx.document.querySelector('main').dataset.view === 'new') {
+    ctx.$(past ? 'new-from-past' : 'new-from-blank').checked = true; ctx.$('btn-new-start').click();
+  }
+  await waitFor(() => ctx.document.querySelector('main').dataset.view === 'work' && !ctx.$('gen-players').value, { message: 'a new draw' });
+  await sleep(10);
+}
+
 // Publish a full draw the way a host would; returns both forum posts and the plain pairings.
 async function hostDraw(ctx, setup) {
   fillGenerate(ctx, setup);
@@ -186,5 +197,5 @@ async function verifierFrom(posts, mutate, bootOpts) {
 module.exports = {
   HTML_PATH, SEED, TS, RELAYS, sleep, waitFor, boot, closeAll, closeOld, plain, page, mulberry32,
   toastText, toastVisible, resultVisible,
-  fillGenerate, fetchDrand, generate, copyThrough, hostDraw, runVerify, verifierFrom
+  fillGenerate, fetchDrand, generate, copyThrough, newDraw, hostDraw, runVerify, verifierFrom
 };

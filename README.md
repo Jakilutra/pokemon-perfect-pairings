@@ -235,11 +235,17 @@ never "the draw is no longer fair".
 - 60 random draws whose names are built from the page's own labels and from Markdown, BBCode and HTML: every honest one verifies, and none does after a line is swapped, dropped or repeated or the time is changed.
 - Names meant to confuse the checker ("Unix timestamp 1700000000", "match 1: x"), and posts with a version that does not exist.
 
-**look.test.js** (group colours, grids, pictures, progress bar, seal)
+**look.test.js** (group colours, grids, pictures, next step, seal)
 - All 16 group colours are different and their headings readable. Every box of a grid is the round in which the two players meet.
 - The pictures hold every player, keep hostile names as text and carry the title font. That font (Jersey 15, open licence) is part of the page, so no server is asked for it.
-- The progress bar marks a step as done only when it was, and as skipped when it was passed over. Only a green result gets the seal and the last step.
-- The five steps are on every tab in the same place, and each opens the tab where it is done. The arrow keys reach all six tabs.
+- The box above the tabs goes from the announcement to the final results, and its button does each step. It never says that a post is in the thread, only that it was copied. Only a green result gets the seal. The arrow keys reach all six tabs.
+
+**host.test.js** (the start screen, drafts, new draws, copying and publishing in one press)
+- The draw with the least time left comes first. Visitors and links that check a draw never see the start screen.
+- What is typed before anything is copied comes back after the page was closed, in every format, and an announced format keeps its fingerprint.
+- A new draw takes the rules of a past tournament, and never its name, time, players, results or title match. Without one, every setting is at its default.
+- "Copy post and publish" does both for every post, "Only copy" never publishes, and if publishing fails the post is still copied.
+
 - Folded options name what is set inside them, also for a draw opened from History, and the settings on Verify open by themselves if one could not be read from the post.
 - The introduction folds away on a second visit, and opens again for the guide links.
 

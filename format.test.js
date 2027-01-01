@@ -198,7 +198,17 @@ describe('a draw under an announced format', () => {
     for (const posts of [[post, listPost, resultsPost], [resultsPost, listPost, post]]) {
       const r = await check(posts); assert.match(r.banner, /VERIFIED/, r.banner + r.toast); assert.match(r.banner, /The format announcement is the one committed with this draw/); assert.doesNotMatch(r.banner, /⚠️/);
     }
-    const without = await check([listPost, resultsPost]); assert.match(without.banner, /VERIFIED/); assert.match(without.banner, /Paste that post too/);
+    // The settings are only in the announcement, so without it there is nothing to check yet, whatever is pasted first
+    for (const p of [listPost, resultsPost]) { assert.match(p, /Settings:(?:\*\*|\[\/B\]) as in the format announcement/); assert.doesNotMatch(p, /Maximum group size|First-Come-First-Serve percentage/); }
+    const without = await check([listPost, resultsPost]); assert.equal(without.banner, ''); assert.match(without.toast, /settings of this draw are in its format announcement. Paste that post here too/);
+    for (const order of [[listPost, post, resultsPost], [listPost, resultsPost, post], [resultsPost, listPost, post], [resultsPost, post, listPost]]) {
+      const w = await H.verifierFrom([order[0]]); assert.match(H.toastText(w), /Paste that post here too/);
+      for (const p of order.slice(1)) { w.$('ver-paste').value = p; w.$('btn-fill-post').click(); }
+      const r = await H.runVerify(w); assert.match(r.banner, /VERIFIED.*the one committed/, r.banner + r.toast); assert.doesNotMatch(r.banner, /⚠️/);
+    }
+    // Somebody who then checks another draw is not held up by the first one
+    const plainDraw = await H.hostDraw(await boot(), { players: names(5).join('\n') }), next = await H.verifierFrom([listPost]);
+    for (const p of [plainDraw.listPost, plainDraw.resultsPost]) { next.$('ver-paste').value = p; next.$('btn-fill-post').click(); } assert.match((await H.runVerify(next)).banner, /VERIFIED/);
     // One post after the other
     const v = await H.verifierFrom([post]); for (const p of [listPost, resultsPost]) { v.$('ver-paste').value = p; v.$('btn-fill-post').click(); }
     assert.match((await H.runVerify(v)).banner, /VERIFIED.*the one committed/);
@@ -257,8 +267,7 @@ describe('a draw under an announced format', () => {
     const { c } = await host({ format: 'bracket' }, { players: names(8).join('\n') }), hash = stored(c)[0].rulesHash;
     c.$('btn-new-commitment').click(); c.$('btn-new-commitment').click(); await settle();
     assert.equal(c.window.eval('getOptions().rulesHash'), hash);
-    c.$('btn-history').click(); c.$('btn-history-new').click(); if (/again/.test(c.$('btn-history-new').textContent)) c.$('btn-history-new').click();
-    await H.waitFor(() => /New draw started/.test(H.toastText(c))); await settle();
+    await H.newDraw(c); await settle();
     assert.equal(c.window.eval('getOptions().rulesHash'), '');
     const m = await boot(); await announce(m, { format: 'bracket' });
     m.$('gen-timestamp').value = H.TS; m.$('gen-timestamp').dispatchEvent(new m.window.Event('input')); await settle();
@@ -374,9 +383,9 @@ describe('a damaged or swapped format fingerprint', () => {
     for (const [what, listPost] of Object.entries(damaged)) {
       assert.notEqual(listPost, real.listPost, what);
       for (const posts of [[real.post, listPost, real.resultsPost], [listPost, real.resultsPost], [other.post, listPost, real.resultsPost]]) {
-        const { banner } = await check(posts);
+        const { banner, toast } = await check(posts);
         assert.ok(!banner.includes('VERIFIED'), `${what}: ${banner.slice(0, 120)}`);
-        assert.match(banner, /different format fingerprint/, what);
+        if (posts.length < 3) assert.match(toast, /Paste that post here too/, what); else assert.match(banner, /different format fingerprint/, what);
       }
     }
   });
@@ -384,7 +393,7 @@ describe('a damaged or swapped format fingerprint', () => {
   test('changing the format fingerprint by hand after the posts were read never gives a green pass', async () => {
     const real = await host({ format: 'bracket', other: 'Gen 9 OU' }, { players: names(6).join('\n') });
     const other = await host({ format: 'bracket', other: 'Gen 8 OU' }, { players: names(6).join('\n') }), wrong = other.post.match(FP)[1];
-    for (const [posts, value] of [[[real.post, real.listPost, real.resultsPost], wrong], [[other.post, real.listPost, real.resultsPost], wrong], [[real.listPost, real.resultsPost], '']]) {
+    for (const [posts, value] of [[[real.post, real.listPost, real.resultsPost], wrong], [[other.post, real.listPost, real.resultsPost], wrong], [[real.post, real.listPost, real.resultsPost], '']]) {
       const { banner } = await check(posts, v => { v.$('ver-rules').value = value; });
       assert.match(banner, /Draw Policy Fingerprint Does Not Match/);
     }
@@ -487,7 +496,7 @@ describe('what an announcement takes over from the one before', () => {
   test('a title match is for one tournament: a new draw and a new visit start without it, and everything else stays', async () => {
     const c = await boot(); await announce(c, { ...TITLE, sets: '5', other: 'Gen 9 OU' }); assert.match(text(c), /Title match: /); assert.deepEqual(ticked(c), [true, 'Old Champ', '5'], 'it stays on the form of its own announcement');
     const later = await boot({ storage: { 'pp-format': c.window.localStorage.getItem('pp-format') } }); assert.deepEqual(ticked(later), [false, '', '']); assert.equal(later.$('ann-sets').value, '5'); assert.equal(later.$('ann-other').value, 'Gen 9 OU');
-    c.$('btn-history').click(); c.$('btn-history-new').click(); await settle(); assert.deepEqual(ticked(c), [false, '', '']); assert.doesNotMatch(text(c), /Title match/); assert.equal(c.$('ann-sets').value, '5'); assert.equal(c.$('ann-other').value, 'Gen 9 OU');
+    await H.newDraw(c, true); await settle(); assert.deepEqual(ticked(c), [false, '', '']); assert.doesNotMatch(text(c), /Title match/); assert.equal(c.$('ann-sets').value, '5'); assert.equal(c.$('ann-other').value, 'Gen 9 OU');
     // Opened from History it is there again, as it was posted
     c.document.querySelector('#history-list [data-action="open"]').click(); await settle(); await settle(); assert.deepEqual(ticked(c), [true, 'Old Champ', '5']); assert.equal(sha(text(c)), stored(c)[0].rulesHash);
   });

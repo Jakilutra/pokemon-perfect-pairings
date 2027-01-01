@@ -296,6 +296,11 @@
             formatBox('format-note', !announced.hash || changes.length > 0, !announced.hash ? droppedFormat?.here ? 'The format you announced is left out of this draw.' : ''
                 : changes.length ? `Different from the format you announced. ${changes.join('. ')}. The player list post will say so.`
                     : `${!f || stageIn(f, { ...opts, stage: stageNow() }).part === 'first' ? 'This is the format you announced.' : isRanked(f) && !secondOf(f) ? 'This bracket belongs to the format you announced for the groups.' : 'This stage belongs to the format you announced for the first one.'} Its fingerprint is committed with this draw.`);
+            // Everything that was announced is in the announcement already, so the same settings are not shown again
+            const more = document.getElementById('btn-settings'), box = document.getElementById('pad-policy-controls'), same = !!f && !changes.length && stageIn(f, { ...opts, stage: stageNow() }).part === 'first';
+            box.classList.toggle('as-announced', same && !settingsOpen);
+            box.dataset.needs = same && isRR(f) && !f.groups ? 'groups' : same && isSwiss(f) && !f.rounds ? 'rounds' : '';
+            more.classList.toggle('hidden', !same); more.setAttribute('aria-expanded', String(settingsOpen)); more.textContent = settingsOpen ? 'Hide the settings' : locked ? 'Show the settings' : 'Change for this draw';
             const drop = document.getElementById('btn-format-drop');
             drop.textContent = announced.hash ? 'Leave it out' : 'Use it again';
             drop.classList.toggle('hidden', locked);
@@ -466,6 +471,7 @@
                 if (!to.disabled) { to.value = e.target.value; to.dispatchEvent(new Event('input', { bubbles: true })); }
                 else renderAnnouncement();
             });
+            el('btn-settings').addEventListener('click', () => { settingsOpen = !settingsOpen; renderFormatNote(); });
             el('btn-format-drop').addEventListener('click', () => {
                 [announced, droppedFormat] = announced.hash ? [NO_FORMAT, { ...announced, here: true }] : [droppedFormat, null];
                 updateFingerprint();

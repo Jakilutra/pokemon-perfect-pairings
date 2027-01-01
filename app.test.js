@@ -1463,7 +1463,7 @@ describe('announcement helper', () => {
   test('the default draw time is the next full hour, at least 10 minutes away, and moves on until it is used', async () => {
     const hour = Date.UTC(2030, 0, 1, 12) , shown = c => Number(c.$('tp-output').textContent) * 1000, clock = (c, ms) => c.window.eval(`Date.now = () => ${ms}`), tick = () => new Promise(r => setTimeout(r, 1100));
     const c0 = await boot(), t = shown(c0); assert.equal(t % 3600e3, 0); assert.ok(t - Date.now() > 9 * 60e3 && t - Date.now() <= 70 * 60e3, new Date(t).toUTCString());
-    const fresh = async ms => { const c = await boot(); clock(c, ms); await tick(); c.$('btn-history-new').click(); await tick(); return c; };
+    const fresh = async ms => { const c = await boot(); clock(c, ms); await tick(); await H.newDraw(c); return c; };
     for (const [minute, ahead] of [[0, 1], [1, 1], [49, 1], [50, 1], [51, 2], [59, 2]]) { const c = await fresh(hour + minute * 60e3); assert.equal(shown(c), hour + ahead * 3600e3, `at ${minute} past`); }
     // Left open, it moves on
     const c = await fresh(hour + 5 * 60e3); clock(c, hour + 52 * 60e3); await tick(); assert.equal(shown(c), hour + 2 * 3600e3);
@@ -2210,24 +2210,24 @@ describe('draw history', () => {
     assert.match((await H.runVerify(await H.verifierFrom([listPost, results]))).banner, /VERIFIED/);
   });
 
-  test('New draw clears the form and keeps the old draw, and asks first when a typed list is unsaved', async () => {
+  test('New draw clears the form and keeps the old draw, and a typed list is kept as a draft, or asked about if it cannot be', async () => {
     const { c } = await hosted({ players: 'A\nB\nC\nD' });
-    c.$('btn-history-new').click();
-    await idle();
+    await H.newDraw(c);
     assert.ok(!c.$('panel-timestamp').classList.contains('hidden'), 'a new draw starts at step 1');
     for (const id of ['gen-timestamp', 'gen-seeded', 'gen-players', 'gen-drand-seed']) assert.equal(c.$(id).value, '', id);
     assert.ok(!c.$('gen-players').disabled);
     assert.ok(c.$('gen-results-container').classList.contains('hidden'));
     assert.equal(stored(c).length, 1);
-    c.$('gen-players').value = 'Typed\nBy hand';
+    const typed = 'Typed\nBy hand', drafts = () => JSON.parse(c.window.localStorage.getItem('pp-drafts') || '[]'); c.$('gen-players').value = typed;
+    act(rows(c)[0], 'open').click(); await H.waitFor(() => c.$('gen-players').value === 'A\nB\nC\nD', { message: 'it opens at once' });
+    assert.equal(drafts()[0].form['gen-players'], typed);
+    // Without room to keep it, both ask first
+    await H.newDraw(c); c.$('gen-players').value = 'Lost\nOtherwise'; c.window.eval('storeDrafts = () => false');
     for (const btn of [c.$('btn-history-new'), act(rows(c)[0], 'open')]) {
-      btn.click();
-      await idle();
-      assert.equal(c.$('gen-players').value, 'Typed\nBy hand');
-      assert.match(btn.textContent, /Click again/);
+      btn.click(); await idle();
+      assert.equal(c.$('gen-players').value, 'Lost\nOtherwise'); assert.match(btn.textContent, /Click again/);
     }
-    act(rows(c)[0], 'open').click();
-    await H.waitFor(() => c.$('gen-players').value === 'A\nB\nC\nD', { message: 'second click opens it' });
+    act(rows(c)[0], 'open').click(); await H.waitFor(() => c.$('gen-players').value === 'A\nB\nC\nD', { message: 'second click opens it' });
   });
 
   test('opening an old draw does not change the remembered settings', async () => {
@@ -2239,16 +2239,14 @@ describe('draw history', () => {
     await idle();
     assert.equal(n.$('opt-bye-cap').value, '0');
     assert.equal(n.window.localStorage.getItem('pp-options'), options);
-    n.$('btn-history-new').click();
-    await idle();
-    assert.equal(n.$('opt-bye-cap').value, '0.25');
+    await H.newDraw(n); assert.equal(n.$('opt-bye-cap').value, 'half-minus-one', 'from nothing');
+    await H.newDraw(n, true); assert.equal(n.$('opt-bye-cap').value, '0', 'from the last draw');
     assert.equal(n.$('gen-community').value, 'Mine');
   });
 
   test('draws can be renamed, searched by player, and deleted with two clicks', async () => {
     const { c } = await hosted({ players: 'Pikachu\nB\nC\nD' });
-    c.$('btn-history-new').click();
-    await idle();
+    await H.newDraw(c);
     await H.hostDraw(c, { players: 'Eevee\nB\nC\nD' });
     act(rows(c)[0], 'rename').click();
     rows(c)[0].querySelector('input').value = '  Eevee <b>Cup</b> ';
@@ -2332,10 +2330,10 @@ describe('draw history', () => {
     assert.deepEqual(r, { added: 0, known: 0, bad: wrong.length });
     const odd = { ...good, seed: [good.seed], name: { a: 1 }, created: 'soon', event: { community: '', tournament: '', round: '', extra: 1 } };
     const c = await H.boot({ storage: { 'pp-history': JSON.stringify([...wrong, odd]) } });
-    assert.equal(c.document.querySelectorAll('#progress-steps li').length, 5, 'the page started');
+    assert.equal(c.document.querySelector('main').dataset.view, 'start', 'the page started');
     const kept = H.page(c).call('loadHistory').find(d => typeof d.id === 'string' && d.id === good.id && d.players === good.players && d.version === 2);
     assert.deepEqual([kept.seed, kept.name, typeof kept.created], ['', '', 'number']);
-    for (const raw of ['null', '{}', '[1,[]]', '{bad']) assert.ok((await H.boot({ storage: { 'pp-history': raw } })).document.querySelector('#progress-steps li'), raw);
+    for (const raw of ['null', '{}', '[1,[]]', '{bad']) assert.ok((await H.boot({ storage: { 'pp-history': raw } })).document.querySelector('#next-head').textContent, raw);
   });
 
   test('while an imported number is being checked, the form is locked, and a new commitment is not overwritten', async () => {
@@ -2396,8 +2394,7 @@ describe('draw history', () => {
     act(rows(c)[0], 'open').click();
     await idle();
     assert.equal(c.$('tp-output').textContent, String(Number(H.TS) + 7), 'seconds are kept');
-    c.$('btn-history-new').click();
-    await idle();
+    await H.newDraw(c);
     assert.ok(Number(c.$('tp-output').textContent) > Date.now() / 1000 + 9 * 60);
   });
 

@@ -30,10 +30,10 @@ const shots = process.env.PP_SHOTS || '';
     const home = await device(), h = await open(home);
     await h.waitForSelector('#link-tournaments:not(.hidden)');
     await connect(h); await shot(h, 'history'); await h.click('#btn-history-close');
-    assert.match(await status(h), /No draw is open/);
+    assert.match(await status(h), /once you have copied its announcement/);
     await h.evaluate(() => { for (const [id, v] of [['gen-community', 'Pokémon Perfect'], ['gen-tournament', 'Winter Cup <b>1</b>'], ['gen-round', 'Round 1'], ['gen-author', 'Lutra']]) { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.copied = t; } } }); });
     await h.click('#btn-copy-announcement');
-    await until(h, 'is not on the list');
+    await until(h, 'is not on the tournament list');
     await h.click('#btn-publish'); await until(h, 'The list is up to date');
     await list.reload(); await list.waitForSelector('#tournaments li');
     assert.match(await list.textContent('#tournaments'), /Winter Cup <b>1<\/b>.*Draw in/s);
@@ -88,7 +88,14 @@ const shots = process.env.PP_SHOTS || '';
     // The host's side of the public page, and taking it off
     const own = await open(home, 'tournaments.html'); await own.waitForSelector('#shelves button'); await own.click('#shelves button:nth-child(2)'); await own.click('#tournaments a');
     await own.click('text=Move back to current tournaments'); await own.waitForSelector('text=Move to the archive');
-    await h.click('#btn-publish-remove'); await h.click('#btn-publish-remove'); await until(h, 'is not on the list'); assert.equal(await h.evaluate(() => loadHistory().length), 1);
+    // The next tournament starts from this one, and one press copies and publishes its announcement. A new device finds both on its start screen.
+    await h.click('#btn-all-draws'); await shot(h, 'start'); await h.click('#btn-start-new'); await h.click('#btn-new-start'); await h.waitForSelector('#next-step[data-step="announce"]');
+    await h.check('#ann-on'); await h.fill('#ann-tournament', 'Spring Cup'); assert.equal(await h.textContent('#btn-next'), 'Copy post and publish'); await h.click('#btn-next'); await until(h, 'The list is up to date'); await h.waitForSelector('#toast:has-text("Copied and published")'); await shot(h, 'copied-and-published');
+    const third = await device({ viewport: { width: 390, height: 844 } }), t = await open(third); await t.waitForSelector('#link-tournaments:not(.hidden)'); await connect(t); await t.click('#btn-list-get'); await t.waitForFunction(() => /Added 2 draws/.test(document.getElementById('history-status').textContent)); await t.reload();
+    await t.waitForSelector('#start-list-server:not(.hidden)'); assert.match(await t.textContent('#start-first'), /Spring Cup/); await noSideScroll(t, 'The start screen on a phone'); await shot(t, 'start-phone');
+    await t.click('#btn-start-get'); await t.waitForFunction(() => /Added 0 draws/.test(document.getElementById('start-status').textContent));
+    await h.evaluate(() => hostDraws.open(loadHistory().find(d => d.seed).id)); await until(h, 'The list is up to date');
+    await h.click('#btn-publish-remove'); await h.click('#btn-publish-remove'); await until(h, 'is not on the tournament list'); assert.equal(await h.evaluate(() => loadHistory().length), 2);
     await own.reload(); await own.waitForSelector('text=This tournament is not on the list any more');
     assert.deepEqual(errors, []); assert.equal(s.errors(), '');
     console.log('ok - the pages, the server and the forum login work together');
