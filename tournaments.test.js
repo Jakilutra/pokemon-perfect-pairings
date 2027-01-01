@@ -49,6 +49,19 @@ describe('the list', () => {
   });
 });
 
+describe('around the list', () => {
+  test('tournaments without a community keep their filter too, and a slow list does not cover a tournament', async () => {
+    const list = [...LIST, tournament(7, 'Lone', '', false, [draw(7)])], p = await visit(list), go = async h => { p.window.location.hash = h; await sleep(30); };
+    p.click([...p.$('communities').children].find(b => /^Other/.test(b.textContent))); assert.deepEqual(p.titles(), ['Lone']); await go(`#${id(7)}`); await go(''); assert.deepEqual(p.titles(), ['Lone']);
+    const real = p.window.fetch; p.window.fetch = async (...a) => { if (/do=list/.test(a[0])) await sleep(80); return real(...a); };
+    await go(''); p.window.location.hash = `#${id(1)}`; await sleep(20); p.window.location.hash = ''; await sleep(20); await go(`#${id(1)}`); await sleep(120); assert.ok(p.$('list').classList.contains('hidden')); assert.ok(!p.$('detail').classList.contains('hidden'));
+  });
+  test('a removal that was refused says so', async () => {
+    const p = await visit([{ ...LIST[0], mine: true }], { hash: `#${id(1)}`, host: { name: 'L', token: 't' } }), real = p.window.fetch; p.window.fetch = async (...a) => /do=remove/.test(a[0]) ? { json: async () => ({ app: 'pokemon-perfect-tournaments', status: 401, error: 'no' }) } : real(...a);
+    const b = [...p.document.querySelectorAll('#detail button')].find(x => x.textContent === 'Take it off the list'); b.click(); b.click(); await sleep(20); assert.match(b.textContent, /did not work/);
+  });
+});
+
 describe('one tournament', () => {
   test('its stages are there, the newest first, with a link to check each', async () => {
     const p = await visit(LIST, { hash: `#${id(1)}` }), heads = [...p.document.querySelectorAll('#detail h3')].map(h => h.textContent); assert.deepEqual(heads, ['Final', 'Round 1']);

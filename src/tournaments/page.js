@@ -1,6 +1,6 @@
         'use strict';
         const SERVER = 'tournaments-api.php', get = id => document.getElementById(id);
-        let all = [], token = '', view = { community: '', archive: false, search: '' };
+        let all = [], token = '', view = { community: null, archive: false, search: '' };
 
         async function ask(what, body) {
             const res = await fetch(`${SERVER}?do=${what}`, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-PP-Token': token }, body: JSON.stringify(body) });
@@ -101,7 +101,7 @@
             parts.push(facts(d));
             const links = [];
             if (d.verify) { const a = make('a', 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-pp-blue text-white shadow-sm hover:brightness-90 transition', 'Check this draw'); a.href = `pairings.html#t=${t.id}.${d.id}`; links.push(a); }
-            if (t.mine) links.push(twice('Take it off the list', async () => { await ask('remove', { id: d.id }); await load(); }));
+            if (t.mine) links.push(twice('Take it off the list', async () => { const r = await ask('remove', { id: d.id }); if (r.status !== 200 && r.status !== 404) throw new Error(r.error); await load(); }));
             if (links.length) parts.push(make('div', 'flex flex-wrap items-center gap-x-5 gap-y-2', ...links));
             const posts = d.posts || {};
             parts.push(make('div', 'border-b border-pp-border dark:border-slate-700', d.names.length ? fold(`${d.teams ? 'Teams' : 'Players'} (${d.names.length})`, d.names.join('\n')) : '',
@@ -149,10 +149,10 @@
                 if (!token) token = (await ask('me')).host?.token || '';
                 if (id) { await renderDetail(id); return; }
                 const r = await ask('list');
+                if (location.hash.match(/^#([0-9a-f]{16})$/)) return;   // a tournament was opened meanwhile
                 if (r.status !== 200) throw new Error(r.error);
                 all = r.tournaments;
                 document.title = 'Tournaments — Pokémon Perfect Pairings';
-                if (view.community === '') view.community = null;
                 renderList(); show('list');
             } catch (e) {
                 get('message').textContent = 'The tournament list could not be loaded. Reload the page to try again.';

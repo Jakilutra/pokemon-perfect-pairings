@@ -50,7 +50,8 @@ function forum() {
 }
 
 // Starts everything with empty tables. hosts: {user id: name}
-async function start({ hosts = { 7: 'Lutra', 8: 'Second host' } } = {}) {
+// workers: how many requests the server works on at the same time (not on Windows, where it is always one)
+async function start({ hosts = { 7: 'Lutra', 8: 'Second host' }, workers = 1 } = {}) {
   const board = await forum(), port = await freePort(), site = `http://127.0.0.1:${port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-list-')), web = path.join(dir, 'web'), file = path.join(dir, 'tournaments-settings.php');
   fs.mkdirSync(web);
   fs.copyFileSync(path.join(__dirname, 'tournaments-api.php'), path.join(web, 'tournaments-api.php'));
@@ -64,10 +65,10 @@ async function start({ hosts = { 7: 'Lutra', 8: 'Second host' } } = {}) {
   php('-r', wipe);
   // Not waited for in one go: it asks the stand-in forum, which runs in this same process. Gives what it printed, also if it failed.
   const runSetup = () => new Promise(done => execFile('php', ['tournaments-api.php', 'setup'], { cwd: web, encoding: 'utf8' }, (e, out) => done(out))), setup = await runSetup();
-  const server = spawn('php', ['-d', 'opcache.enable=0', '-d', 'log_errors=1', '-d', `error_log=${path.join(dir, 'errors.log')}`, '-S', `127.0.0.1:${port}`, '-t', web], { stdio: 'ignore' });
+  const server = spawn('php', ['-d', 'opcache.enable=0', '-d', 'log_errors=1', '-d', `error_log=${path.join(dir, 'errors.log')}`, '-S', `127.0.0.1:${port}`, '-t', web], { stdio: 'ignore', detached: true, env: { ...process.env, ...(workers > 1 ? { PHP_CLI_SERVER_WORKERS: String(workers) } : {}) } });
   for (let i = 0; i < 100; i++) { try { await fetch(site + '/tournaments-api.php?do=list'); break; } catch (e) { await new Promise(r => setTimeout(r, 50)); } }
   const rows = sql => JSON.parse(php('-r', `$p = new PDO(${text(DATABASE)}, ${text(USER)}, ${text(PASSWORD)}); echo json_encode($p->query(${text(sql)})->fetchAll(PDO::FETCH_ASSOC));`));
-  return { board, site, setup, runSetup, web, write, rows, php, errors: () => { try { return fs.readFileSync(path.join(dir, 'errors.log'), 'utf8'); } catch (e) { return ''; } }, stop() { server.kill(); board.close(); fs.rmSync(dir, { recursive: true, force: true }); } };
+  return { board, site, setup, runSetup, web, write, rows, php, errors: () => { try { return fs.readFileSync(path.join(dir, 'errors.log'), 'utf8'); } catch (e) { return ''; } }, stop() { try { process.kill(-server.pid); } catch (e) { server.kill(); } board.close(); fs.rmSync(dir, { recursive: true, force: true }); } };
 }
 
 // A visitor who keeps cookies, as a browser does

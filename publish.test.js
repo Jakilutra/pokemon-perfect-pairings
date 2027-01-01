@@ -19,6 +19,8 @@ function fakeList({ host = { name: 'Lutra', token: 'tok' } } = {}) {
     const old = s.draws.get(body.id);
     if (what === 'remove') { s.draws.delete(body.id); return old ? { status: 200 } : { status: 404, error: 'gone' }; }
     if ((old?.version || 0) !== body.version) return { status: 409, version: old?.version || 0 };
+    const same = !old && body.summary.policy_hash && [...s.draws.values()].find(d => d.summary.policy_hash === body.summary.policy_hash);
+    if (same) return { status: 409, id: same.id, tournament: same.tournament, version: same.version };
     s.draws.set(body.id, { ...body, version: body.version + 1 });
     return { status: 200, id: body.id, tournament: body.tournament, version: body.version + 1, at: 1.8e9 };
   };
@@ -102,6 +104,19 @@ describe('publishing', () => {
     }
   });
 
+  test('the list post that is shown has to fit the draw that is checked', async () => {
+    const teams = n => Array.from({ length: n }, (_, i) => `Team ${i + 1}: T${i + 1}a, T${i + 1}b`).join('\n'), T = '1'.repeat(16), D = '2'.repeat(16), ts = Number(H.TS);
+    const check = async sum => { const v = await boot({ hash: `#t=${T}.${D}`, list: async what => what === 'me' ? { status: 200, host: null } : { status: 200, tournament: { id: T, draws: [{ id: D, ...sum, draw_time: ts, list_at: ts - 7200 }] } } }); await waitFor(() => H.resultVisible(v), { message: 'the check' }); return v.$('verify-status-banner').textContent.replace(/\s+/g, ' '); };
+    let sum;
+    for (const [format, players] of [['bracket', names(4) + '\nA (b) "c" & é'], ['double', names(5)], ['bo3', names(5)], ['gauntlet', names(4)], ['rr', names(4)], ['swiss', names(4)], ['order', names(4)], ['teams', teams(3)], ['teamdouble', teams(3)], ['teambo3', teams(4)], ['teamgauntlet', teams(3)], ['teamrr', teams(3)], ['teamdiv', teams(4)], ['teamswiss', teams(4)]]) {
+      const c = await boot(); named(c, 'Cup', 'Round 1'); await H.hostDraw(c, { players, format }); const now = plain(c.window.eval('publication(publishEntry()).summary')); sum ??= now;
+      assert.match(await check(now), /VERIFIED.*had this fingerprint/, format);
+    }
+    const { list } = sum.posts;
+    assert.match(await check({ ...sum, posts: {} }), /VERIFIED/, 'the fingerprint and its time are enough');
+    for (const [bad, says] of [[list.replace('P2', 'Zed'), /gives a different player list from this draw/], [list.replace(/[0-9a-f]{64}/g, 'e'.repeat(64)), /gives a different list fingerprint and policy fingerprint from this draw/]]) { const r = await check({ ...sum, posts: { list: bad } }); assert.match(r, says); assert.doesNotMatch(r, /VERIFIED/); }
+  });
+
   test('what only the host needs is not public', async () => {
     const s = fakeList(), c = await device(s); await H.hostDraw(c, { players: names(4) }); c.$('tab-play').click();
     const d = drawn(c)[0]; d.contacts = { 1: 1234567890 }; d.name = 'Shown'; c.window.eval('storeHistory')([d]); await publish(c);
@@ -182,6 +197,20 @@ describe('the same draws on every device', () => {
   test('a draw this browser already has is not added twice', async () => {
     const s = fakeList(), a = await device(s); await H.hostDraw(a, { players: names(4) }); const before = a.window.localStorage.getItem('pp-history'); await publish(a);
     const b = await device(s, { 'pp-history': before }); await get(b); assert.equal(drawn(b).length, 1); assert.equal(drawn(b)[0].pub.id, [...s.draws.keys()][0]);
+  });
+
+  test('a draw that is on two devices and was published from one: the other is asked, and nothing is lost or doubled', async () => {
+    for (const first of ['get', 'publish']) for (const keep of ['mine', 'published']) {
+      const s = fakeList(), a = await device(s), name = `${first}, ${keep}`; await H.hostDraw(a, { players: names(4) }); const file = a.window.localStorage.getItem('pp-history');
+      a.$('tab-play').click(); put(a, '1.1'); put(a, '1.2'); await publish(a);
+      const b = await device(s, { 'pp-history': file }), results = () => Object.keys(JSON.parse([...s.draws.values()][0].draw).results).length;
+      if (first === 'get') { assert.match(await get(b), /1 draw changed here and on another device: open it and press Publish to choose/, name); assert.ok(!drawn(b)[0].pub); }
+      b.document.querySelector('#history-list [data-action="open"]').click(); await waitFor(() => b.window.eval('playState()?.entry')); assert.match(status(b), /is not on the list/, name);
+      await publish(b); assert.match(status(b), /on the list already, published from another device. Which one do you want to keep/, name); assert.equal(results(), 2, name);
+      if (keep === 'mine') await publish(b); else b.$('btn-publish-load').click();
+      await waitFor(() => /up to date/.test(status(b)), { message: name });
+      assert.equal(s.draws.size, 1, name); assert.equal(results(), keep === 'mine' ? 0 : 2, name); assert.equal(drawn(b).length, 1, name); assert.equal(Object.keys(drawn(b)[0].results).length, keep === 'mine' ? 0 : 2, name); assert.equal(drawn(b)[0].pub.id, [...s.draws.keys()][0], name);
+    }
   });
 
   test('odd places on the list are dropped, the draw is kept', async () => {

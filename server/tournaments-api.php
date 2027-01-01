@@ -245,6 +245,24 @@ function asJson(mixed $value): string { return json_encode($value, JSON_UNESCAPE
 
 // ---------- changing the list ----------
 
+// Does all of a change or nothing of it. Two changes at the same moment can block each other: MySQL then stops one, and that one is done again.
+function changing(callable $change): array
+{
+    for ($try = 1; ; $try++) {
+        db()->beginTransaction();
+        try {
+            $done = $change();
+            db()->commit();
+            return $done;
+        } catch (Throwable $e) {
+            if (db()->inTransaction()) db()->rollBack();
+            // 1213: stopped by MySQL, 1062: the other one has just added the same draw or tournament
+            if ($try === 6 || !$e instanceof PDOException || !in_array($e->errorInfo[1] ?? 0, [1213, 1062], true)) throw $e;
+            usleep(random_int(5, 30) * 1000 * $try);
+        }
+    }
+}
+
 function publish(array $host, array $body): array
 {
     $id = matching($body['id'] ?? null, '/^[0-9a-f]{16}$/D', 'id');
@@ -263,12 +281,17 @@ function publish(array $host, array $body): array
     if (!is_object(json_decode($draw, false, 64))) throw new Refused(422, "'draw' is not valid.");
     $summaryText = asJson($summary);
     $now = time();
-    db()->beginTransaction();
-    try {
+    return changing(function () use ($host, $id, $tournament, $state, $basis, $drawTime, $final, $summary, $summaryText, $picture, $draw, $now): array {
         $old = query('SELECT owner, version, tournament FROM pp_draws WHERE id = ? FOR UPDATE', [$id])->fetch();
         if ($old && (int) $old['owner'] !== $host['id']) throw new Refused(403, 'This draw was published by another host.');
         if (($old ? (int) $old['version'] : 0) !== $basis) {
             throw new Refused(409, $old ? 'This draw was changed from another device since you last published it here.' : 'This draw is not on the list any more.', ['version' => $old ? (int) $old['version'] : 0]);
+        }
+        if (!$old && $summary['policy_hash'] !== '') {
+            // The same draw, published from another device that gave it another number
+            foreach (query('SELECT DISTINCT d.id, d.tournament, d.version, d.summary FROM pp_log l JOIN pp_draws d ON d.id = l.draw WHERE l.policy_hash = ? AND d.owner = ?', [$summary['policy_hash'], $host['id']])->fetchAll() as $row) {
+                if (json_decode($row['summary'], true)['policy_hash'] === $summary['policy_hash']) throw new Refused(409, 'This draw is on the list already.', ['id' => $row['id'], 'tournament' => $row['tournament'], 'version' => (int) $row['version']]);
+            }
         }
         if ($old) $tournament = $old['tournament'];
         $of = query('SELECT owner FROM pp_tournaments WHERE id = ? FOR UPDATE', [$tournament])->fetch();
@@ -276,7 +299,8 @@ function publish(array $host, array $body): array
         if (!$of && $summary['tournament'] !== '') {
             // Another round of a tournament that is still going on, but was not set up from the one before
             foreach (query('SELECT id, community, title, archived FROM pp_tournaments WHERE owner = ? ORDER BY updated DESC, id', [$host['id']]) as $row) {
-                if (sameText($row['title'], $summary['tournament']) && sameText($row['community'], $summary['community']) && !isArchived($row['archived'], query('SELECT final FROM pp_draws WHERE tournament = ? ORDER BY draw_time, created, id', [$row['id']])->fetchAll())) { $tournament = $row['id']; $of = $row; break; }
+                if (sameText($row['title'], $summary['tournament']) && sameText($row['community'], $summary['community']) && !isArchived($row['archived'], query('SELECT final FROM pp_draws WHERE tournament = ? ORDER BY draw_time, created, id', [$row['id']])->fetchAll())
+                    && query('SELECT id FROM pp_tournaments WHERE id = ? FOR UPDATE', [$row['id']])->fetch()) { $tournament = $row['id']; $of = $row; break; }   // and it was not taken off just now
             }
         }
         if (!$of) query('INSERT INTO pp_tournaments (id, owner, community, title, archived, created, updated) VALUES (?, ?, ?, ?, NULL, ?, ?)', [$tournament, $host['id'], $summary['community'], $summary['tournament'] ?: $summary['title'], $now, $now]);
@@ -284,12 +308,8 @@ function publish(array $host, array $body): array
         if ($old) query('UPDATE pp_draws SET version = version + 1, state = ?, draw_time = ?, final = ?, summary = ?, picture = ?, draw = ?, updated = ? WHERE id = ?', [$state, $drawTime, $final, $summaryText, $picture, $draw, $now, $id]);
         else query('INSERT INTO pp_draws (id, tournament, owner, version, state, draw_time, final, summary, picture, draw, created, updated) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)', [$id, $tournament, $host['id'], $state, $drawTime, $final, $summaryText, $picture, $draw, $now, $now]);
         query('INSERT INTO pp_log (draw, at, user, what, format_hash, policy_hash, content_hash) VALUES (?, ?, ?, ?, ?, ?, ?)', [$id, $now, $host['id'], $state, $summary['format_hash'], $summary['policy_hash'], hash('sha256', $summaryText)]);
-        db()->commit();
-    } catch (Throwable $e) {
-        db()->rollBack();
-        throw $e;
-    }
-    return ['id' => $id, 'tournament' => $tournament, 'version' => $basis + 1, 'at' => $now];
+        return ['id' => $id, 'tournament' => $tournament, 'version' => $basis + 1, 'at' => $now];
+    });
 }
 
 function sameText(string $a, string $b): bool { return mb_strtolower(trim($a)) === mb_strtolower(trim($b)); }
@@ -300,9 +320,9 @@ function isArchived(mixed $chosen, array $draws): bool
     return $chosen !== null ? (int) $chosen === 1 : $draws && (int) end($draws)['final'] === 1;
 }
 
-function ownRow(string $table, array $host, mixed $id): array
+function ownRow(string $table, array $host, mixed $id, string $lock = ''): array
 {
-    $row = query("SELECT * FROM $table WHERE id = ?", [matching($id, '/^[0-9a-f]{16}$/D', 'id')])->fetch() ?: throw new Refused(404, 'This is not on the list any more.');
+    $row = query("SELECT * FROM $table WHERE id = ?$lock", [matching($id, '/^[0-9a-f]{16}$/D', 'id')])->fetch() ?: throw new Refused(404, 'This is not on the list any more.');
     if ((int) $row['owner'] !== $host['id']) throw new Refused(403, 'This was published by another host.');
     return $row;
 }
@@ -318,18 +338,15 @@ function archive(array $host, array $body): array
 // Takes one draw off the list, and its tournament with the last one. The lines in the log stay.
 function removeDraw(array $host, array $body): array
 {
-    $row = ownRow('pp_draws', $host, $body['id'] ?? null);
-    db()->beginTransaction();
-    try {
+    return changing(function () use ($host, $body): array {
+        $row = ownRow('pp_draws', $host, $body['id'] ?? null, ' FOR UPDATE');
+        // Held until this is done, so that no other draw can come into the tournament between looking and deleting
+        query('SELECT id FROM pp_tournaments WHERE id = ? FOR UPDATE', [$row['tournament']])->fetch();
         query('DELETE FROM pp_draws WHERE id = ?', [$row['id']]);
         query('INSERT INTO pp_log (draw, at, user, what, format_hash, policy_hash, content_hash) VALUES (?, ?, ?, ?, ?, ?, ?)', [$row['id'], time(), $host['id'], 'removed', '', '', '']);
-        if (!query('SELECT id FROM pp_draws WHERE tournament = ? LIMIT 1', [$row['tournament']])->fetch()) query('DELETE FROM pp_tournaments WHERE id = ?', [$row['tournament']]);
-        db()->commit();
-    } catch (Throwable $e) {
-        db()->rollBack();
-        throw $e;
-    }
-    return ['done' => true];
+        if (!query('SELECT id FROM pp_draws WHERE tournament = ? LIMIT 1 FOR UPDATE', [$row['tournament']])->fetch()) query('DELETE FROM pp_tournaments WHERE id = ?', [$row['tournament']]);
+        return ['done' => true];
+    });
 }
 
 // ---------- reading the list ----------

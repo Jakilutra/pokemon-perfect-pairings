@@ -161,11 +161,15 @@
             if (location.hash !== hash) return;   // another link was opened meanwhile
             if (!d || !d.verify) { switchTab('verify'); showToast(d ? 'The pairings of this draw have not been published yet.' : 'This draw could not be read from the tournament list. Reload the page to try again, or paste the host\'s posts.', 'error'); return; }
             loadVerifyLink(d.verify, link => {
-                const early = Number(link.t) - d.list_at, inTime = !!d.list_at && early > 0 && link.g === d.policy_hash, { announcement, list } = d.posts || {};
+                const early = Number(link.t) - d.list_at, { announcement, list } = d.posts || {}, found = list ? parsePost(list) : null, lines = text => parsePlayers(String(text || '')).join('\n');
+                // The post that is shown with the draw has to say the same as the draw that is checked
+                const other = found ? [...new Set([...(found.conflicts || []), ...differing(commitmentOf(found), verifyContext.other)])].map(k => COMMITTED[k]) : [];
+                if (found?.seeded && (lines(found.seeded.join('\n')) !== lines(link.s) || lines(found.unseeded.join('\n')) !== lines(link.u))) other.push('player list');
+                const inTime = !!d.list_at && early > 0 && link.g === d.policy_hash && !other.length;
                 if (announcement && d.format_hash) verifyContext.format = { text: announcement, stated: d.format_hash, extra: [] };
-                document.getElementById('ver-paste').value = [announcement && d.format_hash ? `Format announcement\n\n${announcement}\n\nFormat fingerprint: ${d.format_hash}` : '', inTime && list ? list : ''].filter(Boolean).join('\n\n');
+                document.getElementById('ver-paste').value = [announcement && d.format_hash ? `Format announcement\n\n${announcement}\n\nFormat fingerprint: ${d.format_hash}` : '', (inTime || other.length) && list ? list : ''].filter(Boolean).join('\n\n');
                 if (inTime) verifyContext.unconfirmed.clear();
-                verifyContext.source = `<p class="text-xs mt-2 font-semibold">${inTime ? `The tournament list had this fingerprint ${formatDuration(early)} before the draw time. That is by the clock of this site, so compare it with the host's own post as well.`
+                verifyContext.source = `<p class="text-xs mt-2 font-semibold">${other.length ? `The player list post on the tournament list gives a different ${listed(other)} from this draw. Ask the host which is right, and look for the host's own post.` : inTime ? `The tournament list had this fingerprint ${formatDuration(early)} before the draw time. That is by the clock of this site, so compare it with the host's own post as well.`
                     : 'The tournament list did not have this fingerprint before the draw time, so it cannot show that the player list was posted in time. Look for the host\'s own post.'}</p>`;
             });
         }

@@ -96,7 +96,7 @@
         async function publishDraw() {
             const d = publishEntry();
             if (!d || publishBusy) return;
-            const note = publishNote?.id === d.id ? publishNote : null, pub = d.pub || { id: randomId(), t: tournamentIn(loadHistory(), d) || randomId(), v: 0 }, mark = pubMark(d), { pub: _, ...own } = d;
+            const note = publishNote?.id === d.id ? publishNote : null, pub = note?.pub || d.pub || { id: randomId(), t: tournamentIn(loadHistory(), d) || randomId(), v: 0 }, mark = pubMark(d), { pub: _, ...own } = d;
             const { problem, ...what } = publication(d);
             if (problem) { showToast(problem, 'error'); return; }
             publishBusy = true; renderPublish();
@@ -110,7 +110,7 @@
             } else {
                 if (r?.status === 401) listServer.host = null;
                 // Another device published it since, or it was taken off the list
-                publishNote = { id: d.id, text: r?.status === 409 ? r.version ? 'Another device published a newer version of this draw. Which one do you want to keep?' : 'This draw was taken off the list. Publish it again?' : r?.error || 'The tournament list could not be reached, so nothing was published. Try again.', ...(r?.status === 409 ? { version: r.version } : {}) };
+                publishNote = { id: d.id, ...(r?.status === 409 && r.id ? { pub: { id: r.id, t: r.tournament, v: r.version } } : {}), text: r?.status === 409 ? r.id ? 'This draw is on the list already, published from another device. Which one do you want to keep?' : r.version ? 'Another device published a newer version of this draw. Which one do you want to keep?' : 'This draw was taken off the list. Publish it again?' : r?.error || 'The tournament list could not be reached, so nothing was published. Try again.', ...(r?.status === 409 ? { version: r.version } : {}) };
             }
             renderPublish();
         }
@@ -143,15 +143,18 @@
                 const mine = draws.find(x => x.pub?.id === pub.id), same = draws.find(x => x.id === d.id && x !== mine);
                 if (mine && !only && mine.pub.v >= pub.v) continue;
                 if (mine && !only && mine.pub.mark !== pubMark(mine)) { count.clash++; continue; }
-                if (same && !isAnnounced(d)) {   // this browser has the draw, but did not publish it
-                    if (!same.pub) { draws = draws.map(x => x === same ? { ...x, pub: { ...pub, mark: pubMark(d) } } : x); count.updated++; }
+                if (same && !isAnnounced(d) && !only) {   // this browser has the draw, but did not publish it
+                    // With other results the host has to choose, when publishing. Until then this one does not count as published.
+                    if (!same.pub && pubMark(same) !== pubMark(d)) count.clash++;
+                    else if (!same.pub) { draws = draws.map(x => x === same ? { ...x, pub: { ...pub, mark: pubMark(d) } } : x); count.updated++; }
                     continue;
                 }
-                if (same) d.id = newAnnouncedId(draws, d.ts);
+                const gone = same && !isAnnounced(d) ? same : null;
+                if (same && !gone) d.id = newAnnouncedId(draws, d.ts);
                 d.pub = { ...pub, mark: pubMark(d) };
-                if (mine && (mine.id === openDrawId || mine.id === challengeId)) reopen = d;
-                draws = [d, ...draws.filter(x => x !== mine)];
-                count[mine ? 'updated' : 'added']++;
+                if ([mine, gone].some(x => x && (x.id === openDrawId || x.id === challengeId))) reopen = d;
+                draws = [d, ...draws.filter(x => x !== mine && x !== gone)];
+                count[mine || gone ? 'updated' : 'added']++;
             }
             storeHistory(draws);
             if (reopen) await (isOpenChallenge(reopen) ? openChallenge(reopen.id) : openSavedDraw(reopen.id));
@@ -179,9 +182,9 @@
             get('btn-publish').addEventListener('click', () => listServer?.host ? publishDraw() : connectHost());
             askTwice('btn-publish-remove', 'Click again to take it off', () => publishEntry()?.id || '', unpublishDraw);
             get('btn-publish-load').addEventListener('click', async () => {
-                const d = publishEntry();
+                const d = publishEntry(), id = publishNote?.pub?.id || d.pub.id;
                 publishNote = null;
-                try { const r = await getPublished(d.pub.id); showToast(r.error || 'This is now the published version.', r.error ? 'error' : 'success'); } catch (e) { showToast('The tournament list could not be reached. Try again.', 'error'); }
+                try { const r = await getPublished(id); showToast(r.error || 'This is now the published version.', r.error ? 'error' : 'success'); } catch (e) { showToast('The tournament list could not be reached. Try again.', 'error'); }
             });
             get('btn-list-connect').addEventListener('click', connectHost);
             get('btn-list-leave').addEventListener('click', async () => { try { await askList('disconnect', {}); listServer.host = null; say('Disconnected.'); } catch (e) { say('The tournament list could not be reached. Try again.'); } renderPublish(); });
@@ -189,7 +192,7 @@
                 say('Getting your draws…');
                 try {
                     const r = await getPublished();
-                    say(r.error || [r.added || !r.updated ? `Added ${plural(r.added, 'draw')}.` : '', r.updated ? `Updated ${r.updated}.` : '', r.clash ? `${plural(r.clash, 'draw')} changed here and on another device: open ${r.clash === 1 ? 'it' : 'them'} and press Publish changes to choose.` : '', r.bad ? `${r.bad} could not be read.` : ''].filter(Boolean).join(' '));
+                    say(r.error || [r.added || !r.updated ? `Added ${plural(r.added, 'draw')}.` : '', r.updated ? `Updated ${r.updated}.` : '', r.clash ? `${plural(r.clash, 'draw')} changed here and on another device: open ${r.clash === 1 ? 'it' : 'them'} and press Publish to choose.` : '', r.bad ? `${r.bad} could not be read.` : ''].filter(Boolean).join(' '));
                 } catch (e) { say('The tournament list could not be reached. Try again.'); }
             });
             // A copy of the page opened from a disk, or kept anywhere else, has no list next to it

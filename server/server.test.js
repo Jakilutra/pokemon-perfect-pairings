@@ -6,7 +6,7 @@ const { start, visitor, DATABASE } = require('./stand-in');
 
 const A = 'a'.repeat(16), B = 'b'.repeat(16), T = '1'.repeat(16), T2 = '2'.repeat(16), H = 'c'.repeat(64), H2 = 'd'.repeat(64), F = 'e'.repeat(64), OWN = JSON.stringify({ id: H, secret: 'contacted Ann', results: {}, fcfs: 0.625 });
 const summary = (more = {}) => ({ community: 'Pokémon Perfect', tournament: 'Winter Cup', round: 'Round 1', title: 'Pokémon Perfect: Winter Cup', host: 'Lutra', about: 'Single elimination', status: '8 players', winner: '', players: 8, teams: false, names: ['Ann', 'Böb 🦊'], format_hash: F, policy_hash: H, verify: 'abc_-1', posts: { list: 'The list' }, ...more });
-const draw = (more = {}, s = {}) => ({ id: A, tournament: T, version: 0, state: 'listed', draw_time: 1800000000, final: false, summary: summary(s), picture: '', draw: OWN, ...more });
+const draw = (more = {}, s = {}) => ({ id: A, tournament: T, version: 0, state: 'listed', draw_time: 1800000000, final: false, summary: summary({ ...(more.id && more.id !== A && typeof more.id === 'string' ? { policy_hash: require('node:crypto').createHash('sha256').update(more.id).digest('hex') } : {}), ...s }), picture: '', draw: OWN, ...more });
 
 describe('the tournament list', { skip: DATABASE ? false : 'no test database (PP_TEST_DATABASE)' }, () => {
   let s, lutra;
@@ -184,6 +184,14 @@ describe('the tournament list', { skip: DATABASE ? false : 'no test database (PP
     assert.equal((await second.post('remove', { id: '9'.repeat(16) })).status, 200);
   });
 
+  test('the same draw under another number is the one that is there already, whoever asks is told which', async () => {
+    const other = '7'.repeat(16), same = await lutra.post('publish', draw({ id: other, tournament: other }, { policy_hash: H2 }));
+    assert.deepEqual([same.status, same.id, same.tournament], [409, A, T]); assert.ok(same.version > 0);
+    // A list that was replaced does not count: that draw is another one now
+    assert.equal((await lutra.post('publish', draw({ id: other, tournament: other }, { policy_hash: H, tournament: 'Older' }))).status, 200);
+    assert.equal((await lutra.post('remove', { id: other })).status, 200);
+  });
+
   test('taking draws off: the tournament goes with the last one, and the log keeps its lines', async () => {
     const lines = s.rows('SELECT COUNT(*) AS n FROM pp_log')[0].n;
     await clear();
@@ -278,6 +286,23 @@ describe('the tournament list', { skip: DATABASE ? false : 'no test database (PP
       const got = await read(await publish(c, kind)); assert.equal(got.state, 'listed'); assert.equal(got.players, 3, kind); assert.ok(got.picture && got.posts.results, kind);
     }
     assert.equal(ids.size, 19); H.closeAll(); await clear();
+  });
+
+  test('changes at the same moment: nothing is left half done, and nobody gets an error', async () => {
+    const busy = await start({ workers: 8 }), v = visitor(busy.site); await v.connect();
+    const number = () => require('node:crypto').randomBytes(8).toString('hex'), one = (id, tournament, name) => draw({ id, tournament }, { tournament: name, policy_hash: '' }), soon = () => new Promise(r => setTimeout(r, Math.random() * 4)), got = {};
+    try {
+      for (let i = 0; i < 60; i++) {
+        const t = number(), a = number(), name = `Cup ${i}`; await v.post('publish', one(a, t, name));
+        const all = await Promise.all([soon().then(() => v.post('remove', { id: a })), soon().then(() => v.post('publish', one(number(), i % 2 ? number() : t, name))), ...Array.from({ length: 3 }, (_, k) => v.post('publish', one(number(), number(), `New ${i}-${k}`)))]);
+        for (const r of all) got[r.status] = (got[r.status] || 0) + 1;
+      }
+      assert.deepEqual(got, { 200: 300 });
+      assert.equal(busy.rows('SELECT d.id FROM pp_draws d LEFT JOIN pp_tournaments t ON t.id = d.tournament WHERE t.id IS NULL').length, 0, 'draws without a tournament');
+      assert.equal(busy.rows('SELECT t.id FROM pp_tournaments t LEFT JOIN pp_draws d ON d.tournament = t.id WHERE d.id IS NULL').length, 0, 'tournaments without a draw');
+      const d = one(number(), number(), 'Twice'), twice = (await Promise.all([1, 2, 3].map(() => v.post('publish', d)))).map(r => r.status).sort(); assert.deepEqual(twice, [200, 409, 409]);
+      assert.equal(busy.errors(), '');
+    } finally { busy.stop(); }
   });
 
   test('the server ran without any warnings of its own', () => {
