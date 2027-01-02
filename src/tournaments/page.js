@@ -72,21 +72,70 @@
             get('empty').textContent = !all.length ? 'No tournaments have been published yet.' : words.length && !elsewhere ? 'No tournaments match your search.' : view.archive ? 'Nothing in the archive yet.' : `No tournaments are under way. ${many(elsewhere, 'tournament')} in the archive.`;
         }
 
+        // ---------- posts, with their formatting ----------
+        // The Markdown that the pairings page writes, and no more than that. It is made into elements one by one, so nothing in a post can act as HTML.
+        // bare: whether an address by itself becomes a link, which it does not in a list or a quote, where the names of players are
+        function inline(text, bare = false) {
+            const top = { el: document.createElement('span'), mark: '' }, stack = [top], TAGS = { '**': 'strong', '__': 'u', '~~': 's', '*': 'em' }, here = () => stack.at(-1);
+            let plain = '';
+            const flush = () => { if (plain) here().el.append(plain); plain = ''; }, put = e => { flush(); here().el.append(e); };
+            for (let i = 0; i < text.length;) {
+                const rest = text.slice(i), code = rest.match(/^`([^`]*)`/), link = rest.match(/^\[((?:\\.|[^\]\\])*)\]\((https?:\/\/[^\s()]+)\)/) || bare && /(^|\s)$/.test(text.slice(0, i)) && rest.match(/^()(https?:\/\/[^\s<>*~]+)$/);
+                const mark = here().mark && rest.startsWith(here().mark) ? here().mark : Object.keys(TAGS).find(m => rest.startsWith(m));
+                if (/^\\[^\sA-Za-z0-9]/.test(rest)) { plain += rest[1]; i += 2; }
+                else if (code) { put(make('code', '', code[1])); i += code[0].length; }
+                else if (link) { const a = make('a', '', link[1].replace(/\\(.)/g, '$1') || link[2]); a.href = link[2]; a.rel = 'nofollow noopener'; put(a); i += link[0].length; }
+                else if (/^ \(<t:\d+:R>\)/.test(rest)) i += rest.indexOf(')') + 1;   // how long that is from now, which only Discord can show
+                else if (mark) {
+                    flush();
+                    if (here().mark === mark) stack.pop();
+                    else { const el = make(TAGS[mark]); here().el.append(el); stack.push({ el, mark }); }
+                    i += mark.length;
+                } else { plain += text[i]; i++; }
+            }
+            flush();
+            return [...top.el.childNodes];
+        }
+        const linesOf = (lines, each) => lines.flatMap((l, i) => i ? [make('br'), ...each(l)] : each(l));
+
+        // Posts from before they were published with their formatting, and the text of a format: the name of each line stands out, and so does a line of its own
+        function plainBlocks(text) {
+            const named = l => { const m = l.match(/^([A-Z][^:]{0,40}:)( .+)$/); return m ? [make('strong', '', m[1]), m[2]] : [l]; };
+            return text.split(/\n{2,}/).map(b => b.split('\n').filter(l => l.trim())).filter(b => b.length).map((lines, i) => lines.length === 1 && !/[:.]/.test(lines[0]) && !/^\[|\d-\d| vs /.test(lines[0]) ? make(i ? 'h5' : 'h4', '', lines[0]) : make('p', '', ...linesOf(lines, named)));
+        }
+        function richBlocks(text) {
+            return text.split('\n\n').filter(b => b.trim()).map(b => {
+                const lines = b.split('\n').map(l => l.replace(/ +$/, '')), all = re => lines.every(l => re.test(l)), cut = re => lines.map(l => l.replace(re, ''));
+                if (/^## /.test(b) && lines.length === 1) return make('h4', '', ...inline(b.slice(3)));
+                if (all(/^> ?/)) return make('blockquote', '', ...linesOf(cut(/^> ?/), l => inline(l)));
+                if (all(/^- /)) return make('ul', '', ...cut(/^- /).map(l => make('li', '', ...inline(l))));
+                if (all(/^\d+\. /)) { const ol = make('ol', '', ...cut(/^\d+\. /).map(l => make('li', '', ...inline(l)))); ol.start = parseInt(b, 10); return ol; }
+                return make('p', '', ...linesOf(lines, l => inline(l, true)));
+            });
+        }
+        const post = text => make('div', 'rich', ...(/^## /.test(text) ? richBlocks : plainBlocks)(text));
+
         // ---------- one tournament ----------
-        const fold = (title, text) => make('details', 'pp-details border-t border-pp-border dark:border-slate-700', make('summary', 'py-2.5 text-sm font-semibold', title), make('div', 'post pb-4 text-sm leading-relaxed text-slate-700 dark:text-slate-200', text));
+        const fold = (title, what, open = false) => { const d = make('details', 'pp-details border-t border-pp-border dark:border-slate-700', make('summary', 'py-3 text-base font-semibold', title), make('div', 'post pb-5 leading-relaxed text-slate-700 dark:text-slate-200', what)); d.open = open; return d; };
+        const code = text => make('code', 'break-all', text), roundOf = ts => Math.max(1, Math.ceil((ts - 1692803367) / 3) + 1);   // the round of drand quicknet that belongs to a time
 
         // When the list was published, against the draw time: what this site can and cannot show
         function facts(d) {
-            const out = [], fact = (name, ...text) => out.push(make('dt', 'font-semibold text-slate-900 dark:text-white', name), make('dd', 'min-w-0 break-words text-slate-700 dark:text-slate-200', ...text));
+            const out = [], fact = (name, ...text) => out.push(make('dt', 'font-semibold text-slate-900 dark:text-white', name), make('dd', 'min-w-0 break-words text-slate-700 dark:text-slate-200', ...text)), against = (...all) => { fact(...all); out.at(-1).className = 'min-w-0 break-words font-semibold text-amber-700 dark:text-amber-400'; };   // whatever speaks against the draw stands out
+            if (d.draw_time) {
+                fact('Draw time', when(d.draw_time) + (d.draw_time > now() ? `, in ${span(d.draw_time - now())}` : ''));
+                fact('Unix timestamp', code(String(d.draw_time)));
+                fact('Random number', 'drand quicknet round ', code(String(roundOf(d.draw_time))));
+            }
             if (d.format_at && d.draw_time) fact('Format published', when(d.format_at));
-            if (d.list_at) fact('Player list published', when(d.list_at) + (!d.draw_time ? '' : d.list_at < d.draw_time ? `, ${span(d.draw_time - d.list_at)} before the draw` : ', after the draw time. So this site cannot show that it was posted in time: look for the post on the forum.'));
+            if (d.list_at) (d.draw_time && !inTime(d) ? against : fact)('Player list published', when(d.list_at) + (!d.draw_time ? '' : d.list_at < d.draw_time ? `, ${span(d.draw_time - d.list_at)} before the draw` : ', after the draw time. So this site cannot show that it was posted in time: look for the post on the forum.'));
             for (const [list, what] of [[d.other_formats, 'format'], [d.other_lists, 'player list']]) for (const x of list) {
                 const wasLate = d.draw_time && d.list_at > d.draw_time && what === 'player list';
-                fact(what === 'format' ? 'Earlier format' : 'Earlier player list', `Another ${what} was published ${when(x.at)} and then replaced${wasLate ? ' after the draw time' : ''}. Its fingerprint was `, make('code', 'break-all text-xs', x.hash));
+                against(what === 'format' ? 'Earlier format' : 'Earlier player list', `Another ${what} was published ${when(x.at)} and then replaced${wasLate ? ' after the draw time' : ''}. Its fingerprint was `, code(x.hash));
             }
-            if (d.draw_time) fact(['announced', 'listed'].includes(d.state) ? 'Draw time' : 'Drawn for', when(d.draw_time) + (d.draw_time > now() ? `, in ${span(d.draw_time - now())}` : ''));
-            if (d.policy_hash) fact('Fingerprint', make('code', 'break-all text-xs', d.policy_hash));
-            return make('dl', 'grid gap-x-6 gap-y-1.5 sm:grid-cols-[max-content_minmax(0,1fr)] text-sm', ...out);
+            if (d.policy_hash) fact('Draw policy fingerprint', code(d.policy_hash));
+            if (d.format_hash) fact('Format fingerprint', code(d.format_hash));
+            return make('dl', 'facts grid gap-x-6 gap-y-1.5 sm:grid-cols-[max-content_minmax(0,1fr)] text-sm', ...out);
         }
 
         // The four steps of a draw, as on the pairings page, and in the box how it stands
@@ -110,16 +159,16 @@
                 const box = make('div', 'picture overflow-x-auto rounded-xl', img); box.tabIndex = 0; box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Picture of the draw');
                 parts.push(box);
             }
-            // Whatever speaks against the draw stands in view. Otherwise the times are there for whoever wants them.
-            const warn = d.list_at && d.draw_time && !inTime(d) || d.other_formats.length || d.other_lists.length;
-            if (warn) parts.push(facts(d));
+            if (d.draw_time) parts.push(facts(d));
             const links = [];
             if (d.verify) { const a = make('a', 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-pp-blue text-white shadow-sm hover:brightness-90 transition', 'Check this draw'); a.href = `pairings.html#t=${t.id}.${d.id}`; links.push(a); }
             if (t.mine) links.push(twice('Take it off the list', async () => { const r = await ask('remove', { id: d.id }); if (r.status !== 200 && r.status !== 404) throw new Error(r.error); await load(); }));
             if (links.length) parts.push(make('div', 'flex flex-wrap items-center gap-x-5 gap-y-2', ...links));
             const posts = d.posts || {};
-            parts.push(make('div', 'border-b border-pp-border dark:border-slate-700', d.names.length ? fold(`${d.teams ? 'Teams' : 'Players'} (${d.names.length})`, d.names.join('\n')) : '',
-                ...[['results', 'Results'], ['pairings', 'Pairings'], ['list', 'Player list post'], ['announcement', 'Format announcement']].map(([key, name]) => posts[key] ? fold(name, posts[key]) : ''), warn ? '' : fold('When it was published', facts(d))));
+            // Without a picture, the newest post is open
+            const written = [['results', 'Results'], ['pairings', 'Pairings'], ['list', 'Player list post'], ['announcement', 'Format announcement']].filter(([key]) => posts[key]);
+            parts.push(make('div', 'border-b border-pp-border dark:border-slate-700', d.names.length ? fold(`${d.teams ? 'Teams' : 'Players'} (${d.names.length})`, make('ul', d.teams ? 'names teams' : 'names', ...d.names.map(n => make('li', '', n)))) : '',
+                ...written.map(([key, name], i) => fold(name, post(posts[key]), !i && !d.picture))));
             return make('section', 'stage py-6 space-y-4', ...parts);
         }
 
@@ -149,7 +198,7 @@
                 b.addEventListener('click', async () => { try { const r = await ask('archive', { id, archived: !t.archived }); if (r.status !== 200) throw new Error(r.error); await load(); } catch (e) { b.textContent = 'That did not work. Reload the page and try again.'; } });
                 head.append(b);
             }
-            document.title = `${t.title || 'Tournament'} — Tournaments`;
+            document.title = `${t.title || 'Tournament'} — Pokémon Perfect Pairings`;
             // The newest stage is what most people come for
             get('detail').replaceChildren(back, head, ...[...t.draws].reverse().map(d => stage(d, t)));
             show('detail'); title.focus({ preventScroll: true }); window.scrollTo(0, 0);
@@ -166,7 +215,7 @@
                 if (location.hash.match(/^#([0-9a-f]{16})$/)) return;   // a tournament was opened meanwhile
                 if (r.status !== 200) throw new Error(r.error);
                 all = r.tournaments;
-                document.title = 'Tournaments — Pokémon Perfect Pairings';
+                document.title = 'Tournament listing — Pokémon Perfect Pairings';
                 renderList(); show('list');
             } catch (e) {
                 get('message').textContent = 'The tournament list could not be loaded. Reload the page to try again.';

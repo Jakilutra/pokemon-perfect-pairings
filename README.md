@@ -185,7 +185,7 @@ never "the draw is no longer fair".
 - A format, the players per team and how the teams of a round robin meet: every format of the draw is one choice in them, and every choice is one format, on the Announcement, Generate and Verify tabs. They follow a saved draw, a pasted post and an announcement.
 - A number of players per team that differs from the list is pointed out, and nothing is drawn. A list that looks like teams is pointed out where there are none.
 
-**formats-guide.test.js** (the table of formats in the introduction)
+**formats-guide.test.js** (the table of formats on the page "How it works")
 - Every cell is compared with what the page does, for players and for teams: seeds, byes, substitutes, next stages, sizes and so on. If a format learns something new, this fails until the table says so.
 
 **bo3-three.test.js** (a Bo3 bracket that ends in a three-way final)
@@ -248,7 +248,8 @@ never "the draw is no longer fair".
 - "Copy post and publish" does both for every post, "Only copy" never publishes, and if publishing fails the post is still copied.
 
 - Folded options name what is set inside them, also for a draw opened from History, and the settings on Verify open by themselves if one could not be read from the post.
-- The introduction folds away on a second visit, and opens again for the guide links.
+- "How it works" is a page of its own (`#how`), and the links to a part of it open that page with the part in view.
+- The technical details of each step are in view: the Unix timestamp next to the draw time, both fingerprints under the player list post, and the random number.
 
 **results.test.js** (entering results, standings, the next stage)
 - Random brackets of 2 to 40 players are played to the end: one winner, byes go through by themselves, and changing a winner removes exactly the later results that depended on it.
@@ -261,7 +262,7 @@ never "the draw is no longer fair".
 **appearance.test.js** (looks and wording; expected to change when you restyle)
 - Exact labels of the copy buttons and preview headings, the colour of the copy button, the placement of "Copy as".
 - Layout intent (not exact classes): the footer matches the main content's width, date fields can shrink, section arrows turn.
-- The introduction: short summary plus four click-to-open sections, in this order, with these titles.
+- "How it works": a short summary plus five click-to-open sections, in this order, with these titles.
 - Previews on the Generate tab have a height limit with their own scrollbar; the date row can shrink (iPad fix).
 - jsdom cannot draw anything, so real rendering still needs a look in a browser.
 
@@ -278,7 +279,7 @@ Do this once on the real site, in a desktop browser and on an iPad or phone in S
 4. **Date field (iPad).** Announcement tab: the date, hour and minute fields sit side by side without touching, in portrait and landscape.
 5. **Themes.** Open the theme menu, try all seven. Hover over the main buttons: text must stay readable and the button should get darker.
 6. **Line numbers.** Paste a long list (30+ names): the numbers keep up, scroll with the box, and a very long name scrolls sideways instead of wrapping.
-7. **Footer and sections.** The slim footer stays in view on a computer or iPad (on a phone it sits at the end of the page) and opens to the full text, and the four intro sections open and close.
+7. **Footer and sections.** The slim footer stays in view on a computer or iPad (on a phone it sits at the end of the page) and opens to the full text, and the sections of "How it works" open and close.
 
 ## Reading a failure
 

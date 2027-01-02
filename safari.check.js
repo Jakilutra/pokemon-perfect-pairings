@@ -21,8 +21,8 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       await page.goto(`http://127.0.0.1:${server.address().port}/`);
       const noSideScroll = async where => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name}: page scrolls sideways on ${where}`);
 
-      // Goes to a step of the draw, with its technical details open
-      const step = t => page.evaluate(t => { document.getElementById(`tab-${t}`).click(); for (const id of ['draw-tech', 'players-tech']) document.getElementById(id).open = true; }, t);
+      // Goes to a step of the draw
+      const step = t => page.evaluate(t => document.getElementById(`tab-${t}`).click(), t);
       await noSideScroll('the start screen');
       await step('timestamp');
       const boxes = [];

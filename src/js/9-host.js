@@ -149,7 +149,8 @@
         const PAGE_NOTES = {
             verify: ['Check a draw', 'Paste the host\'s posts. The page makes the draw again and compares.'],
             challenge: ['Challenges', 'The players challenge whoever they like, and you write down who won.'],
-            names: ['Name Converter', 'Turns a Discord post into a forum post, or back, with everyone\'s other name.']
+            names: ['Name Converter', 'Turns a Discord post into a forum post, or back, with everyone\'s other name.'],
+            how: ['How the provably fair pairings work', 'The host commits to the player list and the rules first, the random number comes from a public source nobody controls, and anyone can run the draw again to check it.']
         };
         function pageNote(tab) {
             const c = tab === 'challenge' && openChallengeEntry();
@@ -368,7 +369,7 @@
             setInterval(() => { if (mainView() === 'start' && !get('start').contains(document.activeElement?.closest?.('button'))) renderStart(); }, 30000);
         }
         // The address says which page it is, for a reload and for links from the tournament list
-        const PAGE_HASHES = { verify: '#check', challenge: '#challenges', names: '#names' }, pageIn = hash => Object.keys(PAGE_HASHES).find(k => PAGE_HASHES[k] === hash);
+        const PAGE_HASHES = { verify: '#check', challenge: '#challenges', names: '#names', how: '#how' }, pageIn = hash => Object.keys(PAGE_HASHES).find(k => PAGE_HASHES[k] === hash);
         function sayPage(tab) { const hash = PAGE_HASHES[tab] || ''; if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash); }
         // What the page opens with: the top of the start screen, and not the place on the draw where the page was left
         function startPage() { if (/^#[vt]=/.test(location.hash)) return; const page = pageIn(location.hash); if (page) { switchTab(page); return; } try { history.scrollRestoration = 'manual'; } catch (e) { /* it then starts where it was */ } showView('start', false); }

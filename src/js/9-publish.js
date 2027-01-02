@@ -34,12 +34,8 @@
 
         const publishEntry = () => activeTab === 'challenge' ? openChallengeEntry() : loadHistory().find(d => d.id === openDrawId) || null;
 
-        // A post as plain text, without any markup
-        function plainDoc(blocks) {
-            const box = document.createElement('template');
-            box.innerHTML = renderDoc(blocks, 'html').replace(/<br>/g, '\n').replace(/<\/(h2|p|blockquote)>/g, '</$1>\n\n').replace(/<\/li>/g, '</li>\n').replace(/<\/(ul|ol)>/g, '</$1>\n');
-            return box.content.textContent.trim();
-        }
+        // A post with its formatting, which the public page reads back. The text of a format goes as it was announced, because its fingerprint is made from that.
+        const richPost = blocks => renderDoc(blocks, 'md');
 
         // What the list shows of a draw, all of it public. problem: why it cannot be published yet
         function publication(d) {
@@ -47,21 +43,21 @@
             const svg = picture => picture ? new XMLSerializer().serializeToString(pictureWithFont(picture)) : '';
             if (isOpenChallenge(d)) {
                 const state = challengeState(d), names = parsePlayers(d.players), over = !!state.champion && (state.over || d.type !== 'gym');
-                return { state: over ? 'finished' : d.events.length ? 'playing' : 'listed', final: over, draw_time: 0, picture: svg(challengePicture(d, state)), summary: { ...base, status: state.about, winner: state.champion || '', players: names.length, names, posts: { results: plainDoc(challengeDoc(d, state)) } } };
+                return { state: over ? 'finished' : d.events.length ? 'playing' : 'listed', final: over, draw_time: 0, picture: svg(challengePicture(d, state)), summary: { ...base, status: state.about, winner: state.champion || '', players: names.length, names, posts: { results: richPost(challengeDoc(d, state)) } } };
             }
             const posts = d.rules ? { announcement: d.rules } : {}, time = Number(d.ts);
             if (isAnnounced(d)) return { state: 'announced', final: false, draw_time: time, picture: '', summary: { ...base, posts } };
             const names = [...parsePlayers(d.seeded), ...parsePlayers(d.players)], drawnHere = lastDraw?.policyHash === d.id;
             // The player list post of this very draw, never what the form still shows of another one
             const list = drawnHere ? listPostDoc(time, parsePlayers(d.seeded), parsePlayers(d.players), lastDraw.hash, d.id, lastDraw) : fpCache?.policyHash === d.id ? document.getElementById('list-preview')._blocks : null;
-            const listed = { ...base, players: names.length, teams: hasTeams(d), names, policy_hash: d.id, posts: { ...posts, ...(list ? { list: plainDoc(list) } : {}) } };
+            const listed = { ...base, players: names.length, teams: hasTeams(d), names, policy_hash: d.id, posts: { ...posts, ...(list ? { list: richPost(list) } : {}) } };
             if (!d.seed) return { state: 'listed', final: false, draw_time: time, picture: '', summary: listed };
             if (!drawnHere) return { problem: 'Press Generate Pairings first, so that the pairings can go with it.' };
             const state = playState(), winner = state ? String(state.champion || state.winner || '') : '', final = !state || !!state.complete && !!winner;
             const through = state?.goOn && state.complete ? stillIn(state).map(p => p.name) : [];
             Object.assign(listed, { verify: drawLink().split('#v=')[1], winner, status: !state ? '' : through.length ? `Through: ${through.join(', ')}`.slice(0, 500) : `${state.played} of ${plural(state.total, 'match', 'matches')} played` });
-            listed.posts.pairings = plainDoc(resultsDoc());
-            if (state && (state.played || state.log.length)) listed.posts.results = plainDoc(playDoc(state));
+            listed.posts.pairings = richPost(resultsDoc());
+            if (state && (state.played || state.log.length)) listed.posts.results = richPost(playDoc(state));
             return { state: final || state.complete ? 'finished' : state.played ? 'playing' : 'drawn', final, draw_time: time, picture: svg(state ? playPicture() : null), summary: listed };
         }
 
@@ -78,7 +74,7 @@
             get('footer-publish').textContent = ' until you publish them';
             show('btn-list-connect', !host); show('btn-list-get', !!host); show('btn-list-leave', !!host);
             get('list-host').textContent = host ? `Tournament list: connected as ${host.name}.` : 'Hosts can publish draws on the tournament list after connecting their forum account.';
-            const d = ['verify', 'names'].includes(activeTab) ? null : publishEntry(), pub = d?.pub, note = d && publishNote?.id === d.id ? publishNote : null;
+            const d = ['verify', 'names', 'how'].includes(activeTab) ? null : publishEntry(), pub = d?.pub, note = d && publishNote?.id === d.id ? publishNote : null;
             show('publish', !!d && (!!host || !!pub));
             if (!d) return;
             const changed = pub && pub.mark !== pubMark(d);

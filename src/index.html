@@ -43,7 +43,7 @@
                 </div>
                 <div>
                     <h1 id="page-title" class="font-title font-normal leading-none text-slate-900 dark:text-white">Pokémon Perfect Pairings</h1>
-                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Friendly, provably fair brackets, round robins and Swiss</p>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Friendly, provably fair draws for brackets and more.</p>
                 </div>
             </div>
             <div class="shrink-0 flex items-center gap-2">
@@ -71,7 +71,8 @@
                 </svg><span>Check a draw</span></button>
             <button type="button" id="tab-challenge"><svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg><span>Challenges</span></button>
             <button type="button" id="tab-names"><svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h13m0 0l-4-4m4 4l-4 4M17 17H4m0 0l4 4m-4-4l4-4"/></svg><span>Names</span></button>
-            <a id="link-tournaments" href="tournaments.html" class="hidden"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Tournaments</span></a>
+            <a id="link-tournaments" href="tournaments.html" class="hidden"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Listing</span></a>
+            <button type="button" id="tab-how"><svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg><span>How it works</span></button>
         </nav>
 
         <!-- What a host sees on coming back: every draw that still needs something -->
@@ -89,6 +90,7 @@
                 <button type="button" data-start-tab="verify" class="start-tile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span><b>Check a draw</b><span>See for yourself that a host's pairings are fair.</span></span></button>
                 <button type="button" data-start-tab="challenge" class="start-tile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg><span><b>Challenges</b><span>Players challenge each other, with no draw.</span></span></button>
                 <button type="button" data-start-tab="names" class="start-tile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h13m0 0l-4-4m4 4l-4 4M17 17H4m0 0l4 4m-4-4l4-4"/></svg><span><b>Name Converter</b><span>Swap Discord names for forum names, or back.</span></span></button>
+                <button type="button" data-start-tab="how" class="start-tile wide"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg><span><b>How it works</b><span>Why nobody can rig a draw made here, not even the host.</span></span></button>
             </div></div>
             <div id="start-list-server" class="hidden"><h3 class="start-heading">On another device</h3><div class="start-line"><p>Draws you published can be opened here too.</p><button type="button" id="btn-start-get" class="start-small">Get my published draws</button></div><p id="start-status" role="status" class="empty:hidden"></p></div>
         </section>
@@ -180,12 +182,20 @@
                 </div>
 
                 <div class="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div class="min-w-0 flex-1 grid gap-4 md:grid-cols-[auto_minmax(0,1fr)] md:gap-6 lg:gap-12">
+                    <div class="min-w-0 flex-1 grid gap-4 md:grid-cols-[auto_minmax(0,1fr)] md:gap-x-6 lg:gap-x-12">
                         <div class="min-w-0">
                             <div class="text-xs font-semibold text-slate-600 dark:text-slate-300">Draw time</div>
                             <div id="tp-utc-preview" class="md:whitespace-nowrap text-sm font-mono text-slate-700 dark:text-slate-200 mt-1.5"></div>
                             <div id="tp-countdown" class="text-sm font-semibold text-slate-600 dark:text-slate-300 mt-0.5"></div>
                         </div>
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-slate-600 dark:text-slate-300">Unix timestamp</div>
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mt-1">
+                                <div id="tp-output" class="text-2xl sm:text-3xl font-mono font-bold text-pp-blue dark:text-blue-400">—</div>
+                                <button type="button" id="btn-copy-timestamp" class="act text-xs">Copy timestamp</button>
+                            </div>
+                        </div>
+                        <p class="md:col-span-2 text-sm text-slate-700 dark:text-slate-200">The draw uses <strong>drand</strong>, a public source of random numbers. The number for the draw time does not exist yet, so nobody can know it in advance.</p>
                     </div>
                 </div>
 
@@ -299,21 +309,7 @@
                         <div data-parts-buttons class="flex flex-wrap gap-2 empty:hidden"></div>
                         <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-600 dark:text-slate-300"><input type="checkbox" class="nitro-check w-4 h-4 accent-pp-blue shrink-0"> I have Discord Nitro (4,000 characters per message)</label>
                     </div>
-                <details id="ann-tech" class="pp-details mt-4">
-                    <summary class="text-sm font-semibold text-slate-800 dark:text-slate-200">Technical details</summary>
-                    <div class="pt-3 space-y-4">
-                        <div class="min-w-0">
-                            <div class="text-xs font-semibold text-slate-600 dark:text-slate-300">Unix timestamp</div>
-                            <div id="tp-output" class="text-2xl sm:text-3xl font-mono font-bold text-pp-blue dark:text-blue-400 mt-1">—</div>
-                        </div>
-                    <button type="button" id="btn-copy-timestamp"
-                        class="shrink-0 w-full sm:w-auto px-4 py-2.5 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 transition active:scale-95">
-                        Copy timestamp
-                    </button>
-                        <p class="text-sm text-slate-700 dark:text-slate-200">The draw uses drand, a public source of random numbers. The number for the draw time does not exist yet, so nobody can know it in advance.</p>
-                        <p class="text-sm text-slate-700 dark:text-slate-200">Only trying things out? <button type="button" id="btn-test-draw" class="start-small ml-2">Make a test draw</button></p>
-                    </div>
-                </details>
+                    <p class="mt-5 text-sm text-slate-700 dark:text-slate-200">Only trying things out? <button type="button" id="btn-test-draw" class="act ml-1">Make a test draw</button></p>
                 </div>
             </div>
         </section>
@@ -481,9 +477,12 @@
                     <div data-parts-buttons class="flex flex-wrap gap-2 empty:hidden"></div>
                     <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-600 dark:text-slate-300"><input type="checkbox" class="nitro-check w-4 h-4 accent-pp-blue shrink-0"> I have Discord Nitro (4,000 characters per message)</label>
                 </div>
-                <details id="players-tech" class="pp-details mt-4">
-                    <summary class="text-sm font-semibold text-slate-800 dark:text-slate-200">Technical details</summary>
-                    <div class="pt-3 space-y-4">
+                <div id="players-tech" class="mt-6 pt-5 border-t border-pp-border dark:border-slate-700 space-y-4">
+                            <div class="space-y-1.5">
+                                <p class="text-xs sm:text-sm font-mono text-slate-700 dark:text-slate-200 break-all min-w-0"><span class="font-semibold" title="SHA-256 of: the draw time, the seeded players (in seed order) and the unseeded players (in signup order). Use the link below for the exact text that is hashed.">List fingerprint:</span> <span id="list-fingerprint">—</span></p>
+                                <p class="text-xs sm:text-sm font-mono text-slate-700 dark:text-slate-200 break-all min-w-0"><span class="font-semibold" title="SHA-256 of the list text plus three policy lines: pad=, byeCap= and fcfs=. Use the link below for the exact text that is hashed.">Draw policy fingerprint:</span> <span id="policy-fingerprint">—</span></p>
+                                <p class="pt-1 text-sm text-slate-700 dark:text-slate-200">Want to check these yourself? <button type="button" data-open-guide class="font-semibold text-pp-blue dark:text-blue-400 act">How every hash is calculated</button></p>
+                            </div>
                     <details id="draw-count" class="hidden pp-details">
                         <summary class="text-xs font-semibold text-slate-700 dark:text-slate-200"><span>Possible draws: <span id="draw-count-total" class="font-mono"></span></span></summary>
                         <dl id="draw-count-steps" class="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-y-2 [&>dd]:pl-4"></dl>
@@ -501,17 +500,8 @@
                                 <li><strong>Round robins:</strong> up to 16 groups of up to 20 players, drawn together with the full schedule</li>
                             </ul>
                         </details>
-                            <div class="mt-2 space-y-1">
-                                <p class="text-xs font-mono text-slate-500 dark:text-slate-400 break-all min-w-0"><span class="font-semibold" title="SHA-256 of: the draw time, the seeded players (in seed order) and the unseeded players (in signup order). Use the link below for the exact text that is hashed.">List fingerprint:</span> <span id="list-fingerprint">—</span></p>
-                                <p class="text-xs font-mono text-slate-500 dark:text-slate-400 break-all min-w-0"><span class="font-semibold" title="SHA-256 of the list text plus three policy lines: pad=, byeCap= and fcfs=. Use the link below for the exact text that is hashed.">Draw policy fingerprint:</span> <span id="policy-fingerprint">—</span></p>
-                                <p class="text-xs text-slate-500 dark:text-slate-400">Want to check these yourself? <button type="button" data-open-guide class="font-semibold text-pp-blue dark:text-blue-400 act">How every hash is calculated</button></p>
-                            </div>
-                                    <button type="button" id="btn-load-sample"
-                                        class="text-xs font-semibold text-pp-blue dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 transition underline-offset-2 hover:underline">
-                                        Load Sample
-                                    </button>
-                    </div>
-                </details>
+                    <p class="text-sm text-slate-700 dark:text-slate-200">Only trying things out? <button type="button" id="btn-load-sample" class="act ml-1">Load Sample</button></p>
+                </div>
             </div>
 
             <!-- Generated Results Area (Plain Text) -->
@@ -636,17 +626,14 @@
 
             <div id="draw-card" data-in="draw" class="bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
                 <p id="draw-empty" class="mb-2 text-slate-700 dark:text-slate-200"></p>
-                <details id="draw-tech" class="pp-details mt-4">
-                    <summary class="text-sm font-semibold text-slate-800 dark:text-slate-200">Technical details</summary>
+                <div id="draw-tech">
                     <div class="pt-3 space-y-4">
-                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono truncate">drand randomness: <span id="results-ts-display" class="text-pp-blue dark:text-blue-400 font-semibold"></span></p>
-                            <p id="results-draw-info" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono"></p>
                     <div class="md:col-span-5 space-y-4">
                         <div>
                             <label for="gen-timestamp" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">
-                                Unix Timestamp (to look up drand)
+                                Draw time <span class="text-slate-500 dark:text-slate-400 font-normal">(Unix timestamp)</span>
                             </label>
-                            <div class="flex gap-2">
+                            <div class="flex gap-2 max-w-sm">
                                 <input type="text" id="gen-timestamp" inputmode="numeric" placeholder="e.g. 1765985580"
                                     class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-pp-blue focus:border-pp-blue transition">
                                 <button type="button" id="btn-current-time" title="For testing only"
@@ -661,10 +648,10 @@
 
                         <div>
                             <label for="gen-drand-seed" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
-                                drand Randomness Value <span class="text-slate-500 dark:text-slate-400 font-normal">(filled in by Fetch drand)</span>
+                                Random number <span class="text-slate-500 dark:text-slate-400 font-normal">(from drand)</span>
                             </label>
                             <div class="flex gap-2">
-                                <input type="text" id="gen-drand-seed" readonly placeholder="Click Fetch drand above"
+                                <input type="text" id="gen-drand-seed" readonly placeholder="After the draw time"
                                 class="w-full px-3.5 py-2.5 bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-pp-blue transition">
                                 <button type="button" id="btn-fetch-drand"
                                     class="shrink-0 px-4 py-2.5 bg-pp-blue hover:bg-blue-800 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">
@@ -684,7 +671,7 @@
                         Generate Pairings
                     </button>
                     </div>
-                </details>
+                </div>
             </div>
         </section>
 
@@ -1183,54 +1170,42 @@
                 <p class="text-xs px-3 py-2 rounded-lg border bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200">For sharing only. Use the original post to verify the draw.</p>
             </div>
         </section>
-
-
-        <section id="intro" class="relative bg-white dark:bg-slate-900 border border-pp-border dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm transition-colors duration-200">
-            <button type="button" id="btn-intro" aria-expanded="true" class="absolute right-4 top-5 sm:right-5 sm:top-6 px-2 py-1 text-xs font-semibold text-pp-blue dark:text-blue-300 hover:underline underline-offset-2"><span>Hide</span><span class="sr-only"> how provably fair pairings work</span></button>
-            <div class="flex flex-row gap-3 items-start">
-                <div class="w-8 h-8 rounded-lg bg-pp-blueLight dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 flex items-center justify-center shrink-0 text-pp-blue dark:text-blue-300">
-                    <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/>
-                    </svg>
-                </div>
-                <div class="intro-text space-y-2 min-w-0 flex-1">
-                    <h2 class="pr-14 min-h-8 flex items-center text-sm font-semibold text-slate-900 dark:text-white">How provably fair pairings work</h2>
-                    <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                        In short: the host commits to the player list and the rules first, the random number comes from a public source nobody controls, and anyone can re-run the draw to check it. Open a section below to read more.
-                    </p>
-                    <details id="guide-why" class="pp-details rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
-                        <summary class="text-xs sm:text-sm font-semibold text-pp-blue dark:text-blue-300">Why this tool exists</summary>
+        <!-- How it works -->
+        <section id="panel-how" class="hidden">
+                <div class="space-y-2">
+                    <details id="guide-why" open class="pp-details rounded-2xl border border-pp-border dark:border-slate-700 bg-white dark:bg-slate-900 px-4 sm:px-5 py-4 shadow-sm">
+                        <summary class="text-base font-semibold text-slate-900 dark:text-white">Why this tool exists</summary>
                         <div class="mt-3 space-y-2">
-                            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                            <p class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
                                 When a host draws a tournament bracket, the players have to take their word that it was fair. Nobody can tell whether the names were really drawn at random, or whether a friend quietly got an easier path or an extra bye. This tool takes trust out of it: the bracket comes from a random number the host can't choose, and anyone can re-run the draw themselves and get exactly the same result.
                             </p>
-                            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">It rests on three simple ideas:</p>
-                            <ul class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 list-disc list-inside">
+                            <p class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">It rests on three simple ideas:</p>
+                            <ul class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed space-y-1.5 list-disc list-inside">
                                 <li><strong class="text-slate-800 dark:text-slate-100">Commit first.</strong> Before the draw, the host publishes the final player list and the rules, together with a <em>fingerprint</em>: a short code calculated from them. Change even one letter afterwards and the fingerprint no longer matches.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">A random number nobody controls.</strong> At a time announced in advance, the draw uses a number from <strong class="text-slate-800 dark:text-slate-100">drand</strong>, a free public randomness service run by a group of independent organisations. Nobody, the host included, can know or change that number beforehand.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">Anyone can check.</strong> The same list, rules and random number always produce the same draw. So any player can paste the host's posts into this page and see an exact match, or a mismatch.</li>
                             </ul>
                         </div>
                     </details>
-                    <details id="guide-steps" class="pp-details rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
-                        <summary class="text-xs sm:text-sm font-semibold text-pp-blue dark:text-blue-300">How to use it, step by step</summary>
+                    <details id="guide-steps" class="pp-details rounded-2xl border border-pp-border dark:border-slate-700 bg-white dark:bg-slate-900 px-4 sm:px-5 py-4 shadow-sm">
+                        <summary class="text-base font-semibold text-slate-900 dark:text-white">How to use it, step by step</summary>
                         <div class="mt-3">
-                            <p class="mb-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">A draw has four steps: Announce, Players, Draw and Results. They stand above it, with the one that needs you marked, and the box under them says what to do. The button that copies a post is under that post. What you type is saved in this browser while you type. "My draws" shows every draw that still needs something, and starts a new one from a past tournament or from nothing.</p>
-                            <ol class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5 list-decimal list-inside">
+                            <p class="mb-2 text-sm text-slate-700 dark:text-slate-200 leading-relaxed">A draw has four steps: Announce, Players, Draw and Results. They stand above it, with the one that needs you marked, and the box under them says what to do. The button that copies a post is under that post. What you type is saved in this browser while you type. "My draws" shows every draw that still needs something, and starts a new one from a past tournament or from nothing.</p>
+                            <ol class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed space-y-1.5 list-decimal list-inside">
                                 <li><strong class="text-slate-800 dark:text-slate-100">1. Announce: pick the draw time.</strong> Choose a date and time (UTC) that leaves you time to post the final list first. It starts at the next full hour. Click <strong class="text-slate-800 dark:text-slate-100">Copy announcement</strong> and post it before signups close. This fixes the moment the random number will come from. Tick "Announce the format too" to post the rules with it: the groups, the length of a set, how players are ranked, and rules of your own.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">2. Players: publish the final list.</strong> When signups close, enter the seeded players (in seed order) and the unseeded players (in signup order, first signup at the top), then choose the format: single or double elimination, or a Bo3 bracket, with its bye limit, a gauntlet, a round robin with its groups, or Swiss with its number of rounds, or the wins and losses that end it. For teams, choose how many players each of them has: 1 means that there are no teams. Set the First-Come-First-Serve percentage. Click <strong class="text-slate-800 dark:text-slate-100">Copy player list post</strong> and publish it before the draw time. That is your commitment, and the form locks so the list and the rules can't quietly change.</li>
-                                <li><strong class="text-slate-800 dark:text-slate-100">3. Draw: at the draw time.</strong> Once the time has passed, click <strong class="text-slate-800 dark:text-slate-100">Draw</strong>. The page gets the random number (it asks three public drand servers and only accepts matching answers) and makes the pairings. Click <strong class="text-slate-800 dark:text-slate-100">Copy pairings post</strong> and publish it. The separate buttons Fetch drand and Generate Pairings are under Technical details.</li>
+                                <li><strong class="text-slate-800 dark:text-slate-100">3. Draw: at the draw time.</strong> Once the time has passed, click <strong class="text-slate-800 dark:text-slate-100">Draw</strong>. The page gets the random number (it asks three public drand servers and only accepts matching answers) and makes the pairings. Click <strong class="text-slate-800 dark:text-slate-100">Copy pairings post</strong> and publish it. The separate buttons Fetch drand and Generate Pairings stand under it, with the draw time and the random number.</li>
                                 <li><strong class="text-slate-800 dark:text-slate-100">4. Results: while it is played.</strong> Click a match to enter its result, and copy the results post whenever you like.</li>
                             </ol>
-                            <p class="mt-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed"><strong class="text-slate-800 dark:text-slate-100">Anyone can check, under Check a draw.</strong> Paste the player list post published before the draw time, along with the pairings post and the format announcement if there is one, and click <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed. A pairings post or verify link on its own never earns it, because the host writes those after the draw.</p>
-                            <p class="mt-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed"><strong class="text-slate-800 dark:text-slate-100">Challenges: no pairings at all.</strong> For tournaments in which players challenge whoever they like. Choose Points (battles trade points), Possession (whoever loses goes under the winner), King of the hill, a Gym challenge or an Open Gauntlet (the winner stays on for whoever comes forward next), then log the challenges and results. Nothing is drawn, so the steps above do not apply. The best can go on to a bracket or another stage from there.</p>
-                            <p class="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">Hosts: each draw is saved under History, at the top left of the page, when you copy its announcement or list post, or generate it. You can close the page and open the draw again later, even before its draw time. During the tournament, enter the scores under Results: it fills in the bracket, ranks the groups, and sets up the next round of a Swiss tournament or the next stage, such as a bracket or new groups for the best of each group. A match for third place, tiers for the positions in a team, and weekly line-ups are set there too. So are the deadlines of every round, with reminders to copy for matches that are still to be played. If a post is too long for one Discord message, buttons to copy it in parts appear under it. When checking a draw, paste all of its parts together.</p>
+                            <p class="mt-3 text-sm text-slate-700 dark:text-slate-200 leading-relaxed"><strong class="text-slate-800 dark:text-slate-100">Anyone can check, under Check a draw.</strong> Paste the player list post published before the draw time, along with the pairings post and the format announcement if there is one, and click <strong class="text-slate-800 dark:text-slate-100">Verify Fairness</strong>. The tool fetches the same random number itself and recomputes everything. "Exact Match" means the pairings, the list and the rules are exactly what was committed. A pairings post or verify link on its own never earns it, because the host writes those after the draw.</p>
+                            <p class="mt-3 text-sm text-slate-700 dark:text-slate-200 leading-relaxed"><strong class="text-slate-800 dark:text-slate-100">Challenges: no pairings at all.</strong> For tournaments in which players challenge whoever they like. Choose Points (battles trade points), Possession (whoever loses goes under the winner), King of the hill, a Gym challenge or an Open Gauntlet (the winner stays on for whoever comes forward next), then log the challenges and results. Nothing is drawn, so the steps above do not apply. The best can go on to a bracket or another stage from there.</p>
+                            <p class="mt-2 text-sm text-slate-700 dark:text-slate-200 leading-relaxed">Hosts: each draw is saved under History, at the top left of the page, when you copy its announcement or list post, or generate it. You can close the page and open the draw again later, even before its draw time. During the tournament, enter the scores under Results: it fills in the bracket, ranks the groups, and sets up the next round of a Swiss tournament or the next stage, such as a bracket or new groups for the best of each group. A match for third place, tiers for the positions in a team, and weekly line-ups are set there too. So are the deadlines of every round, with reminders to copy for matches that are still to be played. If a post is too long for one Discord message, buttons to copy it in parts appear under it. When checking a draw, paste all of its parts together.</p>
                         </div>
                     </details>
-                    <details id="guide-formats" class="pp-details rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
-                        <summary class="text-xs sm:text-sm font-semibold text-pp-blue dark:text-blue-300">The formats, and what each of them can do</summary>
+                    <details id="guide-formats" class="pp-details rounded-2xl border border-pp-border dark:border-slate-700 bg-white dark:bg-slate-900 px-4 sm:px-5 py-4 shadow-sm">
+                        <summary class="text-base font-semibold text-slate-900 dark:text-white">The formats, and what each of them can do</summary>
                         <div class="mt-3 space-y-4">
-                            <dl class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5">
+                            <dl class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed space-y-1.5">
                                 <div><dt class="inline font-bold text-slate-800 dark:text-slate-100">Single elimination.</dt> <dd class="inline">Lose once and you are out. It can end in a final of three if that means fewer byes, or stop when a chosen number are left, who go on to another stage.</dd></div>
                                 <div><dt class="inline font-bold text-slate-800 dark:text-slate-100">Double elimination.</dt> <dd class="inline">You are out after your second loss. Whoever loses goes on in the losers bracket, and the winners of both brackets meet in the grand final.</dd></div>
                                 <div><dt class="inline font-bold text-slate-800 dark:text-slate-100">Bo3 bracket.</dt> <dd class="inline">Everyone plays two sets each round, against two different opponents. Win both and you are through, lose both and you are out. At one each there is a tiebreaker. It can end in a final of three too.</dd></div>
@@ -1259,8 +1234,8 @@
                                     </tbody>
                                 </table>
                             </div>
-                            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed"><strong class="text-slate-800 dark:text-slate-100">A title match.</strong> Every format that ends with one winner can have one more match after it: the winner against the reigning champion, who was not in the draw. It is a tickbox under Announce and Results. With teams, the champions are a team too.</p>
-                            <div class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5">
+                            <p class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed"><strong class="text-slate-800 dark:text-slate-100">A title match.</strong> Every format that ends with one winner can have one more match after it: the winner against the reigning champion, who was not in the draw. It is a tickbox under Announce and Results. With teams, the champions are a team too.</p>
+                            <div class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed space-y-1.5">
                                 <p class="font-bold text-slate-800 dark:text-slate-100">What is different with teams</p>
                                 <ul class="space-y-1.5 list-disc list-inside">
                                     <li><strong class="text-slate-800 dark:text-slate-100">A match between two teams</strong> is made of one match for each player, against the opponent in the same position. Brackets and gauntlets always have a winner: if it is level, the winners from both teams play each other. In a round robin or Swiss a level match counts as a tie, unless you choose that they play it out.</li>
@@ -1270,25 +1245,25 @@
                                     <li><strong class="text-slate-800 dark:text-slate-100">A round robin by division</strong> is only for teams, and only as a first stage. Teams do not meet as a whole: all first players are one division, all second players the next, and so on, and every result counts for the team. It can have up to 64 teams.</li>
                                 </ul>
                             </div>
-                            <div class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5">
+                            <div class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed space-y-1.5">
                                 <p><strong class="text-slate-800 dark:text-slate-100">Only an order</strong> puts up to 2,000 names in a random order, for a draft, for who picks first, or for a giveaway. There are no matches and no results.</p>
                                 <p><strong class="text-slate-800 dark:text-slate-100">Challenges</strong> is for tournaments without a draw: Points, Possession, King of the hill, a Gym challenge, or a gauntlet in a fixed order or for whoever comes forward. It is for players, not teams, and the best can go on to any format in the table.</p>
                             </div>
                         </div>
                     </details>
-                    <details id="guide-inside" class="pp-details rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
-                        <summary class="text-xs sm:text-sm font-semibold text-pp-blue dark:text-blue-300">What happens inside the draw</summary>
+                    <details id="guide-inside" class="pp-details rounded-2xl border border-pp-border dark:border-slate-700 bg-white dark:bg-slate-900 px-4 sm:px-5 py-4 shadow-sm">
+                        <summary class="text-base font-semibold text-slate-900 dark:text-white">What happens inside the draw</summary>
                         <div class="mt-3">
-                            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                            <p class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
                                 Seeded players keep their seed order. Every other player gets a <em>hash</em>, a scrambled code made from the random number and their name (technically <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-pp-blue dark:text-blue-300 font-mono text-xs border border-slate-200 dark:border-slate-700">SHA-256(randomness + "|" + playerName)</code>), and those codes decide who gets in. The bye limit sets the bracket size, and signups beyond what fits become substitutes. The First-Come-First-Serve percentage reserves that share of the places for the earliest signups; the remaining places go to the lowest hashes. Everyone who gets in is then placed in the bracket by a second, separate hash, so neither signing up early nor how they got in changes their chances of any slot. Two fingerprints are published: the <strong class="text-slate-800 dark:text-slate-100">list fingerprint</strong> (the draw time and both player lists) and the <strong class="text-slate-800 dark:text-slate-100">draw-policy fingerprint</strong>, which also locks in the bracket padding, the bye limit and the First-Come-First-Serve percentage.
                             </p>
-                            <p class="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                            <p class="mt-2 text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
                                 A round robin is drawn whole: the groups, who plays whom in which round, the order of the matches and which name comes first all come from the same random number. Seeds are spread evenly over the groups. The number of groups and the largest group size are locked in by the draw-policy fingerprint.
                             </p>
                         </div>
                     </details>
-                    <details id="hash-guide" class="pp-details rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
-                        <summary class="text-xs sm:text-sm font-semibold text-pp-blue dark:text-blue-300">Exactly how every hash is calculated (to check by hand or with a chatbot)</summary>
+                    <details id="hash-guide" class="pp-details rounded-2xl border border-pp-border dark:border-slate-700 bg-white dark:bg-slate-900 px-4 sm:px-5 py-4 shadow-sm">
+                        <summary class="text-base font-semibold text-slate-900 dark:text-white">Exactly how every hash is calculated (to check by hand or with a chatbot)</summary>
                         <div class="mt-3 space-y-3">
                             <div class="pb-3 border-b border-slate-200 dark:border-slate-700"><button type="button" id="btn-copy-guide" class="px-3 py-2 bg-pp-blue hover:bg-blue-800 text-white text-xs font-semibold rounded-xl shadow-sm transition active:scale-95">Copy calculation guide</button></div>
                             <div id="hash-guide-body" tabindex="0" role="region" aria-label="Calculation guide" class="space-y-2 max-h-96 overflow-y-auto overscroll-contain pr-1"></div>
@@ -1685,13 +1660,12 @@ The place of everyone in the list comes from this hash, lowest first:
 17. Where to see this in the tool
 Announce: the format fingerprint is at the end of the format announcement.
 
-Players and Draw: both fingerprints are in the technical details under the player lists, and "Show Proof / Hash Table" lists every player's hash input and hash. Below them are the placement hashes of a bracket (the hash for k = 0 if groups are kept apart), or the first hash (k = 0) of each purpose of a round robin, or the hash of every pair of a Swiss round.
+Players and Draw: both fingerprints are under the player list post, and "Show Proof / Hash Table" lists every player's hash input and hash. Below them are the placement hashes of a bracket (the hash for k = 0 if groups are kept apart), or the first hash (k = 0) of each purpose of a round robin, or the hash of every pair of a Swiss round.
 
 Check a draw: recomputes everything from the posts and compares it with what was published.</script>
                         </div>
                     </details>
                 </div>
-            </div>
         </section>
         </main>
 
@@ -1778,7 +1752,7 @@ Check a draw: recomputes everything from the posts and compares it with what was
     <footer id="footer" class="border-t border-pp-border dark:border-slate-700 bg-white dark:bg-slate-900 mt-10 transition-colors duration-200">
         <div class="relative max-w-5xl mx-auto px-4 sm:px-6 py-2.5 text-xs text-slate-600 dark:text-slate-300">
             <details id="footer-more" class="pp-details">
-                <summary class="w-fit font-semibold">Your player lists stay in this browser<span id="footer-publish"></span></summary>
+                <summary class="w-fit font-semibold"><span>Your player lists stay in this browser<span id="footer-publish"></span></span></summary>
                 <div id="footer-text" class="pt-3 pb-1 text-center space-y-3">
                 <div class="text-balance leading-relaxed">All SHA-256 hashing is computed locally in your browser using the Web Crypto API. No player data is sent anywhere, except a draw that its host publishes on the tournament list. Your community name, author name, name converter lists and draw history are saved only in this browser. The page only loads its font from a public CDN, and asks the public drand servers for the random number.</div>
                 <div class="text-balance leading-relaxed">

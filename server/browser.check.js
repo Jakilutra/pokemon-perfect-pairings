@@ -48,7 +48,7 @@ const shots = process.env.PP_SHOTS || '';
 
     // The draw time comes, the pairings are drawn, and a second device gets the same draw
     await h.evaluate(ts => { const real = Date.now.bind(Date), ahead = ts * 1000 + 60000 - real(); Date.now = () => real() + ahead; }, Number(draw.ts));
-    await h.click('#btn-to-draw'); await h.click('#draw-tech summary'); await h.click('#btn-fetch-drand'); await h.waitForFunction(() => document.getElementById('gen-drand-seed').value);
+    await h.click('#btn-to-draw'); await h.click('#btn-fetch-drand'); await h.waitForFunction(() => document.getElementById('gen-drand-seed').value);
     await h.click('#btn-generate'); await h.waitForFunction(() => document.getElementById('plain-text-output').value);
     await until(h, 'is not on the list yet'); await h.click('#btn-publish'); await until(h, 'The list is up to date');
     const pad = await device(), i = await open(pad);

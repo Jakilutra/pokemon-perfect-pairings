@@ -58,7 +58,7 @@ describe('publishing', () => {
     H.fillGenerate(c, { players: names(4), ts: H.TS }); await H.fetchDrand(c); c.$('gen-drand-seed').value = '';
     await H.copyThrough(c, 'btn-copy-listpost');
     assert.match(status(c), /is not on the tournament list\.$/); await publish(c);
-    const [first] = s.draws.values(); assert.equal(first.state, 'listed'); assert.equal(first.summary.policy_hash, drawn(c)[0].id); assert.deepEqual(first.summary.names, ['P1', 'P2', 'P3', 'P4']); assert.match(first.summary.posts.list, /Draw policy fingerprint: [0-9a-f]{64}/);
+    const [first] = s.draws.values(); assert.equal(first.state, 'listed'); assert.equal(first.summary.policy_hash, drawn(c)[0].id); assert.deepEqual(first.summary.names, ['P1', 'P2', 'P3', 'P4']); assert.match(first.summary.posts.list, /Draw policy fingerprint: `[0-9a-f]{64}`/);
     assert.match(status(c), /The list is up to date/); assert.ok(!shown(c, 'btn-publish'));
     await H.fetchDrand(c); await H.generate(c);
     assert.match(status(c), /What changed since then/); await publish(c);
@@ -86,7 +86,9 @@ describe('publishing', () => {
     const [p] = s.draws.values(), ts = Number(ann.ts), sum = p.summary;
     const check = async (more, { hash = `#t=${T}.${D}`, fail = false } = {}) => { const v = await boot({ hash, list: async what => { if (what === 'me') return { status: 200, host: null }; if (fail) throw new Error('offline'); return { status: 200, tournament: { id: T, draws: [{ id: D, ...sum, draw_time: ts, ...more }] } }; } }); await waitFor(() => H.resultVisible(v) || /\S/.test(v.$('toast').textContent), { message: 'the check' }); return { v, banner: v.$('verify-status-banner').textContent.replace(/\s+/g, ' ') }; };
     const good = await check({ list_at: ts - 7200 });
-    assert.match(good.banner, /VERIFIED.*The format announcement is the one committed with this draw.*had this fingerprint .*2.* before the draw time.*by the clock of this site/); assert.match(good.v.$('ver-paste').value, /^Format announcement\n\nCommunity: PP\nTournament: Cup\nFormat: /); assert.match(good.v.$('ver-paste').value, /Final player list/);
+    assert.match(good.banner, /VERIFIED.*The format announcement is the one committed with this draw.*had this fingerprint .*2.* before the draw time.*by the clock of this site/); assert.match(good.v.$('ver-paste').value, /^## Format announcement\n\n[^]*\*\*Community:\*\* PP *\n\*\*Tournament:\*\* Cup *\n\*\*Format:\*\* /); assert.match(good.v.$('ver-paste').value, /Final player list/);
+    // Posts that were published as plain text, before they kept their formatting, are read the same
+    const plain = sum.posts.list.replace(/^(## |> |- )/gm, '').replace(/\*\*|`| +$/gm, ''), old = await check({ list_at: ts - 7200, posts: { ...sum.posts, list: plain } }); assert.match(plain, /^Final player list\n/); assert.match(old.banner, /VERIFIED.*had this fingerprint/); old.v.$('btn-fill-post').click(); assert.match((await H.runVerify(old.v)).banner, /VERIFIED.*the one committed/);
     // The posts in the box are whole: filling in from them gives the same
     good.v.$('btn-fill-post').click(); assert.match((await H.runVerify(good.v)).banner, /VERIFIED.*the one committed/);
     // The list cannot vouch for a player list it got later, or for another one
@@ -100,7 +102,7 @@ describe('publishing', () => {
     const teams = n => Array.from({ length: n }, (_, i) => `Team ${i + 1}: T${i + 1}a, T${i + 1}b`).join('\n');
     for (const [format, players] of [['bracket', names(5)], ['double', names(5)], ['bo3', names(5)], ['gauntlet', names(4)], ['rr', names(4)], ['swiss', names(4)], ['order', names(4)], ['teams', teams(3)], ['teamdouble', teams(3)], ['teambo3', teams(4)], ['teamgauntlet', teams(3)], ['teamrr', teams(3)], ['teamdiv', teams(4)], ['teamswiss', teams(4)]]) {
       const c = await boot(); named(c, 'Cup'); await H.hostDraw(c, { players, format }); await c.window.eval('updateFingerprint()');
-      assert.equal(c.window.eval('publication(publishEntry()).summary.posts.list'), c.window.eval(`plainDoc(document.getElementById('list-preview')._blocks)`), format);
+      assert.equal(c.window.eval('publication(publishEntry()).summary.posts.list'), c.window.eval(`richPost(document.getElementById('list-preview')._blocks)`), format);
     }
   });
 

@@ -45,10 +45,10 @@ test('every cell of the table is what the page does, for players and for teams',
   assert.ok(!P.call('nextKinds', true).some(([k]) => k === 'teamdiv'));
 });
 
-test('the links under the format menus open it, also when the introduction is folded away', async () => {
+test('the links under the format menus open it, on the page that explains everything', async () => {
   for (const at of [0, 1]) {
-    const c = await H.boot({ storage: { 'pp-seen': '1' } }), guide = c.$('guide-formats'), links = c.document.querySelectorAll('[data-open-formats]'); assert.equal(links.length, 2);
-    assert.equal(guide.open, false); assert.ok(c.$('intro').classList.contains('folded')); links[at].click();
-    assert.equal(guide.open, true); assert.ok(!c.$('intro').classList.contains('folded')); assert.equal(c.$('hash-guide').open, false); assert.equal(c.document.activeElement, guide.querySelector('summary'));
+    const c = await H.boot(), guide = c.$('guide-formats'), links = c.document.querySelectorAll('[data-open-formats]'); assert.equal(links.length, 2);
+    assert.equal(guide.open, false); links[at].click();
+    assert.equal(guide.open, true); assert.equal(c.window.eval('activeTab'), 'how'); assert.equal(c.$('hash-guide').open, false); assert.equal(c.document.activeElement, guide.querySelector('summary'));
   }
 });

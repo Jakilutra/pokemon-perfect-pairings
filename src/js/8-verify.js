@@ -184,7 +184,7 @@
                 if (found?.seeded && (lines(found.seeded.join('\n')) !== lines(link.s) || lines(found.unseeded.join('\n')) !== lines(link.u))) other.push('player list');
                 const inTime = !!d.list_at && early > 0 && link.g === d.policy_hash && !other.length;
                 if (announcement && d.format_hash) verifyContext.format = { text: announcement, stated: d.format_hash, extra: [] };
-                document.getElementById('ver-paste').value = [announcement && d.format_hash ? `Format announcement\n\n${announcement}\n\nFormat fingerprint: ${d.format_hash}` : '', (inTime || other.length) && list ? list : ''].filter(Boolean).join('\n\n');
+                document.getElementById('ver-paste').value = [announcement && d.format_hash ? /^## /.test(list || '') ? renderDoc(formatDoc(Number(link.t), announcement, d.format_hash), 'md') : `Format announcement\n\n${announcement}\n\nFormat fingerprint: ${d.format_hash}` : '', (inTime || other.length) && list ? list : ''].filter(Boolean).join('\n\n');
                 verifyContext.read = document.getElementById('ver-paste').value;   // the link has filled the fields already
                 if (inTime) verifyContext.unconfirmed.clear();
                 verifyContext.source = `<p class="text-xs mt-2 font-semibold">${other.length ? `The player list post on the tournament list gives a different ${listed(other)} from this draw. Ask the host which is right, and look for the host's own post.` : inTime ? `The tournament list had this fingerprint ${formatDuration(early)} before the draw time. That is by the clock of this site, so compare it with the host's own post as well.`

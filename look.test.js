@@ -231,19 +231,17 @@ describe('folded options', () => {
   });
 });
 
-describe('the introduction', () => {
-  test('is open on a first visit, folded on the next, and remembers a choice', async () => {
-    const first = await boot(), folded = c => c.$('intro').classList.contains('folded');
-    assert.equal(folded(first), false);
-    const next = await boot({ storage: { 'pp-seen': '1' } });
-    assert.ok(folded(next));
-    assert.equal(next.$('btn-intro').getAttribute('aria-expanded'), 'false');
-    next.$('btn-intro').click();
-    assert.equal(folded(next), false);
-    assert.equal(folded(await boot({ storage: { 'pp-seen': '1', 'pp-intro': 'show' } })), false);
-    const linked = await boot({ storage: { 'pp-seen': '1' } });
-    linked.document.querySelector('[data-open-guide]').click();
-    assert.equal(folded(linked), false, 'the guide links open it');
-    assert.ok(linked.$('hash-guide').open);
+describe('how it works', () => {
+  test('is a page of its own, and the links to a part of it open that page with the part in view', async () => {
+    const c = await boot(), at = () => c.window.eval('activeTab'); c.$('tab-generate').click();
+    c.$('panel-generate').querySelector('[data-open-guide]').click();
+    assert.equal(at(), 'how'); assert.equal(c.window.location.hash, '#how'); assert.ok(c.$('hash-guide').open); assert.equal(c.document.activeElement, c.$('hash-guide').querySelector('summary'));
+    assert.equal(c.document.querySelector('#sitenav [aria-current]').id, 'tab-how');
+    c.$('btn-start-new'); assert.equal(c.document.querySelectorAll('#intro').length, 0);
+  });
+  test('the technical details of each step are in view, with nothing to open first', async () => {
+    const c = await boot(), folded = id => { for (let e = c.$(id).parentElement; e; e = e.parentElement) if (e.tagName === 'DETAILS' && !e.open) return true; return false; };
+    for (const id of ['tp-output', 'btn-copy-timestamp', 'list-fingerprint', 'policy-fingerprint', 'gen-timestamp', 'gen-drand-seed', 'drand-round-info', 'btn-fetch-drand', 'btn-generate']) assert.equal(folded(id), false, id);
+    assert.ok(c.$('tp-output').closest('.grid').contains(c.$('tp-utc-preview')), 'the timestamp stands next to the draw time');
   });
 });

@@ -92,7 +92,7 @@
         }
 
         // The steps of a draw, in the order they are done, and the pages that have nothing to do with it. Players and Draw share a panel.
-        const STEP_TABS = ['timestamp', 'generate', 'draw', 'play'], PAGES = ['verify', 'challenge', 'names'], STEP_NAMES = { timestamp: 'Announce', generate: 'Players', draw: 'Draw', play: 'Results' };
+        const STEP_TABS = ['timestamp', 'generate', 'draw', 'play'], PAGES = ['verify', 'challenge', 'names', 'how'], STEP_NAMES = { timestamp: 'Announce', generate: 'Players', draw: 'Draw', play: 'Results' };
 
         // A step is empty or short for a moment before it is filled, and the browser then moves the page up. So the row of steps is put back where it was,
         // or to the top if it was out of view: then the new step starts there. Another page starts at its top.

@@ -74,12 +74,7 @@
                 });
             })();
 
-            // Calculation guide: opened from the "How every hash is calculated" links, and copyable for pasting into a chatbot
-            document.querySelectorAll('[data-open-guide]').forEach(btn => btn.addEventListener('click', () => {
-                const guide = document.getElementById('hash-guide');
-                guide.open = true;
-                if (guide.scrollIntoView) guide.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }));
+            // Calculation guide: can be copied for pasting into a chatbot
             document.getElementById('btn-copy-guide').addEventListener('click', async () => {
                 await copyText(document.getElementById('hash-guide-text').textContent,
                     'Calculation guide copied. Paste it into a chatbot together with the posts you want checked.');
@@ -225,13 +220,13 @@
             document.getElementById('btn-test-draw').addEventListener('click', () => { setGenTimestamp(Math.floor(Date.now() / 1000) - 6, true); switchTab('generate'); });   // a round that is certainly published
             document.querySelectorAll('.picture-copy').forEach(b => b.addEventListener('click', copyPicture));
             document.querySelectorAll('.picture-download').forEach(b => b.addEventListener('click', downloadPicture));
-            setupIntro();
+            setupGuide();
             setupFolds();
             setupPlay();
             setupExtras();
             setupReminders();
             setupChallenge();
-            document.getElementById('tab-names').addEventListener('click', () => switchTab('names'));
+            for (const tab of ['names', 'how']) document.getElementById(`tab-${tab}`).addEventListener('click', () => switchTab(tab));
             ['tab-play', 'btn-to-play'].forEach(id => document.getElementById(id).addEventListener('click', () => switchTab('play')));
 
             const el = id => document.getElementById(id);
@@ -420,7 +415,6 @@
                     subList.replaceChildren(...substitutes.map(name => { const li = document.createElement('li'); li.textContent = name; return li; }));
                     subWrap.classList.toggle('hidden', substitutes.length === 0);
                     document.getElementById('results-match-count').textContent = order ? plural(order.length, 'name') : plural(plan ? plan.matches : pairs.length + (second?.length || 0), 'match', 'matches');
-                    document.getElementById('results-ts-display').textContent = seed;
                     lastDraw = { event, ts: genTsInput.value.trim(), seed, hash: fingerprint, policyHash: policyFingerprint, pad: opts.pad, reset: opts.reset, three: opts.three, left: opts.left, playoff: opts.playoff, byeCap: opts.byeCap, fcfs: opts.fcfs,
                         version: versionOf(opts), apart: opts.apart, rules: opts.rules, rulesHash: opts.rulesHash, format: opts.format, groups: opts.groups, groupMax: opts.groupMax, swiss: opts.swiss, tiers: opts.tiers, tierDraw: opts.tierDraw, tierOrder: tiers, order, bye, plan, entrants, drawn: isSwiss(opts) ? [swissGroup(opts.swiss, { pairs, bye }, unseeded)] : groups, pairs, second, posted, teamSize: hasTeams(opts) ? teamSizeOf([...seeded, ...unseeded]) : 0, tags: opts.tags, at: opts.at,
                         seeded: document.getElementById('gen-seeded').value,
@@ -428,8 +422,6 @@
                         seededCount: seeded.length, admissionRecords: proof.filter(x => x.status) };
                     setPreview('res-preview', resultsDoc());
                     renderBracket(pairs, { ...opts, tierOrder: tiers }, event, pictureCaption(lastDraw));
-                    document.getElementById('results-draw-info').textContent =
-                        `Draw time: ${new Date(Number(lastDraw.ts) * 1000).toUTCString()} · drand quicknet round #${roundFor(Number(lastDraw.ts)).round}`;
 
                     const tbody = document.getElementById('proof-table-body');
                     tbody.replaceChildren(...[...proof, ...streams].map((row, idx) => {

@@ -83,23 +83,13 @@
             renderProgress();
         }
 
-        // The introduction folds away for someone who has been here before, unless they opened it themselves
-        function setupIntro() {
-            const card = document.getElementById('intro'), btn = document.getElementById('btn-intro');
-            const fold = folded => { card.classList.toggle('folded', folded); btn.setAttribute('aria-expanded', String(!folded)); btn.firstElementChild.textContent = folded ? 'Show' : 'Hide'; };
-            let choice = null, seen = false;
-            try { choice = localStorage.getItem('pp-intro'); seen = localStorage.getItem('pp-seen') === '1'; localStorage.setItem('pp-seen', '1'); } catch (e) { /* storage blocked */ }
-            fold(choice ? choice === 'hide' : seen);
-            btn.addEventListener('click', () => {
-                const folded = !card.classList.contains('folded');
-                fold(folded);
-                try { localStorage.setItem('pp-intro', folded ? 'hide' : 'show'); } catch (e) { /* storage blocked */ }
-            });
-            document.querySelectorAll('[data-open-guide]').forEach(b => b.addEventListener('click', () => fold(false)));
-            document.querySelectorAll('[data-open-formats]').forEach(b => b.addEventListener('click', () => {
-                fold(false);
-                const guide = document.getElementById('guide-formats'); guide.open = true;
-                guide.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-                guide.querySelector('summary').focus({ preventScroll: true });
-            }));
+        // The links to a part of "How it works": that page, with the part open and in view
+        function setupGuide() {
+            const open = id => {
+                sayPage('how'); switchTab('how');
+                const part = document.getElementById(id); part.open = true;
+                part.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+                part.querySelector('summary').focus({ preventScroll: true });
+            };
+            for (const [link, id] of [['guide', 'hash-guide'], ['formats', 'guide-formats']]) document.querySelectorAll(`[data-open-${link}]`).forEach(b => b.addEventListener('click', () => open(id)));
         }

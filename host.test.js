@@ -173,7 +173,7 @@ describe('the other pages', () => {
   });
 
   test('each has an address of its own, for a reload and for links from the tournament list', async () => {
-    for (const [hash, tab] of [['#check', 'verify'], ['#challenges', 'challenge'], ['#names', 'names']]) { const c = await boot({ hash }); assert.equal(view(c), 'work'); assert.equal(c.window.eval('activeTab'), tab); c.$('btn-all-draws').click(); assert.equal(c.window.location.hash, ''); c.$(`tab-${tab}`).click(); assert.equal(c.window.location.hash, hash); }
+    for (const [hash, tab] of [['#check', 'verify'], ['#challenges', 'challenge'], ['#names', 'names'], ['#how', 'how']]) { const c = await boot({ hash }); assert.equal(view(c), 'work'); assert.equal(c.window.eval('activeTab'), tab); c.$('btn-all-draws').click(); assert.equal(c.window.location.hash, ''); c.$(`tab-${tab}`).click(); assert.equal(c.window.location.hash, hash); }
   });
 });
 

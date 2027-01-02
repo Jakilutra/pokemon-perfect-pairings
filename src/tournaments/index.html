@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tournaments — Pokémon Perfect Pairings</title>
+    <title>Tournament listing — Pokémon Perfect Pairings</title>
     <!-- build:theme -->
     <style>
 /* build:styles */
@@ -23,7 +23,18 @@
         .road .step:hover { border-color: rgb(var(--pp-border)); }
         .dark .road .step:hover { border-color: rgb(var(--slate-700)); }
         .road-box { padding: 1.1rem 1.5rem; border-radius: 0 0 1rem 1rem; background: var(--box); color: var(--ink); overflow-wrap: anywhere; }
-        .post { white-space: pre-wrap; overflow-wrap: anywhere; }
+        .post { overflow-wrap: anywhere; }
+        .post .rich { font-size: .9375rem; }
+        .rich h4 { font-size: 1.25rem; font-weight: 700; margin: 0 0 .5rem; color: rgb(var(--slate-900)); }
+        .rich h5 { font-size: 1.0625rem; font-weight: 700; margin: 1rem 0 .25rem; color: rgb(var(--slate-900)); }
+        .rich strong { color: rgb(var(--slate-900)); }
+        .dark :is(.rich h4, .rich h5, .rich strong) { color: #fff; }
+        .rich a { text-decoration: underline; text-underline-offset: 2px; }
+        .names { columns: 11rem; column-gap: 2rem; font-size: .9375rem; }
+        .names.teams { columns: auto; }
+        .names li { break-inside: avoid; padding: .15rem 0; }
+        @media (max-width: 639px) { .facts { row-gap: 0; } .facts dd { margin-bottom: .6rem; } }
+        .facts code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8125rem; }
         #detail h2, .t-title { overflow-wrap: anywhere; }
         .picture { background: #0f172a; }
         .picture img { display: block; margin: 0 auto; max-width: none; }
@@ -39,7 +50,7 @@
             </span>
             <div class="min-w-0">
                 <h1 class="font-title font-normal leading-none text-slate-900 dark:text-white" style="font-size: clamp(1.35rem, 5.4vw, 1.875rem)">Pokémon Perfect Pairings</h1>
-                <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">Friendly, provably fair brackets, round robins and Swiss</p>
+                <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">Friendly, provably fair draws for brackets and more.</p>
             </div>
         </div>
     </header>
@@ -53,13 +64,14 @@
                 </svg><span>Check a draw</span></a>
             <a href="pairings.html#challenges"><svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg><span>Challenges</span></a>
             <a href="pairings.html#names"><svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h13m0 0l-4-4m4 4l-4 4M17 17H4m0 0l4 4m-4-4l4-4"/></svg><span>Names</span></a>
-            <a href="tournaments.html" aria-current="page"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Tournaments</span></a>
+            <a href="tournaments.html" aria-current="page"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Listing</span></a>
+            <a href="pairings.html#how"><svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg><span>How it works</span></a>
         </nav>
 
         <p id="message" role="status" class="text-sm text-slate-600 dark:text-slate-300">Loading the tournaments…</p>
 
         <section id="list" class="hidden space-y-5" aria-label="List of tournaments">
-            <h2 class="page-head">Tournaments</h2>
+            <h2 class="page-head">Tournament listing</h2>
             <div id="communities" role="group" aria-label="Community" class="flex flex-wrap items-center gap-2"></div>
             <div class="flex flex-wrap items-center gap-3">
                 <div id="shelves" role="group" aria-label="Which tournaments" class="flex gap-2"></div>

@@ -333,7 +333,7 @@ describe('until a number of wins or losses', () => {
     const through = names(n).filter(p => fates(c)[p] === 'through'), order = table(c); assert.deepEqual(order.slice(0, through.length).map(r => r.id).sort(), [...through].sort());
     const worth = r => ({ through: 2, out: 0 })[r.fate] * 100 + won[r.id] - lost[r.id]; assert.deepEqual(order.map(worth), order.map(worth).sort((a, b) => b - a)); if (n === 16) assert.deepEqual([through.length, order[0].lost, order.at(-1).won], [8, 0, 0]);
     assert.match(c.$('play-winner').textContent, /^Through: /); assert.deepEqual([...c.$('stage-count').options].map(o => o.value), [String(through.length)]); const post = c.window.eval(`renderDoc(playDoc(playState()), 'md')`); assert.equal((post.match(/, through/g) || []).length, through.length); assert.match(post, /Standings after round \d of up to \d/); assert.match(post, /Whoever is through comes first/);
-    if (!c.$('btn-stage').disabled) { c.$('btn-stage').click(); await settle(); assert.equal(c.$('opt-format').value, 'bracket'); assert.equal([...c.window.eval('parsePlayers')(`${c.$('gen-seeded').value}\n${c.$('gen-players').value}`)].length, through.length); }
+    if (!c.$('btn-stage').disabled) { c.$('btn-stage').click(); await settle(); assert.equal(c.$('opt-format').value, 'bracket'); assert.equal([...c.window.eval('parsePlayers')(`${c.$('gen-seeded').value}\n${c.$('gen-players').value}`)].length, through.length); await settle(); await settle(); }
   });
 
   test('somebody who is through or out and is typed in again is pointed out, and is not called new', async () => {

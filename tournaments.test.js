@@ -66,18 +66,19 @@ describe('around the list', () => {
 describe('one tournament', () => {
   test('its stages are there, the newest first, with a link to check each', async () => {
     const p = await visit(LIST, { hash: `#${id(1)}` }), heads = [...p.document.querySelectorAll('#detail h3')].map(h => h.textContent); assert.deepEqual(heads, ['Final', 'Round 1']);
-    assert.equal(p.document.querySelector('#detail section a').getAttribute('href'), `pairings.html#t=${id(1)}.${id(11)}`); assert.match(p.$('detail').textContent, /Player list published.*, an? hour before|60 minutes before the draw/); assert.match(p.$('detail').textContent, /Players \(2\)Ann\nBob/);
+    assert.equal(p.document.querySelector('#detail section a').getAttribute('href'), `pairings.html#t=${id(1)}.${id(11)}`); assert.match(p.$('detail').textContent, /Player list published.*, an? hour before|60 minutes before the draw/); assert.match(p.$('detail').textContent, /Players \(2\)AnnBob/);
   });
   test('it does not claim more than it can show about the time of the list', async () => {
     const late = tournament(5, 'Late', 'X', false, [draw(5, { list_at: now - 60, other_lists: [{ hash: 'd'.repeat(64), at: now - 7200 }] })]), p = await visit([late], { hash: `#${id(5)}` }), text = p.$('detail').textContent;
     assert.match(text, /after the draw time\. So this site cannot show that it was posted in time/); assert.match(text, /Another player list was published .* and then replaced after the draw time\. Its fingerprint was d{64}/);
   });
   test('four steps say how far a draw is, and whatever speaks against it stands in view', async () => {
-    const look = async more => { const p = await visit([tournament(1, 'Cup', 'PP', false, [draw(1, more)])], { hash: `#${id(1)}` }); return { steps: [...p.$('detail').querySelectorAll('.step')].map(x => x.dataset.state).join(' '), now: p.$('detail').querySelector('[aria-current="step"] .step-name')?.textContent, box: p.$('detail').querySelector('.road-box').textContent, open: !!p.$('detail').querySelector('.stage > dl') }; };
-    assert.deepEqual(await look({ state: 'announced', draw_time: now + 7200, list_at: null, status: '' }), { steps: 'done now later later', now: 'Players', box: 'Draw in 2 hours', open: false });
-    const waiting = await look({ state: 'listed', draw_time: now + 7200, list_at: now, status: '' }); assert.deepEqual([waiting.steps, waiting.now, waiting.open], ['done done now later', 'Draw', false]); assert.match(waiting.box, /The player list was published 2 hours before the draw/);
+    const look = async more => { const p = await visit([tournament(1, 'Cup', 'PP', false, [draw(1, more)])], { hash: `#${id(1)}` }); return { steps: [...p.$('detail').querySelectorAll('.step')].map(x => x.dataset.state).join(' '), now: p.$('detail').querySelector('[aria-current="step"] .step-name')?.textContent, box: p.$('detail').querySelector('.road-box').textContent, facts: p.$('detail').querySelector('.stage > dl')?.textContent || '', ...(p.$('detail').querySelector('.text-amber-700') ? { against: p.$('detail').querySelectorAll('.text-amber-700').length } : {}) }; };
+    const waiting0 = await look({ state: 'announced', draw_time: now + 7200, list_at: null, status: '' }); assert.ok(waiting0.facts.includes(`Unix timestamp${now + 7200}`)); assert.match(waiting0.facts, /drand quicknet round \d{8}/);
+    assert.deepEqual(await look({ state: 'announced', draw_time: now + 7200, list_at: null, status: '' }), { steps: 'done now later later', now: 'Players', box: 'Draw in 2 hours', facts: waiting0.facts });
+    const waiting = await look({ state: 'listed', draw_time: now + 7200, list_at: now, status: '' }); assert.deepEqual([waiting.steps, waiting.now], ['done done now later', 'Draw']); assert.match(waiting.box, /The player list was published 2 hours before the draw/);
     assert.equal((await look({ state: 'playing' })).steps, 'done done done now'); assert.equal((await look({ state: 'finished', winner: 'Ann' })).steps, 'done done done done'); assert.equal((await look({ state: 'drawn', about: 'order', status: '' })).steps, 'done done done');
-    for (const bad of [{ list_at: now }, { other_lists: [{ hash: H, at: now - 8000 }] }, { other_formats: [{ hash: H, at: now - 8000 }] }]) { const r = await look(bad); assert.ok(r.open, JSON.stringify(bad)); if (bad.list_at) assert.doesNotMatch(r.box, /before the draw/); }
+    for (const bad of [{ list_at: now }, { other_lists: [{ hash: H, at: now - 8000 }] }, { other_formats: [{ hash: H, at: now - 8000 }] }]) { const r = await look(bad); assert.equal(r.against, 1, JSON.stringify(bad)); if (bad.list_at) assert.doesNotMatch(r.box, /before the draw/); }
     const open = await visit([tournament(1, 'Open', 'PP', false, [draw(1, { draw_time: 0, state: 'playing', status: 'Ann leads', about: 'points' })])], { hash: `#${id(1)}` }); assert.equal(open.$('detail').querySelectorAll('.step').length, 0, 'a challenge has no draw'); assert.match(open.$('detail').querySelector('.road-box').textContent, /Ann leads/);
   });
 
@@ -95,5 +96,37 @@ describe('one tournament', () => {
     const mine = [{ ...LIST[0], mine: true }], p = await visit(mine, { hash: `#${id(1)}`, host: { name: 'Lutra', token: 'tok' } });
     button(p, 'Move to the archive').click(); await sleep(20); assert.deepEqual(p.asked.find(a => a[0] === 'archive'), ['archive', { id: id(1), archived: true }, 'tok']);
     button(p, 'Take it off the list').click(); await sleep(10); assert.ok(!p.asked.some(a => a[0] === 'remove')); button(p, 'Click again to take it off').click(); await sleep(20); assert.deepEqual(p.asked.find(a => a[0] === 'remove'), ['remove', { id: id(11) }, 'tok']);
+  });
+});
+
+describe('posts with their formatting', () => {
+  const helpers = require('./helpers');
+  after(helpers.closeAll);
+  const opened = async posts => { const p = await visit([tournament(1, 'Cup', 'PP', false, [draw(1, { posts })])], { hash: `#${id(1)}` }); return { p, folds: [...p.document.querySelectorAll('#detail .rich')] }; };
+  const ODD = ['*star*', '__under__', '[x](https://evil.test)', '`code`', '<img src=x onerror=alert(1)>', '~~gone~~', 'a||b||c', '1. one', '- dash', '# head', '> quote', 'back\\slash\\', '**', '***', '_', '[8] Bob', 'Ann (<t:1:R>)', 'Team: x'];
+  // The same elements with the same text, whatever the two pages call a heading, and wherever a link opens
+  const shape = el => el.innerHTML.replace(/<(\/?)h[24][^>]*>/g, '<$1h>').replace(/<a [^>]*href="([^"]*)"[^>]*>/g, '<a href="$1">').replace(/ start="1"/g, '');
+
+  test('the post on the list is the one of the preview, for odd names too', async () => {
+    for (const [format, players, marked] of [['bracket', ODD], ['rr', ODD.slice(0, 9)], ['rr', ODD.slice(9)], ['order', ODD], ['swiss', ODD], ['double', ODD.slice(2, 12)], ['teams', ODD.slice(0, 4).map((n, i) => `T${i} ${n.replace(/[:,]/g, '')}: a${i}, b${i}`)]]) {
+      const c = await helpers.boot(); await helpers.hostDraw(c, { players: players.join('\n'), format });
+      if (format !== 'order') { c.$('tab-play').click(); const m = [...c.window.eval('playState()').matches].find(x => x.open !== false && x.key); c.window.eval('setResult')(m.key, { win: 0, go: null, a: 2, b: 0, t: 0, how: '', at: 0, note: '' }); }
+      const docs = { results: c.window.eval('(() => { const s = playState(); return s ? playDoc(s) : null; })()'), pairings: c.window.eval('resultsDoc()'), list: c.$('list-preview')._blocks }, keys = Object.keys(docs).filter(k => docs[k]), { p, folds } = await opened(Object.fromEntries(keys.map(k => [k, c.window.eval('richPost')(docs[k])])));
+      assert.equal(folds.length, keys.length); assert.deepEqual(p.errors, []);
+      keys.forEach((k, i) => { const t = c.document.createElement('div'); t.innerHTML = c.window.eval('renderDoc')(docs[k], 'html'); assert.equal(shape(folds[i]), shape(t), `${format}, ${k}`); });
+      assert.equal(p.document.querySelectorAll('#detail :is(img, script, iframe)').length, 0);
+      if (docs.results) assert.ok(folds[0].querySelector('strong'), 'the winner stands out');
+    }
+  });
+  test('only web addresses become links, and HTML stays text', async () => {
+    const { p, folds: [f] } = await opened({ results: '## Hi\n\n[a](javascript:alert(1)) <script>x</script> <b>no</b> **yes** [b](https://ok.test/x)\n\n**open *never closed' });
+    assert.deepEqual([...f.querySelectorAll('a')].map(a => a.getAttribute('href')), ['https://ok.test/x']); assert.equal(p.document.querySelectorAll('#detail :is(script, b)').length, 0); assert.match(f.textContent, /<script>x<\/script> <b>no<\/b> yes/); assert.match(f.textContent, /open never closed/);
+  });
+  test('what was published before as plain text gets its headings and names of lines', async () => {
+    const { folds: [f] } = await opened({ results: 'Final results\n\nCommunity: PP\nSets: First-to-2-wins\n\nRound 1\n\n[1] Flo 2-0 Eve [8]\n[4] Bob 2-0 Dee [5]\n\nFinal\n\n[1] Flo 2-0 Cy [2]' });
+    assert.deepEqual([...f.querySelectorAll('h4, h5')].map(h => h.textContent), ['Final results', 'Round 1', 'Final']); assert.deepEqual([...f.querySelectorAll('strong')].map(h => h.textContent), ['Community:', 'Sets:']); assert.equal(f.querySelectorAll('br').length, 2); assert.match(f.textContent, /\[1\] Flo 2-0 Cy \[2\]/);
+  });
+  test('without a picture the newest post is open, and the players are a list', async () => {
+    const { p } = await opened({ list: '## Final player list', announcement: 'Format: x' }); assert.deepEqual([...p.document.querySelectorAll('#detail details')].map(d => [d.querySelector('summary').textContent, d.open]), [['Players (2)', false], ['Player list post', true], ['Format announcement', false]]); assert.equal(p.document.querySelectorAll('.names li').length, 2);
   });
 });

@@ -164,7 +164,7 @@ describe('wording of the copy buttons on the Generate tab', () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-describe('the introduction: short summary, then click-to-open sections', () => {
+describe('how it works: a short summary, then click-to-open sections', () => {
   test('each step names its actions in the order the tool is used', async () => {
     const c = await boot();
     const [s1, s2, s3, s4] = [...c.$('guide-steps').querySelectorAll('ol > li')].map((el => el.textContent.replace(/\s+/g, ' ').trim()));
@@ -181,42 +181,37 @@ describe('the introduction: short summary, then click-to-open sections', () => {
   const intro = async () => {
     const c = await boot();
     const card = c.$('hash-guide').closest('.space-y-2');
-    return { c, card, kids: [...card.children], section: id => c.$(id) };
+    c.$('tab-how').click(); return { c, card, kids: [...card.children], title: c.$('progress-title'), line: c.$('tool-note').querySelector('p') };
   };
 
-  test('the card is a heading, a short summary, and five sections in reading order', async () => {
-    const { kids } = await intro();
-    assert.deepEqual(kids.map(k => k.tagName), ['H2', 'P', 'DETAILS', 'DETAILS', 'DETAILS', 'DETAILS', 'DETAILS']);
-    assert.deepEqual(kids.slice(2).map(k => k.id), ['guide-why', 'guide-steps', 'guide-formats', 'guide-inside', 'hash-guide']);
-    assert.deepEqual(kids.slice(2).map(k => clean(k.querySelector('summary'))), [
+  test('the page is a heading, a short summary, and five sections in reading order', async () => {
+    const { kids, title, c } = await intro();
+    assert.deepEqual(kids.map(k => k.tagName), ['DETAILS', 'DETAILS', 'DETAILS', 'DETAILS', 'DETAILS']);
+    assert.equal(c.$('tab-how').getAttribute('aria-current'), 'page'); assert.ok(!c.$('panel-how').classList.contains('hidden'));
+    assert.deepEqual(kids.map(k => k.id), ['guide-why', 'guide-steps', 'guide-formats', 'guide-inside', 'hash-guide']);
+    assert.deepEqual(kids.map(k => clean(k.querySelector('summary'))), [
       'Why this tool exists',
       'How to use it, step by step',
       'The formats, and what each of them can do',
       'What happens inside the draw',
       'Exactly how every hash is calculated (to check by hand or with a chatbot)']);
-    assert.equal(clean(kids[0]), 'How provably fair pairings work');
+    assert.equal(clean(title), 'How the provably fair pairings work');
   });
 
-  test('every section starts closed, and opening one leaves the others alone', async () => {
+  test('the first section starts open, and opening one leaves the others alone', async () => {
     const { kids } = await intro();
-    const sections = kids.slice(2);
-    assert.ok(sections.every(d => d.open === false), 'all closed by default');
+    const sections = kids;
+    assert.deepEqual(sections.map(d => d.open), [true, false, false, false, false]);
     sections[1].open = true;
-    assert.deepEqual(sections.map(d => d.open), [false, true, false, false, false]);
+    assert.deepEqual(sections.map(d => d.open), [true, true, false, false, false]);
     sections[1].open = false;
   });
 
-  test('only the heading, one short summary line and the section titles show while everything is closed', async () => {
-    const { kids } = await intro();
-    const shown = clean(kids[0]) + ' ' + clean(kids[1]) + ' ' + kids.slice(2).map(d => clean(d.querySelector('summary'))).join(' ');
-    assert.ok(shown.length < 700, `${shown.length} characters are visible before anything is opened`);
-  });
-
   test('the summary line is in plain words with no technical terms', async () => {
-    const { kids } = await intro();
-    const text = clean(kids[1]);
+    const { line } = await intro();
+    const text = clean(line);
     assert.match(text, /commits to the player list and the rules first/);
-    assert.match(text, /anyone can re-run the draw/);
+    assert.match(text, /anyone can run the draw again/);
     for (const jargon of JARGON) assert.doesNotMatch(text, jargon, `summary line should not use ${jargon}`);
   });
 
@@ -262,7 +257,7 @@ describe('the introduction: short summary, then click-to-open sections', () => {
 
   test('every section has the turning-arrow style', async () => {
     const { c, kids } = await intro();
-    assert.ok(kids.slice(2).every(d => /\bpp-details\b/.test(d.className)));
+    assert.ok(kids.every(d => /\bpp-details\b/.test(d.className)));
     const css = [...c.document.querySelectorAll('style')].map(s => s.textContent).join('\n');
     assert.match(css, /details\.pp-details\[open\][^{]*summary::before\s*\{[^}]*rotate\(/, 'the arrow turns when a section is open');
   });
