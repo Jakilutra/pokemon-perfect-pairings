@@ -63,7 +63,7 @@ To undo all of it, delete the files, the database and the scheduled task for the
 
 `php tournaments-api.php setup` ends with a command. Run it once, in a PowerShell that was opened as administrator: from then on Windows saves the whole list every night at 00:05. To make one at once: `php tournaments-api.php backup`.
 
-- The files go to `tournaments-backups`, beside `tournaments-settings.php`, or to the folder under `'backups'` in the settings. It is never inside the web folder. If that folder is in Dropbox, there is a copy away from the server too. They hold what only the host can see, such as contact marks, so do not share the folder. They hold no passwords.
+- The files go to `tournaments-backups`, beside `tournaments-settings.php`, or to the folder under `'backups'` in the settings. It is never inside the web folder. If that folder is in Dropbox, there is a copy away from the server too. They hold what only the host can see, such as which players were marked as in touch, so do not share the folder. They hold no passwords.
 - After each backup the earlier ones are deleted if everything in them is in the new one as well. A draw that has gone on since then counts as there.
 - If a draw is gone, or lost its winner, its players or a post, the earlier file stays. The public draws page then says so to the host who published it, with a button to put it back. After "This was on purpose" the file goes after 30 days.
 - Hosts can also export their own tournaments as a file, and import one, under Backups on the public draws page. Nothing newer on the list is replaced. The times of publishing in a file only count if this server wrote it and its `client_secret` and database password are still the same. Otherwise the draws count as published at the import.
@@ -73,7 +73,7 @@ To undo all of it, delete the files, the database and the scheduled task for the
 ## What it keeps, and who can see it
 
 - **Everyone** can read what a host published: names, format, times, fingerprints, pairings, results and the picture.
-- **Only the host who published it** can read the rest of the saved draw, such as contact marks, on any device after connecting.
+- **Only the host who published it** can read the rest of the saved draw, such as which players were marked as in touch, on any device after connecting.
 - **Passwords:** the page and this server never see one. The forum asks for it on its own page and only tells this server which account it is. The forum's token is thrown away after that.
 - A connection lasts 30 days, or until Disconnect. Whoever is taken off `hosts` in the settings is out at once.
 - `pp_log` has one line for every publication, with the time and the fingerprints. Lines are only added.
