@@ -321,6 +321,7 @@
             get('new-past-choice').classList.toggle('hidden', !past.length);
             const series = get('new-from-series').checked && Object.keys(SERIES)[0];
             get('new-series').classList.toggle('hidden', !series);
+            const number = Number(get('new-number').value); get('new-number-note').textContent = number > 1 ? `The one before it was #${number - 1}.` : number === 1 ? 'This is the first one.' : '';
             const from = get('new-from-past').checked ? past.find(d => d.id === select.value) : null;
             get('new-past').classList.toggle('hidden', !from); get('new-copied').classList.toggle('hidden', !from); get('new-blank').classList.toggle('hidden', !!from || !!series);
             if (!from) return;
@@ -361,6 +362,7 @@
                 try { const r = await getPublished(); say(r.error || publishedText(r)); } catch (e) { say('The public list could not be reached. Try again.'); }
                 renderStart();
             });
+            get('new-number').addEventListener('input', renderNewDraw);
             ['new-from-past', 'new-from-blank', 'new-from-series', 'new-past'].forEach(id => get(id).addEventListener('change', renderNewDraw));
             get('btn-start-host').addEventListener('click', askNewDraw);
             get('btn-back-draw').addEventListener('click', () => switchTab(lastStepTab));

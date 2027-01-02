@@ -104,6 +104,15 @@ describe('the Discord posts', () => {
     await c.window.eval('hostDraws').fresh(null, c.window.eval('nextSeries')('rby-tb-ou-master')); assert.equal(c.$('gen-tournament').value, 'RBY TB OU Master Tournament 5'); assert.match(post(c, 'Signups').split('\n')[0], /Master Tournament #4\*?\*? ← /);
   });
 
+  test('a bigger tournament has more rounds, each with its own post and deadline', async () => {
+    for (const [n, stages] of [[4, ['Round 1', 'Finals']], [8, ['Round 1', 'Round 2', 'Finals']], [12, ['Round 1', 'Round 2', 'Semifinals', 'Finals']], [20, ['Round 1', 'Round 2', 'Quarterfinals', 'Semifinals', 'Finals']], [40, ['Round 1', 'Round 2', 'Round 3', 'Quarterfinals', 'Semifinals', 'Finals']]]) {
+      const c = await master(4, Array.from({ length: n }, (_, i) => `P${i + 1}`)); assert.deepEqual([...c.document.querySelectorAll('#series-tabs button')].map(b => b.dataset.stage), ['Signups', ...stages, 'Results', 'Forum post']);
+      for (let m; (m = c.window.eval('playState()').matches.find(x => x.known && !x.result));) c.window.eval('setResult')(m.key, won(0, 3, 1));
+      const forum = post(c, 'Forum post'), due = s => Number(post(c, s).match(/<t:(\d+):F>/)[1]); stages.forEach((s, i) => { assert.ok(post(c, s).includes(`(Brackets): ${s}__`)); assert.ok(forum.includes(`[SPOILER=${s} Scores]`), s); if (i) assert.equal(due(s) - due(stages[i - 1]), 7 * 86400, s); });
+      assert.equal((forum.match(/Season Points?\[/g) || []).length, n); assert.match(forum, /Battles Completed: \[\/B\]\d+\/\d+ \(100%\)/);
+    }
+  });
+
   test('a long post is divided between matches, and what is hidden stays hidden', async () => {
     const c = await third(), links = Array.from({ length: 5 }, (_, i) => `https://replay.pokemonshowdown.com/gen1tradebacksou-271106565${i}-oil7rt5ned133jf04p7b8u16okg3y7cpw`);
     for (const m of P(c).get('playState()').matches.filter(m => m.round === 1)) c.window.eval('saveResults')(d => ({ replays: { ...d.replays, [m.key]: { who: m.ids.join('\n'), links } } }));
@@ -119,7 +128,7 @@ describe('the Discord posts', () => {
 describe('hosting with the preset', () => {
   const past = { storage: {} };
   test('from the start screen to the draw: every step is saved, and copying the signups post announces it', async () => {
-    const c = await H.boot(past); c.$('btn-start-host').click(); assert.equal(c.$('new-number').value, '4'); c.$('new-from-series').click(); c.$('btn-new-start').click(); await H.waitFor(() => c.document.querySelector('main').dataset.view === 'work'); await settle();
+    const c = await H.boot(past); c.$('btn-start-host').click(); assert.equal(c.$('new-number').value, '4'); c.$('new-from-series').click(); assert.equal(c.$('new-number-note').textContent, 'The one before it was #3.'); c.$('btn-new-start').click(); await H.waitFor(() => c.document.querySelector('main').dataset.view === 'work'); await settle();
     assert.equal(c.$('ann-tournament').value, 'RBY TB OU Master Tournament 4'); assert.equal(c.$('ann-community').value, 'Pokémon Perfect'); assert.equal(c.$('ann-sets').value, '5'); assert.ok(c.$('ann-third').checked); assert.equal(c.$('ann-tiers').value, 'RBY TB OU'); assert.equal(c.$('ann-on').checked, true);
     assert.ok(c.$('panel-timestamp').contains(c.$('series'))); assert.ok(!c.$('series').classList.contains('hidden'));
     c.$('series-signups').value = 'Ann\nBob'; c.$('series-signups').dispatchEvent(new c.window.Event('input', { bubbles: true }));

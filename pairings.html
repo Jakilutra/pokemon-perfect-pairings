@@ -123,9 +123,10 @@
         .series-tab[aria-pressed="true"], .dark .series-tab[aria-pressed="true"] { border-color: rgb(var(--pp-blue)); background: rgb(var(--pp-blue)); color: #fff; }
         .people-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 6.5rem) minmax(0, 1.2fr); gap: .5rem; align-items: center; font-size: .875rem; }
         .people-head { font-size: .75rem; font-weight: 600; }
-        #new-series { display: flex; align-items: center; gap: .6rem; margin-left: 2rem; font-weight: 600; }
+        #new-series { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-left: 2rem; font-weight: 600; }
+        #new-series span { font-weight: 400; }
         #new-series.hidden { display: none; }
-        #new-number { width: 5.5rem; padding: .4rem .6rem; border: 1px solid rgb(var(--slate-300)); border-radius: .6rem; background: rgb(var(--white)); color: rgb(var(--slate-900)); }
+        #new-number { width: 5rem; margin-left: .25rem; padding: .4rem .6rem; border: 1px solid rgb(var(--slate-300)); border-radius: .6rem; background: rgb(var(--white)); color: rgb(var(--slate-900)); }
         .dark #new-number { border-color: rgb(var(--slate-700)); background: rgb(var(--slate-800)); color: #fff; }
         #sitenav > * { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.75rem; padding: 0 .8rem; border: 1px solid rgb(var(--pp-border)); border-radius: .75rem; background: rgb(var(--white)); font-size: .9375rem; line-height: 1.15; font-weight: 600; text-align: center; color: rgb(var(--slate-700)); }
         #sitenav > .hidden { display: none; }
@@ -341,7 +342,7 @@
             <fieldset class="new-choices">
                 <legend class="sr-only">Start from</legend>
                 <label class="new-choice"><input type="radio" name="new-from" id="new-from-series"><span><b>RBY TB OU Master Tournament</b><span>Its format, scoring and deadlines, and the posts for Discord and the forum.</span></span></label>
-                <label id="new-series" class="hidden">Number <input type="number" id="new-number" min="1" max="9999" inputmode="numeric"></label>
+                <div id="new-series" class="hidden"><label>Master Tournament # <input type="number" id="new-number" min="1" max="9999" inputmode="numeric" aria-describedby="new-number-note"></label><span id="new-number-note"></span></div>
                 <label id="new-past-choice" class="new-choice"><input type="radio" name="new-from" id="new-from-past" checked><span><b>A past tournament</b><span>Use its format and rules again.</span></span></label>
                 <select id="new-past" aria-label="Which tournament"></select>
                 <label class="new-choice"><input type="radio" name="new-from" id="new-from-blank"><span><b>Nothing</b><span>Every setting goes back to its default.</span></span></label>
@@ -9533,6 +9534,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             get('new-past-choice').classList.toggle('hidden', !past.length);
             const series = get('new-from-series').checked && Object.keys(SERIES)[0];
             get('new-series').classList.toggle('hidden', !series);
+            const number = Number(get('new-number').value); get('new-number-note').textContent = number > 1 ? `The one before it was #${number - 1}.` : number === 1 ? 'This is the first one.' : '';
             const from = get('new-from-past').checked ? past.find(d => d.id === select.value) : null;
             get('new-past').classList.toggle('hidden', !from); get('new-copied').classList.toggle('hidden', !from); get('new-blank').classList.toggle('hidden', !!from || !!series);
             if (!from) return;
@@ -9573,6 +9575,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 try { const r = await getPublished(); say(r.error || publishedText(r)); } catch (e) { say('The public list could not be reached. Try again.'); }
                 renderStart();
             });
+            get('new-number').addEventListener('input', renderNewDraw);
             ['new-from-past', 'new-from-blank', 'new-from-series', 'new-past'].forEach(id => get(id).addEventListener('change', renderNewDraw));
             get('btn-start-host').addEventListener('click', askNewDraw);
             get('btn-back-draw').addEventListener('click', () => switchTab(lastStepTab));

@@ -101,7 +101,7 @@
             <fieldset class="new-choices">
                 <legend class="sr-only">Start from</legend>
                 <label class="new-choice"><input type="radio" name="new-from" id="new-from-series"><span><b>RBY TB OU Master Tournament</b><span>Its format, scoring and deadlines, and the posts for Discord and the forum.</span></span></label>
-                <label id="new-series" class="hidden">Number <input type="number" id="new-number" min="1" max="9999" inputmode="numeric"></label>
+                <div id="new-series" class="hidden"><label>Master Tournament # <input type="number" id="new-number" min="1" max="9999" inputmode="numeric" aria-describedby="new-number-note"></label><span id="new-number-note"></span></div>
                 <label id="new-past-choice" class="new-choice"><input type="radio" name="new-from" id="new-from-past" checked><span><b>A past tournament</b><span>Use its format and rules again.</span></span></label>
                 <select id="new-past" aria-label="Which tournament"></select>
                 <label class="new-choice"><input type="radio" name="new-from" id="new-from-blank"><span><b>Nothing</b><span>Every setting goes back to its default.</span></span></label>
