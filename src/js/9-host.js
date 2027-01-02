@@ -133,7 +133,7 @@
         // How far a draw has been played, kept with it so that the list of open draws can say so
         const standingOf = s => s ? { p: s.played, n: s.total, w: String(s.champion || s.winner || '').slice(0, 200), c: !!s.complete, g: !!s.goOn } : null;
         const cleanStanding = s => s && Number.isSafeInteger(s.p) && Number.isSafeInteger(s.n) && s.p >= 0 && s.n >= s.p ? { p: s.p, n: s.n, w: typeof s.w === 'string' ? s.w.slice(0, 200) : '', c: s.c === true, g: s.g === true } : null;
-        // What is only kept for the host's own screen. It does not make a draw different from the one on the tournament list.
+        // What is only kept for the host's own screen. It does not make a draw different from the one on the public list.
         const keptSteps = d => { const t = v => Number.isSafeInteger(v) && v > 0 && v < 8e15, s = cleanStanding(d.standing); return { ...(t(d.listedAt) ? { listedAt: d.listedAt } : {}), ...(t(d.postedAt) ? { postedAt: d.postedAt } : {}), ...(s ? { standing: s } : {}) }; };
         const countIn = (...lists) => lists.reduce((n, text) => n + parsePlayers(text).length, 0);
         const factsOf = (d, draws, s = d.standing) => ({ ts: Number(d.ts), announced: true, committed: !isAnnounced(d), listed: d.listed, listedAt: d.listedAt, players: countIn(d.seeded, d.players), teams: hasTeams(d), drawn: !!d.seed, order: isOrder(d), posted: !!d.postedAt, postedAll: !!d.postedAt && d.postedAt > d.updated,
@@ -149,7 +149,7 @@
         const PAGE_NOTES = {
             verify: ['Check a draw', 'Paste the host\'s posts. The page makes the draw again and compares.'],
             challenge: ['Challenges', 'The players challenge whoever they like, and you write down who won.'],
-            names: ['Name Converter', 'Turns a Discord post into a forum post, or back, with everyone\'s other name.'],
+            names: ['Name converter', 'Turns a Discord post into a forum post, or back, with everyone\'s other name.'],
             how: ['How the provably fair pairings work', 'The host commits to the player list and the rules first, the random number comes from a public source nobody controls, and anyone can run the draw again to check it.']
         };
         function pageNote(tab) {
@@ -217,7 +217,7 @@
 
         async function publishAfterCopy() {
             const d = publishEntry();
-            if (d?.pub && publishNote?.id !== d.id && d.pub.mark === pubMark(d)) { showToast(copiedMessage(lastCopied, 'Copied. The tournament list is up to date already.'), 'success'); return; }
+            if (d?.pub && publishNote?.id !== d.id && d.pub.mark === pubMark(d)) { showToast(copiedMessage(lastCopied, 'Copied. The public list is up to date already.'), 'success'); return; }
             const done = await publishDraw(true);
             if (done) showToast(copiedMessage(lastCopied, 'Copied and published. Now paste it into your thread.'), 'success'); else showToast(`Copied, but not published. ${publishNote?.text || ''}`.trim(), 'error');
         }
@@ -354,7 +354,7 @@
                 if (!listServer.host) { connectHost(); return; }
                 const say = text => { get('start-status').textContent = text; };
                 say('Getting your draws…');
-                try { const r = await getPublished(); say(r.error || publishedText(r)); } catch (e) { say('The tournament list could not be reached. Try again.'); }
+                try { const r = await getPublished(); say(r.error || publishedText(r)); } catch (e) { say('The public list could not be reached. Try again.'); }
                 renderStart();
             });
             ['new-from-past', 'new-from-blank', 'new-past'].forEach(id => get(id).addEventListener('change', renderNewDraw));
@@ -368,7 +368,7 @@
             // The times on the start screen, unless something on it is being used
             setInterval(() => { if (mainView() === 'start' && !get('start').contains(document.activeElement?.closest?.('button'))) renderStart(); }, 30000);
         }
-        // The address says which page it is, for a reload and for links from the tournament list
+        // The address says which page it is, for a reload and for links from the public list
         const PAGE_HASHES = { verify: '#check', challenge: '#challenges', names: '#names', how: '#how' }, pageIn = hash => Object.keys(PAGE_HASHES).find(k => PAGE_HASHES[k] === hash);
         function sayPage(tab) { const hash = PAGE_HASHES[tab] || ''; if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash); }
         // What the page opens with: the top of the start screen, and not the place on the draw where the page was left

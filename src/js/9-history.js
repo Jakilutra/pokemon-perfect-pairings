@@ -30,7 +30,7 @@
             third: d.third === true, playoff: d.playoff === true, solo: d.solo === true, defence: d.defence === true, reigning: typeof d.reigning === 'string' ? cleanReigning(d.reigning) : '', titleSets: BEST_OF.includes(d.titleSets) ? d.titleSets : 0, labels: cleanLabels(Array.isArray(d.labels) ? d.labels : []), lineups: cleanLineups(d.lineups), swaps: d.swaps === undefined && Object.keys(cleanLineups(d.lineups)).length ? 'subs' : cleanSwaps(d.swaps) });
         // One saved draw, or null if it is not usable. Everything may come from an imported file, so nothing is taken on trust.
         // The id is the draw policy fingerprint, which covers the lists, the draw time, the event names and the settings.
-        const keptPub = d => { const pub = cleanPub(d.pub); return pub ? { pub } : {}; };   // its place on the tournament list
+        const keptPub = d => { const pub = cleanPub(d.pub); return pub ? { pub } : {}; };   // its place on the public list
         const cleanStage = s => ({ groups: Number.isInteger(s?.groups) && s.groups >= 1 && s.groups <= MAX_GROUPS ? s.groups : 1, groupMax: Number.isInteger(s?.groupMax) && s.groupMax >= 3 && s.groupMax <= MAX_GROUP_SIZE ? s.groupMax : MAX_GROUP_SIZE, left: leftOf(s?.left), ...(typeof s?.tiers === 'string' ? { tiers: cleanTiers(s.tiers.slice(0, 2000)).join(', '), tierDraw: s.tierDraw === true } : {}) });
         function cleanDraw(d) {
             if (isOpenChallenge(d)) return cleanChallenge(d);
@@ -96,7 +96,7 @@
             const first = !old && redrawOf && draws.find(d => d.id === redrawOf && d.format === details.format && sameNames(d.event, details.event) && people(d).filter(n => list.has(n)).length * 2 >= Math.max(list.size, people(d).length));
             // The bracket after a team round robin has the same positions
             const league = !old && hasTeams(details) && draws.find(d => d.id === (stageFrom || announcement?.from) && (isTeamLeague(d) || isTeamDiv(d)));
-            // On the tournament list, a list that is made again takes the place of the one before
+            // On the public list, a list that is made again takes the place of the one before
             const listed = !old && !announcement?.pub && redrawOf && draws.find(d => d.id === redrawOf && d.pub && sameEvent(d.event, details.event)), pub = announcement?.pub || listed?.pub;
             const sameRules = first && (first.rulesHash || '') === (details.rulesHash || '');
             const draw = cleanDraw({ ...(pub ? { pub } : {}), name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from || first?.from, ...play, ...(league ? { labels: league.labels, swaps: league.swaps } : {}), ...(before ? { bestOf: before.bestOf } : {}), ...(sameRules ? { bestOf: first.bestOf, playAll: first.playAll, lengths: first.lengths, ranking: first.ranking, diagonal: first.diagonal, third: first.third, playoff: first.playoff, solo: first.solo, defence: first.defence, reigning: first.reigning, titleSets: first.titleSets, labels: first.labels, swaps: first.swaps } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, playoff: old ? old.playoff : isTeamLeague(details) && details.playoff, id });
@@ -433,7 +433,7 @@
                     storeHistory(loadHistory().filter(x => x.id !== id));
                     storeDrafts(loadDrafts());   // without the one that belonged to it
                     if (id === challengeId) { rememberChallenge(null); renderChallenge(); }
-                    say(`Deleted "${drawTitle(d)}".${d.pub ? ' It is still on the tournament list.' : ''}`);
+                    say(`Deleted "${drawTitle(d)}".${d.pub ? ' It is still on the public list.' : ''}`);
                     el('btn-history-new').focus();
                 } else if (isOpenChallenge(d)) { disarm(); setOpen(false); openChallenge(id); }
                 else {

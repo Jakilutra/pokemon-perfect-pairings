@@ -692,8 +692,8 @@ describe('what the page talks to', () => {
     // One image is allowed: the bracket PNG is drawn from a data: URL built inside the page, which contacts nobody.
     assert.equal((html.match(/new Image\(/g) || []).length, 1);
     assert.match(html, /new Image\(\);\s*img\.src = 'data:image\/svg\+xml/);
-    // Two places only: the drand lookup, and the tournament list, which is always on the page's own site. publish.test.js checks that a draw goes there only after pressing Publish.
-    assert.equal((html.match(/\bfetch\(/g) || []).length, 2, 'exactly two fetch() calls, the drand lookup and the tournament list');
+    // Two places only: the drand lookup, and the public list, which is always on the page's own site. publish.test.js checks that a draw goes there only after pressing Publish.
+    assert.equal((html.match(/\bfetch\(/g) || []).length, 2, 'exactly two fetch() calls, the drand lookup and the public list');
     assert.equal(html.split('await fetch(`${LIST_SERVER}?do=').length, 2); assert.match(html, /const LIST_SERVER = 'tournaments-api\.php'/);
   });
 

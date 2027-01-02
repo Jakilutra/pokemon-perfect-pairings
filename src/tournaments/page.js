@@ -5,7 +5,7 @@
         async function ask(what, body) {
             const res = await fetch(`${SERVER}?do=${what}`, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-PP-Token': token }, body: JSON.stringify(body) });
             const data = await res.json();
-            if (data?.app !== 'pokemon-perfect-tournaments') throw new Error('No tournament list');
+            if (data?.app !== 'pokemon-perfect-tournaments') throw new Error('No public list');
             return data;
         }
 
@@ -187,7 +187,7 @@
         async function renderDetail(id) {
             const { status, tournament: t, error } = await ask(`tournament&id=${id}`);
             if (location.hash !== `#${id}`) return;   // another one was opened meanwhile
-            const back = make('a', 'start-small inline-flex items-center', 'All tournaments'); back.href = '#';
+            const back = make('a', 'start-small inline-flex items-center', 'All public draws'); back.href = '#';
             if (status !== 200) { get('detail').replaceChildren(back, make('p', 'mt-4', status === 404 ? 'This tournament is not on the list any more.' : error)); show('detail'); return; }
             const title = make('h2', 'page-head', t.title || 'Tournament'), hosts = [...new Set(t.draws.map(d => d.host).filter(Boolean))];
             title.tabIndex = -1;
@@ -215,10 +215,10 @@
                 if (location.hash.match(/^#([0-9a-f]{16})$/)) return;   // a tournament was opened meanwhile
                 if (r.status !== 200) throw new Error(r.error);
                 all = r.tournaments;
-                document.title = 'Tournament listing — Pokémon Perfect Pairings';
+                document.title = 'Public draws — Pokémon Perfect Pairings';
                 renderList(); show('list');
             } catch (e) {
-                get('message').textContent = 'The tournament list could not be loaded. Reload the page to try again.';
+                get('message').textContent = 'The public list could not be loaded. Reload the page to try again.';
                 show('message');
             }
         }

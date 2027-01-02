@@ -21,7 +21,7 @@
         async function askList(what, body) {
             const res = await fetch(`${LIST_SERVER}?do=${what}`, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-PP-Token': listServer?.host?.token || '' }, body: JSON.stringify(body) });
             const data = await res.json();
-            if (data?.app !== LIST_APP) throw new Error('Not the tournament list');
+            if (data?.app !== LIST_APP) throw new Error('Not the public list');
             return data;
         }
 
@@ -73,13 +73,13 @@
             if (!listServer) return;
             get('footer-publish').textContent = ' until you publish them';
             show('btn-list-connect', !host); show('btn-list-get', !!host); show('btn-list-leave', !!host);
-            get('list-host').textContent = host ? `Tournament list: connected as ${host.name}.` : 'Hosts can publish draws on the tournament list after connecting their forum account.';
+            get('list-host').textContent = host ? `Public list: connected as ${host.name}.` : 'Hosts can publish draws on the public list after connecting their forum account.';
             const d = ['verify', 'names', 'how'].includes(activeTab) ? null : publishEntry(), pub = d?.pub, note = d && publishNote?.id === d.id ? publishNote : null;
             show('publish', !!d && (!!host || !!pub));
             if (!d) return;
             const changed = pub && pub.mark !== pubMark(d);
-            get('publish-status').textContent = note ? note.text : !pub ? 'This draw is not on the tournament list.'
-                : `Published on the tournament list ${pubTime(pub.at)}. ${changed ? 'What changed since then is not on the list yet.' : 'The list is up to date.'}`;
+            get('publish-status').textContent = note ? note.text : !pub ? 'This draw is not on the public list.'
+                : `Published on the public list ${pubTime(pub.at)}. ${changed ? 'What changed since then is not on the list yet.' : 'The list is up to date.'}`;
             get('publish-status').classList.toggle('font-semibold', !!note);
             const btn = get('btn-publish');
             btn.textContent = publishBusy ? 'Publishing…' : !host ? 'Connect to publish' : note?.version ? 'Publish mine instead' : pub && !(note?.version === 0) ? 'Publish changes' : 'Publish';
@@ -105,11 +105,11 @@
             if (r?.status === 200) {
                 const saved = { id: r.id, t: r.tournament, v: r.version, at: r.at * 1000, mark };
                 storeHistory(loadHistory().map(x => x.id === d.id || x.pub?.id === r.id ? { ...x, pub: saved } : x));
-                if (!quiet) showToast('Published on the tournament list.', 'success');
+                if (!quiet) showToast('Published on the public list.', 'success');
             } else {
                 if (r?.status === 401) listServer.host = null;
                 // Another device published it since, or it was taken off the list
-                publishNote = { id: d.id, ...(r?.status === 409 && r.id ? { pub: { id: r.id, t: r.tournament, v: r.version } } : {}), text: r?.status === 409 ? r.id ? 'This draw is on the list already, published from another device. Which one do you want to keep?' : r.version ? 'Another device published a newer version of this draw. Which one do you want to keep?' : 'This draw was taken off the list. Publish it again?' : r?.error || 'The tournament list could not be reached, so nothing was published. Try again.', ...(r?.status === 409 ? { version: r.version } : {}) };
+                publishNote = { id: d.id, ...(r?.status === 409 && r.id ? { pub: { id: r.id, t: r.tournament, v: r.version } } : {}), text: r?.status === 409 ? r.id ? 'This draw is on the list already, published from another device. Which one do you want to keep?' : r.version ? 'Another device published a newer version of this draw. Which one do you want to keep?' : 'This draw was taken off the list. Publish it again?' : r?.error || 'The public list could not be reached, so nothing was published. Try again.', ...(r?.status === 409 ? { version: r.version } : {}) };
             }
             renderProgress();
             return r?.status === 200;
@@ -121,9 +121,9 @@
             let r = null;
             try { r = await askList('remove', { id: pub.id }); } catch (e) { /* said below */ }
             if (r?.status === 401) listServer.host = null;
-            if (r?.status !== 200 && r?.status !== 404) { publishNote = { id: d.id, text: r?.error || 'The tournament list could not be reached. Try again.' }; renderPublish(); return; }
+            if (r?.status !== 200 && r?.status !== 404) { publishNote = { id: d.id, text: r?.error || 'The public list could not be reached. Try again.' }; renderPublish(); return; }
             storeHistory(loadHistory().map(x => { if (x.pub?.id !== pub.id) return x; const { pub: _, ...rest } = x; return rest; }));
-            showToast('Taken off the tournament list. The draw is still in your History.', 'success');
+            showToast('Taken off the public list. The draw is still in your History.', 'success');
         }
 
         // Brings the draws you published into this browser. What was changed here and not published yet is kept.
@@ -186,16 +186,16 @@
             get('btn-publish-load').addEventListener('click', async () => {
                 const d = publishEntry(), id = publishNote?.pub?.id || d.pub.id;
                 publishNote = null;
-                try { const r = await getPublished(id); showToast(r.error || 'This is now the published version.', r.error ? 'error' : 'success'); } catch (e) { showToast('The tournament list could not be reached. Try again.', 'error'); }
+                try { const r = await getPublished(id); showToast(r.error || 'This is now the published version.', r.error ? 'error' : 'success'); } catch (e) { showToast('The public list could not be reached. Try again.', 'error'); }
             });
             get('btn-list-connect').addEventListener('click', connectHost);
-            get('btn-list-leave').addEventListener('click', async () => { try { await askList('disconnect', {}); listServer.host = null; say('Disconnected.'); } catch (e) { say('The tournament list could not be reached. Try again.'); } renderPublish(); });
+            get('btn-list-leave').addEventListener('click', async () => { try { await askList('disconnect', {}); listServer.host = null; say('Disconnected.'); } catch (e) { say('The public list could not be reached. Try again.'); } renderPublish(); });
             get('btn-list-get').addEventListener('click', async () => {
                 say('Getting your draws…');
                 try {
                     const r = await getPublished();
                     say(r.error || publishedText(r));
-                } catch (e) { say('The tournament list could not be reached. Try again.'); }
+                } catch (e) { say('The public list could not be reached. Try again.'); }
             });
             // A copy of the page opened from a disk, or kept anywhere else, has no list next to it
             if (/^https?:$/.test(location.protocol)) askList('me').then(r => { listServer = { host: r.host }; renderProgress(); }).catch(() => {});

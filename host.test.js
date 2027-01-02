@@ -155,7 +155,7 @@ describe('copy and publish', () => {
 
   test('if publishing fails the post is still copied, and it says why', async () => {
     const s = fake(() => { throw new Error('offline'); }), c = await boot({ list: s.list }); await waitFor(() => shown(c, 'link-tournaments')); clock(c, at - 1800); H.fillGenerate(c, { ...names4, ts: TS }); c.$('btn-copy-announcement'); c.window.eval(`hostActions.setPicker(${at})`);
-    c.$('tab-timestamp').click(); c.$('btn-publish-announcement').click(); await waitFor(() => /not published/.test(H.toastText(c))); assert.match(H.toastText(c), /^Copied, but not published\. The tournament list could not be reached/); assert.equal(c.copied.length, 1); assert.equal(draws(c).length, 1); assert.ok(!draws(c)[0].pub);
+    c.$('tab-timestamp').click(); c.$('btn-publish-announcement').click(); await waitFor(() => /not published/.test(H.toastText(c))); assert.match(H.toastText(c), /^Copied, but not published\. The public list could not be reached/); assert.equal(c.copied.length, 1); assert.equal(draws(c).length, 1); assert.ok(!draws(c)[0].pub);
   });
 
   test('a host who is not connected, and a page without a list, only ever copy', async () => {
@@ -172,7 +172,8 @@ describe('the other pages', () => {
     v.$('btn-clear-verify').click(); v.$('ver-paste').value = d.listPost; const r = await H.runVerify(v); assert.equal(r.banner, ''); v.$('ver-paste').value = d.resultsPost; assert.match((await H.runVerify(v)).banner, /VERIFIED/, 'one post after the other');
   });
 
-  test('each has an address of its own, for a reload and for links from the tournament list', async () => {
+  test('each has an address of its own, for a reload and for links from the public list', async () => {
+    assert.deepEqual([...(await boot()).document.querySelectorAll('#sitenav span')].map(s => s.textContent), ['My draws', 'Public draws', 'Check a draw', 'Challenges', 'Name converter', 'How it works']);
     for (const [hash, tab] of [['#check', 'verify'], ['#challenges', 'challenge'], ['#names', 'names'], ['#how', 'how']]) { const c = await boot({ hash }); assert.equal(view(c), 'work'); assert.equal(c.window.eval('activeTab'), tab); c.$('btn-all-draws').click(); assert.equal(c.window.location.hash, ''); c.$(`tab-${tab}`).click(); assert.equal(c.window.location.hash, hash); }
   });
 });

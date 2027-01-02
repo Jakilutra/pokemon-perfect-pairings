@@ -66,7 +66,7 @@
         .rich ol { list-style: decimal; padding-left: 1.4rem; margin: .25rem 0 .75rem; }
         .rich ul { list-style: disc; padding-left: 1.4rem; margin: .25rem 0 .75rem; }
         #page-title { font-size: clamp(1.15rem, 5.4vw, 1.875rem); }
-        @media (max-width: 879px) { #sitenav svg { display: none; } }
+        @media (max-width: 1039px) { #sitenav svg { display: none; } }
         /* The page shows the start screen, the choice for a new draw, or the draw itself */
         main[data-view="start"] > :not(#start, #sitenav, #toast, #sr-live), main[data-view="new"] > :not(#new-draw, #sitenav, #toast, #sr-live), main[data-view="work"] > :is(#start, #new-draw) { display: none; }
         .page-head { font-family: 'Jersey 15', Inter, system-ui, sans-serif; font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1; color: rgb(var(--slate-900)); outline: none; }
@@ -116,15 +116,18 @@
         .dark .start-small.quiet { color: rgb(var(--slate-300)); }
         /* Where you are on the site */
         #sitenav { display: flex; gap: .4rem; }
-        #sitenav > * { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.75rem; padding: 0 1rem; border: 1px solid rgb(var(--pp-border)); border-radius: .75rem; background: rgb(var(--white)); font-size: .9375rem; line-height: 1.15; font-weight: 600; text-align: center; color: rgb(var(--slate-700)); }
+        #sitenav > * { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.75rem; padding: 0 .8rem; border: 1px solid rgb(var(--pp-border)); border-radius: .75rem; background: rgb(var(--white)); font-size: .9375rem; line-height: 1.15; font-weight: 600; text-align: center; color: rgb(var(--slate-700)); }
         #sitenav > .hidden { display: none; }
+        #sitenav > :last-child { margin-left: auto; }   /* How it works explains the rest, so it stands apart from it */
         #sitenav > :not([aria-current]):hover { border-color: rgb(var(--pp-blue)); background: rgb(var(--pp-blue-light)); }
         .dark #sitenav > * { background: rgb(var(--slate-900)); border-color: rgb(var(--slate-700)); color: rgb(var(--slate-200)); }
         .dark #sitenav > :not([aria-current]):hover { background: rgb(var(--slate-800)); border-color: rgb(var(--blue-300)); }
         #sitenav > [aria-current], .dark #sitenav > [aria-current] { background: rgb(var(--slate-800)); border-color: rgb(var(--slate-800)); color: #fff; }
         .dark #sitenav > [aria-current] { background: rgb(var(--slate-100)); border-color: rgb(var(--slate-100)); color: rgb(var(--slate-900)); }
-        @media (max-width: 879px) { #sitenav { gap: .35rem; } #sitenav > * { flex: 1 1 auto; padding: 0 .35rem; font-size: .875rem; border-radius: .6rem; } }
-        @media (max-width: 599px) { #sitenav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } #sitenav > * { min-height: 2.5rem; padding: 0 .2rem; } }   /* phones: two rows, all in view */
+        @media (max-width: 879px) { #sitenav { gap: .35rem; } #sitenav > * { flex: 1 1 auto; padding: 0 .35rem; font-size: .875rem; border-radius: .6rem; } #sitenav > :last-child { margin-left: 1.25rem; } }
+        /* Phones: two rows, all in view */
+        @media (max-width: 699px) { #sitenav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } #sitenav > * { min-height: 2.5rem; padding: 0 .2rem; } #sitenav > :last-child { margin-left: 0; } }
+        @media (max-width: 419px) { #sitenav > * { font-size: .8125rem; } }
         /* Where you are in the draw */
         #tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .5rem; }
         .step { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: .7rem; min-height: 3.75rem; padding: .5rem .9rem; border: 2px solid rgb(var(--pp-border)); border-bottom: 0; border-radius: .875rem .875rem 0 0; background: rgb(var(--white)); text-align: left; line-height: 1.2; color: rgb(var(--slate-700)); }
@@ -292,12 +295,12 @@
         <!-- Where you are on the site -->
         <nav id="sitenav" aria-label="Site">
             <button type="button" id="btn-all-draws"><svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg><span>My draws</span></button>
+            <a id="link-tournaments" href="tournaments.html" class="hidden"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Public draws</span></a>
             <button type="button" id="tab-verify"><svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg><span>Check a draw</span></button>
             <button type="button" id="tab-challenge"><svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg><span>Challenges</span></button>
-            <button type="button" id="tab-names"><svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h13m0 0l-4-4m4 4l-4 4M17 17H4m0 0l4 4m-4-4l4-4"/></svg><span>Names</span></button>
-            <a id="link-tournaments" href="tournaments.html" class="hidden"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Listing</span></a>
+            <button type="button" id="tab-names"><svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h13m0 0l-4-4m4 4l-4 4M17 17H4m0 0l4 4m-4-4l4-4"/></svg><span>Name converter</span></button>
             <button type="button" id="tab-how"><svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg><span>How it works</span></button>
         </nav>
 
@@ -344,7 +347,7 @@
         <div id="toast" class="hidden fixed bottom-5 md:bottom-16 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 transition-all duration-300"></div>
         <div id="sr-live" class="sr-only" role="status" aria-live="polite"></div>
 
-        <!-- The draw that is open: whether it is saved, what comes next, and its place on the tournament list -->
+        <!-- The draw that is open: whether it is saved, what comes next, and its place on the public list -->
         <section id="progress" aria-label="Your draw" class="space-y-4">
             <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                 <h2 id="progress-title" class="page-head break-words min-w-0"></h2>
@@ -369,8 +372,8 @@
                     <button type="button" id="btn-next-other" class="hidden"></button>
                 </div>
             </div>
-            <!-- Only for hosts, and only where the page is kept next to the tournament list -->
-            <div id="publish" role="group" aria-label="Tournament list" class="hidden flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+            <!-- Only for hosts, and only where the page is kept next to the public list -->
+            <div id="publish" role="group" aria-label="Public list" class="hidden flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
                 <p id="publish-status" class="min-w-0 text-slate-700 dark:text-slate-200 break-words" aria-live="polite"></p>
                 <button type="button" id="btn-publish" class="start-link">Publish</button>
                 <button type="button" id="btn-publish-load" class="hidden start-link">Use the published one</button>
@@ -1980,7 +1983,7 @@ Check a draw: recomputes everything from the posts and compares it with what was
             <details id="footer-more" class="pp-details">
                 <summary class="w-fit font-semibold"><span>Your player lists stay in this browser<span id="footer-publish"></span></span></summary>
                 <div id="footer-text" class="pt-3 pb-1 text-center space-y-3">
-                <div class="text-balance leading-relaxed">All SHA-256 hashing is computed locally in your browser using the Web Crypto API. No player data is sent anywhere, except a draw that its host publishes on the tournament list. Your community name, author name, name converter lists and draw history are saved only in this browser. The page only loads its font from a public CDN, and asks the public drand servers for the random number.</div>
+                <div class="text-balance leading-relaxed">All SHA-256 hashing is computed locally in your browser using the Web Crypto API. No player data is sent anywhere, except a draw that its host publishes on the public list. Your community name, author name, name converter lists and draw history are saved only in this browser. The page only loads its font from a public CDN, and asks the public drand servers for the random number.</div>
                 <div class="text-balance leading-relaxed">
                     Want to check the tool itself?
                     <a href="pairings-source.zip" download class="font-semibold text-pp-blue dark:text-blue-400 hover:underline">Download its source and test suite <span class="whitespace-nowrap">(pairings-source.zip)</span></a>
@@ -7707,7 +7710,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
 
         // The list post is the commitment. A pairings post or a verify link is written after the draw, so its fingerprints
         // prove nothing on their own: the form remembers where its values came from
-        const verifyContext = { list: null, other: null, conflicts: [], format: null, source: '', waiting: '', read: '', unconfirmed: new Set() };   // read: what was in the box when it was read   // format: a pasted format announcement. waiting: the posts that were pasted without the format announcement that has their settings. source: what the tournament list says about the list post, as HTML
+        const verifyContext = { list: null, other: null, conflicts: [], format: null, source: '', waiting: '', read: '', unconfirmed: new Set() };   // read: what was in the box when it was read   // format: a pasted format announcement. waiting: the posts that were pasted without the format announcement that has their settings. source: what the public list says about the list post, as HTML
         let verifyEpoch = 0; // goes up whenever the form changes, so a check that is still running knows its result is out of date
 
         function invalidateVerifyResult() {
@@ -7876,14 +7879,14 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             else if (listed) loadPublishedDraw(listed[1], listed[2]);
         }
 
-        // A draw on the tournament list: its values, the format announcement and the player list post, as they were published there.
+        // A draw on the public list: its values, the format announcement and the player list post, as they were published there.
         // The list knows when it first had this fingerprint. If that was before the draw time, the fingerprints do not come from after the draw.
         async function loadPublishedDraw(tournament, id) {
             const hash = location.hash;
             let d = null;
             try { d = (await askList(`tournament&id=${tournament}`)).tournament?.draws.find(x => x.id === id); } catch (e) { /* said below */ }
             if (location.hash !== hash) return;   // another link was opened meanwhile
-            if (!d || !d.verify) { switchTab('verify'); showToast(d ? 'The pairings of this draw have not been published yet.' : 'This draw could not be read from the tournament list. Reload the page to try again, or paste the host\'s posts.', 'error'); return; }
+            if (!d || !d.verify) { switchTab('verify'); showToast(d ? 'The pairings of this draw have not been published yet.' : 'This draw could not be read from the public list. Reload the page to try again, or paste the host\'s posts.', 'error'); return; }
             loadVerifyLink(d.verify, link => {
                 const early = Number(link.t) - d.list_at, { announcement, list } = d.posts || {}, found = list ? parsePost(list, d.format_hash ? announcement : '') : null, lines = text => parsePlayers(String(text || '')).join('\n');
                 // The post that is shown with the draw has to say the same as the draw that is checked
@@ -7894,8 +7897,8 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 document.getElementById('ver-paste').value = [announcement && d.format_hash ? /^## /.test(list || '') ? renderDoc(formatDoc(Number(link.t), announcement, d.format_hash), 'md') : `Format announcement\n\n${announcement}\n\nFormat fingerprint: ${d.format_hash}` : '', (inTime || other.length) && list ? list : ''].filter(Boolean).join('\n\n');
                 verifyContext.read = document.getElementById('ver-paste').value;   // the link has filled the fields already
                 if (inTime) verifyContext.unconfirmed.clear();
-                verifyContext.source = `<p class="text-xs mt-2 font-semibold">${other.length ? `The player list post on the tournament list gives a different ${listed(other)} from this draw. Ask the host which is right, and look for the host's own post.` : inTime ? `The tournament list had this fingerprint ${formatDuration(early)} before the draw time. That is by the clock of this site, so compare it with the host's own post as well.`
-                    : 'The tournament list did not have this fingerprint before the draw time, so it cannot show that the player list was posted in time. Look for the host\'s own post.'}</p>`;
+                verifyContext.source = `<p class="text-xs mt-2 font-semibold">${other.length ? `The player list post on the public list gives a different ${listed(other)} from this draw. Ask the host which is right, and look for the host's own post.` : inTime ? `The public list had this fingerprint ${formatDuration(early)} before the draw time. That is by the clock of this site, so compare it with the host's own post as well.`
+                    : 'The public list did not have this fingerprint before the draw time, so it cannot show that the player list was posted in time. Look for the host\'s own post.'}</p>`;
             });
         }
 
@@ -8406,7 +8409,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             third: d.third === true, playoff: d.playoff === true, solo: d.solo === true, defence: d.defence === true, reigning: typeof d.reigning === 'string' ? cleanReigning(d.reigning) : '', titleSets: BEST_OF.includes(d.titleSets) ? d.titleSets : 0, labels: cleanLabels(Array.isArray(d.labels) ? d.labels : []), lineups: cleanLineups(d.lineups), swaps: d.swaps === undefined && Object.keys(cleanLineups(d.lineups)).length ? 'subs' : cleanSwaps(d.swaps) });
         // One saved draw, or null if it is not usable. Everything may come from an imported file, so nothing is taken on trust.
         // The id is the draw policy fingerprint, which covers the lists, the draw time, the event names and the settings.
-        const keptPub = d => { const pub = cleanPub(d.pub); return pub ? { pub } : {}; };   // its place on the tournament list
+        const keptPub = d => { const pub = cleanPub(d.pub); return pub ? { pub } : {}; };   // its place on the public list
         const cleanStage = s => ({ groups: Number.isInteger(s?.groups) && s.groups >= 1 && s.groups <= MAX_GROUPS ? s.groups : 1, groupMax: Number.isInteger(s?.groupMax) && s.groupMax >= 3 && s.groupMax <= MAX_GROUP_SIZE ? s.groupMax : MAX_GROUP_SIZE, left: leftOf(s?.left), ...(typeof s?.tiers === 'string' ? { tiers: cleanTiers(s.tiers.slice(0, 2000)).join(', '), tierDraw: s.tierDraw === true } : {}) });
         function cleanDraw(d) {
             if (isOpenChallenge(d)) return cleanChallenge(d);
@@ -8472,7 +8475,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const first = !old && redrawOf && draws.find(d => d.id === redrawOf && d.format === details.format && sameNames(d.event, details.event) && people(d).filter(n => list.has(n)).length * 2 >= Math.max(list.size, people(d).length));
             // The bracket after a team round robin has the same positions
             const league = !old && hasTeams(details) && draws.find(d => d.id === (stageFrom || announcement?.from) && (isTeamLeague(d) || isTeamDiv(d)));
-            // On the tournament list, a list that is made again takes the place of the one before
+            // On the public list, a list that is made again takes the place of the one before
             const listed = !old && !announcement?.pub && redrawOf && draws.find(d => d.id === redrawOf && d.pub && sameEvent(d.event, details.event)), pub = announcement?.pub || listed?.pub;
             const sameRules = first && (first.rulesHash || '') === (details.rulesHash || '');
             const draw = cleanDraw({ ...(pub ? { pub } : {}), name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from || first?.from, ...play, ...(league ? { labels: league.labels, swaps: league.swaps } : {}), ...(before ? { bestOf: before.bestOf } : {}), ...(sameRules ? { bestOf: first.bestOf, playAll: first.playAll, lengths: first.lengths, ranking: first.ranking, diagonal: first.diagonal, third: first.third, playoff: first.playoff, solo: first.solo, defence: first.defence, reigning: first.reigning, titleSets: first.titleSets, labels: first.labels, swaps: first.swaps } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, playoff: old ? old.playoff : isTeamLeague(details) && details.playoff, id });
@@ -8809,7 +8812,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                     storeHistory(loadHistory().filter(x => x.id !== id));
                     storeDrafts(loadDrafts());   // without the one that belonged to it
                     if (id === challengeId) { rememberChallenge(null); renderChallenge(); }
-                    say(`Deleted "${drawTitle(d)}".${d.pub ? ' It is still on the tournament list.' : ''}`);
+                    say(`Deleted "${drawTitle(d)}".${d.pub ? ' It is still on the public list.' : ''}`);
                     el('btn-history-new').focus();
                 } else if (isOpenChallenge(d)) { disarm(); setOpen(false); openChallenge(id); }
                 else {
@@ -8995,7 +8998,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         // How far a draw has been played, kept with it so that the list of open draws can say so
         const standingOf = s => s ? { p: s.played, n: s.total, w: String(s.champion || s.winner || '').slice(0, 200), c: !!s.complete, g: !!s.goOn } : null;
         const cleanStanding = s => s && Number.isSafeInteger(s.p) && Number.isSafeInteger(s.n) && s.p >= 0 && s.n >= s.p ? { p: s.p, n: s.n, w: typeof s.w === 'string' ? s.w.slice(0, 200) : '', c: s.c === true, g: s.g === true } : null;
-        // What is only kept for the host's own screen. It does not make a draw different from the one on the tournament list.
+        // What is only kept for the host's own screen. It does not make a draw different from the one on the public list.
         const keptSteps = d => { const t = v => Number.isSafeInteger(v) && v > 0 && v < 8e15, s = cleanStanding(d.standing); return { ...(t(d.listedAt) ? { listedAt: d.listedAt } : {}), ...(t(d.postedAt) ? { postedAt: d.postedAt } : {}), ...(s ? { standing: s } : {}) }; };
         const countIn = (...lists) => lists.reduce((n, text) => n + parsePlayers(text).length, 0);
         const factsOf = (d, draws, s = d.standing) => ({ ts: Number(d.ts), announced: true, committed: !isAnnounced(d), listed: d.listed, listedAt: d.listedAt, players: countIn(d.seeded, d.players), teams: hasTeams(d), drawn: !!d.seed, order: isOrder(d), posted: !!d.postedAt, postedAll: !!d.postedAt && d.postedAt > d.updated,
@@ -9011,7 +9014,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         const PAGE_NOTES = {
             verify: ['Check a draw', 'Paste the host\'s posts. The page makes the draw again and compares.'],
             challenge: ['Challenges', 'The players challenge whoever they like, and you write down who won.'],
-            names: ['Name Converter', 'Turns a Discord post into a forum post, or back, with everyone\'s other name.'],
+            names: ['Name converter', 'Turns a Discord post into a forum post, or back, with everyone\'s other name.'],
             how: ['How the provably fair pairings work', 'The host commits to the player list and the rules first, the random number comes from a public source nobody controls, and anyone can run the draw again to check it.']
         };
         function pageNote(tab) {
@@ -9079,7 +9082,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
 
         async function publishAfterCopy() {
             const d = publishEntry();
-            if (d?.pub && publishNote?.id !== d.id && d.pub.mark === pubMark(d)) { showToast(copiedMessage(lastCopied, 'Copied. The tournament list is up to date already.'), 'success'); return; }
+            if (d?.pub && publishNote?.id !== d.id && d.pub.mark === pubMark(d)) { showToast(copiedMessage(lastCopied, 'Copied. The public list is up to date already.'), 'success'); return; }
             const done = await publishDraw(true);
             if (done) showToast(copiedMessage(lastCopied, 'Copied and published. Now paste it into your thread.'), 'success'); else showToast(`Copied, but not published. ${publishNote?.text || ''}`.trim(), 'error');
         }
@@ -9216,7 +9219,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 if (!listServer.host) { connectHost(); return; }
                 const say = text => { get('start-status').textContent = text; };
                 say('Getting your draws…');
-                try { const r = await getPublished(); say(r.error || publishedText(r)); } catch (e) { say('The tournament list could not be reached. Try again.'); }
+                try { const r = await getPublished(); say(r.error || publishedText(r)); } catch (e) { say('The public list could not be reached. Try again.'); }
                 renderStart();
             });
             ['new-from-past', 'new-from-blank', 'new-past'].forEach(id => get(id).addEventListener('change', renderNewDraw));
@@ -9230,7 +9233,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             // The times on the start screen, unless something on it is being used
             setInterval(() => { if (mainView() === 'start' && !get('start').contains(document.activeElement?.closest?.('button'))) renderStart(); }, 30000);
         }
-        // The address says which page it is, for a reload and for links from the tournament list
+        // The address says which page it is, for a reload and for links from the public list
         const PAGE_HASHES = { verify: '#check', challenge: '#challenges', names: '#names', how: '#how' }, pageIn = hash => Object.keys(PAGE_HASHES).find(k => PAGE_HASHES[k] === hash);
         function sayPage(tab) { const hash = PAGE_HASHES[tab] || ''; if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash); }
         // What the page opens with: the top of the start screen, and not the place on the draw where the page was left
@@ -9551,7 +9554,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
         async function askList(what, body) {
             const res = await fetch(`${LIST_SERVER}?do=${what}`, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-PP-Token': listServer?.host?.token || '' }, body: JSON.stringify(body) });
             const data = await res.json();
-            if (data?.app !== LIST_APP) throw new Error('Not the tournament list');
+            if (data?.app !== LIST_APP) throw new Error('Not the public list');
             return data;
         }
 
@@ -9603,13 +9606,13 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             if (!listServer) return;
             get('footer-publish').textContent = ' until you publish them';
             show('btn-list-connect', !host); show('btn-list-get', !!host); show('btn-list-leave', !!host);
-            get('list-host').textContent = host ? `Tournament list: connected as ${host.name}.` : 'Hosts can publish draws on the tournament list after connecting their forum account.';
+            get('list-host').textContent = host ? `Public list: connected as ${host.name}.` : 'Hosts can publish draws on the public list after connecting their forum account.';
             const d = ['verify', 'names', 'how'].includes(activeTab) ? null : publishEntry(), pub = d?.pub, note = d && publishNote?.id === d.id ? publishNote : null;
             show('publish', !!d && (!!host || !!pub));
             if (!d) return;
             const changed = pub && pub.mark !== pubMark(d);
-            get('publish-status').textContent = note ? note.text : !pub ? 'This draw is not on the tournament list.'
-                : `Published on the tournament list ${pubTime(pub.at)}. ${changed ? 'What changed since then is not on the list yet.' : 'The list is up to date.'}`;
+            get('publish-status').textContent = note ? note.text : !pub ? 'This draw is not on the public list.'
+                : `Published on the public list ${pubTime(pub.at)}. ${changed ? 'What changed since then is not on the list yet.' : 'The list is up to date.'}`;
             get('publish-status').classList.toggle('font-semibold', !!note);
             const btn = get('btn-publish');
             btn.textContent = publishBusy ? 'Publishing…' : !host ? 'Connect to publish' : note?.version ? 'Publish mine instead' : pub && !(note?.version === 0) ? 'Publish changes' : 'Publish';
@@ -9635,11 +9638,11 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             if (r?.status === 200) {
                 const saved = { id: r.id, t: r.tournament, v: r.version, at: r.at * 1000, mark };
                 storeHistory(loadHistory().map(x => x.id === d.id || x.pub?.id === r.id ? { ...x, pub: saved } : x));
-                if (!quiet) showToast('Published on the tournament list.', 'success');
+                if (!quiet) showToast('Published on the public list.', 'success');
             } else {
                 if (r?.status === 401) listServer.host = null;
                 // Another device published it since, or it was taken off the list
-                publishNote = { id: d.id, ...(r?.status === 409 && r.id ? { pub: { id: r.id, t: r.tournament, v: r.version } } : {}), text: r?.status === 409 ? r.id ? 'This draw is on the list already, published from another device. Which one do you want to keep?' : r.version ? 'Another device published a newer version of this draw. Which one do you want to keep?' : 'This draw was taken off the list. Publish it again?' : r?.error || 'The tournament list could not be reached, so nothing was published. Try again.', ...(r?.status === 409 ? { version: r.version } : {}) };
+                publishNote = { id: d.id, ...(r?.status === 409 && r.id ? { pub: { id: r.id, t: r.tournament, v: r.version } } : {}), text: r?.status === 409 ? r.id ? 'This draw is on the list already, published from another device. Which one do you want to keep?' : r.version ? 'Another device published a newer version of this draw. Which one do you want to keep?' : 'This draw was taken off the list. Publish it again?' : r?.error || 'The public list could not be reached, so nothing was published. Try again.', ...(r?.status === 409 ? { version: r.version } : {}) };
             }
             renderProgress();
             return r?.status === 200;
@@ -9651,9 +9654,9 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             let r = null;
             try { r = await askList('remove', { id: pub.id }); } catch (e) { /* said below */ }
             if (r?.status === 401) listServer.host = null;
-            if (r?.status !== 200 && r?.status !== 404) { publishNote = { id: d.id, text: r?.error || 'The tournament list could not be reached. Try again.' }; renderPublish(); return; }
+            if (r?.status !== 200 && r?.status !== 404) { publishNote = { id: d.id, text: r?.error || 'The public list could not be reached. Try again.' }; renderPublish(); return; }
             storeHistory(loadHistory().map(x => { if (x.pub?.id !== pub.id) return x; const { pub: _, ...rest } = x; return rest; }));
-            showToast('Taken off the tournament list. The draw is still in your History.', 'success');
+            showToast('Taken off the public list. The draw is still in your History.', 'success');
         }
 
         // Brings the draws you published into this browser. What was changed here and not published yet is kept.
@@ -9716,16 +9719,16 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             get('btn-publish-load').addEventListener('click', async () => {
                 const d = publishEntry(), id = publishNote?.pub?.id || d.pub.id;
                 publishNote = null;
-                try { const r = await getPublished(id); showToast(r.error || 'This is now the published version.', r.error ? 'error' : 'success'); } catch (e) { showToast('The tournament list could not be reached. Try again.', 'error'); }
+                try { const r = await getPublished(id); showToast(r.error || 'This is now the published version.', r.error ? 'error' : 'success'); } catch (e) { showToast('The public list could not be reached. Try again.', 'error'); }
             });
             get('btn-list-connect').addEventListener('click', connectHost);
-            get('btn-list-leave').addEventListener('click', async () => { try { await askList('disconnect', {}); listServer.host = null; say('Disconnected.'); } catch (e) { say('The tournament list could not be reached. Try again.'); } renderPublish(); });
+            get('btn-list-leave').addEventListener('click', async () => { try { await askList('disconnect', {}); listServer.host = null; say('Disconnected.'); } catch (e) { say('The public list could not be reached. Try again.'); } renderPublish(); });
             get('btn-list-get').addEventListener('click', async () => {
                 say('Getting your draws…');
                 try {
                     const r = await getPublished();
                     say(r.error || publishedText(r));
-                } catch (e) { say('The tournament list could not be reached. Try again.'); }
+                } catch (e) { say('The public list could not be reached. Try again.'); }
             });
             // A copy of the page opened from a disk, or kept anywhere else, has no list next to it
             if (/^https?:$/.test(location.protocol)) askList('me').then(r => { listServer = { host: r.host }; renderProgress(); }).catch(() => {});

@@ -38,7 +38,7 @@ function closeOld(keep = 20) { for (const ctx of [...open].slice(0, -keep)) { ct
  * boot({ hash, storage, storageBlocked, drand, clipboardFails })
  *  - storage:  initial localStorage entries
  *  - drand:    ({relay, round}) => randomness string | null (HTTP 404) | Error (network failure) | Promise of those
- *  - list:     the tournament list, see publish.test.js
+ *  - list:     the public list, see publish.test.js
  *  - async: resolves once the page has finished loading, with { window, document, $, copied, fetched, dispose, ... }
  */
 async function boot(opts = {}) {
@@ -60,7 +60,7 @@ async function boot(opts = {}) {
       }
       const drand = opts.drand || (() => SEED);
       w.fetch = async (url, options = {}) => {
-        // The tournament list: list(what, body, token) => its answer. Without it there is none next to the page.
+        // The public list: list(what, body, token) => its answer. Without it there is none next to the page.
         const asked = opts.list && String(url).match(/^tournaments-api\.php\?do=(.+)$/);
         if (asked) { const answer = await opts.list(asked[1], options.body === undefined ? undefined : JSON.parse(options.body), options.headers?.['X-PP-Token']); return { ok: true, status: 200, json: async () => w.JSON.parse(JSON.stringify({ app: 'pokemon-perfect-tournaments', ...answer })) }; }
         const m = String(url).match(/^(https:\/\/[^/]+)\/[0-9a-f]{64}\/public\/(\d+)$/);

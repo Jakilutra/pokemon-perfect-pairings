@@ -66,12 +66,12 @@
         <!-- Where you are on the site -->
         <nav id="sitenav" aria-label="Site">
             <button type="button" id="btn-all-draws"><svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg><span>My draws</span></button>
+            <a id="link-tournaments" href="tournaments.html" class="hidden"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Public draws</span></a>
             <button type="button" id="tab-verify"><svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg><span>Check a draw</span></button>
             <button type="button" id="tab-challenge"><svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg><span>Challenges</span></button>
-            <button type="button" id="tab-names"><svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h13m0 0l-4-4m4 4l-4 4M17 17H4m0 0l4 4m-4-4l4-4"/></svg><span>Names</span></button>
-            <a id="link-tournaments" href="tournaments.html" class="hidden"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Listing</span></a>
+            <button type="button" id="tab-names"><svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h13m0 0l-4-4m4 4l-4 4M17 17H4m0 0l4 4m-4-4l4-4"/></svg><span>Name converter</span></button>
             <button type="button" id="tab-how"><svg class="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg><span>How it works</span></button>
         </nav>
 
@@ -118,7 +118,7 @@
         <div id="toast" class="hidden fixed bottom-5 md:bottom-16 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 transition-all duration-300"></div>
         <div id="sr-live" class="sr-only" role="status" aria-live="polite"></div>
 
-        <!-- The draw that is open: whether it is saved, what comes next, and its place on the tournament list -->
+        <!-- The draw that is open: whether it is saved, what comes next, and its place on the public list -->
         <section id="progress" aria-label="Your draw" class="space-y-4">
             <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                 <h2 id="progress-title" class="page-head break-words min-w-0"></h2>
@@ -143,8 +143,8 @@
                     <button type="button" id="btn-next-other" class="hidden"></button>
                 </div>
             </div>
-            <!-- Only for hosts, and only where the page is kept next to the tournament list -->
-            <div id="publish" role="group" aria-label="Tournament list" class="hidden flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+            <!-- Only for hosts, and only where the page is kept next to the public list -->
+            <div id="publish" role="group" aria-label="Public list" class="hidden flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
                 <p id="publish-status" class="min-w-0 text-slate-700 dark:text-slate-200 break-words" aria-live="polite"></p>
                 <button type="button" id="btn-publish" class="start-link">Publish</button>
                 <button type="button" id="btn-publish-load" class="hidden start-link">Use the published one</button>
@@ -1754,7 +1754,7 @@ Check a draw: recomputes everything from the posts and compares it with what was
             <details id="footer-more" class="pp-details">
                 <summary class="w-fit font-semibold"><span>Your player lists stay in this browser<span id="footer-publish"></span></span></summary>
                 <div id="footer-text" class="pt-3 pb-1 text-center space-y-3">
-                <div class="text-balance leading-relaxed">All SHA-256 hashing is computed locally in your browser using the Web Crypto API. No player data is sent anywhere, except a draw that its host publishes on the tournament list. Your community name, author name, name converter lists and draw history are saved only in this browser. The page only loads its font from a public CDN, and asks the public drand servers for the random number.</div>
+                <div class="text-balance leading-relaxed">All SHA-256 hashing is computed locally in your browser using the Web Crypto API. No player data is sent anywhere, except a draw that its host publishes on the public list. Your community name, author name, name converter lists and draw history are saved only in this browser. The page only loads its font from a public CDN, and asks the public drand servers for the random number.</div>
                 <div class="text-balance leading-relaxed">
                     Want to check the tool itself?
                     <a href="pairings-source.zip" download class="font-semibold text-pp-blue dark:text-blue-400 hover:underline">Download its source and test suite <span class="whitespace-nowrap">(pairings-source.zip)</span></a>

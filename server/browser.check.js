@@ -34,7 +34,7 @@ const shots = process.env.PP_SHOTS || '';
     await h.click('#btn-start-host'); await h.waitForSelector('#next-step[data-step="announce"]');
     await h.evaluate(() => { for (const [id, v] of [['gen-community', 'Pokémon Perfect'], ['gen-tournament', 'Winter Cup <b>1</b>'], ['gen-round', 'Round 1'], ['gen-author', 'Lutra']]) { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.copied = t; } } }); });
     await h.click('#btn-copy-announcement');
-    await until(h, 'is not on the tournament list');
+    await until(h, 'is not on the public list');
     await h.click('#btn-publish'); await until(h, 'The list is up to date');
     await list.reload(); await list.waitForSelector('#tournaments li');
     assert.match(await list.textContent('#tournaments'), /Winter Cup <b>1<\/b>.*Draw in/s);
@@ -78,7 +78,7 @@ const shots = process.env.PP_SHOTS || '';
     assert.equal(await list.locator('#detail b').count(), 0, 'names are text');
     const text = await list.textContent('#detail'); assert.match(text, /Player list published/); assert.match(text, /before the draw/); assert.match(text, /Böb 🦊/);
     await list.click('text=Check this draw'); await list.waitForSelector('#verify-result-container:not(.hidden)');
-    assert.match(await list.textContent('#verify-status-banner'), /VERIFIED[\s\S]*The tournament list had this fingerprint .* before the draw time/); assert.match(await list.inputValue('#ver-paste'), /Final player list/); await shot(list, 'checked');
+    assert.match(await list.textContent('#verify-status-banner'), /VERIFIED[\s\S]*The public list had this fingerprint .* before the draw time/); assert.match(await list.inputValue('#ver-paste'), /Final player list/); await shot(list, 'checked');
 
     // The next stage of the same tournament stands under it, and a phone can read it all
     const phone = await device({ viewport: { width: 360, height: 740 }, isMobile: true, colorScheme: 'dark' }); await phone.addInitScript(() => { try { localStorage.setItem('pp-theme', 'dark'); } catch (e) { /* a blank page */ } });
@@ -96,7 +96,7 @@ const shots = process.env.PP_SHOTS || '';
     await t.waitForSelector('#start-list-server:not(.hidden)'); assert.match(await t.textContent('#start-first'), /Spring Cup/); await noSideScroll(t, 'The start screen on a phone'); await shot(t, 'start-phone');
     await t.click('#btn-start-get'); await t.waitForFunction(() => /Added 0 draws/.test(document.getElementById('start-status').textContent));
     await h.evaluate(() => hostDraws.open(loadHistory().find(d => d.seed).id)); await until(h, 'The list is up to date');
-    await h.click('#btn-publish-remove'); await h.click('#btn-publish-remove'); await until(h, 'is not on the tournament list'); assert.equal(await h.evaluate(() => loadHistory().length), 2);
+    await h.click('#btn-publish-remove'); await h.click('#btn-publish-remove'); await until(h, 'is not on the public list'); assert.equal(await h.evaluate(() => loadHistory().length), 2);
     await own.reload(); await own.waitForSelector('text=This tournament is not on the list any more');
     assert.deepEqual(errors, []); assert.equal(s.errors(), '');
     console.log('ok - the pages, the server and the forum login work together');
