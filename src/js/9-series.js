@@ -14,10 +14,12 @@
         const seriesDraws = preset => loadHistory().filter(d => d.series?.preset === preset);
         function nextSeries(preset, number = 0) {
             const last = seriesDraws(preset).sort((a, b) => b.series.number - a.series.number)[0]?.series;
-            return cleanSeries({ preset, number: number || (last ? last.number + 1 : SERIES[preset].next), parts: last?.parts });
+            const p = presetFor(preset);
+            // Without a preset of the host's own, the links of the last one are used again
+            return p && cleanSeries({ preset, number: number || Math.max(last ? last.number + 1 : 0, p.next), ...(p.at || !Object.hasOwn(SERIES, preset) ? { own: p, parts: p.parts } : { parts: last?.parts }) });
         }
-        const seriesTitle = s => `${SERIES[s.preset].name} ${s.number}`;
-        const seriesFormat = s => { const p = SERIES[s.preset]; return { ...blankFormat(), bestOf: p.bestOf, third: true, tiers: p.tier, other: seriesRules(p) }; };
+        const seriesTitle = s => `${presetOf(s).name} ${s.number}`;
+        const seriesFormat = s => { const p = presetOf(s); return { ...blankFormat(), bestOf: p.bestOf, third: p.third, tiers: p.tier, other: seriesRules(p) }; };
 
         // Changes what is kept of the series, in the draw if there is one and else in the draft
         function changeSeries(change) {
@@ -31,7 +33,7 @@
 
         // Everything that the posts are made of
         function seriesContext() {
-            const el = id => document.getElementById(id), series = openSeries, preset = SERIES[series.preset], state = lastDraw ? playState() : null, seeded = parsePlayers(el('gen-seeded').value), unseeded = parsePlayers(el('gen-players').value), entry = loadHistory().find(d => d.id === openDrawId) || null;
+            const el = id => document.getElementById(id), series = openSeries, preset = presetOf(series), state = lastDraw ? playState() : null, seeded = parsePlayers(el('gen-seeded').value), unseeded = parsePlayers(el('gen-players').value), entry = loadHistory().find(d => d.id === openDrawId) || null;
             const typed = parsePlayers(series.signups).filter(Boolean), players = [...seeded, ...unseeded], signups = [...typed, ...players.filter(n => !typed.some(t => personKey(t) === personKey(n)))];
             const committed = entry && !isAnnounced(entry), format = activeTab === 'timestamp' && !committed && !generateLocked() ? formOn() ? shownFormat : NO_FORMAT : announced, ts = Number(entry ? entry.ts : activeTab === 'timestamp' ? el('tp-output').textContent : el('gen-timestamp').value) || 0;
             const page = pageUrl(), check = !lastDraw || !page ? '' : entry?.pub ? `${page}#t=${entry.pub.t}.${entry.pub.id}` : drawLink(), all = seriesDraws(series.preset);
@@ -101,7 +103,7 @@
                 let m;
                 if (rest[0] === '\n') return { node: document.createElement('br'), length: 1 };
                 if ((m = rest.match(/^\[ATTACH[^\]]*alt="([^"]*)"[^\]]*\]\d+\[\/ATTACH\]/))) return { node: element('span', 'block p-4 rounded-lg text-center text-sm font-normal bg-slate-200 dark:bg-slate-700', `Banner: ${m[1]}`), length: m[0].length };
-                if ((m = rest.match(/^\[IMG[^\]]*\]([^[]+)\[\/IMG\]/))) return { node: element('span', 'mr-1 rounded px-1 text-xs bg-slate-200 dark:bg-slate-700', /Gold/.test(m[1]) ? 'Gold badge' : /Silver/.test(m[1]) ? 'Silver badge' : 'Bronze badge'), length: m[0].length };
+                if ((m = rest.match(/^\[IMG[^\]]*\]([^[]+)\[\/IMG\]/))) return { node: element('span', 'mr-1 rounded px-1 text-xs bg-slate-200 dark:bg-slate-700', /Gold/.test(m[1]) ? 'Gold badge' : /Silver/.test(m[1]) ? 'Silver badge' : /Bronze/.test(m[1]) ? 'Bronze badge' : 'Picture'), length: m[0].length };
                 if (rest.startsWith('[*]')) { if (item) { item = false; return { close: '*', length: 0 }; } item = true; return { open: '*', length: 3 }; }
                 if ((m = rest.match(/^\[\/(B|U|S|I|ICODE|HEADING|CENTER|LIST|QUOTE|SIZE|COLOR|DATE|TABLE|TR|TH|TD|URL|USER|SPOILER)\]/i))) { if (m[1] === 'LIST') item = false; return { close: m[1].toUpperCase(), length: m[0].length }; }
                 if ((m = rest.match(/^\[(B|U|S|I|ICODE|HEADING|CENTER|LIST|QUOTE|SIZE|COLOR|DATE|TABLE|TR|TH|TD|URL|USER|SPOILER)(?:=([^\]]*)| [^\]]*)?\]/i))) return { open: m[1].toUpperCase(), value: (m[2] || '').replace(/^'|'$/g, ''), length: m[0].length };
@@ -176,6 +178,7 @@
         }
 
         function setupSeries() {
+            document.getElementById('btn-series-preset').addEventListener('click', () => editPreset(openSeries.preset, 'work'));
             const get = id => document.getElementById(id), box = get('series');
             // What is typed here is kept by itself, and is not a change to the draw
             for (const type of ['input', 'change']) box.addEventListener(type, e => e.stopPropagation());
@@ -197,7 +200,7 @@
             });
             get('series-links').addEventListener('change', e => {
                 const { series, key, at } = e.target.dataset, value = e.target.value.trim();
-                if (series === 'part') { const part = [...openSeries.parts[key]]; part[at] = value; changeSeries({ parts: { ...openSeries.parts, [key]: part } }); } else if (series === 'link') changeSeries({ links: { ...openSeries.links, [key]: value } });
+                if (series === 'part') { const part = [...openSeries.parts[key]]; part[at] = value; changeSeries({ parts: { ...openSeries.parts, [key]: part } }); keepParts(); } else if (series === 'link') changeSeries({ links: { ...openSeries.links, [key]: value } });
                 if (value && (series === 'link' || at === '1') && !webAddress(value)) showToast('That is not a web address, so it was not kept.', 'error');
             });
             const keep = people => { const all = { ...loadPeople() }; for (const [key, p] of Object.entries(people)) all[key] = { forum: 0, discord: '', ...all[key], ...Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) }; const clean = cleanPeople(all); storePeople(clean); changeSeries({ people: Object.fromEntries(Object.entries({ ...openSeries.people, ...clean }).filter(([key]) => key in people && key in clean || key in openSeries.people && key in clean)) }); };

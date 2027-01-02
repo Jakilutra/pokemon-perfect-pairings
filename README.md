@@ -167,7 +167,8 @@ never "the draw is no longer fair".
 - The posts are compared line by line with the ones that were written by hand for RBY TB OU Master Tournament 1 (forum) and 3 (Discord), with the places, season points and battles completed.
 - From the start screen to the results: drafts, links between the posts, deadlines, names on the forum and on Discord, and posts that are too long for one message.
 - A late player takes the bye of the lowest seed who still has one, the draw stays the same, and a forum post that is pasted whole still verifies.
-- Another series is another entry in `SERIES` in `src/js/6-series.js`.
+- Presets are made, copied and changed in the page (New draw > Make a preset). Each draw has its preset with it, so that it comes along to another device. The two that come with the page are in `SERIES` in `src/js/6-series.js`.
+- The preset builder (`src/js/9-presets.js`): a copy with other sets, points, deadlines and texts is used from the first draw to the results, a change from a running draw leaves its format and points alone, and a preset from a file brings in nothing that it should not.
 
 **publish.test.js** and **tournaments.test.js** (the tournament list, optional: see `server/README.md`)
 - The Publish button only shows where the list's server is next to the page, and nothing about a draw is sent before it is pressed.

@@ -238,11 +238,12 @@
             document.querySelector('main').dataset.view = view;
             if (view === 'start') renderStart();
             if (view === 'new') renderNewDraw();
+            if (view === 'preset') renderPreset();
             renderStep();
             if (view === 'work') return;
             document.querySelector('main').style.minHeight = '';
             window.scrollTo?.(0, 0);
-            if (moved) document.getElementById(view === 'start' ? 'start-title' : 'new-title').focus({ preventScroll: true });
+            if (moved) document.getElementById({ start: 'start-title', preset: 'preset-title' }[view] || 'new-title').focus({ preventScroll: true });
         }
 
         // Draws that still need something, the most pressing first, and how many are done. Old ones that were never finished count as done.
@@ -319,9 +320,8 @@
             select.replaceChildren(...past.map(d => new Option(`${drawTitle(d)}, ${new Date(Number(d.ts) * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`, d.id)));
             if (past.some(d => d.id === was)) select.value = was;
             get('new-past-choice').classList.toggle('hidden', !past.length);
-            const series = get('new-from-series').checked && Object.keys(SERIES)[0];
-            get('new-series').classList.toggle('hidden', !series);
-            const number = Number(get('new-number').value); get('new-number-note').textContent = number > 1 ? `The one before it was #${number - 1}.` : number === 1 ? 'This is the first one.' : '';
+            const series = chosenPreset();
+            renderPresetNumber(series);
             const from = get('new-from-past').checked ? past.find(d => d.id === select.value) : null;
             get('new-past').classList.toggle('hidden', !from); get('new-copied').classList.toggle('hidden', !from); get('new-blank').classList.toggle('hidden', !!from || !!series);
             if (!from) return;
@@ -331,10 +331,11 @@
         }
         function askNewDraw() {
             saveDraft();
-            const past = pastDraws(), series = Object.keys(SERIES)[0];
+            const past = pastDraws();
             // What was hosted last is what is likely to come next
-            document.getElementById(past[0]?.series ? 'new-from-series' : past.length ? 'new-from-past' : 'new-from-blank').checked = true;
-            document.getElementById('new-past').selectedIndex = 0; document.getElementById('new-number').value = String(nextSeries(series).number);
+            renderPresetChoices(past[0]?.series?.preset);
+            if (!chosenPreset()) document.getElementById(past.length ? 'new-from-past' : 'new-from-blank').checked = true;
+            document.getElementById('new-past').selectedIndex = 0;
             showView('new');
         }
 
@@ -363,10 +364,14 @@
                 renderStart();
             });
             get('new-number').addEventListener('input', renderNewDraw);
-            ['new-from-past', 'new-from-blank', 'new-from-series', 'new-past'].forEach(id => get(id).addEventListener('change', renderNewDraw));
+            get('new-draw').addEventListener('change', renderNewDraw);
             get('btn-start-host').addEventListener('click', askNewDraw);
             get('btn-back-draw').addEventListener('click', () => switchTab(lastStepTab));
-            get('btn-new-start').addEventListener('click', () => get('new-from-series').checked ? hostDraws.fresh(null, nextSeries(Object.keys(SERIES)[0], Number(get('new-number').value) || 0)) : hostDraws.fresh(get('new-from-past').checked ? pastDraws().find(d => d.id === get('new-past').value) || null : null));
+            get('btn-new-start').addEventListener('click', () => {
+                const preset = chosenPreset(), series = preset && nextSeries(preset, Number(get('new-number').value) || 0);
+                if (preset && !series) { get('new-number-note').textContent = 'Enter its number first.'; get('new-number').focus(); return null; }
+                return preset ? hostDraws.fresh(null, series) : hostDraws.fresh(get('new-from-past').checked ? pastDraws().find(d => d.id === get('new-past').value) || null : null);
+            });
             for (const [id, [action]] of Object.entries(COPY_BUTTONS)) get(`btn-publish-${id}`).addEventListener('click', async () => { if (await hostActions[action]()) await publishAfterCopy(); });
             const run = i => async () => { const b = stepBox(currentStep()).buttons[i]; if (b) await b.run(); };
             get('btn-next').addEventListener('click', run(0)); get('btn-next-other').addEventListener('click', run(1));

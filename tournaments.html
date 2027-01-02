@@ -68,11 +68,11 @@
         #page-title { font-size: clamp(1.15rem, 5.4vw, 1.875rem); }
         @media (max-width: 1039px) { #sitenav svg { display: none; } }
         /* The page shows the start screen, the choice for a new draw, or the draw itself */
-        main[data-view="start"] > :not(#start, #sitenav, #toast, #sr-live), main[data-view="new"] > :not(#new-draw, #sitenav, #toast, #sr-live), main[data-view="work"] > :is(#start, #new-draw) { display: none; }
+        main[data-view="start"] > :not(#start, #sitenav, #toast, #sr-live), main[data-view="new"] > :not(#new-draw, #sitenav, #toast, #sr-live), main[data-view="preset"] > :not(#preset-builder, #sitenav, #toast, #sr-live), main[data-view="work"] > :is(#start, #new-draw, #preset-builder) { display: none; }
         .page-head { font-family: 'Jersey 15', Inter, system-ui, sans-serif; font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1; color: rgb(var(--slate-900)); outline: none; }
         .dark .page-head { color: #fff; }
-        #start, #new-draw { display: grid; gap: 1.75rem; color: rgb(var(--slate-700)); line-height: 1.5; }
-        .dark #start, .dark #new-draw { color: rgb(var(--slate-300)); }
+        #start, #new-draw, #preset-builder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; color: rgb(var(--slate-700)); line-height: 1.5; }
+        .dark #start, .dark #new-draw, .dark #preset-builder { color: rgb(var(--slate-300)); }
         .start-top, .start-row, #start-first, .start-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.25rem; }
         .start-line > p { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
         .start-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .75rem; }
@@ -123,6 +123,28 @@
         .series-tab[aria-pressed="true"], .dark .series-tab[aria-pressed="true"] { border-color: rgb(var(--pp-blue)); background: rgb(var(--pp-blue)); color: #fff; }
         .people-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 6.5rem) minmax(0, 1.2fr); gap: .5rem; align-items: center; font-size: .875rem; }
         .people-head { font-size: .75rem; font-weight: 600; }
+        #new-presets { display: grid; gap: .75rem; }
+        .new-preset { display: flex; align-items: stretch; gap: .5rem; }
+        .new-preset > .new-choice { flex: 1; min-width: 0; }
+        .new-preset-acts { display: grid; gap: .35rem; }
+        .new-preset-acts .start-small { min-height: 2.25rem; }
+        .new-preset-make { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; }
+        #preset-columns { display: grid; gap: 2rem; }
+        #preset-columns > * { min-width: 0; }
+        #preset-form { display: grid; gap: 1.75rem; }
+        #preset-form fieldset { display: grid; gap: .9rem; min-width: 0; }
+        #preset-form legend { font-size: 1.125rem; font-weight: 700; margin-bottom: .6rem; color: rgb(var(--slate-900)); }
+        .dark #preset-form legend { color: #fff; }
+        .preset-row { display: grid; gap: .75rem; align-items: end; }
+        #preset-form label, #preset-copy-row label { display: block; min-width: 0; font-size: .875rem; font-weight: 600; }
+        #preset-form label.tick { display: flex; align-items: center; gap: .6rem; min-height: 2.6rem; }
+        #preset-form label.tick input { width: 1.15rem; height: 1.15rem; flex: none; accent-color: rgb(var(--pp-blue)); }
+        #preset-form :is(input:not([type="checkbox"]), select, textarea), #preset-copy { display: block; width: 100%; margin-top: .3rem; padding: .5rem .7rem; border: 1px solid rgb(var(--slate-300)); border-radius: .6rem; background: rgb(var(--white)); color: rgb(var(--slate-900)); font-size: 1rem; font-weight: 400; }
+        .dark :is(#preset-form :is(input:not([type="checkbox"]), select, textarea), #preset-copy) { border-color: rgb(var(--slate-700)); background: rgb(var(--slate-800)); color: #fff; }
+        #preset-copy { max-width: 26rem; }
+        #preset-preview { margin-top: .75rem; max-height: 36rem; overflow: auto; }
+        @media (min-width: 560px) { .preset-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .preset-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        @media (min-width: 900px) { #preset-columns { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } #preset-show { position: sticky; top: 1rem; align-self: start; } }
         #new-series { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-left: 2rem; font-weight: 600; }
         #new-series span { font-weight: 400; }
         #new-series.hidden { display: none; }
@@ -186,7 +208,7 @@
         #new-copied { display: flex; flex-wrap: wrap; gap: 1.5rem 2.5rem; }
         #new-copied > div { flex: 1 1 18rem; min-width: 0; }
         #new-copied ul { list-style: disc; padding-left: 1.25rem; line-height: 1.5; overflow-wrap: anywhere; }
-        .hidden:is(.new-choice, #start-first, #start-list-server, #new-past, #new-copied, #tabbar, #next-step, .start-small, .start-second) { display: none; }
+        .hidden:is(.new-choice, #start-first, #start-list-server, #preset-copy-row, #new-past, #new-copied, #tabbar, #next-step, .start-small, .start-second) { display: none; }
         /* The next step. The theme's blue and red are darkened, so that white is easy to read on them in every theme. */
         #progress { --box: rgb(var(--pp-blue)); --ink: #fff; }
         #progress[data-tone="stop"] { --box: rgb(var(--pp-red-dark)); }

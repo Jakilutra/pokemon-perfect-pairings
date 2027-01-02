@@ -223,6 +223,7 @@
             setupGuide();
             setupFolds();
             setupSeries();
+            setupPresets();
             setupPlay();
             setupExtras();
             setupReminders();

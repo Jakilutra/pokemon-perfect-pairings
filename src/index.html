@@ -100,8 +100,10 @@
             <h2 id="new-title" class="page-head" tabindex="-1">What should the new draw start from?</h2>
             <fieldset class="new-choices">
                 <legend class="sr-only">Start from</legend>
-                <label class="new-choice"><input type="radio" name="new-from" id="new-from-series"><span><b>RBY TB OU Master Tournament</b><span>Its format, scoring and deadlines, and the posts for Discord and the forum.</span></span></label>
-                <div id="new-series" class="hidden"><label>Master Tournament # <input type="number" id="new-number" min="1" max="9999" inputmode="numeric" aria-describedby="new-number-note"></label><span id="new-number-note"></span></div>
+                <!-- One for every preset -->
+                <div id="new-presets"></div>
+                <div class="new-preset-make"><button type="button" id="btn-preset-new" class="start-small">Make a preset</button><span>For a tournament that comes back: its format, points, deadlines and posts.</span></div>
+                <div id="new-series" class="hidden"><label><span id="new-number-name"></span> # <input type="number" id="new-number" min="1" max="9999" inputmode="numeric" aria-describedby="new-number-note"></label><span id="new-number-note"></span></div>
                 <label id="new-past-choice" class="new-choice"><input type="radio" name="new-from" id="new-from-past" checked><span><b>A past tournament</b><span>Use its format and rules again.</span></span></label>
                 <select id="new-past" aria-label="Which tournament"></select>
                 <label class="new-choice"><input type="radio" name="new-from" id="new-from-blank"><span><b>Nothing</b><span>Every setting goes back to its default.</span></span></label>
@@ -112,6 +114,18 @@
             </div>
             <p id="new-blank" class="hidden">Only your community and your name as the host are filled in. You can change both.</p>
             <button type="button" id="btn-new-start" class="start-main">Start the draw</button>
+        </section>
+
+        <!-- The preset builder -->
+        <section id="preset-builder" aria-labelledby="preset-title">
+            <div><h2 id="preset-title" class="page-head" tabindex="-1"></h2><p class="mt-2">For single elimination tournaments that come back. What you leave empty is left out of the posts.</p></div>
+            <div id="preset-copy-row"><label>Start from a copy of <select id="preset-copy"></select></label></div>
+            <div id="preset-columns">
+                <form id="preset-form" novalidate></form>
+                <div id="preset-show"><div class="flex flex-wrap items-center gap-2" role="group" aria-label="Which post"><h3 class="start-heading mr-2">How the posts look</h3><button type="button" class="series-tab" data-preview="Signups">Discord signups</button><button type="button" class="series-tab" data-preview="Forum post">Forum post</button></div><div id="preset-preview" role="region" aria-label="Preview of the post" tabindex="0"></div></div>
+            </div>
+            <p id="preset-problem" role="alert" class="empty:hidden font-semibold text-red-700 dark:text-red-300"></p>
+            <div class="start-buttons flex flex-wrap items-center gap-3"><button type="button" id="btn-preset-save" class="start-main">Save preset</button><button type="button" id="btn-preset-cancel" class="start-small">Cancel</button><button type="button" id="btn-preset-remove" class="start-small quiet"></button></div>
         </section>
 
 
@@ -1209,6 +1223,7 @@
             <details class="pp-details">
                 <summary class="text-sm font-semibold text-slate-800 dark:text-slate-100">Season, rankings and other links</summary>
                 <div id="series-links" class="pt-3 space-y-3"></div>
+                <p class="flex flex-wrap items-center gap-x-3 gap-y-2 pt-4 text-sm text-slate-700 dark:text-slate-200"><button type="button" id="btn-series-preset" class="act text-sm">Edit the preset</button>For the Discord channel, banner, badges and texts.</p>
             </details>
         </section>
 
