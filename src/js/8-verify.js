@@ -1,6 +1,6 @@
         // The list post is the commitment. A pairings post or a verify link is written after the draw, so its fingerprints
         // prove nothing on their own: the form remembers where its values came from
-        const verifyContext = { list: null, other: null, conflicts: [], format: null, source: '', waiting: '', unconfirmed: new Set() };   // format: a pasted format announcement. waiting: the posts that were pasted without the format announcement that has their settings. source: what the tournament list says about the list post, as HTML
+        const verifyContext = { list: null, other: null, conflicts: [], format: null, source: '', waiting: '', read: '', unconfirmed: new Set() };   // read: what was in the box when it was read   // format: a pasted format announcement. waiting: the posts that were pasted without the format announcement that has their settings. source: what the tournament list says about the list post, as HTML
         let verifyEpoch = 0; // goes up whenever the form changes, so a check that is still running knows its result is out of date
 
         function invalidateVerifyResult() {
@@ -17,7 +17,7 @@
         }
 
         function resetVerifyContext() {
-            Object.assign(verifyContext, { list: null, other: null, conflicts: [], format: null, source: '', waiting: '' });
+            Object.assign(verifyContext, { list: null, other: null, conflicts: [], format: null, source: '', waiting: '', read: '' });
             verifyContext.unconfirmed.clear();
         }
 
@@ -29,10 +29,13 @@
         // Why this page cannot check a post or link of that version, or nothing if it can
         const versionProblem = v => v > VERSION ? 'That post uses a newer version than this page. Get the latest page to verify it.' : '';
 
-        const needsFormatText = () => verifyContext.format ? 'The settings of this draw are in its format announcement, but this page cannot read them from the one you pasted. Paste the whole announcement, or set them by hand under "Format and settings".' : 'The settings of this draw are in its format announcement. Paste that post here too, and press Fill fields from post again.';
+        // One button is enough: whatever is in the box and was not read yet, is read first
+        function readPaste() { const text = document.getElementById('ver-paste').value; if (text.trim() && text !== verifyContext.read) fillVerifyFromPost(); }
+
+        const needsFormatText = () => verifyContext.format ? 'The settings of this draw are in its format announcement, but this page cannot read them from the one you pasted. Paste the whole announcement, or set them by hand under "Format and settings".' : 'The settings of this draw are in its format announcement. Paste that post here too.';
 
         function fillVerifyFromPost() {
-            const pasted = document.getElementById('ver-paste').value, known = verifyContext.format?.text || '';
+            const pasted = verifyContext.read = document.getElementById('ver-paste').value, known = verifyContext.format?.text || '';
             let found = parsePost(pasted, known), raw = pasted;
             // The announcement that earlier posts were waiting for: they are all read again with it, as how their lines are to be read can depend on the format
             const { waiting } = verifyContext;
@@ -126,6 +129,7 @@
             if (found.formatUnread && !settled('formatHash')) unread.push('format fingerprint');
             if (found.needsFormat) unread.length = 0;   // said below
             if (unread.length) document.getElementById('ver-more').open = true;
+            if (unread.length || found.namesUnread) document.getElementById('ver-fields').open = true;
             const unreadNote = unread.length
                 ? ` Could not read the ${unread.join(' or ')} from the post, so check ${unread.length > 1 ? 'them' : 'it'} by hand (the policy fingerprint will flag a wrong setting).`
                 : '';
@@ -181,6 +185,7 @@
                 const inTime = !!d.list_at && early > 0 && link.g === d.policy_hash && !other.length;
                 if (announcement && d.format_hash) verifyContext.format = { text: announcement, stated: d.format_hash, extra: [] };
                 document.getElementById('ver-paste').value = [announcement && d.format_hash ? `Format announcement\n\n${announcement}\n\nFormat fingerprint: ${d.format_hash}` : '', (inTime || other.length) && list ? list : ''].filter(Boolean).join('\n\n');
+                verifyContext.read = document.getElementById('ver-paste').value;   // the link has filled the fields already
                 if (inTime) verifyContext.unconfirmed.clear();
                 verifyContext.source = `<p class="text-xs mt-2 font-semibold">${other.length ? `The player list post on the tournament list gives a different ${listed(other)} from this draw. Ask the host which is right, and look for the host's own post.` : inTime ? `The tournament list had this fingerprint ${formatDuration(early)} before the draw time. That is by the clock of this site, so compare it with the host's own post as well.`
                     : 'The tournament list did not have this fingerprint before the draw time, so it cannot show that the player list was posted in time. Look for the host\'s own post.'}</p>`;

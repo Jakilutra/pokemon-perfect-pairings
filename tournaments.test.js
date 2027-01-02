@@ -23,7 +23,7 @@ async function visit(tournaments, { hash = '', host = null, broken = false } = {
   open.push(dom.window);
   const { document } = dom.window, $ = x => document.getElementById(x);
   await waitFor(() => !/^Loading/.test($('message').textContent) || $('message').classList.contains('hidden'), { message: 'the page' });
-  return { window: dom.window, document, $, asked, errors, chips: () => [...$('communities').children].map(b => b.textContent), titles: () => [...document.querySelectorAll('#tournaments a')].map(a => a.textContent), shelves: () => [...$('shelves').children].map(b => b.textContent), click: el => el.click() };
+  return { window: dom.window, document, $, asked, errors, chips: () => [...$('communities').children].map(b => b.textContent), titles: () => [...document.querySelectorAll('#tournaments .t-title')].map(a => a.textContent), shelves: () => [...$('shelves').children].map(b => b.textContent), click: el => el.click() };
 }
 const LIST = [tournament(1, 'Winter Cup', 'Pokémon Perfect', false, [draw(1), draw(11, { round: 'Final' })]), tournament(2, 'Summer Cup', 'pokémon perfect', true, [draw(2, { state: 'finished', winner: 'Ann' })]), tournament(3, 'Smogon Tour', 'Smogon', false, [draw(3, { state: 'listed', draw_time: now + 7200 })]), tournament(4, 'Sooner', 'Smogon', false, [draw(4, { state: 'announced', draw_time: now + 1500, players: 0 })])];
 
@@ -72,6 +72,15 @@ describe('one tournament', () => {
     const late = tournament(5, 'Late', 'X', false, [draw(5, { list_at: now - 60, other_lists: [{ hash: 'd'.repeat(64), at: now - 7200 }] })]), p = await visit([late], { hash: `#${id(5)}` }), text = p.$('detail').textContent;
     assert.match(text, /after the draw time\. So this site cannot show that it was posted in time/); assert.match(text, /Another player list was published .* and then replaced after the draw time\. Its fingerprint was d{64}/);
   });
+  test('four steps say how far a draw is, and whatever speaks against it stands in view', async () => {
+    const look = async more => { const p = await visit([tournament(1, 'Cup', 'PP', false, [draw(1, more)])], { hash: `#${id(1)}` }); return { steps: [...p.$('detail').querySelectorAll('.step')].map(x => x.dataset.state).join(' '), now: p.$('detail').querySelector('[aria-current="step"] .step-name')?.textContent, box: p.$('detail').querySelector('.road-box').textContent, open: !!p.$('detail').querySelector('.stage > dl') }; };
+    assert.deepEqual(await look({ state: 'announced', draw_time: now + 7200, list_at: null, status: '' }), { steps: 'done now later later', now: 'Players', box: 'Draw in 2 hours', open: false });
+    const waiting = await look({ state: 'listed', draw_time: now + 7200, list_at: now, status: '' }); assert.deepEqual([waiting.steps, waiting.now, waiting.open], ['done done now later', 'Draw', false]); assert.match(waiting.box, /The player list was published 2 hours before the draw/);
+    assert.equal((await look({ state: 'playing' })).steps, 'done done done now'); assert.equal((await look({ state: 'finished', winner: 'Ann' })).steps, 'done done done done'); assert.equal((await look({ state: 'drawn', about: 'order', status: '' })).steps, 'done done done');
+    for (const bad of [{ list_at: now }, { other_lists: [{ hash: H, at: now - 8000 }] }, { other_formats: [{ hash: H, at: now - 8000 }] }]) { const r = await look(bad); assert.ok(r.open, JSON.stringify(bad)); if (bad.list_at) assert.doesNotMatch(r.box, /before the draw/); }
+    const open = await visit([tournament(1, 'Open', 'PP', false, [draw(1, { draw_time: 0, state: 'playing', status: 'Ann leads', about: 'points' })])], { hash: `#${id(1)}` }); assert.equal(open.$('detail').querySelectorAll('.step').length, 0, 'a challenge has no draw'); assert.match(open.$('detail').querySelector('.road-box').textContent, /Ann leads/);
+  });
+
   test('a tournament that was taken off, and one opened by its link after another', async () => {
     const p = await visit(LIST, { hash: `#${id(9)}` }); assert.match(p.$('detail').textContent, /not on the list any more/);
     p.window.location.hash = `#${id(2)}`; await waitFor(() => /Summer Cup/.test(p.$('detail').textContent)); p.window.location.hash = ''; await waitFor(() => !p.$('list').classList.contains('hidden'));

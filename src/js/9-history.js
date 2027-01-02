@@ -169,7 +169,7 @@
                 return row;
             }));
             const empty = document.getElementById('history-empty');
-            empty.textContent = all.length ? 'No draws match your search.' : 'No draws yet. A draw is saved here when you copy its announcement or player list post, or generate its pairings. What you type before that is kept as a draft under All my draws.';
+            empty.textContent = all.length ? 'No draws match your search.' : 'No draws yet. A draw is saved here when you copy its announcement or player list post, or generate its pairings. What you type before that is kept as a draft under My draws.';
             empty.classList.toggle('hidden', shown.length > 0);
             document.getElementById('btn-history-export').disabled = !all.length;
         }
@@ -272,7 +272,7 @@
                 putOptions(optionDefaults);
                 if (from) { fillFormatSettings(f); el('opt-at').checked = from.at; el('opt-tags').checked = from.tags; if (from.event.community) el('gen-community').value = from.event.community; }
                 hostActions.keepOptions();
-                fillFormatForm(f, from?.rulesHash ? true : formOn());
+                fillFormatForm(f, true);
                 keepForm();
                 syncNames(); showSettings();
                 switchTab('timestamp');
@@ -330,8 +330,8 @@
                         draftTouched = true; lastSaved = Math.max(d.updated, draft.at);
                     } else lastSaved = d.updated;
                     showSettings();
-                    switchTab(!d.waiting && countIn(el('gen-seeded').value, el('gen-players').value) ? 'generate' : 'timestamp');
-                    showToast(`Opened "${drawTitle(d)}". ${typed && el('gen-players').value.trim() ? 'The players you typed are on the Generate tab.' : `Its player list has not been posted yet: ${d.waiting ? 'the players are' : 'add the players'} on the Generate tab.`}`, 'success');
+                    switchTab(stepTab(currentStep()));
+                    showToast(`Opened "${drawTitle(d)}". ${typed && el('gen-players').value.trim() ? 'The players you typed are still there.' : `Its player list has not been posted yet.`}`, 'success');
                     return;
                 }
                 el('opt-pad').checked = d.pad; el('opt-reset').checked = d.reset; setThree(d.three, true); el('opt-left').value = d.left ? String(d.left) : ''; el('opt-tiers').value = d.tiers; el('opt-tier-draw').checked = d.tierDraw; el('opt-playoff').checked = d.playoff; el('opt-at').checked = d.at; el('opt-tags').checked = d.tags;
@@ -344,7 +344,7 @@
                 openDrawId = id; lastSaved = d.updated;
                 setPolicyLock(true);   // it was committed, so it opens the way it was left
                 showSettings();
-                switchTab('generate');
+                switchTab('draw');
                 let imported = '';
                 if (d.seed && d.unchecked) {
                     showToast('Checking the imported random number with drand…', 'info');
@@ -383,13 +383,13 @@
                 if (!fixed) {
                     showSettings();
                     switchTab('timestamp');
-                    showToast('The players are on the Generate tab. Announce a draw time, then post the list and draw as usual.', 'success');
+                    showToast('The players are filled in. Announce a draw time, then post the list and draw as usual.', 'success');
                     return;
                 }
                 const ts = Math.floor(Date.now() / 1000) - 6;   // a round that is certainly published
                 el('gen-timestamp').value = String(ts);
                 showSettings();
-                switchTab('generate');
+                switchTab('draw');
                 try { el('gen-drand-seed').value = (await fetchDrand(roundFor(ts).round)).randomness; }
                 catch (e) { showToast('The players are filled in, but drand did not answer. Click Fetch drand, then Generate Pairings.', 'error'); return; }
                 await runGenerate(true);
@@ -397,7 +397,7 @@
                 switchTab('play');
                 showToast('The bracket is ready.', 'success');
             });
-            const REPLACE = 'Click again to replace the unsaved list on the Generate tab';
+            const REPLACE = 'Click again to replace the unsaved list of players';
             el('btn-history-new').addEventListener('click', e => {
                 if (unsaved() && !confirmed(e.currentTarget, 'new', REPLACE)) return;
                 setOpen(false); askNewDraw();
@@ -437,8 +437,8 @@
                     el('btn-history-new').focus();
                 } else if (isOpenChallenge(d)) { disarm(); setOpen(false); openChallenge(id); }
                 else {
-                    if (id === openDrawId && locked()) { setPicker(Number(d.ts)); setOpen(false); switchTab('generate'); return; }
-                    if (id === openDrawId && isAnnounced(d) && unsaved()) { setPicker(Number(d.ts)); setOpen(false); switchTab('timestamp'); return; }   // keeps the list being typed
+                    if (id === openDrawId && locked()) { setPicker(Number(d.ts)); setOpen(false); switchTab(stepTab(currentStep())); return; }
+                    if (id === openDrawId && isAnnounced(d) && unsaved()) { setPicker(Number(d.ts)); setOpen(false); switchTab('generate'); return; }   // keeps the list being typed
                     if (unsaved() && !confirmed(btn, 'open' + id, REPLACE)) return;
                     setOpen(false); openDraw(id);
                 }

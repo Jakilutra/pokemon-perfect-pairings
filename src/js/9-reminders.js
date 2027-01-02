@@ -127,7 +127,7 @@
             if (box.dataset.key === key) return;
             box.dataset.key = key;
             box.replaceChildren(...due.map(x => {
-                const late = x.at <= now, b = element('button', 'shrink-0 text-xs font-semibold underline underline-offset-2', 'Copy reminder');
+                const late = x.at <= now, b = element('button', 'shrink-0 text-xs font-semibold act', 'Copy reminder');
                 b.type = 'button'; b.dataset.remind = x.id; b.setAttribute('aria-label', `Copy reminder for ${x.name.toLowerCase()}, ${x.kind}`);
                 return element('div', 'flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 rounded-lg border text-sm ' + (late ? 'border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-900 dark:text-red-200' : 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200'),
                     element('span', 'min-w-0 break-words', element('span', 'font-semibold', `${x.name}: `), `${x.kind} deadline ${late ? 'passed ' : ''}${fromNow(x.at, now)}${!x.open ? '' : x.kind === 'contact' ? `, ${plural(x.open, 'match', 'matches')} with nobody in touch yet` : `, ${plural(x.open, 'match', 'matches')} still to be played`}.`), b);

@@ -169,10 +169,11 @@ describe('the introduction: short summary, then click-to-open sections', () => {
     const c = await boot();
     const [s1, s2, s3, s4] = [...c.$('guide-steps').querySelectorAll('ol > li')].map((el => el.textContent.replace(/\s+/g, ' ').trim()));
     const inOrder = (text, ...parts) => parts.reduce((prev, p) => { const i = text.indexOf(p, prev); assert.ok(i >= prev, `"${p}" should follow in: ${text.slice(0, 60)}…`); return i; }, 0);
-    inOrder(s1, 'Announcement tab', 'Copy announcement');
-    inOrder(s2, 'Generate Pairings tab', 'seeded players', 'unseeded players', 'bye limit', 'Copy player list post');
-    inOrder(s3, 'Fetch drand', 'Generate Pairings', 'Copy pairings post');
-    inOrder(s4, 'Verify Pairings tab', 'Fill fields from post', 'Verify Fairness');
+    inOrder(s1, '1. Announce', 'Copy announcement');
+    inOrder(s2, '2. Players', 'seeded players', 'unseeded players', 'bye limit', 'Copy player list post');
+    inOrder(s3, '3. Draw', 'Copy pairings post');
+    inOrder(s4, '4. Results', 'results post');
+    inOrder(c.$('guide-steps').querySelector('ol + p').textContent, 'Anyone can check', 'Verify Fairness');
   });
 
   const clean = el => el.textContent.replace(/\s+/g, ' ').trim();
@@ -247,7 +248,7 @@ describe('the introduction: short summary, then click-to-open sections', () => {
     assert.match(s1, /moment the random number will come from/);
     assert.match(s2, /commitment/);
     assert.match(s3, /random number/);
-    assert.match(s4, /anyone can check/i);
+    assert.match(s4, /result/); assert.match(clean(c.$('guide-steps').querySelector('ol + p')), /anyone can check/i);
   });
 
   test('the formula appears only in "What happens inside the draw" and the guide, and hash is explained first', async () => {

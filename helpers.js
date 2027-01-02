@@ -55,7 +55,8 @@ async function boot(opts = {}) {
       if (opts.storageBlocked) {
         Object.defineProperty(w, 'localStorage', { get() { throw new Error('storage blocked'); } });
       } else {
-        for (const [k, v] of Object.entries(opts.storage || {})) w.localStorage.setItem(k, v);
+        // A new host gets the format ticked. Most tests are older than that, and are about posts without one.
+        for (const [k, v] of Object.entries({ ...(opts.ticked ? {} : { 'pp-format': '{"on":false}' }), ...opts.storage })) w.localStorage.setItem(k, v);
       }
       const drand = opts.drand || (() => SEED);
       w.fetch = async (url, options = {}) => {

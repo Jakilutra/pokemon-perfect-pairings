@@ -20,7 +20,6 @@
         }
         const now = () => Date.now() / 1000;
         const same = text => text.trim().toLocaleLowerCase('en');
-        const linkStyle = 'font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2';
 
         // Where a draw has got to, in a few words
         function progress(d) {
@@ -53,7 +52,7 @@
             const fits = all.filter(t => (view.community === null || !chosen || same(t.community) === view.community) && words.every(w => same([t.title, t.community, ...t.draws.flatMap(d => [d.round, d.winner, d.host, d.about])].join(' ')).includes(w)));
             const shown = fits.filter(t => t.archived === view.archive);
             get('shelves').replaceChildren(...[[false, 'Current'], [true, 'Archive']].map(([archive, name]) => {
-                const b = button('pb-2.5 -mb-0.5 border-b-4 text-base font-semibold ' + (view.archive === archive ? 'border-pp-red text-slate-900 dark:text-white' : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'), () => { view.archive = archive; renderList(); get('shelves').children[Number(archive)].focus(); }, `${name} (${fits.filter(t => t.archived === archive).length})`);
+                const b = button('shelf', () => { view.archive = archive; renderList(); get('shelves').children[Number(archive)].focus(); }, `${name} (${fits.filter(t => t.archived === archive).length})`);
                 b.setAttribute('aria-pressed', String(view.archive === archive));
                 return b;
             }));
@@ -62,11 +61,11 @@
             const newest = t => Math.max(t.updated, ...t.draws.map(d => d.updated));
             shown.sort((a, b) => (view.archive ? 0 : (next(a) === next(b) ? 0 : next(a) - next(b))) || newest(b) - newest(a));
             get('tournaments').replaceChildren(...shown.map(t => {
-                const last = t.draws.at(-1), link = make('a', 't-title font-title text-2xl leading-tight text-slate-900 dark:text-white hover:underline underline-offset-4', t.title || 'Tournament');
-                link.href = `#${t.id}`;
-                return make('li', 'py-4 grid gap-x-6 gap-y-1 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] sm:items-baseline',
+                const last = t.draws.at(-1), link = make('h3', 't-title font-title text-2xl leading-tight text-slate-900 dark:text-white', t.title || 'Tournament'), row = make('a', 'row',
                     make('div', 'min-w-0', link, make('p', 'text-sm text-slate-600 dark:text-slate-300 break-words', [view.community === null || !chosen ? t.community : '', last && (view.community === null && t.community ? last.about : kind(last)), last && size(last), t.draws.length > 1 ? many(t.draws.length, 'draw') : ''].filter(Boolean).join(', '))),
                     last ? make('div', 'min-w-0 sm:text-right', make('p', 'font-semibold text-slate-900 dark:text-white break-words', progress(last)), make('p', 'text-sm text-slate-600 dark:text-slate-300 break-words', [last.round && (/^\d+$/.test(last.round) ? `Round ${last.round}` : last.round), last.draw_time ? `draw ${when(last.draw_time)}` : `updated ${when(last.updated)}`].filter(Boolean).join(', '))) : '');
+                row.href = `#${t.id}`;
+                return make('li', '', row);
             }));
             const elsewhere = fits.length;
             get('empty').classList.toggle('hidden', shown.length > 0);
@@ -90,28 +89,43 @@
             return make('dl', 'grid gap-x-6 gap-y-1.5 sm:grid-cols-[max-content_minmax(0,1fr)] text-sm', ...out);
         }
 
+        // The four steps of a draw, as on the pairings page, and in the box how it stands
+        function road(d) {
+            if (!d.draw_time) return make('div', 'road', make('p', 'road-box rounded-2xl text-xl font-bold', progress(d)));
+            const order = /^order/.test(d.about), names = ['Announce', 'Players', 'Draw', ...(order ? [] : ['Results'])], over = d.state === 'finished' || order && d.state === 'drawn', at = Math.min(names.length - 1, { announced: 1, listed: 2, drawn: 3, playing: 3, finished: 3 }[d.state]);
+            const steps = make('ol', '', ...names.map((name, i) => {
+                const done = i < at || over, li = make('li', 'step', make('span', 'step-mark', done ? '\u2713' : String(i + 1)), make('span', 'step-name', name), make('span', 'step-state', done ? 'Done' : i === at ? 'Now' : ''));
+                li.firstChild.setAttribute('aria-hidden', 'true'); li.dataset.state = done ? 'done' : i === at ? 'now' : 'later'; if (i === at) li.setAttribute('aria-current', 'step');
+                return li;
+            }));
+            return make('div', 'road', steps, make('div', 'road-box', make('p', 'text-xl sm:text-2xl font-bold', progress(d)), inTime(d) && make('p', 'mt-1 text-sm', `The player list was published ${span(d.draw_time - d.list_at)} before the draw.`)));
+        }
+        const inTime = d => d.draw_time && d.list_at && d.list_at < d.draw_time;
+
         function stage(d, t) {
-            const round = /^\d+$/.test(d.round) ? `Round ${d.round}` : d.round, head = make('div', 'space-y-1', make('h3', 'font-title text-2xl leading-tight text-slate-900 dark:text-white break-words', round || (t.draws.length > 1 ? kind(d) : 'The draw')), make('p', 'text-sm text-slate-600 dark:text-slate-300', [round || t.draws.length === 1 ? kind(d) : '', size(d)].filter(Boolean).join(', ')), make('p', 'text-lg font-semibold text-slate-900 dark:text-white break-words', progress(d)));
-            const parts = [head];
+            const round = /^\d+$/.test(d.round) ? `Round ${d.round}` : d.round, head = make('div', 'space-y-1', (round || t.draws.length > 1) && make('h3', 'font-title text-2xl leading-tight text-slate-900 dark:text-white break-words', round || kind(d)), make('p', 'text-sm text-slate-600 dark:text-slate-300', [round || t.draws.length === 1 ? kind(d) : '', size(d)].filter(Boolean).join(', ')));
+            const parts = [head, road(d)];
             if (d.picture) {
                 const img = make('img'); img.src = `${SERVER}?do=picture&id=${d.id}&v=${d.version}`; img.alt = `${d.title}: ${d.about}. ${progress(d)}. The same is written out under Results and Pairings.`; img.loading = 'lazy';
                 const box = make('div', 'picture overflow-x-auto rounded-xl', img); box.tabIndex = 0; box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Picture of the draw');
                 parts.push(box);
             }
-            parts.push(facts(d));
+            // Whatever speaks against the draw stands in view. Otherwise the times are there for whoever wants them.
+            const warn = d.list_at && d.draw_time && !inTime(d) || d.other_formats.length || d.other_lists.length;
+            if (warn) parts.push(facts(d));
             const links = [];
             if (d.verify) { const a = make('a', 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-pp-blue text-white shadow-sm hover:brightness-90 transition', 'Check this draw'); a.href = `pairings.html#t=${t.id}.${d.id}`; links.push(a); }
             if (t.mine) links.push(twice('Take it off the list', async () => { const r = await ask('remove', { id: d.id }); if (r.status !== 200 && r.status !== 404) throw new Error(r.error); await load(); }));
             if (links.length) parts.push(make('div', 'flex flex-wrap items-center gap-x-5 gap-y-2', ...links));
             const posts = d.posts || {};
             parts.push(make('div', 'border-b border-pp-border dark:border-slate-700', d.names.length ? fold(`${d.teams ? 'Teams' : 'Players'} (${d.names.length})`, d.names.join('\n')) : '',
-                ...[['results', 'Results'], ['pairings', 'Pairings'], ['list', 'Player list post'], ['announcement', 'Format announcement']].map(([key, name]) => posts[key] ? fold(name, posts[key]) : '')));
+                ...[['results', 'Results'], ['pairings', 'Pairings'], ['list', 'Player list post'], ['announcement', 'Format announcement']].map(([key, name]) => posts[key] ? fold(name, posts[key]) : ''), warn ? '' : fold('When it was published', facts(d))));
             return make('section', 'stage py-6 space-y-4', ...parts);
         }
 
         // Anything that takes something away needs a second click
         function twice(text, act) {
-            const b = make('button', 'text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white underline underline-offset-2', text);
+            const b = make('button', 'text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white start-small', text);
             let armed = 0;
             b.type = 'button';
             b.addEventListener('click', async () => {
@@ -124,13 +138,13 @@
         async function renderDetail(id) {
             const { status, tournament: t, error } = await ask(`tournament&id=${id}`);
             if (location.hash !== `#${id}`) return;   // another one was opened meanwhile
-            const back = make('a', 'text-sm ' + linkStyle, 'All tournaments'); back.href = '#';
+            const back = make('a', 'start-small inline-flex items-center', 'All tournaments'); back.href = '#';
             if (status !== 200) { get('detail').replaceChildren(back, make('p', 'mt-4', status === 404 ? 'This tournament is not on the list any more.' : error)); show('detail'); return; }
-            const title = make('h2', 'font-title text-4xl sm:text-5xl leading-none text-slate-900 dark:text-white', t.title || 'Tournament'), hosts = [...new Set(t.draws.map(d => d.host).filter(Boolean))];
+            const title = make('h2', 'page-head', t.title || 'Tournament'), hosts = [...new Set(t.draws.map(d => d.host).filter(Boolean))];
             title.tabIndex = -1;
             const head = make('div', 'mt-4 space-y-2', title, make('p', 'text-slate-600 dark:text-slate-300 break-words', [t.community, hosts.length ? `hosted by ${hosts.join(' and ')}` : ''].filter(Boolean).join(', ')));
             if (t.mine) {
-                const b = make('button', 'text-sm ' + linkStyle, t.archived ? 'Move back to current tournaments' : 'Move to the archive');
+                const b = make('button', 'start-small', t.archived ? 'Move back to current tournaments' : 'Move to the archive');
                 b.type = 'button';
                 b.addEventListener('click', async () => { try { const r = await ask('archive', { id, archived: !t.archived }); if (r.status !== 200) throw new Error(r.error); await load(); } catch (e) { b.textContent = 'That did not work. Reload the page and try again.'; } });
                 head.append(b);

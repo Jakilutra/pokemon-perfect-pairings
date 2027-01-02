@@ -111,23 +111,24 @@
         // tone: 'do' is for something to do, 'stop' if it is urgent or too late, 'wait' if there is nothing to do now
         const SOON_SECONDS = 900;
         function stepOf(x) {
-            const left = x.ts ? x.ts - Date.now() / 1000 : 0, at = x.ts ? timeText(x.ts) : '', posts = x.order ? 'order' : 'pairings', it = x.order ? 'it' : 'them';
+            const left = x.ts ? x.ts - Date.now() / 1000 : 0, at = x.ts ? timeText(x.ts) : '', posts = x.order ? 'order' : 'pairings';
             if (!x.committed && !x.drawn) {
-                if (!x.ts || !x.announced && left > 0) return { key: 'announce', tone: 'do', head: x.postponed ? 'Announce the new draw time' : 'Announce the draw', short: 'announce it', note: 'Choose the time and the format below, then post it in your signup thread.', after: 'add the players, and post their list before the draw' };
-                if (left <= 0) return { key: 'late', tone: 'stop', head: 'This draw time has passed', short: 'choose a new draw time', note: `No player list was posted for it, so nobody can check that the list was fixed first. Choose a new time and announce it again.${x.players > 1 ? ' You can still draw now as a test.' : ''}`, after: '' };
-                if (x.players < 2) return { key: 'signups', tone: left < SOON_SECONDS ? 'stop' : left < 3600 ? 'do' : 'wait', head: left < 3600 ? `Add the players before ${at}` : 'Nothing to do until signups close', short: 'add the players', note: 'Add players on the Generate tab as they sign up. They are saved as you type.', after: `post the player list before ${at}`, until: true };
-                return { key: 'list', tone: left < SOON_SECONDS ? 'stop' : 'do', head: left < SOON_SECONDS ? 'Post the player list now' : `Post the player list before ${at}`, short: 'post the player list', until: true, after: `at ${at}, make the ${posts}`,
-                    note: left < SOON_SECONDS ? 'Copy it, then paste it into your signup thread before the draw time. If you need longer, choose a later time and announce it again.' : `Check the ${plural(x.players, x.teams ? 'team' : 'player')} below. If signups have closed, copy the post and paste it into your signup thread. It only proves that the draw is fair if it is there before ${at}.` };
+                if (!x.ts || !x.announced && left > 0) return { key: 'announce', tone: 'do', head: x.postponed ? 'Announce the new draw time' : 'Announce the draw', short: 'announce it', note: 'Fill in the time and the format, then copy the post at the end.' };
+                if (left <= 0 && !x.announced) return { key: 'test', tone: 'do', head: x.players > 1 ? 'Make a test draw' : 'Add the players for a test draw', short: 'make a test draw', note: 'Only for trying things out, because this time was not announced.' };
+                if (left <= 0) return { key: 'late', tone: 'stop', head: 'This draw time has passed', short: 'choose a new draw time', note: 'The player list was not posted in time. Choose a new time and announce it again.' };
+                if (x.players < 2) return { key: 'signups', tone: left < SOON_SECONDS ? 'stop' : left < 3600 ? 'do' : 'wait', head: left < 3600 ? `Add the players before ${at}` : 'Nothing to do until signups close', short: 'add the players', note: 'Add players as they sign up. They are saved as you type.', until: true };
+                return { key: 'list', tone: left < SOON_SECONDS ? 'stop' : 'do', head: left < SOON_SECONDS ? 'Post the player list now' : `Post the player list before ${at}`, short: 'post the player list', until: true,
+                    note: left < SOON_SECONDS ? 'No time? Choose a later one and announce it again.' : `Check the ${plural(x.players, x.teams ? 'team' : 'player')}, then copy the post into your thread.` };
             }
-            if (!x.drawn) return left > 0 ? { key: 'wait', tone: x.listed ? 'wait' : 'do', head: `Waiting for the draw at ${at}`, short: 'wait for the draw', until: true, after: `make the ${posts}`, note: `${x.listed ? `You copied the player list${x.listedAt ? ` at ${clockText(x.listedAt)}` : ''}. Make sure it is in your thread before the draw.` : 'The player list has not been copied yet. Copy it, and post it before the draw.'} The players can no longer be changed.` }
-                : { key: 'draw', tone: 'do', head: `Make the ${posts}`, short: `make the ${posts}`, note: 'The random number is out. This fetches it and draws.', after: `post the ${posts}` };
-            const unlisted = x.listed ? '' : ' No player list was copied before this draw, so nobody else can check that it was fixed in time.', over = x.complete || x.total > 0 && x.played >= x.total;
-            if (!x.posted && !x.played && !over) return { key: 'post', tone: 'do', head: `Post the ${posts}`, short: `post the ${posts}`, note: `Copy ${it} into your thread, so that the players ${x.order ? 'can see it' : 'know who they meet'}.${unlisted}`, after: x.order ? '' : 'enter the results as they come in' };
-            if (x.order) return { key: 'done', tone: 'wait', head: 'The order is drawn', short: 'finished', note: 'You copied the post. There is nothing left to do here.', after: '' };
-            if (!over) return { key: 'play', tone: 'wait', head: x.total ? `${x.played} of ${plural(x.total, 'match', 'matches')} played` : 'Being played', short: 'enter the results', note: 'Click a match on the Results tab to enter its result.', after: '' };
-            if (x.hasNext) return { key: 'done', tone: 'wait', head: 'This stage is played', short: 'finished', note: 'The draw that follows it has its own place under All my draws.', after: '' };
-            if (x.complete && x.winner && !x.goOn) return { key: 'done', tone: x.postedAll ? 'wait' : 'do', head: `${x.winner} won`, short: x.postedAll ? 'finished' : 'post the final results', note: x.postedAll ? 'You copied the final results. There is nothing left to do here.' : 'Copy the final results into your thread.', after: '' };
-            return { key: 'next', tone: x.postedAll ? 'wait' : 'do', head: 'All matches are played', short: 'post the results, or set up what comes next', note: `${x.postedAll ? 'You copied the results.' : 'Post the results.'} If another round or stage follows, set it up on the Results tab.`, after: '' };
+            if (!x.drawn) return left > 0 ? { key: 'wait', tone: x.listed ? 'wait' : 'do', head: `Waiting for the draw at ${at}`, short: 'wait for the draw', until: true, note: x.listed ? `You copied the player list${x.listedAt ? ` at ${clockText(x.listedAt)}` : ''}. Make sure it is in your thread.` : 'The player list has not been copied yet. Post it before the draw.' }
+                : { key: 'draw', tone: 'do', head: `Make the ${posts}`, short: `make the ${posts}`, note: 'The random number is out.' };
+            const unlisted = x.listed ? '' : ' No player list was posted before this draw, so nobody can check it.', over = x.complete || x.total > 0 && x.played >= x.total;
+            if (!x.posted && !x.played && !over) return { key: 'post', tone: 'do', head: `Post the ${posts}`, short: `post the ${posts}`, note: `Copy the post into your thread.${unlisted}` };
+            if (x.order) return { key: 'done', tone: 'wait', head: 'The order is drawn', short: 'finished', note: '' };
+            if (!over) return { key: 'play', tone: 'wait', head: x.total ? `${x.played} of ${plural(x.total, 'match', 'matches')} played` : 'Being played', short: 'enter the results', note: 'Click a match to enter its result.' };
+            if (x.hasNext) return { key: 'done', tone: 'wait', head: 'This stage is played', short: 'finished', note: 'The next one is under My draws.' };
+            if (x.complete && x.winner && !x.goOn) return { key: 'done', tone: x.postedAll ? 'wait' : 'do', head: `${x.winner} won`, short: x.postedAll ? 'finished' : 'post the final results', note: x.postedAll ? '' : 'Copy the final results into your thread.' };
+            return { key: 'next', tone: x.postedAll ? 'wait' : 'do', head: 'All matches are played', short: 'post the results, or set up what comes next', note: x.postedAll ? 'If another round or stage follows, set it up below.' : 'Post the results, or set up the next round or stage.' };
         }
         // How far a draw has been played, kept with it so that the list of open draws can say so
         const standingOf = s => s ? { p: s.played, n: s.total, w: String(s.champion || s.winner || '').slice(0, 200), c: !!s.complete, g: !!s.goOn } : null;
@@ -144,50 +145,78 @@
             return copied;
         }
 
-        // On a tab that has nothing to do with a draw of one's own, the box says what the tab is for. It keeps its place, so that the tabs do not move.
-        const TAB_NOTES = {
-            verify: { title: 'Check a draw', head: 'Paste the host\'s posts below', note: 'The format announcement, the player list post and the pairings post, in any order. What you paste stays in this browser.' },
-            play: { title: 'Results', head: 'No draw is open', note: 'Open one from History, or make the pairings of a new one first.' },
-            challenge: { title: 'Challenges', head: 'Start a challenge below', note: 'Nothing is drawn: the players challenge whoever they like.' },
-            names: { title: 'Name Converter', head: 'Turn Discord names into forum names, or back', note: 'Paste a post below. Your two lists of names are remembered.' }
+        // The pages that have nothing to do with a draw of one's own: their title, and what they are for
+        const PAGE_NOTES = {
+            verify: ['Check a draw', 'Paste the host\'s posts. The page makes the draw again and compares.'],
+            challenge: ['Challenges', 'The players challenge whoever they like, and you write down who won.'],
+            names: ['Name Converter', 'Turns a Discord post into a forum post, or back, with everyone\'s other name.']
         };
-        const tabNote = tab => ({ key: 'about', tone: 'wait', after: '', ...TAB_NOTES[tab] });
+        function pageNote(tab) {
+            const c = tab === 'challenge' && openChallengeEntry();
+            return c ? { title: drawTitle(c), text: challengeState(c).about } : { title: PAGE_NOTES[tab][0], text: PAGE_NOTES[tab][1] };
+        }
 
         // The step of what is open now
         function currentStep() {
             const { ts, entry, done } = drawProgress(), draws = loadHistory(), el = id => document.getElementById(id);
-            if (activeTab === 'challenge') {
-                const c = openChallengeEntry();
-                return c ? { key: 'challenge', tone: 'wait', head: challengeState(c).about, note: 'Write down every match on this tab as it is played.', after: '', entry: c, title: drawTitle(c) } : tabNote('challenge');
-            }
-            if (!entry && !lastDraw && ['verify', 'names', 'play'].includes(activeTab) && !draftId && !ts) return tabNote(activeTab);
             const away = postponed && entry?.id === postponed, state = lastDraw ? playState() : null, base = entry && !isAnnounced(entry) ? factsOf(entry, draws, standingOf(state) || entry.standing) : {};
             const players = countIn(el('gen-seeded').value, el('gen-players').value);
-            return { entry, players, ...stepOf({ ...base, postponed: away, ts: away ? 0 : Number(ts), announced: done[0], committed: !!entry && !isAnnounced(entry), listed: done[1], drawn: !!lastDraw, order: lastDraw ? isOrder(lastDraw) : isOrder({ format: el('opt-format').value }), teams: hasTeams({ format: el('opt-format').value }), players,
+            const facts = { entry, players, announced: done[0], listed: done[1], teams: hasTeams({ format: el('opt-format').value }), order: lastDraw ? isOrder(lastDraw) : isOrder({ format: el('opt-format').value }) };
+            return { ...facts, ...stepOf({ ...base, postponed: away, ts: away ? 0 : Number(ts), announced: done[0], committed: !!entry && !isAnnounced(entry), listed: done[1], drawn: !!lastDraw, order: lastDraw ? isOrder(lastDraw) : isOrder({ format: el('opt-format').value }), teams: hasTeams({ format: el('opt-format').value }), players,
                 ...(state ? { played: state.played, total: state.total, complete: !!state.complete, goOn: !!state.goOn, winner: String(state.champion || state.winner || '') } : {}) }) };
         }
 
         // The buttons for it: [main, other], each {text, run}. Anything that publishes says so.
         function stepButtons(step) {
-            const host = !!listServer?.host, pub = step.entry?.pub, changed = host && !!step.entry && (!pub || pub.mark !== pubMark(step.entry)), go = (text, tab) => ({ text, run: () => switchTab(tab) });
-            const copy = (text, action) => host ? [{ text: `${text} and publish`, publishes: true, run: async () => { if (await action()) await publishAfterCopy(); } }, { text: 'Only copy', run: action }] : [{ text, run: action }];
-            const publish = text => ({ text, publishes: true, run: () => publishDraw() });
+            const host = !!listServer?.host, pub = step.entry?.pub, changed = host && !!step.entry && (!pub || pub.mark !== pubMark(step.entry)), tab = stepTab(step), here = activeTab === tab;
+            const publish = text => ({ text, publishes: true, run: () => publishDraw() }), see = (text, tab, id) => ({ text, run: () => goToPost(tab, id) }), go = text => ({ text, run: () => switchTab(tab) });
             switch (step.key) {
-                case 'announce': return activeTab === 'timestamp' ? copy('Copy post', hostActions.announce) : [{ text: 'Go to Announcement', run: () => { const ts = Number(document.getElementById('gen-timestamp').value); if (ts * 1000 > Date.now()) hostActions.setPicker(ts); switchTab('timestamp'); } }];
+                case 'announce': return here ? [] : [{ text: 'Go to Announce', run: () => { const ts = Number(document.getElementById('gen-timestamp').value); if (ts * 1000 > Date.now()) hostActions.setPicker(ts); switchTab(tab); } }];
                 case 'late': return [{ text: 'Choose a new time', run: postpone }, ...(step.players > 1 ? [{ text: 'Draw as a test', run: hostActions.draw }] : [])];
-                case 'signups': return activeTab === 'generate' ? [] : [go('Add players', 'generate')];
-                case 'list': return activeTab === 'generate' ? copy('Copy post', hostActions.list) : [go('Check the players', 'generate')];
-                case 'wait': return !step.entry?.listed ? copy('Copy post', hostActions.list) : pub && changed ? [publish('Publish the player list'), { text: 'Copy it again', run: hostActions.list }] : [{ text: 'Copy it again', run: hostActions.list, quiet: true }];
+                case 'test': return step.players > 1 ? [{ text: 'Draw', run: hostActions.draw }] : here ? [] : [go('Add players')];
+                case 'signups': return here ? [] : [go('Add players')];
+                case 'list': return here ? [see('Go to the post', 'generate', 'list-preview')] : [go('Check the players')];
+                case 'wait': return [...(step.entry?.listed && pub && changed ? [publish('Publish the player list')] : []), see('See the player list post', 'generate', 'list-preview')];
                 case 'draw': return [{ text: 'Draw', run: hostActions.draw }];
-                case 'post': return copy('Copy post', hostActions.pairings);
-                case 'play': return [...(pub && changed ? [publish('Publish the results')] : []), ...(activeTab === 'play' ? [] : [go('Enter results', 'play')])];
-                case 'next': return [...(step.tone === 'do' ? copy('Copy results', hostActions.results) : pub && changed ? [publish('Publish the results')] : []), ...(activeTab === 'play' ? [] : [go('Go to Results', 'play')])].slice(0, 2);
-                case 'done': return step.tone === 'do' ? copy('Copy results', hostActions.results) : pub && changed ? [publish('Publish the results')] : [];
+                case 'post': return [see('Go to the post', 'draw', 'res-preview')];
+                case 'play': return [...(pub && changed ? [publish('Publish the results')] : []), ...(here ? [] : [go('Enter results')])];
+                case 'next': return [...(step.tone !== 'do' && pub && changed ? [publish('Publish the results')] : []), ...(step.tone === 'do' ? [see('Go to the post', 'play', 'play-preview')] : here ? [] : [go('Go to Results')])];
+                case 'done': return step.tone === 'do' ? [see('Go to the post', 'play', 'play-preview')] : pub && changed ? [publish('Publish the results')] : [];
                 default: return [];
+            }
+        }
+        // The box speaks about the step that is being looked at. Away from the one that needs the host, it says what happened here or what has to come first, and leads there.
+        function stepBox(step) {
+            const now = stepTab(step), here = STEP_TABS.indexOf(activeTab), at = STEP_TABS.indexOf(now), { entry, players } = step, n = `${at + 1}. ${STEP_NAMES[now]}`;
+            if (here === at || step.tone === 'stop') return { ...step, buttons: stepButtons(step) };
+            const go = { tone: 'wait', buttons: step.key === 'done' ? [] : [{ text: `Go to ${n}`, run: () => switchTab(now) }] }, ts = Number(drawProgress().ts);
+            if (here > at) return { ...go, head: activeTab === 'generate' ? 'Announce the draw first' : activeTab === 'draw' ? 'Nothing to draw yet' : 'No matches yet', note: activeTab === 'generate' ? 'You can add players already. They are saved as you type.' : '' };
+            if (activeTab === 'timestamp') return { ...go, head: step.announced ? `Announced for ${timeText(ts)}` : 'Not announced', note: step.announced ? '' : 'Nobody can check a draw that was not announced.' };
+            if (activeTab === 'generate') return { ...go, head: plural(players, step.teams ? 'team' : 'player'), note: step.listed ? `You copied the list${entry?.listedAt ? ` at ${clockText(entry.listedAt)}` : ''}. It can no longer change.` : 'No player list was posted.' };
+            return { ...go, head: step.order ? 'The order is drawn' : 'The pairings are drawn', note: '' };
+        }
+        // The step where something is done. A test draw starts with its players.
+        const stepTab = step => ({ announce: 'timestamp', late: 'timestamp', signups: 'generate', list: 'generate', test: step.players > 1 ? 'draw' : 'generate', wait: 'draw', draw: 'draw', post: 'draw' })[step.key] || (step.order ? 'draw' : 'play');
+
+        // The button that copies a post is under that post, where it can be read first. The box at the top only leads there.
+        function goToPost(tab, id) {
+            if (activeTab !== tab) switchTab(tab);
+            const post = document.getElementById(id);
+            post.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); post.focus({ preventScroll: true });
+        }
+        // Under every post: what copies it, for a connected host also with publishing
+        const COPY_BUTTONS = { announcement: ['announce', () => formOn() ? 'Copy format announcement' : 'Copy announcement'], listpost: ['list', () => 'Copy player list post'], results: ['pairings', () => 'Copy pairings post'], play: ['results', () => 'Copy results post'] };
+        function renderCopyButtons() {
+            for (const [id, [, name]] of Object.entries(COPY_BUTTONS)) {
+                const only = document.getElementById(`btn-copy-${id}`), both = document.getElementById(`btn-publish-${id}`), host = !!listServer?.host && !(id === 'announcement' && generateLocked());   // that would be for another draw than the open one
+                both.classList.toggle('hidden', !host); both.disabled = publishBusy; both.textContent = publishBusy ? 'Publishing…' : 'Copy post and publish';
+                only.classList.toggle('only-copy', host); only.querySelector('span').textContent = host ? 'Only copy' : name();
             }
         }
 
         async function publishAfterCopy() {
+            const d = publishEntry();
+            if (d?.pub && publishNote?.id !== d.id && d.pub.mark === pubMark(d)) { showToast(copiedMessage(lastCopied, 'Copied. The tournament list is up to date already.'), 'success'); return; }
             const done = await publishDraw(true);
             if (done) showToast(copiedMessage(lastCopied, 'Copied and published. Now paste it into your thread.'), 'success'); else showToast(`Copied, but not published. ${publishNote?.text || ''}`.trim(), 'error');
         }
@@ -203,14 +232,16 @@
 
         // ---------- the screens: the start, a new draw, and the draw itself ----------
         const mainView = () => document.querySelector('main').dataset.view;
-        function showView(view) {
+        // moved: whether somebody went there, and did not just open the page
+        function showView(view, moved = true) {
             document.querySelector('main').dataset.view = view;
             if (view === 'start') renderStart();
             if (view === 'new') renderNewDraw();
+            renderStep();
             if (view === 'work') return;
             document.querySelector('main').style.minHeight = '';
             window.scrollTo?.(0, 0);
-            document.getElementById(view === 'start' ? 'start-title' : 'new-title').focus({ preventScroll: true });
+            if (moved) document.getElementById(view === 'start' ? 'start-title' : 'new-title').focus({ preventScroll: true });
         }
 
         // Draws that still need something, the most pressing first, and how many are done. Old ones that were never finished count as done.
@@ -243,23 +274,25 @@
             const get = id => document.getElementById(id), { items, finished } = openDraws(), [first, ...rest] = items;
             const button = (text, cls, run, label) => { const b = element('button', cls, text); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', run); return b; };
             const due = i => i.step.until ? `${formatDuration(i.ts - Date.now() / 1000)} left, the draw is at ${timeText(i.ts)}` : '', next = i => `Next: ${i.step.short}`;
-            const remove = i => { const b = button('Delete', 'start-link quiet', () => { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Click again to delete'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Delete'; }, 5000); return; } storeDrafts(loadDrafts().filter(d => d.id !== i.id)); if (draftId === i.id) hostDraws.clear(); renderStart(); get('start-title').focus(); }, `Delete the draft ${i.title}`); return b; };
-            get('start-title').textContent = first ? 'Carry on where you left off' : 'Your draws';
+            const remove = i => { const b = button('Delete', 'start-small quiet', () => { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Click again to delete'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Delete'; }, 5000); return; } storeDrafts(loadDrafts().filter(d => d.id !== i.id)); if (draftId === i.id) hostDraws.clear(); renderStart(); get('start-title').focus(); }, `Delete the draft ${i.title}`); return b; };
+            const fresh = !first && !finished.length;
+            get('start-title').textContent = first ? 'Carry on where you left off' : fresh ? 'What would you like to do?' : 'Your draws';
+            get('btn-start-new').classList.toggle('hidden', fresh); get('start-tools').classList.toggle('hidden', !fresh);
             get('start-first').classList.toggle('hidden', !first);
             if (first) get('start-first').replaceChildren(element('div', 'start-text', element('h3', 'start-name', first.title), element('p', '', first.about), element('p', 'start-next', first.line && first.step.key !== 'play' ? first.line : first.step.key === 'play' ? first.line : next(first)),
                 ...(due(first) ? [element('p', `start-due${first.ts - Date.now() / 1000 < 3600 ? ' soon' : ''}`, due(first))] : [])), element('div', 'start-buttons', button(first.button, 'start-main', () => openFromStart(first), `${first.button}: ${first.title}`), ...(first.draft ? [remove(first)] : [])));
             get('start-rest').classList.toggle('hidden', !rest.length);
-            get('start-list').replaceChildren(...rest.map(i => element('li', 'start-row', element('div', 'start-text', element('p', 'font-bold', i.title), element('p', '', [i.line || next(i), due(i)].filter(Boolean).join('. '))), element('div', 'start-buttons', button(i.button, 'start-link', () => openFromStart(i), `${i.button}: ${i.title}`), ...(i.draft ? [remove(i)] : [])))));
+            get('start-list').replaceChildren(...rest.map(i => element('li', 'start-row', element('div', 'start-text', element('p', 'font-bold', i.title), element('p', '', [i.line || next(i), due(i)].filter(Boolean).join('. '))), element('div', 'start-buttons', button(i.button, 'start-small', () => openFromStart(i), `${i.button}: ${i.title}`), ...(i.draft ? [remove(i)] : [])))));
             get('start-finished').classList.toggle('hidden', !finished.length);
             get('start-finished-names').textContent = `${finished.slice(0, 2).map(drawTitle).join(', ')}${finished.length > 2 ? ` and ${finished.length - 2} more` : ''}.`;
-            get('start-none').classList.toggle('hidden', !!first);
+            get('start-none').classList.toggle('hidden', !!first || fresh);
             get('start-list-server').classList.toggle('hidden', !listServer);
             get('btn-start-get').textContent = listServer?.host ? 'Get my published draws' : 'Connect your forum account';
         }
         async function openFromStart(i) {
             if (i.draft) { hostDraws.openDraft(i.id); return; }
             // Still open: everything is as it was left
-            if (i.id === openDrawId || i.id === challengeId && isOpenChallenge(loadHistory().find(d => d.id === i.id))) { switchTab(i.id === challengeId ? 'challenge' : lastDraw ? 'play' : isAnnounced(loadHistory().find(d => d.id === i.id)) && !countIn(document.getElementById('gen-players').value) ? 'timestamp' : 'generate'); return; }
+            if (i.id === openDrawId || i.id === challengeId && isOpenChallenge(loadHistory().find(d => d.id === i.id))) { switchTab(i.id === challengeId ? 'challenge' : stepTab(currentStep())); return; }
             await hostDraws.open(i.id);
         }
 
@@ -308,9 +341,11 @@
                 clearTimeout(typing); typing = setTimeout(() => { saveDraft(); renderProgress(); }, 400);
             };
             document.querySelector('main').addEventListener('input', typed); document.querySelector('main').addEventListener('change', typed);
-            window.addEventListener('pagehide', () => { if (mainView() === 'work') saveDraft(); });
-            document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && mainView() === 'work' && typing) saveDraft(); });
-            get('btn-all-draws').addEventListener('click', () => { saveDraft(); showView('start'); });
+            window.addEventListener('pagehide', () => { saveDraft(); });
+            document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && typing) saveDraft(); });
+            get('btn-all-draws').addEventListener('click', () => { saveDraft(); sayPage(''); showView('start'); });
+            for (const tab of PAGES) get(`tab-${tab}`).addEventListener('click', () => sayPage(tab));
+            window.addEventListener('hashchange', () => { const page = pageIn(location.hash); if (page) switchTab(page); });
             get('btn-start-new').addEventListener('click', askNewDraw);
             get('btn-start-history').addEventListener('click', () => get('btn-history').click());
             document.querySelectorAll('[data-start-tab]').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.startTab)));
@@ -322,13 +357,18 @@
                 renderStart();
             });
             ['new-from-past', 'new-from-blank', 'new-past'].forEach(id => get(id).addEventListener('change', renderNewDraw));
-            get('btn-new-back').addEventListener('click', () => showView('start'));
+            get('btn-start-host').addEventListener('click', askNewDraw);
+            get('btn-back-draw').addEventListener('click', () => switchTab(lastStepTab));
             get('btn-new-start').addEventListener('click', () => hostDraws.fresh(get('new-from-past').checked ? pastDraws().find(d => d.id === get('new-past').value) || null : null));
-            const run = i => async () => { const step = currentStep(), b = step && stepButtons(step)[i]; if (b) await b.run(); };
+            for (const [id, [action]] of Object.entries(COPY_BUTTONS)) get(`btn-publish-${id}`).addEventListener('click', async () => { if (await hostActions[action]()) await publishAfterCopy(); });
+            const run = i => async () => { const b = stepBox(currentStep()).buttons[i]; if (b) await b.run(); };
             get('btn-next').addEventListener('click', run(0)); get('btn-next-other').addEventListener('click', run(1));
             window.addEventListener('storage', e => { if ([HISTORY_KEY, DRAFTS_KEY].includes(e.key) && mainView() === 'start') renderStart(); });
             // The times on the start screen, unless something on it is being used
             setInterval(() => { if (mainView() === 'start' && !get('start').contains(document.activeElement?.closest?.('button'))) renderStart(); }, 30000);
         }
+        // The address says which page it is, for a reload and for links from the tournament list
+        const PAGE_HASHES = { verify: '#check', challenge: '#challenges', names: '#names' }, pageIn = hash => Object.keys(PAGE_HASHES).find(k => PAGE_HASHES[k] === hash);
+        function sayPage(tab) { const hash = PAGE_HASHES[tab] || ''; if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash); }
         // What the page opens with: the top of the start screen, and not the place on the draw where the page was left
-        function startPage() { if (!/^#[vt]=/.test(location.hash) && (loadHistory().length || loadDrafts().length)) { try { history.scrollRestoration = 'manual'; } catch (e) { /* it then starts where it was */ } showView('start'); } }
+        function startPage() { if (/^#[vt]=/.test(location.hash)) return; const page = pageIn(location.hash); if (page) { switchTab(page); return; } try { history.scrollRestoration = 'manual'; } catch (e) { /* it then starts where it was */ } showView('start', false); }

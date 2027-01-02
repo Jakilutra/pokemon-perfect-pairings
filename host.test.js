@@ -25,8 +25,10 @@ async function announce(c, values = {}, t = at) {
 }
 
 describe('the start screen', () => {
-  test('a visitor gets the page itself, and so does a link that checks a draw', async () => {
-    const c = await boot(); assert.equal(view(c), 'work'); assert.ok(!shown(c, 'btn-all-draws'));
+  test('somebody new is asked what they came for, and a link that checks a draw goes straight to it', async () => {
+    const c = await boot(); assert.equal(view(c), 'start'); assert.equal(text(c, 'start-title'), 'What would you like to do?'); assert.ok(shown(c, 'start-tools')); assert.ok(!shown(c, 'btn-start-new'));
+    for (const tab of ['verify', 'challenge', 'names']) { c.document.querySelector(`[data-start-tab="${tab}"]`).click(); assert.equal(c.window.eval('activeTab'), tab); }
+    c.$('btn-all-draws').click(); c.$('btn-start-host').click(); await waitFor(() => view(c) === 'work' && c.window.eval('activeTab') === 'timestamp');
     const d = await H.hostDraw(c, names4), link = d.resultsPost.match(/#v=[A-Za-z0-9_-]+/)[0];
     const v = await boot({ storage: storage(c), hash: link }); assert.equal(view(v), 'work'); await waitFor(() => H.resultVisible(v));
     assert.equal(view(await again(c)), 'start');
@@ -52,13 +54,13 @@ describe('the start screen', () => {
     let d = await again(c, at + 120); assert.match(first(d), /1 of 3 matches played/); assert.equal(main(d).textContent, 'Enter results'); main(d).click(); await waitFor(() => d.window.eval('playState()?.entry')); assert.equal(d.window.eval('activeTab'), 'play'); assert.equal(text(d, 'next-head'), '1 of 3 matches played');
     d.window.eval('setResult')('1.2', result()); d.window.eval('setResult')('2.1', result());
     let e = await again(d, at + 200); assert.match(first(e), /Next: post the final results/);
-    clock(d, at + 300); await H.copyThrough(d, 'btn-copy-play'); await H.sleep(10); e = await again(d, at + 400); assert.ok(!shown(e, 'start-first')); assert.match(text(e, 'start-finished'), /FinishedCup\. See all in History/); assert.ok(shown(e, 'start-none'));
+    clock(d, at + 300); await H.copyThrough(d, 'btn-copy-play'); await H.sleep(10); e = await again(d, at + 400); assert.ok(!shown(e, 'start-first')); assert.match(text(e, 'start-finished'), /FinishedCup\. ?See all in History/); assert.ok(shown(e, 'start-none'));
     // Before this version nothing said how far a draw was
     const old = draws(c).map(({ standing, postedAt, listedAt, ...x }) => x); const o = await boot({ storage: { 'pp-history': JSON.stringify(old) } }); clock(o, at + 20 * 86400); o.window.eval('renderStart()'); assert.ok(!shown(o, 'start-first'));
   });
 
   test('without storage the page works as before, and says that nothing is saved', async () => {
-    const c = await boot({ storageBlocked: true }); assert.equal(view(c), 'work'); type(c, 'gen-players', names(3)); c.window.eval('saveDraft()'); assert.match(text(c, 'saved-note'), /^Not saved/); assert.notEqual(c.$('saved-note').dataset.state, 'saved');
+    const c = await boot({ storageBlocked: true }); assert.equal(view(c), 'start'); type(c, 'gen-players', names(3)); c.window.eval('saveDraft()'); assert.match(text(c, 'saved-note'), /^Not saved/); assert.notEqual(c.$('saved-note').dataset.state, 'saved');
   });
 });
 
@@ -82,7 +84,7 @@ describe('drafts', () => {
     const d = await again(c, at - 3000); assert.match(first(d), /Next: post the player list/); main(d).click(); await waitFor(() => view(d) === 'work'); await H.sleep(20);
     assert.equal(d.$('gen-players').value, names(8)); assert.equal(d.$('opt-groups').value, '2'); assert.equal(d.window.eval('announced.hash'), hash); assert.equal(d.window.eval('activeTab'), 'generate');
     await d.window.eval('renderAnnouncement()'); assert.equal(d.window.eval('shownFormat.hash'), hash, 'a copy of the announcement is the same post');
-    const list = await H.copyThrough(d, 'btn-next'); assert.match(list, new RegExp(hash)); await H.sleep(5); assert.equal(drafts(d).length, 0, 'it is a draw now'); assert.equal(draws(d).length, 1);
+    const list = await H.copyThrough(d, 'btn-copy-listpost'); assert.match(list, new RegExp(hash)); await H.sleep(5); assert.equal(drafts(d).length, 0, 'it is a draw now'); assert.equal(draws(d).length, 1);
   });
 
   test('opening another draw keeps what was typed, and nothing asks to throw it away', async () => {
@@ -92,7 +94,7 @@ describe('drafts', () => {
   });
 
   test('a damaged or foreign draft is passed over', async () => {
-    for (const bad of ['nonsense', '{}', '[null, 1, {"id":"x"}]', JSON.stringify([{ id: 'draft-' + 'a'.repeat(16), at: 1, form: {} }])]) { const c = await boot({ storage: { 'pp-drafts': bad } }); assert.equal(view(c), 'work', bad); type(c, 'gen-players', 'A\nB'); await saved(c); assert.equal(drafts(c).length, 1); }
+    for (const bad of ['nonsense', '{}', '[null, 1, {"id":"x"}]', JSON.stringify([{ id: 'draft-' + 'a'.repeat(16), at: 1, form: {} }])]) { const c = await boot({ storage: { 'pp-drafts': bad } }); assert.ok(!shown(c, 'start-first'), bad); type(c, 'gen-players', 'A\nB'); await saved(c); assert.equal(drafts(c).length, 1); }
     const odd = await boot({ storage: { 'pp-drafts': JSON.stringify([{ id: 'draft-' + 'a'.repeat(16), at: 1, form: { 'gen-seeded': '', 'gen-players': 'A\nB', names: { 'gen-tournament': '<img src=x onerror=alert(1)>' }, options: { 'opt-format': 'nope', 'opt-fcfs': 7 }, format: 'x' } }]) } });
     assert.equal(odd.$('start').querySelector('img'), null); main(odd).click(); await waitFor(() => view(odd) === 'work'); assert.equal(odd.$('opt-format').value, 'bracket'); assert.equal(odd.$('gen-players').value, 'A\nB');
   });
@@ -135,27 +137,43 @@ describe('a new draw', () => {
 
 describe('copy and publish', () => {
   const fake = (fail = null) => { const s = { got: [], fail }; s.list = async (what, body) => what === 'me' ? { status: 200, host: { name: 'Lutra', token: 't' } } : s.fail ? s.fail() : (s.got.push(body), { status: 200, id: body.id, tournament: body.tournament, version: body.version + 1, at: 1.8e9 }); return s; };
+  const POSTS = [['announcement', 'Copy announcement'], ['listpost', 'Copy player list post'], ['results', 'Copy pairings post'], ['play', 'Copy results post']];
   const buttons = c => ['btn-next', 'btn-next-other'].filter(id => shown(c, id)).map(id => c.$(id).textContent);
 
   test('one press does both, for every post, and "Only copy" never publishes', async () => {
     const s = fake(), c = await boot({ list: s.list }); await waitFor(() => shown(c, 'link-tournaments')); clock(c, at - 1800); type(c, 'gen-tournament', 'Cup'); c.window.eval(`hostActions.setPicker(${at})`);
-    assert.deepEqual(buttons(c), ['Copy post and publish', 'Only copy']);
-    c.$('btn-next').click(); await waitFor(() => s.got.length === 1); assert.equal(s.got[0].state, 'announced'); await waitFor(() => /Copied and published/.test(H.toastText(c)));
-    c.$('btn-next').click(); type(c, 'gen-players', names(4)); c.$('btn-next-other').click(); await waitFor(() => c.$('next-step').dataset.step === 'wait'); await H.sleep(20); assert.equal(s.got.length, 1, 'only copied');
-    assert.deepEqual(buttons(c), ['Publish the player list', 'Copy it again']); c.$('btn-next').click(); await waitFor(() => s.got.length === 2); assert.equal(s.got[1].state, 'listed'); assert.equal(s.got[1].id, s.got[0].id);
+    for (const [id] of POSTS) { assert.ok(shown(c, `btn-publish-${id}`), id); assert.equal(text(c, `btn-copy-${id}`), 'Only copy'); }
+    c.$('btn-publish-announcement').click(); await waitFor(() => s.got.length === 1); assert.equal(s.got[0].state, 'announced'); await waitFor(() => /Copied and published/.test(H.toastText(c)));
+    c.$('btn-next').click(); type(c, 'gen-players', names(4)); c.$('btn-copy-listpost').click(); await waitFor(() => c.$('next-step').dataset.step === 'wait'); await H.sleep(20); assert.equal(s.got.length, 1, 'only copied');
+    assert.deepEqual(buttons(c), ['Go to 3. Draw']); c.$('btn-next').click(); assert.deepEqual(buttons(c), ['Publish the player list', 'See the player list post']); c.$('btn-next').click(); await waitFor(() => s.got.length === 2); assert.equal(s.got[1].state, 'listed'); assert.equal(s.got[1].id, s.got[0].id); await waitFor(() => !c.$('btn-publish-listpost').disabled);
+    c.$('btn-publish-listpost').click(); await waitFor(() => /up to date already/.test(H.toastText(c))); assert.equal(s.got.length, 2, 'nothing new, so nothing is published'); assert.ok(!shown(c, 'btn-publish-announcement'), 'the open draw is another one than what would be announced now');
     clock(c, at + 10); await waitFor(() => c.$('btn-next').textContent === 'Draw' && !c.$('btn-next').disabled); c.$('btn-next').click(); await waitFor(() => c.$('next-step').dataset.step === 'post'); await H.sleep(10); assert.equal(s.got.length, 2, 'drawing does not publish');
-    clock(c, at + 20); c.$('btn-next').click(); await waitFor(() => s.got.length === 3); assert.equal(s.got[2].state, 'drawn'); assert.match(c.copied.at(-1), /## Pairings/);
+    clock(c, at + 20); c.$('btn-publish-results').click(); await waitFor(() => s.got.length === 3); assert.equal(s.got[2].state, 'drawn'); assert.match(c.copied.at(-1), /## Pairings/);
     c.$('tab-play').click(); c.window.eval('setResult')('1.1', result()); assert.deepEqual(buttons(c), ['Publish the results']); c.$('btn-next').click(); await waitFor(() => s.got.length === 4); assert.equal(s.got[3].state, 'playing'); await waitFor(() => !buttons(c).length);
-    c.window.eval('setResult')('1.2', result()); c.window.eval('setResult')('2.1', result()); clock(c, at + 60); assert.deepEqual(buttons(c), ['Copy results and publish', 'Only copy']); c.$('btn-next').click(); await waitFor(() => s.got.length === 5); assert.equal(s.got[4].state, 'finished'); assert.ok(s.got.every(g => g.id === s.got[0].id)); await waitFor(() => !buttons(c).length); assert.equal(c.$('next-step').dataset.tone, 'wait');
+    c.window.eval('setResult')('1.2', result()); c.window.eval('setResult')('2.1', result()); clock(c, at + 60); assert.deepEqual(buttons(c), ['Go to the post']); await waitFor(() => !c.$('btn-publish-play').disabled); c.$('btn-publish-play').click(); await waitFor(() => s.got.length === 5); assert.equal(s.got[4].state, 'finished'); assert.ok(s.got.every(g => g.id === s.got[0].id)); await waitFor(() => !buttons(c).length); assert.equal(c.$('progress').dataset.tone, 'wait');
   });
 
   test('if publishing fails the post is still copied, and it says why', async () => {
     const s = fake(() => { throw new Error('offline'); }), c = await boot({ list: s.list }); await waitFor(() => shown(c, 'link-tournaments')); clock(c, at - 1800); H.fillGenerate(c, { ...names4, ts: TS }); c.$('btn-copy-announcement'); c.window.eval(`hostActions.setPicker(${at})`);
-    c.$('tab-timestamp').click(); c.$('btn-next').click(); await waitFor(() => /not published/.test(H.toastText(c))); assert.match(H.toastText(c), /^Copied, but not published\. The tournament list could not be reached/); assert.equal(c.copied.length, 1); assert.equal(draws(c).length, 1); assert.ok(!draws(c)[0].pub);
+    c.$('tab-timestamp').click(); c.$('btn-publish-announcement').click(); await waitFor(() => /not published/.test(H.toastText(c))); assert.match(H.toastText(c), /^Copied, but not published\. The tournament list could not be reached/); assert.equal(c.copied.length, 1); assert.equal(draws(c).length, 1); assert.ok(!draws(c)[0].pub);
   });
 
   test('a host who is not connected, and a page without a list, only ever copy', async () => {
-    for (const list of [undefined, async () => ({ status: 200, host: null })]) { const c = await boot(list ? { list } : {}); await H.sleep(20); assert.deepEqual(buttons(c), ['Copy post']); }
+    for (const list of [undefined, async () => ({ status: 200, host: null })]) { const c = await boot(list ? { list } : {}); await H.sleep(20); for (const [id, name] of POSTS) { assert.ok(!shown(c, `btn-publish-${id}`)); assert.equal(text(c, `btn-copy-${id}`), name); } }
+  });
+});
+
+describe('the other pages', () => {
+  test('checking a draw takes one button: whatever was pasted is read first, and nothing is read twice', async () => {
+    const d = await H.hostDraw(await boot(), names4), v = await boot(); v.$('tab-verify').click(); assert.equal(v.$('ver-fields').open, false);
+    v.$('ver-paste').value = [d.listPost, d.resultsPost].join('\n\n'); assert.match((await H.runVerify(v)).banner, /VERIFIED/);
+    v.$('ver-players').value = v.$('ver-players').value.replace('P1', 'Mallory'); v.$('ver-players').dispatchEvent(new v.window.Event('input', { bubbles: true }));
+    assert.doesNotMatch((await H.runVerify(v)).banner, /VERIFIED/, 'what was typed by hand stays');
+    v.$('btn-clear-verify').click(); v.$('ver-paste').value = d.listPost; const r = await H.runVerify(v); assert.equal(r.banner, ''); v.$('ver-paste').value = d.resultsPost; assert.match((await H.runVerify(v)).banner, /VERIFIED/, 'one post after the other');
+  });
+
+  test('each has an address of its own, for a reload and for links from the tournament list', async () => {
+    for (const [hash, tab] of [['#check', 'verify'], ['#challenges', 'challenge'], ['#names', 'names']]) { const c = await boot({ hash }); assert.equal(view(c), 'work'); assert.equal(c.window.eval('activeTab'), tab); c.$('btn-all-draws').click(); assert.equal(c.window.location.hash, ''); c.$(`tab-${tab}`).click(); assert.equal(c.window.location.hash, hash); }
   });
 });
 

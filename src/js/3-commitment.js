@@ -84,7 +84,7 @@
                 const own = about(opts), other = about({ ...opts, three: wish && !opts.three, left: 0 }), name = three => three ? 'three-way final' : 'one final match';
                 if (own) text = `${plural(seeded + unseeded, who)}: ${wish ? `${name(opts.three)}, ` : ''}${own}.${other ? ` With ${wish && !opts.three ? 'a ' : ''}${name(wish && !opts.three)}: ${other}.` : ''}`;
             }
-            if (canThree(opts) && opts.pad && !wish && !opts.left && threeFits(seeded, unseeded, opts)) {
+            if (canThree(opts) && opts.pad && !wish && !opts.left && !announced.hash && threeFits(seeded, unseeded, opts)) {
                 const p = planOf(seeded, unseeded, { ...opts, three: true }), q = planOf(seeded, unseeded, opts);
                 text = `A three-way final would fit ${plural(seeded + unseeded, who)} better: ${plural(p.bracketSize - seeded - p.admitted, 'bye')} instead of ${q.bracketSize - seeded - q.admitted}${q.admitted < p.admitted ? `, and ${plural(unseeded - p.admitted, 'substitute')} instead of ${unseeded - q.admitted}` : ''}.`;
             }
@@ -213,7 +213,7 @@
             btn.classList.toggle('hidden', !locked);
             status.textContent = locked
                 ? 'Locked: the draw time, the player lists and the settings cannot change now. Start a new commitment only if you need to change them.'
-                : 'The draw inputs lock automatically when you generate pairings or copy the final player-list commitment.';
+                : '';
             status.className = 'text-xs ' + (locked ? 'font-semibold text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400');
         }
 

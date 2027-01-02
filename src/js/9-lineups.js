@@ -140,7 +140,7 @@
                         typed.setAttribute('aria-label', `Substitute in position ${n + 1} of ${m.sides[side]}`);
                         return element('label', 'block text-xs font-semibold text-slate-700 dark:text-slate-200', state.labels[n] || `Position ${n + 1}`, element('span', 'sr-only', ` of ${m.sides[side]}`), select, typed);
                     });
-                    const button = (text, who) => { const b = element('button', 'text-xs font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2', text); b.type = 'button'; b.setAttribute('aria-label', `${text}: ${m.sides[side]}`); b.addEventListener('click', () => { fill(side, who); get('lineup-problem').textContent = ''; }); return b; };
+                    const button = (text, who) => { const b = element('button', 'text-xs font-semibold text-pp-blue dark:text-blue-400 act', text); b.type = 'button'; b.setAttribute('aria-label', `${text}: ${m.sides[side]}`); b.addEventListener('click', () => { fill(side, who); get('lineup-problem').textContent = ''; }); return b; };
                     const earlier = last(side);
                     return element('fieldset', 'min-w-0 space-y-2', element('legend', 'text-sm font-bold text-slate-900 dark:text-white break-words', m.sides[side]), ...rows,
                         element('div', 'flex flex-wrap gap-x-4 gap-y-1 pt-1', button('Usual order', places), ...(earlier ? [button('Same as their last line-up', earlier.who)] : [])));

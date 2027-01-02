@@ -387,7 +387,7 @@
         // The post on the Announcement tab: only the draw time, or the format with it
         async function renderAnnouncement() {
             const out = document.getElementById('tp-output').textContent, ts = /^\d+$/.test(out) ? Number(out) : null, note = document.getElementById('ann-note');
-            document.getElementById('btn-copy-announcement').textContent = formOn() ? 'Copy format announcement' : 'Copy announcement';
+            renderCopyButtons();
             if (ts === null) { setPreview('tp-preview', null); return; }
             if (!formOn()) {
                 const blocks = announcementDoc(ts);
@@ -440,7 +440,7 @@
             try { saved = JSON.parse(localStorage.getItem('pp-format') || '{}') || {}; if (Array.isArray(saved.settings?.other)) saved.settings.other = withoutFormat(saved.settings.other.filter(l => typeof l === 'string')); } catch (e) { /* storage blocked */ }
             const opts = getOptions();
             el('ann-through').value = '2'; el('ann-next-sets').value = '3'; el('ann-mode').value = 'part';
-            fillFormatForm({ ...opts, groups: 0, rounds: 0, bestOf: 3, ranking: usualRanking(isSwiss(opts)), diagonal: usualDiagonal(), ...(saved.settings && typeof saved.settings === 'object' ? saved.settings : {}) }, saved.on === true);
+            fillFormatForm({ ...opts, groups: 0, rounds: 0, bestOf: 3, ranking: usualRanking(isSwiss(opts)), diagonal: usualDiagonal(), ...(saved.settings && typeof saved.settings === 'object' ? saved.settings : {}) }, saved.on !== false);
             const changed = () => {
                 showFormFields();
                 keepForm();

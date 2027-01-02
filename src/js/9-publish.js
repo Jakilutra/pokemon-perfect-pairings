@@ -78,10 +78,11 @@
             get('footer-publish').textContent = ' until you publish them';
             show('btn-list-connect', !host); show('btn-list-get', !!host); show('btn-list-leave', !!host);
             get('list-host').textContent = host ? `Tournament list: connected as ${host.name}.` : 'Hosts can publish draws on the tournament list after connecting their forum account.';
-            const d = publishEntry(), pub = d?.pub, open = d || draftId, note = d && publishNote?.id === d.id ? publishNote : null;
-            show('publish', open && (!!host || !!pub));
+            const d = ['verify', 'names'].includes(activeTab) ? null : publishEntry(), pub = d?.pub, note = d && publishNote?.id === d.id ? publishNote : null;
+            show('publish', !!d && (!!host || !!pub));
+            if (!d) return;
             const changed = pub && pub.mark !== pubMark(d);
-            get('publish-status').textContent = note ? note.text : !d ? 'Not on the tournament list. You can publish it once you have copied its announcement.' : !pub ? 'This draw is not on the tournament list.'
+            get('publish-status').textContent = note ? note.text : !pub ? 'This draw is not on the tournament list.'
                 : `Published on the tournament list ${pubTime(pub.at)}. ${changed ? 'What changed since then is not on the list yet.' : 'The list is up to date.'}`;
             get('publish-status').classList.toggle('font-semibold', !!note);
             const btn = get('btn-publish');
@@ -101,7 +102,7 @@
             const note = publishNote?.id === d.id ? publishNote : null, pub = note?.pub || d.pub || { id: randomId(), t: tournamentIn(loadHistory(), d) || randomId(), v: 0 }, mark = pubMark(d), { pub: _, ...own } = d;
             const { problem, ...what } = publication(d);
             if (problem) { publishNote = null; showToast(problem, 'error'); return false; }
-            publishBusy = true; renderPublish();
+            publishBusy = true; renderPublish(); renderCopyButtons();
             let r = null;
             try { r = await askList('publish', { ...what, id: pub.id, tournament: pub.t, version: note?.version ?? pub.v, draw: JSON.stringify(own) }); } catch (e) { /* said below */ }
             publishBusy = false; publishNote = null;

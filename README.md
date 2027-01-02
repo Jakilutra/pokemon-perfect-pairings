@@ -238,10 +238,11 @@ never "the draw is no longer fair".
 **look.test.js** (group colours, grids, pictures, next step, seal)
 - All 16 group colours are different and their headings readable. Every box of a grid is the round in which the two players meet.
 - The pictures hold every player, keep hostile names as text and carry the title font. That font (Jersey 15, open licence) is part of the page, so no server is asked for it.
-- The box above the tabs goes from the announcement to the final results, and its button does each step. It never says that a post is in the thread, only that it was copied. Only a green result gets the seal. The arrow keys reach all six tabs.
+- The four steps of a draw say which are done, which one needs the host and which were passed over, and the box under them speaks about the step that is being looked at. It never says that a post is in the thread, only that it was copied. Only a green result gets the seal.
+- The menu at the top says where you are on the site. Check a draw, Challenges and Names show nothing of a draw but the way back to it. No button looks like an underlined link. The arrow keys reach every step.
 
 **host.test.js** (the start screen, drafts, new draws, copying and publishing in one press)
-- The draw with the least time left comes first. Visitors and links that check a draw never see the start screen.
+- The draw with the least time left comes first. Somebody new is asked what they came for, and links that check a draw go straight to it.
 - What is typed before anything is copied comes back after the page was closed, in every format, and an announced format keeps its fingerprint.
 - A new draw takes the rules of a past tournament, and never its name, time, players, results or title match. Without one, every setting is at its default.
 - "Copy post and publish" does both for every post, "Only copy" never publishes, and if publishing fails the post is still copied.

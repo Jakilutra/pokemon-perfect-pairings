@@ -30,7 +30,8 @@ const shots = process.env.PP_SHOTS || '';
     const home = await device(), h = await open(home);
     await h.waitForSelector('#link-tournaments:not(.hidden)');
     await connect(h); await shot(h, 'history'); await h.click('#btn-history-close');
-    assert.match(await status(h), /once you have copied its announcement/);
+    assert.equal(await h.isVisible('#publish'), false);
+    await h.click('#btn-start-host'); await h.waitForSelector('#next-step[data-step="announce"]');
     await h.evaluate(() => { for (const [id, v] of [['gen-community', 'Pokémon Perfect'], ['gen-tournament', 'Winter Cup <b>1</b>'], ['gen-round', 'Round 1'], ['gen-author', 'Lutra']]) { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.copied = t; } } }); });
     await h.click('#btn-copy-announcement');
     await until(h, 'is not on the tournament list');
@@ -47,7 +48,7 @@ const shots = process.env.PP_SHOTS || '';
 
     // The draw time comes, the pairings are drawn, and a second device gets the same draw
     await h.evaluate(ts => { const real = Date.now.bind(Date), ahead = ts * 1000 + 60000 - real(); Date.now = () => real() + ahead; }, Number(draw.ts));
-    await h.click('#btn-fetch-drand'); await h.waitForFunction(() => document.getElementById('gen-drand-seed').value);
+    await h.click('#btn-to-draw'); await h.click('#draw-tech summary'); await h.click('#btn-fetch-drand'); await h.waitForFunction(() => document.getElementById('gen-drand-seed').value);
     await h.click('#btn-generate'); await h.waitForFunction(() => document.getElementById('plain-text-output').value);
     await until(h, 'is not on the list yet'); await h.click('#btn-publish'); await until(h, 'The list is up to date');
     const pad = await device(), i = await open(pad);
@@ -90,7 +91,7 @@ const shots = process.env.PP_SHOTS || '';
     await own.click('text=Move back to current tournaments'); await own.waitForSelector('text=Move to the archive');
     // The next tournament starts from this one, and one press copies and publishes its announcement. A new device finds both on its start screen.
     await h.click('#btn-all-draws'); await shot(h, 'start'); await h.click('#btn-start-new'); await h.click('#btn-new-start'); await h.waitForSelector('#next-step[data-step="announce"]');
-    await h.check('#ann-on'); await h.fill('#ann-tournament', 'Spring Cup'); assert.equal(await h.textContent('#btn-next'), 'Copy post and publish'); await h.click('#btn-next'); await until(h, 'The list is up to date'); await h.waitForSelector('#toast:has-text("Copied and published")'); await shot(h, 'copied-and-published');
+    await h.check('#ann-on'); await h.fill('#ann-tournament', 'Spring Cup'); await h.click('#btn-publish-announcement'); await until(h, 'The list is up to date'); await h.waitForSelector('#toast:has-text("Copied and published")'); await shot(h, 'copied-and-published');
     const third = await device({ viewport: { width: 390, height: 844 } }), t = await open(third); await t.waitForSelector('#link-tournaments:not(.hidden)'); await connect(t); await t.click('#btn-list-get'); await t.waitForFunction(() => /Added 2 draws/.test(document.getElementById('history-status').textContent)); await t.reload();
     await t.waitForSelector('#start-list-server:not(.hidden)'); assert.match(await t.textContent('#start-first'), /Spring Cup/); await noSideScroll(t, 'The start screen on a phone'); await shot(t, 'start-phone');
     await t.click('#btn-start-get'); await t.waitForFunction(() => /Added 0 draws/.test(document.getElementById('start-status').textContent));

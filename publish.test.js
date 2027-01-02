@@ -54,7 +54,7 @@ describe('publishing', () => {
 
   test('a draw keeps its place on the list from its players to its winner', async () => {
     const s = fakeList(), c = await device(s); named(c, 'Winter Cup', 'Round 1');
-    assert.match(status(c), /once you have copied its announcement/); assert.ok(!shown(c, 'btn-publish'));
+    assert.ok(!shown(c, 'publish'), 'nothing to publish yet');
     H.fillGenerate(c, { players: names(4), ts: H.TS }); await H.fetchDrand(c); c.$('gen-drand-seed').value = '';
     await H.copyThrough(c, 'btn-copy-listpost');
     assert.match(status(c), /is not on the tournament list\.$/); await publish(c);

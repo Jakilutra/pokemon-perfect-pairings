@@ -221,6 +221,8 @@
 
             // Tabs
             document.getElementById('tab-generate').addEventListener('click', () => switchTab('generate'));
+            ['tab-draw', 'btn-to-draw'].forEach(id => document.getElementById(id).addEventListener('click', () => switchTab('draw')));
+            document.getElementById('btn-test-draw').addEventListener('click', () => { setGenTimestamp(Math.floor(Date.now() / 1000) - 6, true); switchTab('generate'); });   // a round that is certainly published
             document.querySelectorAll('.picture-copy').forEach(b => b.addEventListener('click', copyPicture));
             document.querySelectorAll('.picture-download').forEach(b => b.addEventListener('click', downloadPicture));
             setupIntro();
@@ -408,7 +410,7 @@
                     // In a round robin, an empty line sets the groups apart
                     document.getElementById('plain-text-output').value = groups
                         ? groups.map(g => groupLines(g).map(l => rrLine(l, true, opts.at && 'post')).join('\n')).join('\n\n') : second && !isTeamBo3(opts) ? [matches.slice(0, pairs.length), matches.slice(pairs.length)].map(set => set.join('\n')).join('\n\n') : isTeamBracket(opts) || isTeamSwiss(opts) || isTeamGauntlet(opts) ? [...byTeamMatch(matches.slice(0, posted.length), posted), ...(matches.length > posted.length ? [matches.slice(posted.length)] : [])].map(l => l.join('\n')).join('\n\n') : matches.join('\n');
-                    document.getElementById('results-title').textContent = order ? 'The Order' : 'Pairings Output'; document.getElementById('plain-title').textContent = order ? 'Order' : 'Pairings';
+                    document.getElementById('results-title').textContent = order ? 'The Order' : 'Pairings'; document.getElementById('plain-title').textContent = order ? 'Order' : 'Pairings';
                     showGroups(groups || [], tiers);
                     showBoxes(posted || pairs, { ...opts, bye, rematches, order, tiers });
                     ['pair-boxes', 'pair-note'].forEach(id => document.getElementById(id).classList.toggle('hidden', !!groups));
@@ -589,7 +591,7 @@
                 document.getElementById('ver-group-max').value = String(lastDraw.groupMax);
                 document.getElementById('ver-pad').dispatchEvent(new Event('change'));
                 switchTab('verify');
-                showToast('Copied to Verify tab!', 'info');
+                showToast('The draw is filled in. Press Verify Fairness.', 'info');
             });
 
             // Toggle Proof Table
@@ -683,7 +685,7 @@
                 const isMatch = pairsMatch && !subsMismatch;
 
                 const roundTime = DRAND_GENESIS + (round - 1) * DRAND_PERIOD;
-                const roundNote = `<p class="text-xs mt-2 break-all">drand quicknet round #${round} (${new Date(roundTime * 1000).toUTCString()}) · ${relayNote(relays)} · <a href="${drandUrl(round)}" target="_blank" rel="noopener noreferrer" class="underline font-semibold">check it on drand</a><br>${seed}</p><p class="text-xs mt-2 font-semibold">The community, tournament and round entered here are part of both fingerprints. This tool cannot tell when the host posted. Check that the player list and fingerprints were posted before the draw time above and have not been edited since.</p>`;
+                const roundNote = `<p class="text-xs mt-2 break-all">drand quicknet round #${round} (${new Date(roundTime * 1000).toUTCString()}) · ${relayNote(relays)} · <a href="${drandUrl(round)}" target="_blank" rel="noopener noreferrer" class="font-bold text-pp-blue dark:text-blue-300">check it on drand</a><br>${seed}</p><p class="text-xs mt-2 font-semibold">The community, tournament and round entered here are part of both fingerprints. This tool cannot tell when the host posted. Check that the player list and fingerprints were posted before the draw time above and have not been edited since.</p>`;
                 const fp = await listHash(seeded, unseeded, ts, verifyOpts.event, versionOf(verifyOpts));
                 const policyFp = await drawPolicyHash(seeded, unseeded, verifyOpts, ts);
                 const format = await checkFormat(verifyOpts.rulesHash, { ...verifyOpts, teamSize: hasTeams(verifyOpts) ? teamSizeOf([...seeded, ...unseeded]) : 0, counts: [seeded.length, unseeded.length] });
@@ -913,15 +915,15 @@
                 }
                 setGenTimestamp(tpOutput.textContent);
                 switchTab('generate');
-                if (formOn() && !generateLocked() && shownFormat.hash !== announced.hash) showToast('This format is not part of the draw yet. Go back and copy the format announcement first.', 'error');
+                if (formOn() && !generateLocked() && shownFormat.hash !== announced.hash) showToast('This format is not part of the draw yet. Go back to Announce and copy the post first.', 'error');
             });
 
             showTab('timestamp');
 
-            // Arrow keys move between tabs
+            // Arrow keys move between the steps
             document.getElementById('tabbar').addEventListener('keydown', e => {
                 if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-                const order = ['timestamp', 'generate', 'verify', 'play', 'challenge', 'names'];
+                const order = STEP_TABS.filter(k => !document.getElementById('tab-' + k).classList.contains('hidden'));
                 const current = order.findIndex(k => document.getElementById('tab-' + k) === document.activeElement);
                 if (current < 0) return;
                 e.preventDefault();   // the arrows would also scroll a page that is wider than the screen
@@ -940,6 +942,7 @@
                 const btn = e.target.closest('#btn-generate, #btn-verify');
                 if (!btn) return;
                 const gen = btn.id === 'btn-generate';
+                if (!gen) readPaste();
                 const error = inputError(gen ? 'gen' : 'ver');
                 if (!error) return;
                 e.stopImmediatePropagation();
@@ -949,7 +952,7 @@
 
             hostActions = { announce, list: () => queueCopyListPost(), pairings: copyPairings, results: () => copyResults(), setPicker, pickedTime: () => defaultTime ? '' : tpOutput.textContent.replace(/\D/g, ''), keepOptions: saveOptions,
                 draw: inOrder(async () => {
-                    switchTab('generate');
+                    switchTab('draw');
                     if (!document.getElementById('gen-drand-seed').value && !await runFetchDrand()) return;
                     await runGenerate(false);
                 }) };

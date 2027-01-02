@@ -468,19 +468,19 @@ describe('how-to text and the calculation guide', () => {
     const c = await boot();
     const steps = [...c.$('guide-steps').querySelectorAll('ol > li')];
     assert.ok(steps.length >= 3, 'the steps are there');
-    const tabs = [...c.document.querySelectorAll('#tabbar button')].map(labelOf);
+    const tabs = [...c.document.querySelectorAll('#tabbar .step-name')].map(labelOf);
     const buttons = [...c.document.querySelectorAll('button')].map(labelOf);
     let mentioned = 0;
     for (const li of steps) {
       const [title, ...actions] = [...li.querySelectorAll('strong')].map(labelOf);
-      const tab = title.match(/^(.+?) tab:/);
-      if (tab) assert.ok(tabs.includes(tab[1]), `step title names a tab that does not exist: "${tab[1]}"`);
+      const tab = title.match(/^(\d)\. (\w+):/);
+      assert.equal(tab[2], tabs[tab[1] - 1], 'a title names the step that it is about');
       for (const action of actions) {
         assert.ok(buttons.includes(action) || tabs.includes(action), `the steps mention "${action}" but no such button exists`);
         mentioned++;
       }
     }
-    assert.ok(mentioned >= 6, 'the steps name the buttons to press');
+    assert.ok(mentioned >= 4, 'the steps name the buttons to press');
   });
 
   test('the guide starts closed and the "How every hash is calculated" links open it', async () => {
@@ -584,10 +584,10 @@ describe('the calculation guide is formatted, and still copies as plain text', (
     const c = await boot();
     const tabs = [...c.document.querySelectorAll('#tabbar button')].map(b => b.textContent.replace(/\s+/g, ' ').trim());
     const buttons = [...c.document.querySelectorAll('button')].map(b => b.textContent.replace(/\s+/g, ' ').trim());
-    const where = [...c.$('hash-guide-body').querySelectorAll('p')].map(p => p.textContent).find(t => t.startsWith('Generate Pairings tab'));
-    assert.ok(where, 'the last section mentions the Generate Pairings tab');
-    assert.ok(tabs.includes('Generate Pairings'));
-    assert.ok(tabs.includes('Verify Pairings'));
+    const where = [...c.$('hash-guide-body').querySelectorAll('p')].map(p => p.textContent).find(t => t.startsWith('Players and Draw:'));
+    assert.ok(where, 'the last section says where they are');
+    assert.ok(tabs.some(t => t.includes('Players')) && tabs.some(t => t.includes('Draw')));
+    assert.ok([...c.document.querySelectorAll('#sitenav button')].some(b => b.textContent.trim() === 'Check a draw'));
     assert.ok(buttons.some(b => b.startsWith('Show Proof / Hash Table')), '"Show Proof / Hash Table" is a real button');
   });
 
@@ -894,51 +894,42 @@ describe('line-number gutters on the player lists', () => {
 
 // ---------------------------------------------------------------------------------------------
 describe('keyboard and screen-reader support', () => {
-  const ORDER = ['timestamp', 'generate', 'verify', 'play', 'names'];
-  const tab = (c, k) => c.$('tab-' + k), panel = (c, k) => c.$('panel-' + k);
+  const ORDER = ['timestamp', 'generate', 'draw', 'play'], PAGES = ['verify', 'challenge', 'names'];
+  const tab = (c, k) => c.$('tab-' + k), panel = (c, k) => c.$('panel-' + (k === 'draw' ? 'generate' : k));   // Players and Draw are two sides of one panel
   const press = (c, el, key) => el.dispatchEvent(new c.window.KeyboardEvent('keydown', { key, bubbles: true }));
   const selected = c => ORDER.filter(k => tab(c, k).getAttribute('aria-selected') === 'true');
 
-  test('the tab bar is a proper tablist: roles, links to panels, exactly one selected', async () => {
+  test('the steps are a proper tablist: roles, links to panels, exactly one selected', async () => {
     const c = await boot();
     const list = c.$('tabbar');
     assert.equal(list.getAttribute('role'), 'tablist');
     assert.ok(list.getAttribute('aria-label'));
     for (const k of ORDER) {
+      tab(c, k).click();
       assert.equal(tab(c, k).getAttribute('role'), 'tab', k);
       assert.equal(tab(c, k).getAttribute('aria-controls'), panel(c, k).id, k);
       assert.equal(panel(c, k).getAttribute('role'), 'tabpanel', k);
       assert.equal(panel(c, k).getAttribute('aria-labelledby'), tab(c, k).id, k);
     }
-    assert.equal(selected(c).length, 1);
+    assert.deepEqual(selected(c), ['play']);
   });
 
-  test('choosing a tab selects it, shows only its panel and deselects the others', async () => {
+  test('choosing a step or a page shows only that', async () => {
     const c = await boot();
-    for (const k of [...ORDER, 'verify', 'timestamp', 'generate']) {
+    for (const k of [...ORDER, ...PAGES, 'timestamp', 'draw', 'generate']) {
       tab(c, k).click();
-      assert.deepEqual(selected(c), [k]);
-      for (const other of ORDER) assert.equal(panel(c, other).classList.contains('hidden'), other !== k, `${other} panel while ${k} is open`);
+      if (ORDER.includes(k)) assert.deepEqual(selected(c), [k]); else assert.equal(tab(c, k).getAttribute('aria-current'), 'page');
+      for (const other of [...ORDER, ...PAGES]) assert.equal(panel(c, other).classList.contains('hidden'), panel(c, other) !== panel(c, k), `${other} panel while ${k} is open`);
+      if (['generate', 'draw'].includes(k)) assert.equal(c.$('panel-generate').dataset.part, k);
     }
   });
 
-  test('the arrow keys move between tabs, wrapping round, and move focus with them', async () => {
+  test('the arrow keys move between the steps, wrapping round, and move focus with them', async () => {
     const c = await boot();
     tab(c, 'timestamp').click(); tab(c, 'timestamp').focus();
-    press(c, tab(c, 'timestamp'), 'ArrowRight');
-    assert.deepEqual(selected(c), ['generate']); assert.equal(c.document.activeElement, tab(c, 'generate'));
-    press(c, tab(c, 'generate'), 'ArrowRight');
-    assert.deepEqual(selected(c), ['verify']); assert.equal(c.document.activeElement, tab(c, 'verify'));
-    press(c, tab(c, 'verify'), 'ArrowRight');
-    assert.deepEqual(selected(c), ['play']);
-    press(c, tab(c, 'play'), 'ArrowRight');
-    assert.equal(tab(c, 'challenge').getAttribute('aria-selected'), 'true'); assert.equal(c.document.activeElement, tab(c, 'challenge'));
-    press(c, tab(c, 'challenge'), 'ArrowRight');
-    assert.deepEqual(selected(c), ['names']);
-    press(c, tab(c, 'names'), 'ArrowRight');
-    assert.deepEqual(selected(c), ['timestamp'], 'wraps to the first tab'); assert.equal(c.document.activeElement, tab(c, 'timestamp'));
+    for (const k of ['generate', 'draw', 'play', 'timestamp']) { press(c, c.document.activeElement, 'ArrowRight'); assert.deepEqual(selected(c), [k]); assert.equal(c.document.activeElement, tab(c, k)); }
     press(c, tab(c, 'timestamp'), 'ArrowLeft');
-    assert.deepEqual(selected(c), ['names'], 'wraps to the last tab'); assert.equal(c.document.activeElement, tab(c, 'names'));
+    assert.deepEqual(selected(c), ['play'], 'wraps to the last step'); assert.equal(c.document.activeElement, tab(c, 'play'));
   });
 
   test('other keys, or arrows pressed when no tab has focus, do nothing', async () => {
@@ -2372,7 +2363,7 @@ describe('draw history', () => {
     assert.match(rows(n)[0].textContent, /My cup.*list not posted yet/);
     act(rows(n)[0], 'open').click();
     await idle();
-    assert.ok(!n.$('panel-timestamp').classList.contains('hidden'));
+    assert.equal(n.window.eval('activeTab'), 'generate', 'it opens where the players go');
     assert.deepEqual(['tp-date', 'tp-hour', 'tp-minute', 'gen-tournament', 'gen-timestamp'].map(id => n.$(id).value), ['2090-01-02', '18', '45', 'Winter Cup', ts]);
     assert.ok(!n.$('gen-players').disabled);
     await announce(n);

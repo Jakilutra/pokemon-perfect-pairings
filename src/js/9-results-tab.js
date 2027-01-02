@@ -65,7 +65,7 @@
 
         const drawStage = state => state?.entry?.from ? stageNumber(state.entry.from, lastDraw) : undefined;
         // A link from one stage to another
-        function stageLink(text, d) { const b = element('button', 'font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2 mr-4', text); b.type = 'button'; b.addEventListener('click', () => isOpenChallenge(d) ? openChallenge(d.id) : openSavedDraw(d.id)); return b; }
+        function stageLink(text, d) { const b = element('button', 'font-semibold text-pp-blue dark:text-blue-400 act mr-4', text); b.type = 'button'; b.addEventListener('click', () => isOpenChallenge(d) ? openChallenge(d.id) : openSavedDraw(d.id)); return b; }
         // The group stage a bracket came from, or the brackets made from this group stage
         function renderPlayLinks(state) {
             const draws = loadHistory(), box = document.getElementById('play-links');
@@ -108,7 +108,7 @@
             const name = side => element('span', 'min-w-0 break-words font-bold ' + (side ? 'text-left' : 'text-right') + (m.off ? ' line-through' : m.result && m.result.win === 1 - side ? ' font-normal' : ''), m.sides[side]);
             const head = element('div', 'grid items-center gap-1 px-2 pt-1 text-sm', ...(state.prefixes.size ? [element('span', '')] : []), name(0), element('span', 'px-1 text-center font-bold whitespace-nowrap', m.off ? '–' : m.duel.started ? m.duel.score.join('–') : 'vs'), name(1));
             head.style.gridTemplateColumns = `${state.prefixes.size ? '2.5rem ' : ''}minmax(0,1fr) 3rem minmax(0,1fr)`;
-            const lineup = element('button', 'px-2 py-1 text-xs font-semibold text-pp-blue dark:text-blue-400 underline underline-offset-2', m.duel.lineup.some(Boolean) ? 'Change line-ups' : 'Set line-ups');
+            const lineup = element('button', 'px-2 py-1 text-xs font-semibold text-pp-blue dark:text-blue-400 act', m.duel.lineup.some(Boolean) ? 'Change line-ups' : 'Set line-ups');
             lineup.type = 'button'; lineup.dataset.lineup = m.key; lineup.setAttribute('aria-label', `${lineup.textContent}: ${m.title ? m.title.toLowerCase() : `round ${m.round}`}, ${m.sides.join(' vs ')}`);
             return element('div', 'mb-2 pb-1 rounded-lg bg-slate-100 dark:bg-slate-900/40', head, ...m.boards.map(b => matchRow(b, state)), ...(m.ties.length ? [element('p', 'pt-1 text-center text-xs font-semibold text-slate-600 dark:text-slate-300', 'Winners against each other'), ...m.ties.map(b => matchRow(b, state))] : []), ...(m.off || !state.swaps ? [] : [element('div', 'text-center', lineup)]));
         }

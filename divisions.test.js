@@ -113,7 +113,7 @@ describe('results', () => {
   test('twelve divisions, in BBCode and in parts for Discord, with results that are still there afterwards', async () => {
     for (const fmt of ['bb', 'md']) {
       const c = await boot(), posts = await H.hostDraw(c, { format: 'teamdiv', groups: 3, fmt, players: teams(9, 12).join('\n') }); assert.match((await check([posts.listPost, posts.resultsPost])).text, /VERIFIED/, fmt); if (fmt === 'md') { const parts = [...c.window.eval('postParts')('res-preview')]; assert.ok(parts.length > 1); assert.match((await check([posts.listPost, ...parts])).text, /VERIFIED/, 'in parts'); }
-      c.$('tab-play').click(); const m = [...state(c).matches].at(-1); assert.match(m.key, /^12C\./); set(c, m.key, res(1)); assert.ok(stored(c)[0].results[m.key]); assert.equal(state(c).played, 1); assert.match(source(c), /Group 12C, round/); c.$('tab-generate').click(); c.window.eval('openSavedDraw')(stored(c)[0].id); await settle(); await settle(); c.$('tab-play').click(); assert.equal(state(c).played, 1);
+      c.$('tab-play').click(); const m = [...state(c).matches].at(-1); assert.match(m.key, /^12C\./); set(c, m.key, res(1)); assert.ok(stored(c)[0].results[m.key]); assert.equal(state(c).played, 1); assert.match(source(c), /Group 12C, round/); c.$('tab-generate').click(); const opening = c.window.eval('openSavedDraw')(stored(c)[0].id); c.$('tab-play').click(); await opening; await settle(); c.$('tab-play').click(); assert.equal(state(c).played, 1); assert.match(source(c), /Group 12C, round/);
     }
   });
 

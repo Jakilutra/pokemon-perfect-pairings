@@ -1036,7 +1036,7 @@ describe('from groups to a bracket', () => {
     const later = await boot({ storage: { 'pp-history': c.window.localStorage.getItem('pp-history') } });
     later.$('btn-history').click();
     [...later.document.querySelectorAll('#history-list li')].find(li => /^announced/.test(li.dataset.id)).querySelector('[data-action="open"]').click();
-    await H.waitFor(() => /the players are on the Generate tab/.test(H.toastText(later)), { message: 'the announcement' });
+    await H.waitFor(() => /Opened/.test(H.toastText(later)), { message: 'the announcement' });
     assert.deepEqual([later.$('gen-players').value, later.$('gen-seeded').value, later.window.eval('apartLetters()')], [players, seeded, apart]);
     await new Promise(r => setTimeout(r, 300));   // the page is still updating the possible draws; closing it now would fail the run
   });

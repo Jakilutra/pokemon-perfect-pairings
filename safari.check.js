@@ -21,29 +21,35 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       await page.goto(`http://127.0.0.1:${server.address().port}/`);
       const noSideScroll = async where => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name}: page scrolls sideways on ${where}`);
 
-      await page.click('#tab-timestamp');
+      // Goes to a step of the draw, with its technical details open
+      const step = t => page.evaluate(t => { document.getElementById(`tab-${t}`).click(); for (const id of ['draw-tech', 'players-tech']) document.getElementById(id).open = true; }, t);
+      await noSideScroll('the start screen');
+      await step('timestamp');
       const boxes = [];
       for (const el of await page.locator('[id^="tp-"]:is(input, select)').all()) { const b = await el.boundingBox(); if (b) boxes.push(b); }
       boxes.forEach((a, i) => boxes.slice(i + 1).forEach(b => assert.ok(
         a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1, `${name}: date fields overlap`)));
       await noSideScroll('Announcement');
 
-      await page.click('#tab-generate');
+      await step('generate');
       await page.click('#btn-load-sample');
+      await step('draw');
       await page.fill('#gen-timestamp', '1765985580');
       await page.click('#btn-fetch-drand');
       await page.waitForFunction(() => document.getElementById('gen-drand-seed').value);
       await page.click('#btn-generate');
       await page.waitForSelector('#bracket-view svg');
-      await noSideScroll('Generate');
+      await noSideScroll('Draw');
       const [download] = await Promise.all([page.waitForEvent('download'), page.click('#btn-download-bracket')]);
       assert.ok(fs.statSync(await download.path()).size > 1000, `${name}: bracket PNG is empty`);
 
       // A round robin, then back to a bracket
+      await step('generate'); await noSideScroll('Players');
       await page.click('#btn-new-commitment'); await page.click('#btn-new-commitment');
       await page.selectOption('#opt-kind', 'rr');
       await page.selectOption('#opt-groups', '2');
       await page.click('#draw-count summary');
+      await step('draw');
       await page.click('#btn-fetch-drand');
       await page.waitForFunction(() => document.getElementById('gen-drand-seed').value);
       await page.click('#btn-generate');
@@ -62,9 +68,10 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       await page.mouse.move(from.x + 8, top.y + 4, { steps: 10 }); await page.mouse.up();
       assert.match(await page.textContent('#ranking-text'), /^Ranked by head-to-head, then set points/, `${name}: dragging a ranking rule`);
       await noSideScroll('Results of groups');
-      await page.click('#tab-generate');
+      await step('generate');
       await page.click('#btn-new-commitment'); await page.click('#btn-new-commitment');
       await page.selectOption('#opt-kind', 'bracket');
+      await step('draw');
       await page.click('#btn-fetch-drand');
       await page.waitForFunction(() => document.getElementById('gen-drand-seed').value);
       await page.click('#btn-generate');
@@ -73,13 +80,13 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       // Results: play the first match, then the whole bracket
       const drawnLink = await page.inputValue('#plain-text-output');
       await page.click('#btn-to-play');
-      // The page does not jump: the tabs stay where they are when one is chosen, and so does a match when its result is entered
+      // The page does not jump: the steps stay where they are when one is chosen, and so does a match when its result is entered
       const placeOf = selector => page.evaluate(x => document.querySelector(x).getBoundingClientRect().top, selector);
-      for (const y of [0, 150, 300]) for (const tab of ['timestamp', 'play', 'challenge', 'verify', 'play']) {
+      for (const y of [0, 150, 300]) for (const tab of ['timestamp', 'generate', 'play', 'draw', 'timestamp', 'play']) {
         await page.evaluate(at => window.scrollTo(0, at), y); const before = await placeOf('#tabbar');
         if (before < await page.evaluate(() => document.querySelector('body > header').getBoundingClientRect().bottom)) continue;   // the tabs are under the header here
         await page.evaluate(id => document.getElementById(id).click(), `tab-${tab}`); const after = await placeOf('#tabbar');
-        assert.ok(Math.abs(after - before) <= 1, `${name}: the tabs moved from ${before} to ${after} when ${tab} was opened`);
+        assert.ok(Math.abs(after - before) <= 1, `${name}: the steps moved from ${before} to ${after} when ${tab} was opened`);
       }
       const row = `#play-view [data-match="${await page.evaluate(() => [...playState().matches].find(m => m.known !== false && !m.result && !m.off && !m.walkover).key)}"]`;
       await page.locator(row).evaluate(e => e.scrollIntoView({ block: 'center' })); const place = await placeOf(row);
@@ -102,7 +109,7 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       const [played] = await Promise.all([page.waitForEvent('download'), page.click('#play-picture .picture-download')]);
       assert.ok(fs.statSync(await played.path()).size > 1000, `${name}: results PNG is empty`);
       await noSideScroll('Results');
-      await page.click('#tab-generate');
+      await step('draw');
       assert.equal(await page.inputValue('#plain-text-output'), drawnLink, `${name}: results left the draw alone`);
 
       // The draw above is in History, and opens again after the page is reloaded
@@ -119,7 +126,7 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       assert.match(await page.inputValue('#names-output'), /AshKetchum/, `${name}: name converter`);
       await noSideScroll('Name Converter');
 
-      // Every format: drawn, checked on the Verify tab, played to the end, and its picture
+      // Every format: drawn, checked, played to the end, and its picture
       const set = (id, value) => page.evaluate(([id, value]) => { const e = document.getElementById(id); if (typeof value === 'boolean') e.checked = value; else e.value = value; for (const t of ['input', 'change']) e.dispatchEvent(new Event(t, { bubbles: true })); }, [id, value]);
       const people = n => 'Ash Brock Misty Gary Erika Koga Sabrina Blaine Giovanni Lorelei Bruno Agatha Lance Red Blue Green'.split(' ').slice(0, n).join('\n');
       const teams = n => 'Rocket Aqua Magma Plasma Flare Skull Galactic Star'.split(' ').slice(0, n).map(t => `${t}: ${['one', 'two', 'three'].map(x => `${t} ${x}`).join(', ')}`).join('\n');
@@ -130,10 +137,11 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
         return playState().complete;
       });
       const draw = async (what, fields) => {
-        await page.click('#tab-generate');
+        await step('generate');
         if (await page.locator('#btn-new-commitment').isVisible()) { await page.click('#btn-new-commitment'); await page.click('#btn-new-commitment'); }
         for (const [id, value] of Object.entries({ 'opt-format': 'bracket', 'opt-three': false, 'opt-left': '', 'opt-tiers': '', 'opt-tier-draw': false, 'gen-seeded': '', 'gen-round': what, 'gen-timestamp': '1765985580', ...fields })) await set(id, value);
-        await noSideScroll(`Generate, ${what}`);
+        await noSideScroll(`Players, ${what}`);
+        await step('draw');
         await page.click('#btn-fetch-drand');
         await page.waitForFunction(() => document.getElementById('gen-drand-seed').value);
         await page.click('#btn-generate');
@@ -156,8 +164,8 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
         ['Team gauntlet', { 'opt-format': 'teamgauntlet', 'gen-players': teams(4) }], ['Order', { 'opt-format': 'order', 'gen-players': people(16) }]
       ]) {
         await draw(what, fields);
-        if (what === 'Order') { await page.click('#tab-generate'); assert.equal(await page.locator('#pair-boxes li').count(), 16, `${name}: the order is shown`); continue; }
-        await page.click('#tab-play');
+        if (what === 'Order') { await step('draw'); assert.equal(await page.locator('#pair-boxes li').count(), 16, `${name}: the order is shown`); continue; }
+        await step('play');
         assert.equal(await playOn(), true, `${name}: ${what} was played to the end`);
         await noSideScroll(`Results, ${what}`);
         // The two partners who won against each other, and the winner against the reigning champion
@@ -186,7 +194,7 @@ const file = [process.env.PAIRINGS_HTML, path.join(__dirname, 'pairings.html'), 
       }
 
       // A format announcement with several stages, and an open challenge
-      await page.click('#tab-timestamp');
+      await step('timestamp');
       for (const [id, value] of Object.entries({ 'ann-on': true, 'ann-format': 'rr', 'ann-groups': '4', 'ann-next-kind': 'rr', 'ann-second-groups': '2', 'ann-then-kind': 'three', 'ann-next-length-1': '5', 'ann-tiers': 'RBY OU, GSC OU', 'ann-tier-draw': true })) await set(id, value);
       await noSideScroll('a format announcement');
       await set('ann-on', false);

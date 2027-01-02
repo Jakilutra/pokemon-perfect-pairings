@@ -208,7 +208,7 @@ describe('a whole Swiss tournament', () => {
   test('someone who left can come back with their points, and a new spelling keeps them when it is logged', async () => {
     const { c } = await start(names(8), 4); playRound(c, () => 0); const winner = HIT(c).matches[0].ids[0];
     const first = stored(c)[0].id;
-    await setUp(c, 2); await edit(c, l => l.map(n => n === winner ? 'Pikachu' : n)); assert.match(changes(c), new RegExp(`Taken off the list: ${winner}\\..*New, with 0 points: Pikachu\\..*Results tab`));
+    await setUp(c, 2); await edit(c, l => l.map(n => n === winner ? 'Pikachu' : n)); assert.match(changes(c), new RegExp(`Taken off the list: ${winner}\\..*New, with 0 points: Pikachu\\..*under Results`));
     // What the note says: go back, log it, and set the round up again
     await c.window.eval('openSavedDraw')(first); await H.waitFor(() => c.window.eval('!!lastDraw')); c.$('btn-to-play').click(); await settle();
     const log = async (out, name) => { c.$('wd-open').click(); c.$('wd-out').value = out; c.$('wd-in').value = name ? 'other' : 'none'; c.$('wd-in').dispatchEvent(new c.window.Event('change')); c.$('wd-name').value = name; c.$('wd-form').dispatchEvent(new c.window.Event('submit', { cancelable: true, bubbles: true })); await settle(); assert.equal(c.$('wd-problem').textContent, ''); };

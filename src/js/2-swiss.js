@@ -110,7 +110,7 @@
             // Whoever is through or out already is no newcomer, and has no place in the later rounds
             const added = names.filter((_, i) => !played.has(play.ids[i])), done = (play.done || []).map(id => swissHolder(play, log, id).name), back = added.filter(n => findDuplicateNames([play.rosters ? teamName(n) : n], done, true).length), fresh = added.filter(n => !back.includes(n));
             return [back.length && `Already through or out: ${list(back)}. Take ${back.length > 1 ? 'them' : 'this name'} off the list, or ${back.length > 1 ? 'they start' : 'it starts'} again with 0 points.`, left.length && `Taken off the list: ${list(left)}. They count as having left the tournament.`, fresh.length && `New, with 0 points: ${list(fresh)}.`,
-                fresh.length && 'If that is a new spelling, a substitute or someone coming back, open the round before this one in History, log who came in on the Results tab, and set up this round again. Then the points and opponents stay with them.'].filter(Boolean).join(' ');
+                fresh.length && 'If that is a new spelling, a substitute or someone coming back, open the round before this one in History, log who came in under Results, and set up this round again. Then the points and opponents stay with them.'].filter(Boolean).join(' ');
         }
         // The rounds so far with the new one, in the shape of one group, so that results, standings and withdrawals work as they do for groups
         function swissGroup(s, { pairs, bye }, names) {

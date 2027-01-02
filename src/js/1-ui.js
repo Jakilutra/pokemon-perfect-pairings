@@ -91,53 +91,34 @@
             };
         }
 
-        // A tab is empty or short for a moment before it is filled, and the browser then moves the page up. So the row of tabs is put back where it was,
-        // or to the top if it was out of view: then the new tab starts there.
+        // The steps of a draw, in the order they are done, and the pages that have nothing to do with it. Players and Draw share a panel.
+        const STEP_TABS = ['timestamp', 'generate', 'draw', 'play'], PAGES = ['verify', 'challenge', 'names'], STEP_NAMES = { timestamp: 'Announce', generate: 'Players', draw: 'Draw', play: 'Results' };
+
+        // A step is empty or short for a moment before it is filled, and the browser then moves the page up. So the row of steps is put back where it was,
+        // or to the top if it was out of view: then the new step starts there. Another page starts at its top.
         function switchTab(active) {
-            const bar = document.getElementById('tabbar'), main = bar.parentElement, header = Math.max(0, document.querySelector('body > header').getBoundingClientRect().bottom), was = bar.getBoundingClientRect().top;
-            const top = was >= header || active === activeTab ? was : header + 12;
-            const before = main.dataset.view, box = document.getElementById('progress'), tall = box.offsetHeight;
-            box.style.minHeight = '';
+            const bar = document.getElementById('tabbar'), main = document.querySelector('main'), header = Math.max(0, document.querySelector('body > header').getBoundingClientRect().bottom), was = bar.getBoundingClientRect().top;
+            const top = was >= header || active === activeTab ? was : header + 12, inside = main.dataset.view === 'work' && STEP_TABS.includes(activeTab) && STEP_TABS.includes(active), same = main.dataset.view === 'work' && active === activeTab;
             showTab(active);
-            if (before === 'work' && box.offsetHeight < tall) box.style.minHeight = `${tall}px`;   // at the top of the page scrolling could not hold the tabs in place
             main.style.minHeight = '';
-            if (before !== 'work') { window.scrollTo?.(0, 0); return; }   // from the start screen, so at the top
+            if (!inside) { if (!same) window.scrollTo?.(0, 0); return; }
             const by = bar.getBoundingClientRect().top - top, missing = Math.ceil(window.scrollY + by + window.innerHeight - document.documentElement.scrollHeight);
-            if (missing > 0 && window.scrollY + by > 0) main.style.minHeight = `${main.offsetHeight + missing}px`;   // room under a short tab, so that it can stay there
+            if (missing > 0 && window.scrollY + by > 0) main.style.minHeight = `${main.offsetHeight + missing}px`;   // room under a short step, so that it can stay there
             scrollDown(by);
         }
 
+        let lastStepTab = 'timestamp';   // where the draw was left for another page
         function showTab(active) {
+            const el = id => document.getElementById(id), panelOf = tab => el(`panel-${tab === 'draw' ? 'generate' : tab}`);
             activeTab = active;
+            if (STEP_TABS.includes(active)) lastStepTab = active;
             document.querySelector('main').dataset.view = 'work';
-            const tabs = {
-                generate: { btn: document.getElementById('tab-generate'), panel: document.getElementById('panel-generate') },
-                verify: { btn: document.getElementById('tab-verify'), panel: document.getElementById('panel-verify') },
-                timestamp: { btn: document.getElementById('tab-timestamp'), panel: document.getElementById('panel-timestamp') },
-                play: { btn: document.getElementById('tab-play'), panel: document.getElementById('panel-play') },
-                challenge: { btn: document.getElementById('tab-challenge'), panel: document.getElementById('panel-challenge') },
-                names: { btn: document.getElementById('tab-names'), panel: document.getElementById('panel-names') },
-            };
-            const activeCls = ['bg-pp-blue', 'text-white', 'shadow-sm'];
-            const inactiveCls = ['text-slate-500', 'dark:text-slate-400', 'hover:text-slate-800', 'dark:hover:text-slate-100'];
-
-            Object.entries(tabs).forEach(([key, { btn, panel }]) => {
-                btn.setAttribute('role', 'tab');
-                btn.setAttribute('aria-controls', panel.id);
-                btn.setAttribute('aria-selected', String(key === active));
-                panel.setAttribute('role', 'tabpanel');
-                panel.setAttribute('aria-labelledby', btn.id);
-                if (key === active) {
-                    panel.classList.remove('hidden');
-                    btn.classList.add(...activeCls);
-                    btn.classList.remove(...inactiveCls);
-                } else {
-                    panel.classList.add('hidden');
-                    btn.classList.remove(...activeCls);
-                    btn.classList.add(...inactiveCls);
-                }
-            });
-            if (active === 'generate') useAnnouncedTime();
+            for (const tab of [...STEP_TABS, ...PAGES]) panelOf(tab).classList.toggle('hidden', panelOf(tab) !== panelOf(active));
+            if (['generate', 'draw'].includes(active)) el('panel-generate').dataset.part = active;
+            for (const tab of STEP_TABS) { const b = el(`tab-${tab}`); b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', panelOf(tab).id); b.setAttribute('aria-selected', String(tab === active)); }
+            for (const tab of ['timestamp', active === 'draw' ? 'draw' : 'generate', 'play']) { panelOf(tab).setAttribute('role', 'tabpanel'); panelOf(tab).setAttribute('aria-labelledby', `tab-${tab}`); }
+            for (const tab of PAGES) { panelOf(tab).setAttribute('role', 'region'); panelOf(tab).setAttribute('aria-labelledby', `tab-${tab}`); }
+            if (['generate', 'draw'].includes(active)) useAnnouncedTime();
             renderProgress();
             renderPlay();
             renderChallenge();

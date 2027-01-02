@@ -1,6 +1,6 @@
 
         // ============================================================
-        // THE DRAW THAT IS OPEN, above the tabs
+        // WHERE YOU ARE: on the site, in the draw, and what comes next for it
         // ============================================================
         let activeTab = 'timestamp', lastEntry;
 
@@ -23,9 +23,8 @@
         function renderProgress() {
             keepStanding(drawProgress().entry);
             renderSaved();
-            document.getElementById('btn-all-draws').classList.toggle('hidden', !loadHistory().length && !loadDrafts().length);   // somebody who only checks a draw has none
             renderStep();
-            renderPublish();
+            renderPublish(); renderCopyButtons();
             if (mainView() === 'start') renderStart();
         }
 
@@ -42,14 +41,35 @@
 
         // Only what is different is written: a screen reader would say it again otherwise, and a button that has the focus keeps it
         function renderStep() {
-            const get = id => document.getElementById(id), step = currentStep(), put = (id, text) => { if (get(id).textContent !== text) get(id).textContent = text; };
-            const [main, other] = stepButtons(step), left = step.until ? Number(drawProgress().ts) - Date.now() / 1000 : 0;
-            get('next-step').dataset.tone = step.tone; get('next-step').dataset.step = step.key;
-            put('progress-title', step.title || titleNow());
-            put('next-head', step.head); put('progress-note', step.note); put('next-after', step.after ? `After this: ${step.after}.` : '');
+            const get = id => document.getElementById(id), put = (id, text) => { if (get(id).textContent !== text) get(id).textContent = text; }, show = (id, on) => get(id).classList.toggle('hidden', !on);
+            const page = PAGES.includes(activeTab), view = mainView(), here = view === 'work' && page ? `tab-${activeTab}` : 'btn-all-draws';
+            for (const b of get('sitenav').children) if (b.id === here) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+            for (const id of ['tabbar', 'next-step', 'saved-note']) show(id, !page);
+            show('tool-note', page);
+            if (page) {
+                const note = pageNote(activeTab), back = openDrawId || draftId || lastDraw;
+                put('progress-title', note.title);
+                if (get('tool-note').firstElementChild.textContent !== note.text) get('tool-note').firstElementChild.textContent = note.text;
+                show('btn-back-draw', back); if (back) put('btn-back-draw', `Back to ${titleNow()}`);
+                return;
+            }
+            const step = currentStep(), box = stepBox(step), { done, ts } = drawProgress(), [main, other] = box.buttons, left = step.until && box.head === step.head ? Number(ts) - Date.now() / 1000 : 0, now = STEP_TABS.indexOf(stepTab(step)), steps = step.order ? 3 : 4, finished = step.key === 'done' && step.tone === 'wait';
+            get('progress').dataset.tone = box.tone; get('next-step').dataset.step = step.key;
+            put('progress-title', titleNow());
+            put('next-head', box.head); put('progress-note', box.note);
             put('progress-clock', left > 0 ? `${formatDuration(left)} left` : '');
+            // Each step: done, to do now, passed over (a test draw is never announced), or still to come
+            const ticks = [done[0], done[1], !!lastDraw && now > 2 || finished, finished];
+            STEP_TABS.forEach((tab, i) => {
+                const b = get(`tab-${tab}`), state = finished && ticks[i] ? 'done' : i === now && !finished ? 'now' : ticks[i] ? 'done' : i < now || finished ? 'skipped' : 'later', [mark, name, text] = b.children;
+                b.classList.toggle('hidden', i >= steps);
+                if (b.dataset.state !== state) { b.dataset.state = state; mark.textContent = { done: '\u2713', skipped: '\u2013' }[state] || i + 1; text.textContent = { done: 'Done', now: step.tone === 'wait' ? 'Now' : 'Do this now', skipped: 'Skipped', later: '' }[state]; }
+                else if (state === 'now') { const t = step.tone === 'wait' ? 'Now' : 'Do this now'; if (text.textContent !== t) text.textContent = t; }
+            });
+            for (const [id, ready] of [['btn-tp-use', now > 0], ['btn-to-draw', now > 1], ['btn-to-play', now > 2]]) get(id).classList.toggle('ready', ready);
+            put('draw-empty', lastDraw ? '' : left > 0 && step.key === 'wait' ? `The pairings appear here after the draw at ${timeText(Number(ts))}.` : 'The pairings appear here once they are drawn.'); show('draw-empty', !lastDraw);
             for (const [id, b] of [['btn-next', main], ['btn-next-other', other]]) {
-                get(id).classList.toggle('hidden', !b);
+                show(id, !!b);
                 if (b) put(id, publishBusy && b.publishes ? 'Publishing…' : b.text);
                 get(id).disabled = publishBusy;
             }

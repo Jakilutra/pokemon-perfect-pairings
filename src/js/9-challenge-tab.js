@@ -43,7 +43,7 @@
             renderChallengeForm(d, state);
             renderChallengeReminders(d, state);
             // The newest first, with its number
-            const small = 'shrink-0 px-2 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white underline underline-offset-2';
+            const small = 'shrink-0 px-2 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white act';
             show('ch-log-card', d.events.length > 0);
             get('ch-log').replaceChildren(...state.steps.map((s, i) => {
                 const button = (text, action, label) => { const b = element('button', small, text); b.type = 'button'; b.dataset[action] = i; b.setAttribute('aria-label', label); return b; };
@@ -83,7 +83,7 @@
             const { kind, people, fixed, problem, groups, swiss, level, byList, seeded } = challengeStage(d, state), name = get('name');
             show('groups-field', groups); show('rounds-field', swiss); show('mode-field', !swiss);
             if (['Knockout', 'Second stage', 'Gauntlet'].includes(name.value) && document.activeElement !== name) name.value = again ? 'Second stage' : isGauntlet({ format: kind }) ? 'Gauntlet' : 'Knockout';
-            get('note').textContent = [!state.over && 'It is still going on, so this goes by where everyone stands now.', level.length && `${listed(level)} are level for the last place. You can change who is in on the Generate tab before the draw${fixed ? ', if you choose one that is drawn' : ''}.`, seeded && byList && 'Players who are level are in the order of the player list.', fixed ? 'The seeds follow from the standings, so there is nothing to draw.' : 'You announce a draw time and post the list as for any draw.'].filter(Boolean).join(' ');
+            get('note').textContent = [!state.over && 'It is still going on, so this goes by where everyone stands now.', level.length && `${listed(level)} are level for the last place. You can change who is in under Players before the draw${fixed ? ', if you choose one that is drawn' : ''}.`, seeded && byList && 'Players who are level are in the order of the player list.', fixed ? 'The seeds follow from the standings, so there is nothing to draw.' : 'You announce a draw time and post the list as for any draw.'].filter(Boolean).join(' ');
             get('players').textContent = `${seeded ? 'Seeds, in order' : 'To be drawn'}: ${people.map(x => x.name).join(', ')}`;
             get('problem').textContent = problem;
             get('go').disabled = !!problem;
