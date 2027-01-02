@@ -49,6 +49,7 @@
         .facts code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8125rem; }
         #detail h2, .t-title { overflow-wrap: anywhere; }
         .picture { background: #0f172a; }
+        .picture svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
         .picture img { display: block; margin: 0 auto; max-width: none; }
     </style>
     <style id="tailwind">/* build:tailwind */</style>
@@ -116,7 +117,7 @@
                     </div>
                     <label class="block min-w-0 text-sm font-semibold text-slate-800 dark:text-slate-100">Address of the thread (optional)<input id="past-link" type="text" maxlength="1000" autocomplete="off" inputmode="url" placeholder="https://" class="mt-1.5 block w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-base font-normal text-slate-800 dark:text-slate-100"></label>
                     <label class="block min-w-0 text-sm font-semibold text-slate-800 dark:text-slate-100"><span id="past-players-text"></span><textarea id="past-players" rows="6" wrap="off" autocapitalize="off" autocomplete="off" spellcheck="false" class="mt-1.5 block w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-base font-normal text-slate-800 dark:text-slate-100"></textarea></label>
-                    <div><h3 class="text-base font-bold text-slate-900 dark:text-white">3. How it will look</h3><div id="past-preview" class="mt-2 p-4 rounded-xl border border-pp-border dark:border-slate-700 bg-white dark:bg-slate-900 max-h-[32rem] overflow-auto post" tabindex="0" role="region" aria-label="Preview of the post"></div></div>
+                    <div><h3 class="text-base font-bold text-slate-900 dark:text-white">3. How it will look</h3><div id="past-bracket" class="mt-2"></div><div id="past-preview" class="mt-2 p-4 rounded-xl border border-pp-border dark:border-slate-700 bg-white dark:bg-slate-900 max-h-[32rem] overflow-auto post" tabindex="0" role="region" aria-label="Preview of the post"></div></div>
                     <p id="past-problem" role="alert" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden"></p>
                     <div class="flex flex-wrap gap-3"><button id="btn-past" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-pp-blue text-white shadow-sm hover:brightness-90 transition disabled:opacity-60"></button><button type="button" id="btn-past-cancel" class="start-small">Cancel</button></div>
                 </div>

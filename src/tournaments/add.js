@@ -94,12 +94,15 @@
         function previewPast() {
             const text = get('past-post').value, names = lineList(pastField('players').value), unnamed = (text.match(/<@!?\d+>/g) || []).length;
             get('past-fields').classList.toggle('hidden', !text.trim() && !editing);
+            const bracket = pastBracketBox(text);
+            get('past-bracket').replaceChildren(bracket || make('p', 'text-sm text-slate-600 dark:text-slate-300', 'No bracket: this needs the score of every match of a single elimination bracket, each on a line of its own such as "[1] Ann 3-1 Bob [8]".'));
             get('past-preview').replaceChildren(...(text.trim() ? [oldPost(text)] : []));
             get('past-players-text').textContent = names.length ? `Players, one per line (${names.length})` : 'Players, one per line';
             get('past-note').textContent = !text.trim() || isForum(text) ? '' : unnamed ? `Discord only gives numbers for ${many(unnamed, 'mention')}, which show as "@player". The forum post has the names.` : /\*\*|^[>#] /m.test(text) ? '' : 'This looks like text copied from a page, so its formatting is gone. Copy the source of the post to keep it.';
         }
         function readPasted() {
-            const r = readPast(get('past-post').value);
+            const text = get('past-post').value, r = readPast(text), bracket = pastBracket(text);
+            r.winner ||= bracket?.champion || ''; if (bracket && r.players.length < 2) r.players = bracket.players;
             fillPast({ title: r.title, ...(r.community ? { community: r.community } : {}), winner: r.winner, about: r.about, players: r.players.join('\n'), ...(r.date ? { date: new Date(r.date * 1000).toISOString().slice(0, 10) } : {}) });
             previewPast();
         }
@@ -141,7 +144,9 @@
             if (link) { const a = make('a', 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-pp-blue text-white shadow-sm hover:brightness-90 transition', 'Open the thread'); a.href = link; a.rel = 'noopener'; buttons.push(a); }
             if (t.mine) { const b = make('button', 'start-small', 'Edit'); b.type = 'button'; b.addEventListener('click', () => startPast(t, d)); buttons.push(b, takeOff(d)); }
             if (buttons.length) parts.push(make('div', 'flex flex-wrap items-center gap-x-5 gap-y-2', ...buttons));
-            if (d.names.length) parts.push(make('div', 'border-b border-pp-border dark:border-slate-700', fold(`${d.teams ? 'Teams' : 'Players'} (${d.names.length})`, make('ul', d.teams ? 'names teams' : 'names', ...d.names.map(n => make('li', '', n))))));
+            // Closed, as the scores in the post are
+            const bracket = pastBracketBox(d.posts?.results || ''), folds = [bracket && fold('Bracket', bracket), d.names.length && fold(`${d.teams ? 'Teams' : 'Players'} (${d.names.length})`, make('ul', d.teams ? 'names teams' : 'names', ...d.names.map(n => make('li', '', n))))].filter(Boolean);
+            if (folds.length) parts.push(make('div', 'border-b border-pp-border dark:border-slate-700', ...folds));
             if (d.posts?.results) parts.push(make('div', 'post leading-relaxed text-slate-700 dark:text-slate-200 overflow-x-auto', oldPost(d.posts.results)));
             return make('section', 'stage py-6 space-y-4', ...parts);
         }
