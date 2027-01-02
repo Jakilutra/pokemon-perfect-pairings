@@ -54,7 +54,7 @@
             const id = open ? open.id : draftId || `draft-${randomId()}`, others = loadDrafts().filter(d => d.id !== id);
             if (!worth) { if (others.length !== loadDrafts().length) storeDrafts(others); return true; }
             const form = { ...Object.fromEntries(DRAFT_LISTS.map(k => [k, value(k)])), options: readOptions(), on: formOn(), format: { ...readForm(), other: document.getElementById('ann-other').value.split('\n') }, dropped: !!droppedFormat };
-            if (!open) Object.assign(form, { names: Object.fromEntries(DRAFT_NAMES.map(k => [k, value(k)])), ts: value('gen-timestamp').trim(), time, redrawOf });
+            if (!open) Object.assign(form, { ...(openSeries ? { series: openSeries } : {}), names: Object.fromEntries(DRAFT_NAMES.map(k => [k, value(k)])), ts: value('gen-timestamp').trim(), time, redrawOf });
             const now = JSON.stringify(form), before = loadDrafts().find(d => d.id === id);
             if (before && JSON.stringify(before.form) === now) return true;
             const stored = storeDrafts([{ id, at: Date.now(), form }, ...others]);
@@ -191,7 +191,7 @@
             const now = stepTab(step), here = STEP_TABS.indexOf(activeTab), at = STEP_TABS.indexOf(now), { entry, players } = step, n = `${at + 1}. ${STEP_NAMES[now]}`;
             if (here === at || step.tone === 'stop') return { ...step, buttons: stepButtons(step) };
             const go = { tone: 'wait', buttons: step.key === 'done' ? [] : [{ text: `Go to ${n}`, run: () => switchTab(now) }] }, ts = Number(drawProgress().ts);
-            if (here > at) return { ...go, head: activeTab === 'generate' ? 'Announce the draw first' : activeTab === 'draw' ? 'Nothing to draw yet' : 'No matches yet', note: activeTab === 'generate' ? 'You can add players already. They are saved as you type.' : '' };
+            if (here > at) return { ...go, head: activeTab === 'generate' ? 'Announce the draw first' : activeTab === 'draw' ? 'Nothing to draw yet' : step.key === 'post' ? 'Post the pairings first' : 'No matches yet', note: activeTab === 'generate' ? 'You can add players already. They are saved as you type.' : '' };
             if (activeTab === 'timestamp') return { ...go, head: step.announced ? `Announced for ${timeText(ts)}` : 'Not announced', note: step.announced ? '' : 'Nobody can check a draw that was not announced.' };
             if (activeTab === 'generate') return { ...go, head: plural(players, step.teams ? 'team' : 'player'), note: step.listed ? `You copied the list${entry?.listedAt ? ` at ${clockText(entry.listedAt)}` : ''}. It can no longer change.` : 'No player list was posted.' };
             return { ...go, head: step.order ? 'The order is drawn' : 'The pairings are drawn', note: '' };
@@ -202,7 +202,7 @@
         // The button that copies a post is under that post, where it can be read first. The box at the top only leads there.
         function goToPost(tab, id) {
             if (activeTab !== tab) switchTab(tab);
-            const post = document.getElementById(id);
+            const post = document.getElementById(openSeries && id !== 'list-preview' ? 'series-preview' : id);
             post.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); post.focus({ preventScroll: true });
         }
         // Under every post: what copies it, for a connected host also with publishing
@@ -318,8 +318,11 @@
             const get = id => document.getElementById(id), past = pastDraws(), select = get('new-past'), was = select.value;
             select.replaceChildren(...past.map(d => new Option(`${drawTitle(d)}, ${new Date(Number(d.ts) * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}`, d.id)));
             if (past.some(d => d.id === was)) select.value = was;
+            get('new-past-choice').classList.toggle('hidden', !past.length);
+            const series = get('new-from-series').checked && Object.keys(SERIES)[0];
+            get('new-series').classList.toggle('hidden', !series);
             const from = get('new-from-past').checked ? past.find(d => d.id === select.value) : null;
-            get('new-past').classList.toggle('hidden', !from); get('new-copied').classList.toggle('hidden', !from); get('new-blank').classList.toggle('hidden', !!from);
+            get('new-past').classList.toggle('hidden', !from); get('new-copied').classList.toggle('hidden', !from); get('new-blank').classList.toggle('hidden', !!from || !!series);
             if (!from) return;
             const f = formatToCopy(from), rules = formatRules(f).map(([k, v]) => `${k}: ${v}`);
             get('new-copied-title').textContent = `Copied from ${drawTitle(from)}`;
@@ -327,9 +330,10 @@
         }
         function askNewDraw() {
             saveDraft();
-            if (!pastDraws().length) { hostDraws.fresh(null); return; }
-            document.getElementById('new-from-past').checked = true;
-            document.getElementById('new-past').selectedIndex = 0;
+            const past = pastDraws(), series = Object.keys(SERIES)[0];
+            // What was hosted last is what is likely to come next
+            document.getElementById(past[0]?.series ? 'new-from-series' : past.length ? 'new-from-past' : 'new-from-blank').checked = true;
+            document.getElementById('new-past').selectedIndex = 0; document.getElementById('new-number').value = String(nextSeries(series).number);
             showView('new');
         }
 
@@ -357,10 +361,10 @@
                 try { const r = await getPublished(); say(r.error || publishedText(r)); } catch (e) { say('The public list could not be reached. Try again.'); }
                 renderStart();
             });
-            ['new-from-past', 'new-from-blank', 'new-past'].forEach(id => get(id).addEventListener('change', renderNewDraw));
+            ['new-from-past', 'new-from-blank', 'new-from-series', 'new-past'].forEach(id => get(id).addEventListener('change', renderNewDraw));
             get('btn-start-host').addEventListener('click', askNewDraw);
             get('btn-back-draw').addEventListener('click', () => switchTab(lastStepTab));
-            get('btn-new-start').addEventListener('click', () => hostDraws.fresh(get('new-from-past').checked ? pastDraws().find(d => d.id === get('new-past').value) || null : null));
+            get('btn-new-start').addEventListener('click', () => get('new-from-series').checked ? hostDraws.fresh(null, nextSeries(Object.keys(SERIES)[0], Number(get('new-number').value) || 0)) : hostDraws.fresh(get('new-from-past').checked ? pastDraws().find(d => d.id === get('new-past').value) || null : null));
             for (const [id, [action]] of Object.entries(COPY_BUTTONS)) get(`btn-publish-${id}`).addEventListener('click', async () => { if (await hostActions[action]()) await publishAfterCopy(); });
             const run = i => async () => { const b = stepBox(currentStep()).buttons[i]; if (b) await b.run(); };
             get('btn-next').addEventListener('click', run(0)); get('btn-next-other').addEventListener('click', run(1));

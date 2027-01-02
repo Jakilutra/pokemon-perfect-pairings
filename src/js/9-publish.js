@@ -12,7 +12,7 @@
         const cleanPub = p => p && /^[0-9a-f]{16}$/.test(p.id) && /^[0-9a-f]{16}$/.test(p.t) && Number.isSafeInteger(p.v) && p.v > 0 && Number.isSafeInteger(p.at) ? { id: p.id, t: p.t, v: p.v, at: p.at, mark: typeof p.mark === 'string' ? p.mark.slice(0, 20) : '' } : null;
         // A short number for everything in a draw that the list or another device would show
         function pubMark(d) {
-            const { pub, updated, created, verified, unchecked, announced, listed, listedAt, postedAt, standing, ...rest } = d, text = JSON.stringify(rest);
+            const { pub, updated, created, verified, unchecked, announced, listed, listedAt, postedAt, standing, series, ...rest } = d, text = JSON.stringify(rest);
             let a = 0xdeadbeef, b = 0x41c6ce57;
             for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
             return (a >>> 0).toString(16) + (b >>> 0).toString(16);

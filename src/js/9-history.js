@@ -26,7 +26,7 @@
 
         // The results and the rules they are played by
         const cleanPlay = d => ({ results: cleanResults(d.results), bestOf: BEST_OF.includes(d.bestOf) ? d.bestOf : 3, playAll: PLAY_ALL.includes(d.playAll) ? d.playAll : 0, lengths: cleanLengths(d.lengths), order: cleanOrder(d.order), ranking: cleanRanking(d.ranking),
-            diagonal: typeof d.diagonal === 'boolean' ? d.diagonal : null, log: cleanLog(d.log), deadlines: cleanDeadlines(d.deadlines), contacts: cleanDeadlines(d.contacts), arranged: cleanAllArranged(d.arranged),
+            diagonal: typeof d.diagonal === 'boolean' ? d.diagonal : null, log: cleanLog(d.log), deadlines: cleanDeadlines(d.deadlines), contacts: cleanDeadlines(d.contacts), arranged: cleanAllArranged(d.arranged), replays: cleanReplays(d.replays),
             third: d.third === true, playoff: d.playoff === true, solo: d.solo === true, defence: d.defence === true, reigning: typeof d.reigning === 'string' ? cleanReigning(d.reigning) : '', titleSets: BEST_OF.includes(d.titleSets) ? d.titleSets : 0, labels: cleanLabels(Array.isArray(d.labels) ? d.labels : []), lineups: cleanLineups(d.lineups), swaps: d.swaps === undefined && Object.keys(cleanLineups(d.lineups)).length ? 'subs' : cleanSwaps(d.swaps) });
         // One saved draw, or null if it is not usable. Everything may come from an imported file, so nothing is taken on trust.
         // The id is the draw policy fingerprint, which covers the lists, the draw time, the event names and the settings.
@@ -48,7 +48,7 @@
             const rulesHash = typeof d.rulesHash === 'string' && /^[0-9a-f]{64}$/.test(d.rulesHash) && typeof d.rules === 'string' && d.rules && d.rules.length <= 1e5 ? d.rulesHash : '';   // the announced format and its fingerprint
             const w = isAnnounced(d) && d.waiting, waiting = w && typeof w.seeded === 'string' && typeof w.players === 'string' && w.seeded.length + w.players.length < 1e6 ? { seeded: w.seeded, players: w.players, apart: cleanApart(text(w.apart, 1e4)), kind: [...OTHER_FORMATS, 'double1', 'teamdouble1', 'teamthree', 'teamtrio', 'bo3three', 'bo3trio', 'teambo3three', 'teambo3trio', 'round', 'three', 'trio'].includes(w.kind) ? w.kind : 'bracket', settings: cleanStage(w.settings), ...(isSwiss({ format: w.kind }) ? { swiss: cleanSwiss(w.swiss, parsePlayers(w.players), w.kind === 'teamswiss'), carry: cleanPlay(w.carry || {}) } : {}) } : null;
             if (waiting && waiting.swiss === null) return null;
-            return { ...(waiting ? { waiting } : {}), ...(swiss ? { swiss } : {}), ...keptPub(d), ...keptSteps(d), id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
+            return { ...(waiting ? { waiting } : {}), ...(swiss ? { swiss } : {}), ...keptPub(d), ...keptSteps(d), ...(cleanSeries(d.series) ? { series: cleanSeries(d.series) } : {}), id: d.id, name: text(d.name, 200), created: time(d.created), updated: time(d.updated), ts: d.ts,
                 event: { community: cleanLabel(text(event.community, 200)), tournament: cleanLabel(text(event.tournament, 200)), round: cleanLabel(text(event.round, 200)) },
                 author: text(d.author, 200), seeded: d.seeded, players: d.players, pad: d.pad !== false || PADDED.includes(format), reset: d.reset !== false, three, left, byeCap: d.byeCap, fcfs: d.fcfs, format, groups, groupMax, version, apart, tiers, tierDraw: !!tiers && d.tierDraw === true, rules: rulesHash && d.rules, rulesHash,
                 at: d.at === true, tags: d.tags !== false, seed: typeof d.seed === 'string' && /^[0-9a-f]{64}$/.test(d.seed) ? d.seed : '',
@@ -99,7 +99,9 @@
             // On the public list, a list that is made again takes the place of the one before
             const listed = !old && !announcement?.pub && redrawOf && draws.find(d => d.id === redrawOf && d.pub && sameEvent(d.event, details.event)), pub = announcement?.pub || listed?.pub;
             const sameRules = first && (first.rulesHash || '') === (details.rulesHash || '');
-            const draw = cleanDraw({ ...(pub ? { pub } : {}), name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from || first?.from, ...play, ...(league ? { labels: league.labels, swaps: league.swaps } : {}), ...(before ? { bestOf: before.bestOf } : {}), ...(sameRules ? { bestOf: first.bestOf, playAll: first.playAll, lengths: first.lengths, ranking: first.ranking, diagonal: first.diagonal, third: first.third, playoff: first.playoff, solo: first.solo, defence: first.defence, reigning: first.reigning, titleSets: first.titleSets, labels: first.labels, swaps: first.swaps } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, playoff: old ? old.playoff : isTeamLeague(details) && details.playoff, id });
+            // A draw of a series: its posts and links stay with it, and its rounds get their deadlines
+            const series = old?.series || announcement?.series || first?.series || (details.series !== null && !stageFrom ? openSeries : null), slots = series && details.seed && !Object.keys(old?.deadlines || {}).length ? planOf(parsePlayers(details.seeded).length, parsePlayers(details.players).length, details)?.bracketSize : 0;
+            const draw = cleanDraw({ ...(pub ? { pub } : {}), name: announcement?.name || '', created: now, seed: '', announced: !!announcement, listed: false, from: stageFrom || announcement?.from || first?.from, ...(series ? { bestOf: SERIES[series.preset].bestOf, third: true } : {}), ...play, ...(league ? { labels: league.labels, swaps: league.swaps } : {}), ...(before ? { bestOf: before.bestOf } : {}), ...(sameRules ? { bestOf: first.bestOf, playAll: first.playAll, lengths: first.lengths, ranking: first.ranking, diagonal: first.diagonal, third: first.third, playoff: first.playoff, solo: first.solo, defence: first.defence, reigning: first.reigning, titleSets: first.titleSets, labels: first.labels, swaps: first.swaps } : {}), ...(!old && isSwiss(details) ? swissCarry(details.swiss) : {}), ...old, ...details, playoff: old ? old.playoff : isTeamLeague(details) && details.playoff, id, series, ...(slots > 1 ? { deadlines: seriesDeadlines(Number(details.ts), Math.ceil(Math.log2(slots)), (old || { third: true, ...play }).third) } : {}) });
             if (!draw) return;
             draw.updated = old && old.seed === draw.seed ? old.updated : now;   // looking at a draw again does not move it up
             openDrawId = id;
@@ -115,7 +117,7 @@
             if (ts * 1000 <= Date.now() || draws.some(d => d.ts === String(ts) && !isAnnounced(d) && (other || d.id === open || sameEvent(d.event, event)))) return false;
             const old = other ? draws.find(d => isAnnounced(d) && d.ts === String(ts) && d.event.community === event.community && (!format || sameEvent(d.event, event) || unnamed(d.event))) : findAnnouncement(draws, ts, event), id = old?.id || newAnnouncedId(draws, ts);
             saveDraw(id, { ts: String(ts), seeded: '', players: '', pad: true, byeCap: 'half-minus-one', fcfs: 1, author: document.getElementById('gen-author').value,
-                event: other && !format ? (old?.event || { community: event.community }) : event,
+                ...(other ? { series: null } : {}), event: other && !format ? (old?.event || { community: event.community }) : event,
                 rules: format?.text || (!other && stageFrom ? announced.text : ''), rulesHash: format?.hash || (!other && stageFrom ? announced.hash : ''),
                 from: !other && stageFrom || old?.from || '',
                 // The players of a next stage are known already, so they are kept for when the announcement is opened again
@@ -244,6 +246,7 @@
             const unsaved = () => (el('gen-seeded').value.trim() || el('gen-players').value.trim()) && !(locked() ? loadHistory().some(d => d.id === openDrawId) : saveDraft());
             const fillForm = d => {
                 draftId = null; draftTouched = settingsOpen = false; postponed = null;
+                openSeries = d.series || null; seriesStageFor = '';
                 resetCommitment();
                 forgetTeamSize('opt');
                 groupOf = null;
@@ -265,18 +268,21 @@
                 for (const [id, key] of [['gen-community', 'pp-community'], ['gen-author', 'pp-author']]) { try { el(id).value = localStorage.getItem(key) || ''; } catch (e) { /* storage blocked */ } }
             };
             // from: the draw whose format and rules are used again, or null for the settings that the page comes with
-            hostDraws.fresh = inOrder(async from => {
+            // series: the next tournament of a series, which has a format of its own
+            hostDraws.fresh = inOrder(async (from, series = null) => {
                 saveDraft();
                 emptyForm();
-                const f = from ? formatToCopy(from) : blankFormat();
+                if (from?.series) series = nextSeries(from.series.preset);
+                const f = from ? formatToCopy(from) : series ? seriesFormat(series) : blankFormat();
                 putOptions(optionDefaults);
                 if (from) { fillFormatSettings(f); el('opt-at').checked = from.at; el('opt-tags').checked = from.tags; if (from.event.community) el('gen-community').value = from.event.community; }
+                if (series) { if (!from) fillFormatSettings(f); openSeries = series; draftTouched = true; el('gen-community').value = SERIES[series.preset].community; el('gen-tournament').value = seriesTitle(series); }
                 hostActions.keepOptions();
                 fillFormatForm(f, true);
                 keepForm();
                 syncNames(); showSettings();
                 switchTab('timestamp');
-                showToast(from ? `New draw, with the format of "${drawTitle(from)}".` : 'New draw started.', 'info');
+                showToast(series && !from ? `${seriesTitle(series)} started. Check the draw time, then copy the signups post.` : from ? `New draw, with the format of "${drawTitle(from)}".` : 'New draw started.', 'info');
             });
             hostDraws.clear = () => { emptyForm(); syncNames(); showSettings(); };
             hostDraws.openDraft = inOrder(async id => {
@@ -284,7 +290,7 @@
                 if (!d) { showToast('That draft is no longer here.', 'error'); return; }
                 const f = d.form, text = v => typeof v === 'string' ? v : '', time = Number(f.time);
                 saveDraft();
-                fillForm({ ts: text(f.ts), seeded: f['gen-seeded'], players: f['gen-players'], event: { tournament: text(f.names?.['gen-tournament']), round: text(f.names?.['gen-round']) } });
+                fillForm({ series: cleanSeries(f.series), ts: text(f.ts), seeded: f['gen-seeded'], players: f['gen-players'], event: { tournament: text(f.names?.['gen-tournament']), round: text(f.names?.['gen-round']) } });
                 setPicker(time * 1000 > Date.now() ? time : undefined);
                 el('gen-community').value = text(f.names?.['gen-community']); el('gen-author').value = text(f.names?.['gen-author']);
                 putOptions(f.options);

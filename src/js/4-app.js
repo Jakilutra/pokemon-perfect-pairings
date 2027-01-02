@@ -222,6 +222,7 @@
             document.querySelectorAll('.picture-download').forEach(b => b.addEventListener('click', downloadPicture));
             setupGuide();
             setupFolds();
+            setupSeries();
             setupPlay();
             setupExtras();
             setupReminders();
@@ -526,21 +527,22 @@
                 copyText(document.getElementById('plain-text-output').value);
             });
 
-            const announce = () => {
+            // text, name: another post to copy in its place, which has the same announcement in it
+            const announce = (text, name) => {
                 if (!/^\d+$/.test(tpOutput.textContent)) {
                     showToast('Pick a valid date and time first.', 'error');
                     return false;
                 }
-                return copyAnnouncement();
+                return copyAnnouncement(undefined, typeof text === 'function' ? { text, name } : null);
             };
             document.getElementById('btn-copy-announcement').addEventListener('click', announce);
             // part: which Discord message to copy, or nothing for the whole post. Gives whether it is copied and saved.
-            const copyAnnouncement = async part => {
+            const copyAnnouncement = async (part, other = null) => {
                 keepTime();
                 await renderAnnouncement();   // the fingerprint of what is on the form now
                 const ts = Number(tpOutput.textContent), blocks = document.getElementById('tp-preview')._blocks, format = formOn() ? { ...shownFormat, event: formNames() } : null;
                 if (!blocks) return false;
-                const post = part === undefined ? renderDoc(blocks, copyFormat) : postParts('tp-preview')[part], name = part === undefined ? format ? 'Format announcement' : 'Announcement' : `Part ${part + 1}`;
+                const post = other ? other.text() : part === undefined ? renderDoc(blocks, copyFormat) : postParts('tp-preview')[part], name = other ? other.name : part === undefined ? format ? 'Format announcement' : 'Announcement' : `Part ${part + 1}`;
                 if (!await copyText(post)) return false;
                 const moved = moveAnnouncement(ts, format), saved = moved || saveAnnouncement(ts, format);
                 if (moved) setGenTimestamp(String(ts));   // the time it had is over

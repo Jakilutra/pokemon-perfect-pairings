@@ -26,6 +26,7 @@
             renderStep();
             renderPublish(); renderCopyButtons();
             if (mainView() === 'start') renderStart();
+            renderSeries();
         }
 
         function titleNow() {

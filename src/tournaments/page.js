@@ -80,7 +80,7 @@
             let plain = '';
             const flush = () => { if (plain) here().el.append(plain); plain = ''; }, put = e => { flush(); here().el.append(e); };
             for (let i = 0; i < text.length;) {
-                const rest = text.slice(i), code = rest.match(/^`([^`]*)`/), link = rest.match(/^\[((?:\\.|[^\]\\])*)\]\((https?:\/\/[^\s()]+)\)/) || bare && /(^|\s)$/.test(text.slice(0, i)) && rest.match(/^()(https?:\/\/[^\s<>*~]+)$/);
+                const rest = text.slice(i), code = rest.match(/^`([^`]*)`/), link = rest.match(/^\[((?:\\.|[^\]\\])*)\]\(<?(https?:\/\/[^\s()<>]+)>?\)/) || bare && /(^|\s)$/.test(text.slice(0, i)) && rest.match(/^()(https?:\/\/[^\s<>*~]+)$/);
                 const mark = here().mark && rest.startsWith(here().mark) ? here().mark : Object.keys(TAGS).find(m => rest.startsWith(m));
                 if (/^\\[^\sA-Za-z0-9]/.test(rest)) { plain += rest[1]; i += 2; }
                 else if (code) { put(make('code', '', code[1])); i += code[0].length; }

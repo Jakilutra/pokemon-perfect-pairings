@@ -163,6 +163,12 @@ never "the draw is no longer fair".
 **title.test.js** (the title match)
 - In every format, with players and teams: who meets the champion, who has the title afterwards, corrections, withdrawals, line-ups, who cannot be the champion, and the announced format. The tournament before it stays the same.
 
+**series.test.js** (the presets for a tournament series, late players and replays)
+- The posts are compared line by line with the ones that were written by hand for RBY TB OU Master Tournament 1 (forum) and 3 (Discord), with the places, season points and battles completed.
+- From the start screen to the results: drafts, links between the posts, deadlines, names on the forum and on Discord, and posts that are too long for one message.
+- A late player takes the bye of the lowest seed who still has one, the draw stays the same, and a forum post that is pasted whole still verifies.
+- Another series is another entry in `SERIES` in `src/js/6-series.js`.
+
 **publish.test.js** and **tournaments.test.js** (the tournament list, optional: see `server/README.md`)
 - The Publish button only shows where the list's server is next to the page, and nothing about a draw is sent before it is pressed.
 - A draw keeps its place on the list from its announcement to its winner, and the same draw on two devices is never overwritten without asking.

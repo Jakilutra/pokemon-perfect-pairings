@@ -31,7 +31,7 @@ const shots = process.env.PP_SHOTS || '';
     await h.waitForSelector('#link-tournaments:not(.hidden)');
     await connect(h); await shot(h, 'history'); await h.click('#btn-history-close');
     assert.equal(await h.isVisible('#publish'), false);
-    await h.click('#btn-start-host'); await h.waitForSelector('#next-step[data-step="announce"]');
+    await h.click('#btn-start-host'); await h.click('#btn-new-start'); await h.waitForSelector('#next-step[data-step="announce"]');
     await h.evaluate(() => { for (const [id, v] of [['gen-community', 'Pokémon Perfect'], ['gen-tournament', 'Winter Cup <b>1</b>'], ['gen-round', 'Round 1'], ['gen-author', 'Lutra']]) { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.copied = t; } } }); });
     await h.click('#btn-copy-announcement');
     await until(h, 'is not on the public list');

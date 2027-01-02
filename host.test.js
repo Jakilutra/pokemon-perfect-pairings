@@ -28,7 +28,7 @@ describe('the start screen', () => {
   test('somebody new is asked what they came for, and a link that checks a draw goes straight to it', async () => {
     const c = await boot(); assert.equal(view(c), 'start'); assert.equal(text(c, 'start-title'), 'What would you like to do?'); assert.ok(shown(c, 'start-tools')); assert.ok(!shown(c, 'btn-start-new'));
     for (const tab of ['verify', 'challenge', 'names']) { c.document.querySelector(`[data-start-tab="${tab}"]`).click(); assert.equal(c.window.eval('activeTab'), tab); }
-    c.$('btn-all-draws').click(); c.$('btn-start-host').click(); await waitFor(() => view(c) === 'work' && c.window.eval('activeTab') === 'timestamp');
+    c.$('btn-all-draws').click(); c.$('btn-start-host').click(); assert.ok(c.$('new-from-blank').checked && !shown(c, 'new-past-choice')); c.$('btn-new-start').click(); await waitFor(() => view(c) === 'work' && c.window.eval('activeTab') === 'timestamp');
     const d = await H.hostDraw(c, names4), link = d.resultsPost.match(/#v=[A-Za-z0-9_-]+/)[0];
     const v = await boot({ storage: storage(c), hash: link }); assert.equal(view(v), 'work'); await waitFor(() => H.resultVisible(v));
     assert.equal(view(await again(c)), 'start');

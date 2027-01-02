@@ -236,12 +236,13 @@
         const utcText = at => new Date(at * 1000).toUTCString().replace(/:\d\d GMT$/, ' UTC');
         function playDoc(state) {
             const event = lastDraw.event, ties = !!state.groups?.some(hasTies), side = (m, i) => ({ t: m.sides[i], ...sideMarkup(m, i, !state.groups) }), seed = (m, i) => m.tags && lastDraw.tags !== false ? i ? ` [${m.tags[1]}]` : `[${m.tags[0]}] ` : '';
+            const replays = m => { const links = replaysOf(state.entry, m); return links.length ? [' (replays: ', ...links.flatMap((a, i) => [...(i ? [', '] : []), { a, t: String(i + 1), quiet: true }]), ')'] : []; };
             // "[0.0] Ann 2-1 Bob (a short explanation)"
             const line = m => {
                 const label = positionOf(state, m) ? [`${positionOf(state, m)}: `] : [];
-                if (!m.result) return [...label, seed(m, 0), side(m, 0), ' vs ', side(m, 1), seed(m, 1), ' (to be played)'].filter(Boolean);
+                if (!m.result) return [...label, seed(m, 0), side(m, 0), ' vs ', side(m, 1), seed(m, 1), ' (to be played)', ...replays(m)].filter(Boolean);
                 const why = m.result?.note || (m.walkover ? [`${m.sides[1 - m.result.win]} withdrew`, holderNote(state, m)].filter(Boolean).join(': ') : '');
-                return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), ...label, ...[seed(m, 0), side(m, 0), ` ${scoreFor(m.result, 0, '-')} `, side(m, 1), seed(m, 1)].filter(Boolean), ...(why ? [` (${why})`] : [])];
+                return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), ...label, ...[seed(m, 0), side(m, 0), ` ${scoreFor(m.result, 0, '-')} `, side(m, 1), seed(m, 1)].filter(Boolean), ...(why ? [` (${why})`] : []), ...replays(m)];
             };
             const blocks = [{ h: state.complete && !state.goOn ? 'Final results' : 'Results so far' }];
             const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner], [`${SOLO_MATCH}:`, state.title && state.decider?.winner ? `won by ${state.decider.winner}` : ''], ['Champion:', state.champion], ['Through:', state.goOn && state.complete ? stillIn(state).map(p => p.name).join(', ') : ''], ['Third place:', state.third], [state.pool ? 'Divisions:' : 'Positions:', state.labels.join(', ')], ['Line-ups:', SWAPS[state.swaps]], [`${tierLabel(lastDraw)}:`, lastDraw.tierOrder?.join(', ')], ['Sets:', setLength(state)], ...(state.groups ? [] : playedLengths(state)), [`${TITLE_SETS}:`, state.titleSets ? firstTo(state.titleSets) : '']].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
@@ -296,7 +297,7 @@
             if (state.decider?.known) part(SOLO_MATCH, [state.decider]);
             if (state.title?.known && state.title.duel) { blocks.push({ lines: [[{ b: TITLE_MATCH }]] }); const m = titleRow(state); teamPart({ ...m, boards: m.boards.filter(b => !b.skip), ties: m.ties.filter(b => !b.skip) }); }
             else if (state.title?.known) part(TITLE_MATCH, state.title.matches);
-            if (state.log.length) blocks.push({ lines: [[{ b: 'Withdrawals' }]] }, { list: 'ul', items: state.log.map(e => [`${utcText(e.at)}: ${withdrawalText(e)}`]) });
+            if (state.log.length) blocks.push({ lines: [[{ b: state.log.some(e => isBye(e.id)) ? 'Withdrawals and late players' : 'Withdrawals' }]] }, { list: 'ul', items: state.log.map(e => [`${utcText(e.at)}: ${withdrawalText(e)}`]) });
             return blocks;
         }
         // Why the player who lost by a walkover had left
@@ -431,7 +432,7 @@
         // ---- withdrawals ----
         // The name in an entry: a team that came in is kept with its players
         const loggedName = n => lastDraw?.teamSize ? teamName(n) : n;
-        const withdrawalText = entry => { const e = { ...entry, in: loggedName(entry.in), out: loggedName(entry.out) }; return e.late ? e.in === e.out ? `${e.in} came back${e.note ? ` (${e.note})` : ''}` : `${e.in} came in for ${e.out}${e.note ? ` (${e.note})` : ''}` : `${e.out} dropped out, ${e.in ? `${e.in} came in` : `nobody came in${e.void ? ', and none of their matches count' : ''}`}${e.note ? ` (${e.note})` : ''}`; };
+        const withdrawalText = entry => { const e = { ...entry, in: loggedName(entry.in), out: loggedName(entry.out) }; return isBye(e.out) ? `${e.in} signed up late and took the place of ${e.out}${e.note ? ` (${e.note})` : ''}` : e.late ? e.in === e.out ? `${e.in} came back${e.note ? ` (${e.note})` : ''}` : `${e.in} came in for ${e.out}${e.note ? ` (${e.note})` : ''}` : `${e.out} dropped out, ${e.in ? `${e.in} came in` : `nobody came in${e.void ? ', and none of their matches count' : ''}`}${e.note ? ` (${e.note})` : ''}`; };
         function renderWithdrawals(state) {
             const get = id => document.getElementById(id), list = get('wd-log');
             list.replaceChildren(...state.log.map(e => {
@@ -441,6 +442,9 @@
             }));
             get('wd-undo').classList.toggle('hidden', !state.log.length);
             const nobody = !state.leavers.length && !state.empty.length;
+            const free = freeBye(state);
+            get('wd-late').classList.toggle('hidden', !free);
+            if (!free || get('late-form').dataset.bye !== `${lastDraw.policyHash} ${free.id}`) closeLate();
             if (get('wd-form').dataset.draw !== lastDraw.policyHash) closeWithdrawal();   // it was opened for another draw
             get('wd-open').disabled = nobody;
             if (nobody) closeWithdrawal();
@@ -464,6 +468,32 @@
             return markPosted(await copyText(post, copiedMessage(post, 'Results post copied.')));
         }
         const closeWithdrawal = () => { document.getElementById('wd-form').classList.add('hidden'); document.getElementById('wd-buttons').classList.remove('hidden'); };
+        const closeLate = () => { document.getElementById('late-form').classList.add('hidden'); if (document.getElementById('wd-form').classList.contains('hidden')) document.getElementById('wd-buttons').classList.remove('hidden'); };
+        function setupLate() {
+            const get = id => document.getElementById(id);
+            get('wd-late').addEventListener('click', () => {
+                const free = freeBye(playState());
+                if (!free) return;
+                get('late-form').dataset.bye = `${lastDraw.policyHash} ${free.id}`;
+                get('late-about').textContent = `They take the bye of ${free.player} (seed ${free.seed}), who is the lowest seed that still has one, and the two play each other in round 1.`;
+                get('late-name').value = ''; get('late-problem').textContent = ''; get('late-at').value = toField(Date.now() / 1000);
+                get('late-form').classList.remove('hidden'); get('wd-buttons').classList.add('hidden'); get('late-name').focus();
+            });
+            get('late-cancel').addEventListener('click', () => { closeLate(); get('wd-late').focus(); });
+            get('late-form').addEventListener('submit', e => {
+                e.preventDefault();
+                const state = playState(), free = freeBye(state), name = parsePlayers(get('late-name').value)[0] || '', at = fromField(get('late-at').value);
+                const problem = !free || get('late-form').dataset.bye !== `${lastDraw.policyHash} ${free.id}` ? 'That bye has just been taken. Close this and try again.' : !name ? 'Enter the name of the new player.' : !(at > 0) ? 'Enter the date and time.'
+                    : /^~bye( \d+)?$/i.test(name) ? 'Names like "~BYE" are reserved for byes.' : /@(?:everyone|here)\b/i.test(name) ? 'That name could notify your whole Discord server. Remove the @ from it.'
+                    : findDuplicateNames(state.holders.map(h => h.name), [name], true).length ? `${name} is already in the draw.` : '';
+                get('late-problem').textContent = problem;
+                if (problem) return;
+                const entry = { at, id: free.id, out: free.id, in: name, kept: [], void: false, late: true, note: '' };
+                if (!saveResults(d => ({ log: [...d.log, entry] }))) return;
+                closeLate(); get('wd-open').focus();
+                showToast(`${name} plays ${free.player} in round 1.`, 'success');
+            });
+        }
         // Substitutes who are not in yet, in the order they were drawn
         const freeSubstitutes = state => lastDraw.substitutes.map((name, i) => ({ name, number: i + 1 })).filter(s => !state.log.some(e => e.in === s.name));
         // The teams that can drop out or be replaced as a whole: at least one of their players still has a match to come, and none of their places is beyond filling
@@ -750,7 +780,14 @@
                 const key = open;
                 if (result && halfTyped(get('match-at'))) { get('match-problem').textContent = 'Finish the date and time, or empty the whole field if you do not know it.'; get('match-at').focus(); return; }
                 if (playersOf(key) !== players) { close(); showToast('This match was changed in another tab, so nothing was saved. Open it again.', 'error'); return; }
+                keepReplays(key);
                 if (setResult(key, result)) close();
+            };
+            // The links are kept with whatever closes the window, except Cancel
+            const keepReplays = key => {
+                const m = playState()?.matches.find(x => x.key === key), links = replayLinks(get('match-replays').value);
+                if (!m || links.join('\n') === replaysOf(lastSavedDraw(), m).join('\n')) return false;
+                return saveResults(d => { const all = { ...d.replays }; if (links.length) all[key] = { who: m.ids.join('\n'), links }; else delete all[key]; return { replays: all }; });
             };
             const show = key => {
                 const state = playState(), m = state?.matches.find(x => x.key === key && x.known && !x.off);
@@ -763,6 +800,7 @@
                 started = r?.at || Math.floor(Date.now() / 1000);
                 get('match-at').value = toField(started);
                 get('match-text').value = r?.note || '';
+                get('match-replays').value = replaysOf(state.entry, m).join('\n'); replayNote();
                 const quiet = 'px-3 py-2 rounded-xl text-base font-bold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700';
                 const pick = (text, label, result, cls = quiet) => {
                     const b = element('button', cls + (same(result) ? ' ring-2 ring-emerald-600' : ''), text);
@@ -816,6 +854,14 @@
                 const chosen = label ? Number(side) : null, through = label === 'Who goes through';
                 save({ win: through || how === 'D' ? null : chosen ?? (a > b ? 0 : a < b ? 1 : null), go: through ? chosen : null, a, b, t: t ?? 0, how, ...details() });
             });
+            const replayNote = () => { const typed = get('match-replays').value.split(/\s+/).filter(Boolean).length, good = replayLinks(get('match-replays').value).length; get('match-replays-note').textContent = typed > good ? `${plural(typed - good, 'entry is', 'entries are')} not a new web address, and will be left out.` : ''; };
+            get('match-replays').addEventListener('input', replayNote);
+            get('match-replays-save').addEventListener('click', () => {
+                const key = open;
+                if (playersOf(key) !== players) { close(); showToast('This match was changed in another tab, so nothing was saved. Open it again.', 'error'); return; }
+                const saved = keepReplays(key); close();
+                if (saved) showToast('Replays saved.', 'success');
+            });
             get('match-clear').addEventListener('click', () => save(null));
             get('match-cancel').addEventListener('click', close);
             get('match-backdrop').addEventListener('click', close);
@@ -855,7 +901,7 @@
                 return b;
             }));
             setupRanking();
-            setupWithdrawals();
+            setupWithdrawals(); setupLate();
             get('play-best-of').addEventListener('change', e => { const n = Number(e.target.value.replace('all ', '')); saveResults(() => e.target.value.startsWith('all ') ? { playAll: n, order: {} } : { bestOf: n, playAll: 0, order: {} }); });
             get('btn-play-format').addEventListener('click', () => { if (lastDraw) saveResults(() => ({ ...playRules(readFormat(lastDraw.rules), { ...lastDraw, stage: drawStage(playState()) }), order: {} })); });
             get('btn-play-history').addEventListener('click', () => get('btn-history').click());

@@ -33,6 +33,7 @@
                     return fmt === 'html' ? `<code>${escapeHtml(x.code)}</code>` : fmt === 'md' ? '`' + x.code + '`' : `[ICODE]${x.code}[/ICODE]`;
                 }
                 if (fmt === 'html') return `<a href="${escapeHtml(x.a)}" target="_blank" rel="noopener noreferrer">${escapeHtml(x.t)}</a>`;
+                if (x.quiet && fmt === 'md') return `[${escMd(x.t)}](<${mdUrl(x.a)}>)`;   // without the big box that Discord shows under a link
                 return fmt === 'md' ? mdLink(x.a, x.t) : `[URL=${bbUrl(x.a)}]${inlineOut([x.t], fmt)}[/URL]`;
             }).join('');
         }
@@ -448,5 +449,6 @@
             el._blocks = blocks;
             renderPreview(el);
             if (PART_BOXES[id]) showParts(id);
+            renderSeries();
         }
 

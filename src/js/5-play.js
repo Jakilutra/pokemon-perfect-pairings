@@ -51,6 +51,10 @@
         // What the players of a match have arranged: {who: the two of them, as it no longer applies once somebody else plays it, at: when they will play, 0 if they have only been in touch}
         const cleanArranged = a => a && typeof a === 'object' && typeof a.who === 'string' && a.who.length < 500 && a.who.includes('\n') ? { who: a.who, at: unixTime(a.at) } : null;
         const cleanAllArranged = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).slice(0, 1e5).filter(([key]) => /^(?:(?:[1-9]|1[0-2])?[A-P]\.)?(?:[1-9]\d?|10[123])\.[1-9]\d{0,5}$/.test(key)).map(([key, a]) => [key, cleanArranged(a)]).filter(([, a]) => a));
+        // Links to the replays of a match: {who: the two places, as the links no longer belong to it once others meet there, links: in the order of the battles}
+        const MAX_REPLAYS = 50, replayLinks = text => [...new Set(String(text).split(/\s+/).filter(l => /^https?:\/\/[^\s<>()\[\]"']{3,500}$/i.test(l)))].slice(0, MAX_REPLAYS);
+        const cleanReplays = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).slice(0, 1e5).filter(([key, r]) => /^(?:(?:[1-9]|1[0-2])?[A-P]\.)?(?:[1-9]\d?|10[123])\.[1-9]\d{0,5}$/.test(key) && r && typeof r.who === 'string' && r.who.length < 5000 && Array.isArray(r.links)).map(([key, r]) => [key, { who: r.who, links: replayLinks(r.links.filter(l => typeof l === 'string').join('\n')) }]).filter(([, r]) => r.links.length));
+        const replaysOf = (entry, m) => { const r = entry?.replays?.[m.key]; return r && r.who === m.ids.join('\n') ? r.links : []; };
         const arrangedFor = (a, sides) => a && a.who === sides.join('\n') ? a : null;
         const walkoverFor = (side, at) => ({ win: side, go: null, a: 0, b: 0, t: 0, how: 'W', at, note: '' });
         const goesOn = r => r ? r.win ?? r.go : null;   // the side that goes through
@@ -159,10 +163,19 @@
             return rounds;
         }
 
+        // A player who signs up late can take a bye: an entry in the log for the place of that bye, like a substitute who comes in for somebody
+        const byeTaken = (log, id) => isBye(id) && log.some(e => e.id === id && e.in);
+        // The bye that is next for that: the one of the lowest seed who still has one, and has not played since. Only in single elimination, where it changes nobody else's matches.
+        function freeBye(state) {
+            if (!state || state.groups || ![true, 'third'].includes(state.knockout)) return null;
+            const byes = lastDraw.pairs.flatMap(([a, b, ra, rb]) => isBye(a) === isBye(b) ? [] : [isBye(b) ? { id: b, player: a, seed: ra } : { id: a, player: b, seed: rb }]).filter(x => !byeTaken(state.log, x.id) && !holder(state.log, x.player).gone).sort((x, y) => y.seed - x.seed);
+            const free = byes.find(x => Object.keys(unaffectedResults(lastDraw.pairs, state.results, state.kind, state.log, [...state.log, { id: x.id, in: '?', kept: [] }])).length === Object.keys(state.results).length);
+            return free ? { ...free, player: holder(state.log, free.player).name } : null;
+        }
         // One match between two places, with its result, or the walkover if somebody has left. decided: a tie only counts once somebody goes through.
         function playedMatch(key, ids, since, results, log, decided, seats = null) {   // seats: who is in it, if that does not follow from the places
-            const bye = ids.some(n => n !== null && isBye(n)), known = !bye && ids.every(n => n !== null);
-            const now = seats || ids.map(n => n === null || isBye(n) ? { name: n, gone: null } : holder(log, n, key));
+            const bye = ids.some(n => n !== null && isBye(n) && !byeTaken(log, n)), known = !bye && ids.every(n => n !== null);
+            const now = seats || ids.map(n => n === null || isBye(n) && !byeTaken(log, n) ? { name: n, gone: null } : holder(log, n, key));
             const stored = known ? cleanResult(results[key]) : null, given = stored && (!decided || goesOn(stored) !== null) ? stored : null;
             const walkover = known && !given ? walkoverIn(now, log, since) : null;
             const result = given || walkover, side = bye ? (isBye(ids[0] ?? '') ? 1 : 0) : goesOn(result) ?? -1;
@@ -440,7 +453,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 return { ...state, holders: [...state.holders, ...rivals], empty: [...state.empty, ...left], leavers: [...state.leavers, ...stay] };
             }
             const knockout = bracketKind(draw), rounds = bracketRounds(lastDraw.pairs, results, knockout, log, lineups), decider = solo ? { ...bracketSolo(rounds, results, log), early: !!plan } : null, title = plan ? bracketTitle(rounds, decider, plan.title, results, log, lineups) : null, all = [...rounds.flat(), ...(decider ? [decider] : []), ...(title ? title.matches : [])], kind = solo || plan ? withAfter(knockout, solo, plan?.title) : knockout, matches = all.filter(m => !m.bye && !m.skip), played = matches.filter(m => m.result).length;
-            const winner = isLeftKind(knockout) ? null : knockout ? bracketWinner(rounds) : lastDraw.pairs.length === 1 ? rounds[0][0].winner : null, holders = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(n => !isBye(n)).flatMap(l => isTeamKind(knockout) ? teamMembers(l) : [l]).map(id => ({ id, ...holder(log, id) })).concat(titleRivals(title, log));
+            const winner = isLeftKind(knockout) ? null : knockout ? bracketWinner(rounds) : lastDraw.pairs.length === 1 ? rounds[0][0].winner : null, holders = lastDraw.pairs.flatMap(p => p.slice(0, 2)).filter(n => !isBye(n) || byeTaken(log, n)).flatMap(l => isTeamKind(knockout) ? teamMembers(l) : [l]).map(id => ({ id, ...holder(log, id) })).concat(titleRivals(title, log));
             const loser = m => m.ids[1 - m.side], out = new Set(isTeamKind(knockout) ? rounds.flat().flatMap(m => m.duel.gone) : all.filter(m => m.result && m.side >= 0 && (m.out || !knockout)).map(loser));   // whoever is out has no more matches to drop out of
             const third = hasThird(knockout) && lastDraw.pairs.length > 1, trio = isThreeKind(knockout), thirdWinner = trio ? rounds.at(-1)[0].last : third ? thirdPlace(rounds) : null;
             // Whoever won has nothing left to play, although third place is still open, unless there is a match between the two partners or for the title
