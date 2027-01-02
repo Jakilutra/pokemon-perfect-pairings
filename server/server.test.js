@@ -260,6 +260,66 @@ describe('the tournament list', { skip: DATABASE ? false : 'no test database (PP
     s.write({ 7: 'Lutra', 8: 'Second host' });
   });
 
+  const fs = require('node:fs'), path = require('node:path'), saved = () => fs.existsSync(s.folder) ? fs.readdirSync(s.folder).sort() : [], read = f => JSON.parse(fs.readFileSync(path.join(s.folder, f), 'utf8'));
+  const old = (n, more = {}, top = {}) => ({ id: String(n).repeat(16), tournament: (n + 7).toString(16).repeat(16), version: 0, state: 'finished', final: true, draw_time: 1.55e9, picture: '<svg xmlns="http://www.w3.org/2000/svg"></svg>', draw: '{"past":true,"x":{}}', summary: summary({ tournament: `Cup ${n}`, title: `Cup ${n}`, winner: 'Örtheore', policy_hash: '', format_hash: '', posts: { results: `Results 🦊 ${n} `.repeat(20) }, ...more }), ...top });
+  const all = () => ['tournaments', 'draws', 'log'].map(t => s.rows(`SELECT * FROM pp_${t} ORDER BY id`)), backups = async (v = lutra) => (await v.get('backups')).backups;
+
+  test('backups: the one before is deleted if the new one has all of it, and kept and reported if something is gone', async () => {
+    await clear(); assert.deepEqual(saved(), []); assert.match(s.setup, /Backups go to: .*tournaments-backups\n[\s\S]*backup/);
+    for (const n of [1, 2, 3]) assert.equal((await lutra.post('publish', old(n))).status, 200);
+    assert.match(s.php('tournaments-api.php', 'backup'), /^Saved 3 tournaments \(draws: 3\) in .*public-draws-\d{4}-\d\d-\d\d-\d{6}\.json\n$/); const [first] = saved(); assert.equal(saved().length, 1); assert.equal(read(first).tournaments[0].draws[0].draw, '{"past":true,"x":{}}');
+    // More on the list, and a draw that went on: nothing of the first one is missing
+    await lutra.post('publish', old(4, { winner: '' }, { state: 'playing', final: false })); await lutra.post('publish', { ...old(1, { posts: { results: 'Results 🦊 1 '.repeat(20) + 'and replays' } }), version: 1 }); assert.match(s.php('tournaments-api.php', 'backup'), /Deleted earlier backups that had nothing more in them: 1/); assert.equal(saved().length, 1); assert.ok(!saved().includes(first)); const [second] = saved();
+    assert.ok((await backups()).every(b => !b.gone.length));
+    // One taken off, one with another winner and no post any more
+    const before = all(); await lutra.post('remove', { id: old(2).id }); await lutra.post('publish', { ...old(3, { winner: 'Bob', posts: {} }), version: 1 }); assert.match(s.php('tournaments-api.php', 'backup'), /gone or have less in them: 2\./); assert.equal(saved().length, 2); assert.ok(saved().includes(second));
+    const [, kept] = await backups(); assert.deepEqual(kept.gone.map(g => [g.draw, g.title, g.less]), [[old(2).id, 'Cup 2', []], [old(3).id, 'Cup 3', ['The winner was Örtheore and is now Bob', 'The post is gone']]].map((x, i) => i ? [x[0], x[1], x[2].map(l => l.replace('The post', 'The results'))] : x));
+    // The next nights it stays, whatever else happens
+    s.php('tournaments-api.php', 'backup'); s.php('tournaments-api.php', 'backup'); assert.equal(saved().length, 2); assert.ok(saved().includes(second));
+    await lutra.post('remove', { id: old(4).id }); s.php('tournaments-api.php', 'backup'); assert.equal(saved().length, 3); assert.deepEqual((await backups()).map(b => b.gone.length), [0, 1, 2]);
+    // Put back as it was, and then nothing needs the old ones any more
+    for (const b of (await backups()).slice(1)) assert.equal((await lutra.post('putback', { backup: b.id, draws: b.gone.map(g => g.draw) })).status, 200); assert.ok((await backups()).every(b => !b.gone.length));
+    const after = all(), plain = rows => rows.map(({ version, updated, ...r }) => r); assert.deepEqual(plain(after[1]), plain(before[1])); assert.deepEqual(plain(after[0]).filter(t => t.title !== 'Cup 3' && t.title !== 'Cup 1'), plain(before[0]).filter(t => t.title !== 'Cup 3' && t.title !== 'Cup 1'));
+    s.php('tournaments-api.php', 'backup'); assert.equal(saved().length, 1);
+  });
+
+  test('backups: what was meant to go is not reported again, and its backup goes after 30 days', async () => {
+    await lutra.post('remove', { id: old(1).id }); s.php('tournaments-api.php', 'backup'); const [, kept] = await backups(); assert.equal((await lutra.post('seen', { backup: kept.id })).status, 200); assert.ok((await backups())[1].seen > 0); assert.doesNotMatch(s.php('tournaments-api.php', 'backup'), /gone or have less/); assert.equal(saved().length, 2);
+    s.sql('UPDATE pp_backups SET seen = seen - 31 * 86400 WHERE seen > 0'); s.php('tournaments-api.php', 'backup'); assert.equal(saved().length, 1);
+  });
+
+  test('backups: only for connected hosts, each with their own draws, and never in the web folder', async () => {
+    const other = visitor(s.site); s.board.state.user = { user_id: 8, username: 'Second host' }; await other.connect(); s.board.state.user = { user_id: 7, username: 'Lutra' };
+    await other.post('publish', { ...old(1), id: 'e'.repeat(16), tournament: 'f'.repeat(16) }); s.php('tournaments-api.php', 'backup'); const [{ id }] = await backups();
+    for (const what of ['backups', 'backup', 'export']) assert.equal((await visitor(s.site).get(what, `&id=${id}`)).status, 401, what); for (const what of ['import', 'putback', 'seen']) assert.equal((await visitor(s.site).post(what, {})).status, 401, what);
+    const own = async (v, what) => (await v.get(what, `&id=${id}`)).backup.tournaments.map(t => t.id); assert.deepEqual(await own(other, 'backup'), ['f'.repeat(16)]); assert.deepEqual(await own(other, 'export'), ['f'.repeat(16)]); assert.ok(!(await own(lutra, 'backup')).includes('f'.repeat(16))); assert.ok((await own(lutra, 'export')).length > 1);
+    await other.post('remove', { id: 'e'.repeat(16) }); s.php('tournaments-api.php', 'backup'); assert.ok((await backups()).every(b => !b.gone.length), 'what another host took off'); const kept = (await backups(other)).find(b => b.gone.length); assert.equal((await lutra.post('putback', { backup: kept.id, draws: ['e'.repeat(16)] })).status, 404); await lutra.post('seen', { backup: kept.id });
+    fs.renameSync(s.folder, s.folder + 'x'); assert.match((await lutra.get('backup', `&id=${id}`)).error, /not be allowed to read the folder|not there any more/); fs.renameSync(s.folder + 'x', s.folder);
+    assert.equal((await lutra.post('putback', { backup: 999999, draws: ['x'] })).status, 404); assert.equal((await lutra.post('seen', { backup: "1' OR 1=1" })).status, 422);
+    s.write({ 7: 'Lutra', 8: 'Second host' }, { backups: path.join(s.web, 'copies') }); assert.throws(() => s.php('tournaments-api.php', 'backup'), e => /outside the web folder/.test(e.stdout)); assert.ok(!fs.existsSync(path.join(s.web, 'copies'))); s.write({ 7: 'Lutra', 8: 'Second host' });
+  });
+
+  test('export and import: everything comes back with its times, newer ones stay, and made-up times do not count', async () => {
+    await clear(); const hash = 'ab'.repeat(32), listed = old(5, { winner: '', policy_hash: hash, verify: 'abc' }, { state: 'listed', final: false, draw_time: 4e9 }); await lutra.post('publish', listed); await lutra.post('publish', old(6)); s.sql('UPDATE pp_log SET at = at - 7200'); s.sql('UPDATE pp_draws SET created = created - 7200, updated = updated - 7200');
+    const before = all(), file = (await lutra.get('export')).backup, each = async (f, v = lutra) => { const out = []; for (const { draws, ...tournament } of f.tournaments) for (const draw of draws) { const r = await v.post('import', { tournament, draw }); out.push([r.status, r.result, r.trusted]); } return out; };
+    assert.deepEqual(await each(file), [[200, 'there', true], [200, 'there', true]]); assert.deepEqual(all(), before);
+    await clear(); assert.deepEqual(await each(JSON.parse(JSON.stringify(file))), [[200, 'added', true], [200, 'added', true]]); const now = all(); assert.deepEqual(now[1], before[1]); assert.deepEqual(now[0], before[0]); assert.deepEqual(now[2].filter(l => l.what !== 'removed').length, before[2].filter(l => l.what !== 'removed').length, 'the log has each line once');
+    // Newer on the list
+    await lutra.post('publish', { ...old(6, { winner: 'Later' }), version: 1 }); assert.deepEqual((await each(file)).map(x => x[1]), ['there', 'there']);
+    // A list that was "published" a year ago, says the file
+    await clear(); s.sql('DELETE FROM pp_log'); const fake = structuredClone(file), d = fake.tournaments.flatMap(t => t.draws).find(x => x.id === listed.id); d.log[0].at -= 365 * 86400; d.created = d.log[0].at;
+    assert.ok((await each(fake)).some(r => r[1] === 'added' && r[2] === false)); const shown = (await visitor(s.site).get('tournament', `&id=${listed.tournament}`)).tournament.draws[0]; assert.ok(Date.now() / 1000 - shown.list_at < 60, 'it counts from now on'); assert.ok(Date.now() / 1000 - shown.created < 60);
+    // Nothing gets in that could not be published
+    const bad = async change => { const f = structuredClone(file), t = f.tournaments[0]; change(t.draws[0], t); const { draws: [draw], ...tournament } = t; return (await lutra.post('import', { tournament, draw })).status; }; await clear();
+    assert.equal(await bad(x => { x.picture = '<svg><script>1</script></svg>'; }), 422); assert.equal(await bad(x => { x.state = 'won'; }), 422); assert.equal(await bad(x => { x.log = 'x'; }), 422); assert.equal(await bad(x => { x.log = [1]; }), 200); assert.equal(await bad((x, t) => { x.id = 'X'; t.id = '1'; }), 422); assert.equal((await lutra.post('import', {})).status, 422);
+  });
+
+  test('after the database is lost, a backup brings all of it back', async () => {
+    await clear(); fs.rmSync(s.folder, { recursive: true }); for (const n of [1, 2]) await lutra.post('publish', old(n)); s.php('tournaments-api.php', 'backup'); const before = all(), file = path.join(s.folder, saved().at(-1));
+    for (const t of ['tournaments', 'draws', 'log', 'backups']) s.sql(`DROP TABLE pp_${t}`); assert.deepEqual(await backups(), []); s.sql('SELECT 1'); await s.runSetup(); assert.match(s.php('tournaments-api.php', 'backup'), /gone or have less in them: 2\./, 'the files in the folder are found again');
+    assert.match(s.php('tournaments-api.php', 'restore', file), /^Draws put back: 2\. Brought up to date: 0\. On the list already: 0\.\n$/); const now = all(); assert.deepEqual(now[0], before[0]); assert.deepEqual(now[1], before[1]); assert.match(s.php('tournaments-api.php', 'restore', file), /On the list already: 2/); assert.throws(() => s.php('tournaments-api.php', 'restore', '/nothing.json'), e => /cannot be read/.test(e.stdout)); await clear();
+  });
+
   test('disconnecting ends the session on the server too', async () => {
     const v = visitor(s.site); await v.connect();
     const old = new Map(v.jar);

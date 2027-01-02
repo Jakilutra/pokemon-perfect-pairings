@@ -82,11 +82,14 @@
 
         <p id="message" role="status" class="text-sm text-slate-600 dark:text-slate-300">Loading the tournaments…</p>
 
+        <!-- Only for hosts who are connected: what the last backups had and the list does not have any more -->
+        <section id="gone" class="hidden space-y-5 p-4 sm:p-5 rounded-2xl border border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950 text-slate-800 dark:text-slate-100" aria-label="Missing from the list"></section>
+
         <section id="list" class="hidden space-y-5" aria-label="List of tournaments">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 class="page-head">Public draws</h2>
                 <!-- Only for hosts who are connected -->
-                <a id="btn-add" href="#add" class="hidden start-small inline-flex items-center">Add a past tournament</a>
+                <div class="flex flex-wrap gap-2"><a id="btn-add" href="#add" class="hidden start-small inline-flex items-center">Add a past tournament</a><a id="btn-backups" href="#backups" class="hidden start-small inline-flex items-center">Backups</a></div>
             </div>
             <div id="communities" role="group" aria-label="Community" class="flex flex-wrap items-center gap-2"></div>
             <div class="flex flex-wrap items-center gap-3">
@@ -118,6 +121,17 @@
                     <div class="flex flex-wrap gap-3"><button id="btn-past" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-pp-blue text-white shadow-sm hover:brightness-90 transition disabled:opacity-60"></button><button type="button" id="btn-past-cancel" class="start-small">Cancel</button></div>
                 </div>
             </form>
+        </section>
+
+        <section id="backups" class="hidden space-y-6" aria-labelledby="backups-title">
+            <a href="#" class="start-small inline-flex items-center">All public draws</a>
+            <div class="space-y-2"><h2 id="backups-title" class="page-head" tabindex="-1">Backups</h2><p id="backup-last" class="text-slate-600 dark:text-slate-300"></p></div>
+            <p id="backup-problem" role="alert" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden"></p>
+            <div class="grid gap-4 md:grid-cols-2">
+                <div class="p-4 sm:p-5 space-y-3 rounded-2xl border border-pp-border dark:border-slate-700 bg-white dark:bg-slate-900"><h3 class="text-base font-bold text-slate-900 dark:text-white">Export</h3><p class="text-sm text-slate-600 dark:text-slate-300">Saves all tournaments you published as one file on this device. Keep it private: it also has your contact marks.</p><button type="button" id="btn-export" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-pp-blue text-white shadow-sm hover:brightness-90 transition disabled:opacity-60"></button></div>
+                <div class="p-4 sm:p-5 space-y-3 rounded-2xl border border-pp-border dark:border-slate-700 bg-white dark:bg-slate-900"><h3 class="text-base font-bold text-slate-900 dark:text-white">Import</h3><p class="text-sm text-slate-600 dark:text-slate-300">Adds what the list does not have. Nothing newer on the list is replaced.</p><label class="block text-sm font-semibold text-slate-800 dark:text-slate-100">File from an export or a backup<input type="file" id="import-file" accept=".json,application/json" class="mt-1.5 block w-full text-sm font-normal"></label><p id="import-text" role="status" class="text-sm text-slate-800 dark:text-slate-100 break-words empty:hidden"></p><button type="button" id="btn-import" class="hidden px-5 py-2.5 rounded-xl text-sm font-semibold bg-pp-blue text-white shadow-sm hover:brightness-90 transition disabled:opacity-60"></button></div>
+            </div>
+            <div id="backup-kept" class="space-y-2"><h3 class="text-base font-bold text-slate-900 dark:text-white">Kept on the server</h3><ul id="backup-files" class="divide-y divide-pp-border dark:divide-slate-700 text-sm text-slate-800 dark:text-slate-100"></ul></div>
         </section>
     </main>
 

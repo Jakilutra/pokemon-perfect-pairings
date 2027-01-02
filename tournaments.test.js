@@ -9,14 +9,14 @@ after(() => open.forEach(w => w.close()));
 const now = Math.floor(Date.now() / 1000), id = n => String(n).padStart(16, '0'), H = 'c'.repeat(64);
 const draw = (n, more = {}) => ({ id: id(n), state: 'drawn', draw_time: now - 3600, created: now - 9000, updated: now - 100, version: 1, picture: false, community: '', tournament: '', round: 'Round 1', title: `T${n}`, host: 'Lutra', about: 'single elimination', status: '0 of 7 matches played', winner: '', players: 8, teams: false, format_hash: '', policy_hash: H, format_at: null, list_at: now - 7200, first: {}, other_lists: [], other_formats: [], ...more });
 const tournament = (n, title, community, archived, draws, more = {}) => ({ id: id(n), community, title, created: now - 9000, updated: now - n, archived, mine: false, draws, ...more });
-async function visit(tournaments, { hash = '', host = null, broken = false, publish = null } = {}) {
+async function visit(tournaments, { hash = '', host = null, broken = false, publish = null, more = {} } = {}) {
   const asked = [], errors = [], dom = new JSDOM(HTML, { runScripts: 'dangerously', url: 'https://example.test/tournaments.html' + hash, beforeParse(w) {
     w.scrollTo = () => {}; w.addEventListener('error', e => errors.push(e.message));
     w.fetch = async (url, options = {}) => {
       const [, what] = String(url).match(/^tournaments-api\.php\?do=(.+)$/); asked.push([what, options.body && JSON.parse(options.body), options.headers?.['X-PP-Token']]);
       if (broken) return { json: async () => { throw new Error('<html>'); } };
       const one = what.match(/^tournament&id=(.+)$/), list = typeof tournaments === 'function' ? tournaments() : tournaments, found = one && list.find(t => t.id === one[1]);
-      const data = what === 'publish' && publish ? publish(JSON.parse(options.body)) : what === 'me' ? { status: 200, host } : what === 'list' ? { status: 200, tournaments: list } : one ? found ? { status: 200, tournament: { ...found, draws: found.draws.map(d => ({ names: ['Ann', 'Bob'], verify: 'abc', posts: {}, ...d })) } } : { status: 404, error: 'no' } : { status: 200 };
+      const data = more[what] ? more[what](options.body && JSON.parse(options.body)) : what === 'publish' && publish ? publish(JSON.parse(options.body)) : what === 'me' ? { status: 200, host } : what === 'list' ? { status: 200, tournaments: list } : one ? found ? { status: 200, tournament: { ...found, draws: found.draws.map(d => ({ names: ['Ann', 'Bob'], verify: 'abc', posts: {}, ...d })) } } : { status: 404, error: 'no' } : { status: 200 };
       return { json: async () => w.JSON.parse(JSON.stringify({ app: 'pokemon-perfect-tournaments', ...data })) };
     };
   } });
@@ -31,8 +31,8 @@ describe('the list', () => {
   test('communities are filters with their number of tournaments, and the one in use has a cross to take it off', async () => {
     const p = await visit(LIST);
     assert.match(p.$('tournaments').textContent, /8 players, 2 draws/);
-    assert.deepEqual(p.chips(), ['Pokémon Perfect (2 tournaments)', 'Smogon (2 tournaments)']); assert.deepEqual(p.shelves(), ['Current (3)', 'Archive (1)']);
-    p.click(p.$('communities').children[0]); assert.deepEqual(p.chips(), ['Pokémon Perfect (2 tournaments)×']); assert.deepEqual(p.titles(), ['Winter Cup']); assert.deepEqual(p.shelves(), ['Current (1)', 'Archive (1)']);
+    assert.deepEqual(p.chips(), ['Pokémon Perfect (2)', 'Smogon (2)']); assert.deepEqual(p.shelves(), ['Current (3)', 'Archive (1)']);
+    p.click(p.$('communities').children[0]); assert.deepEqual(p.chips(), ['Pokémon Perfect (2)×']); assert.deepEqual(p.titles(), ['Winter Cup']); assert.deepEqual(p.shelves(), ['Current (1)', 'Archive (1)']);
     assert.match(p.$('communities').children[0].getAttribute('aria-label'), /Show all communities/); assert.equal(p.document.activeElement, p.$('communities').children[0]);
     p.click(p.$('communities').children[0]); assert.equal(p.chips().length, 2); assert.equal(p.titles().length, 3);
   });
@@ -212,5 +212,35 @@ describe('past tournaments', () => {
     // Any order of tags, closed or not
     const tags = ['[B]', '[/B]', '[LIST]', '[*]', '[/LIST]', '[SPOILER=x]', '[/SPOILER]', '[TABLE]', '[TR]', '[TD]', '[/TD]', '[/TABLE]', '[QUOTE]', '[/QUOTE]', '[', ']', '\n', 'word ', '[Gen 1]', '[HEADING=2]', '[/HEADING]', '[URL=https://ok.test]', '[/URL]', '[ISPOILER]', '[/ISPOILER]', '[IMG]', '[/IMG]', '[DATE]1[/DATE]']; let seed = 7; const next = n => (seed = seed * 1103515245 + 12345 & 0x7fffffff) % n;
     for (let i = 0; i < 400; i++) { const text = '[B]' + Array.from({ length: 30 }, () => tags[next(tags.length)]).join(''), words = (text.match(/word /g) || []).length, el = p.window.eval('oldPost')(text); assert.equal((el.textContent.match(/word/g) || []).length, words, text); p.window.eval('readPast')(text); }
+  });
+});
+
+describe('backups', () => {
+  const HOST = { name: 'Lutra', token: 'tok' }, gone = (n, more = {}) => ({ draw: String(n).repeat(16), owner: 7, tournament: 'a'.repeat(16), community: 'Pokémon Perfect', title: 'Winter Cup', round: '', of: 1, less: [], ...more }), file = (id, more = {}) => ({ id, made: now - 3600 * id, tournaments: 3, draws: 3, seen: 0, gone: [], ...more });
+  const page = (rows, more = {}, options = {}) => visit([tournament(1, 'Spring Cup', 'Pokémon Perfect', false, [draw(1)])], { host: HOST, more: { backups: () => ({ status: 200, backups: rows }), ...more }, ...options });
+
+  test('nothing of it shows to visitors, or where the server file is an older one', async () => {
+    for (const p of [await page([file(1, { gone: [gone(1)] })], {}, { host: null, hash: '#backups' }), await page([], { backups: () => ({ status: 404, error: 'There is nothing here.' }) }, { hash: '#backups' })]) { assert.ok(p.$('btn-backups').classList.contains('hidden')); for (const id of ['gone', 'backups']) assert.ok(p.$(id).classList.contains('hidden'), id); assert.ok(!p.$('list').classList.contains('hidden')); }
+  });
+
+  test('says what is gone, once for a whole tournament, and what has less in it, as text', async () => {
+    const asked = [], p = await page([file(1), file(30, { gone: [gone(1), gone(2), gone(3, { tournament: 'b'.repeat(16), title: '<b>Cup</b>', round: '2', of: 2 }), gone(4, { title: 'Old', less: ['The winner was Ann and is now Bob'] })] }), file(60, { seen: 5, gone: [gone(9)] })], { putback: b => { asked.push(['putback', b]); return { status: 200 }; }, seen: b => { asked.push(['seen', b]); return { status: 409, error: 'Not now.' }; } });
+    const box = p.$('gone'), rows = [...box.querySelectorAll('li')]; assert.ok(!box.classList.contains('hidden')); assert.deepEqual(rows.map(r => r.firstChild.textContent), ['Winter Cup (2 draws) in Pokémon Perfect', '<b>Cup</b>, round 2 in Pokémon Perfect', 'Old: The winner was Ann and is now Bob.']); assert.equal(box.querySelectorAll('h3').length, 1); assert.match(box.textContent, /^Deleted since the backup of \d+ \w+ \d{4}/);
+    assert.deepEqual(rows.map(r => r.querySelector('button').textContent), ['Put it back', 'Put it back', 'Put the old one back']); rows[0].querySelector('button').click(); await waitFor(() => asked.length === 1, { message: 'the request' }); assert.deepEqual(asked[0], ['putback', { backup: 30, draws: ['1'.repeat(16), '2'.repeat(16)] }]);
+    await sleep(20); [...p.$('gone').querySelectorAll('button')].find(b => b.textContent === 'This was on purpose').click(); await waitFor(() => /Not now\./.test(p.$('gone').textContent), { message: 'the answer' });
+  });
+
+  test('a backup that stopped is pointed out, and without any it says how to start', async () => {
+    const p = await page([file(1, { made: now - 4 * 86400 })]); assert.match(p.$('gone').textContent, /last automatic backup was 4 days ago/); assert.ok(!p.$('gone').classList.contains('hidden'));
+    const q = await page([], {}, { hash: '#backups' }); assert.ok(!q.$('backups').classList.contains('hidden')); assert.match(q.$('backup-last').textContent, /makes no backups yet.*php tournaments-api\.php setup/); assert.ok(q.$('backup-kept').classList.contains('hidden')); assert.ok(q.$('gone').classList.contains('hidden'));
+  });
+
+  test('an import only brings what is not there or older there, and says if the times could not be confirmed', async () => {
+    const sent = [], p = await page([file(1)], { import: b => { sent.push(b); return { status: 200, result: 'added', trusted: false }; } }, { hash: '#backups' }), entry = (id, updated) => ({ id, updated, log: [] }), t = (n, draws) => ({ id: String(n).repeat(16), title: `Cup ${n}`, draws }), have = draw(1);
+    const choose = async text => { Object.defineProperty(p.$('import-file'), 'files', { configurable: true, value: [{ text: async () => text }] }); p.$('import-file').dispatchEvent(new p.window.Event('change')); await sleep(20); return p.$('import-text').textContent; }, data = tournaments => JSON.stringify({ app: 'pokemon-perfect-public-draws', format: 1, tournaments });
+    for (const bad of ['', 'x', '[]', '{"app":"other"}', data('x')]) { assert.match(await choose(bad), /not a file with public draws/); assert.ok(p.$('btn-import').classList.contains('hidden')); }
+    assert.match(await choose(data([t(1, [entry(have.id, 1)])])), /1 tournament in this file\. All of them are on the list already\./);
+    assert.match(await choose(data([t(1, [entry(have.id, 1)]), t(2, [entry('2'.repeat(16), 1), entry('3'.repeat(16), 1)]), t(4, [entry(have.id, 9e9)])])), /3 tournaments in this file\. 1 tournament not on the list: Cup 2\. 1 tournament with something newer or missing\./);
+    p.$('btn-import').click(); await waitFor(() => /^Done/.test(p.$('import-text').textContent), { message: 'the import' }); assert.deepEqual(sent.map(b => [b.tournament.title, b.draw.id, 'draws' in b.tournament]), [['Cup 2', '2'.repeat(16), false], ['Cup 2', '3'.repeat(16), false], ['Cup 4', have.id, false]]); assert.match(p.$('import-text').textContent, /2 tournaments imported\. This server could not confirm the times/); assert.deepEqual(p.errors, []);
   });
 });

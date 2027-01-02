@@ -174,6 +174,7 @@ never "the draw is no longer fair".
 - A draw keeps its place on the list from its announcement to its winner, and the same draw on two devices is never overwritten without asking.
 - The public page: community filters, archive, what it says about times, and that whatever a host wrote stays text.
 - Past tournaments that were not drawn with this tool: reading the old forum or Discord post, closed spoilers, no HTML or other sites from a post, and that they are marked as not checkable.
+- Backups: what is gone is pointed out to the host, and an import only brings what the list does not have.
 - `server/server.test.js` tests the PHP with a real MySQL. It is skipped unless a test database is given.
 
 **solo.test.js** (the partner match)
@@ -362,7 +363,7 @@ Community, tournament and round are part of both fingerprints.
 
 ## Source and building
 
-`pairings.html` is built from `src/` (all in `pairings-source.zip`): `src/index.html`, `src/styles.css`, the title font `src/jersey-15.woff2` and the numbered files in `src/js/`, joined in order. `tournaments.html` is built the same way from `src/tournaments/` (`add.js`: adding past tournaments; `page.js`: the list). Tailwind (3.4.17) is compiled into the page, so there is no CDN script.
+`pairings.html` is built from `src/` (all in `pairings-source.zip`): `src/index.html`, `src/styles.css`, the title font `src/jersey-15.woff2` and the numbered files in `src/js/`, joined in order. `tournaments.html` is built the same way from `src/tournaments/` (`add.js`: adding past tournaments; `backup.js`: backups, export and import; `page.js`: the list). Tailwind (3.4.17) is compiled into the page, so there is no CDN script.
 
 Edit in `src/`, then `npm install` (once), `npm run build`, `npm test`. In the source folder a test fails if `pairings.html` does not match `src/`.
 

@@ -29,7 +29,7 @@ Keep these names. Nothing of the forum is changed: no file, no table, no add-on.
    php tournaments-api.php setup
    ```
 
-   It makes its five tables, asks the forum whether it can be reached, and prints the redirect address and the hosts. If something is wrong it says what. It can be run again at any time: it changes nothing that is there.
+   It makes its six tables, asks the forum whether it can be reached, and prints the redirect address, the hosts, and a command for the nightly backup (see "Backups"). If something is wrong it says what. It can be run again at any time: it changes nothing that is there.
 6. **Try it.** Open `tournaments.html`: it says that no tournaments have been published yet. Open `pairings.html`, then History > Connect your forum account. Publish a test draw, look at it on the list, and take it off again.
 
 ### Without Plesk, or where the web folder is in Dropbox
@@ -57,7 +57,18 @@ Open `https://your-forum/api/me` and `https://your-forum/index.php?api/me`. The 
 
 If connecting fails, the reason is in PHP's error log. "SSL certificate problem" means that PHP on Windows does not know where the certificates are: set `curl.cainfo` in `php.ini`, or `ca_file` in the settings, to a `cacert.pem` from https://curl.se/docs/caextract.html.
 
-To undo all of it, delete the files and the database, and the client at the forum.
+To undo all of it, delete the files, the database and the scheduled task for the backups, and the client at the forum.
+
+## Backups
+
+`php tournaments-api.php setup` ends with a command. Run it once, in a PowerShell that was opened as administrator: from then on Windows saves the whole list every night at 00:05. To make one at once: `php tournaments-api.php backup`.
+
+- The files go to `tournaments-backups`, beside `tournaments-settings.php`, or to the folder under `'backups'` in the settings. It is never inside the web folder. If that folder is in Dropbox, there is a copy away from the server too. They hold what only the host can see, such as contact marks, so do not share the folder. They hold no passwords.
+- After each backup the earlier ones are deleted if everything in them is in the new one as well. A draw that has gone on since then counts as there.
+- If a draw is gone, or lost its winner, its players or a post, the earlier file stays. The public draws page then says so to the host who published it, with a button to put it back. After "This was on purpose" the file goes after 30 days.
+- Hosts can also export their own tournaments as a file, and import one, under Backups on the public draws page. Nothing newer on the list is replaced. The times of publishing in a file only count if this server wrote it and its `client_secret` and database password are still the same. Otherwise the draws count as published at the import.
+- **If the database is lost:** make it again as above, run `setup`, then `php tournaments-api.php restore "C:\path\to\public-draws-....json"`. That keeps all times and all hosts.
+- If "Put it back" says that the website could not read the backup, let it read that folder: `icacls "C:\path\to\tournaments-backups" /grant "*S-1-5-32-568:(OI)(CI)R" "*S-1-5-17:(OI)(CI)R"`. It never needs to write there.
 
 ## What it keeps, and who can see it
 

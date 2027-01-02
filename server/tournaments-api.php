@@ -7,6 +7,8 @@ declare(strict_types=1);
 const PP_SESSION_DAYS = 30;
 const PP_LOGIN_SECONDS = 600;
 const PP_MAX_BODY = 3_000_000;
+const PP_MAX_IMPORT = 5_000_000;   // one draw of a backup: a published one, with its lines of the log
+const PP_BACKUP_DAYS = 30;         // how long a backup stays after a host said that what is gone was meant to go
 const PP_STATES = ['announced', 'listed', 'drawn', 'playing', 'finished'];
 
 final class Refused extends Exception
@@ -36,6 +38,7 @@ function settings(): array
         'token_url' => $settings['forum'] . '/api/oauth2/token',
         'user_url' => $settings['forum'] . '/api/me',
         'ca_file' => '',
+        'backups' => dirname($file) . DIRECTORY_SEPARATOR . 'tournaments-backups',
     ];
     foreach (['token_url', 'user_url'] as $key) {
         if (!$local && !str_starts_with($settings[$key], 'https://')) throw new RuntimeException("'$key' in the settings file has to start with https://");
@@ -78,6 +81,9 @@ function makeTables(): void
     db()->exec("CREATE TABLE IF NOT EXISTS pp_log (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, draw CHAR(16) NOT NULL, at INT UNSIGNED NOT NULL, user INT UNSIGNED NOT NULL, what VARCHAR(10) NOT NULL,
         format_hash CHAR(64) NOT NULL, policy_hash CHAR(64) NOT NULL, content_hash CHAR(64) NOT NULL, KEY of_draw (draw)) $end");
     db()->exec("CREATE TABLE IF NOT EXISTS pp_sessions (token_hash CHAR(64) NOT NULL PRIMARY KEY, user INT UNSIGNED NOT NULL, name VARCHAR(200) NOT NULL, expires INT UNSIGNED NOT NULL) $end");
+    // gone: what the backup after it did not have any more, NULL until that was looked at. seen: when a host said that this was meant
+    db()->exec("CREATE TABLE IF NOT EXISTS pp_backups (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, file VARCHAR(60) NOT NULL UNIQUE, made INT UNSIGNED NOT NULL, tournaments INT UNSIGNED NOT NULL, draws INT UNSIGNED NOT NULL,
+        gone MEDIUMTEXT NULL, seen INT UNSIGNED NOT NULL) $end");
     db()->exec("CREATE TABLE IF NOT EXISTS pp_logins (token_hash CHAR(64) NOT NULL PRIMARY KEY, state CHAR(64) NOT NULL, verifier CHAR(64) NOT NULL, expires INT UNSIGNED NOT NULL) $end");
 }
 
@@ -401,6 +407,251 @@ function sendPicture(mixed $id): never
     exit;
 }
 
+// ---------- backups ----------
+
+const PP_DRAW_NUMBERS = ['owner', 'version', 'draw_time', 'final', 'created', 'updated'];
+const PP_DRAW_TEXTS = ['id', 'state', 'summary', 'picture', 'draw'];
+
+// Shows that a draw in an exported file is as this server wrote it, and so are the times of publishing in it
+function signature(array $d): string
+{
+    $s = settings();
+    return hash_hmac('sha256', asJson([array_map(fn($k) => $d[$k] ?? null, [...PP_DRAW_TEXTS, ...PP_DRAW_NUMBERS]), array_map(fn($l) => [$l['at'] ?? null, $l['user'] ?? null, $l['what'] ?? null, $l['format_hash'] ?? null, $l['policy_hash'] ?? null, $l['content_hash'] ?? null], $d['log'] ?? [])]), 'backup ' . $s['client_secret'] . ' ' . $s['database_password']);
+}
+
+// Everything on the list, or what one host published, as it is at one moment
+function snapshot(?int $owner = null): array
+{
+    roomForBackups();
+    [$where, $values] = $owner === null ? ['', []] : [' WHERE owner = ?', [$owner]];
+    db()->beginTransaction();
+    try {
+        $tournaments = query("SELECT * FROM pp_tournaments$where ORDER BY created, id", $values)->fetchAll();
+        $rows = query("SELECT * FROM pp_draws$where ORDER BY draw_time, created, id", $values)->fetchAll();
+        $lines = query('SELECT l.* FROM pp_log l JOIN pp_draws d ON d.id = l.draw' . ($owner === null ? '' : ' WHERE d.owner = ?') . ' ORDER BY l.id', $values)->fetchAll();
+        db()->commit();
+    } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); throw $e; }
+    $log = $draws = [];
+    foreach ($lines as $l) $log[$l['draw']][] = ['at' => (int) $l['at'], 'user' => (int) $l['user'], 'what' => $l['what'], 'format_hash' => $l['format_hash'], 'policy_hash' => $l['policy_hash'], 'content_hash' => $l['content_hash']];
+    foreach ($rows as $row) {
+        $d = [];
+        foreach (PP_DRAW_TEXTS as $k) $d[$k] = $row[$k];
+        foreach (PP_DRAW_NUMBERS as $k) $d[$k] = (int) $row[$k];
+        $d['log'] = $log[$row['id']] ?? [];
+        $draws[$row['tournament']][] = $d + ['signature' => signature($d)];
+    }
+    return ['app' => 'pokemon-perfect-public-draws', 'format' => 1, 'site' => settings()['site'], 'made' => time(),
+        'tournaments' => array_map(fn($t) => ['id' => $t['id'], 'owner' => (int) $t['owner'], 'community' => $t['community'], 'title' => $t['title'], 'archived' => $t['archived'] === null ? null : (int) $t['archived'], 'created' => (int) $t['created'], 'updated' => (int) $t['updated'], 'draws' => $draws[$t['id']] ?? []], $tournaments)];
+}
+
+function roomForBackups(): void { if (PHP_SAPI !== 'cli' || (int) ini_get('memory_limit') !== -1) @ini_set('memory_limit', '1024M'); @set_time_limit(300); }
+
+function backupFolder(): string
+{
+    $folder = rtrim((string) settings()['backups'], '/\\');
+    if ($folder === '') throw new RuntimeException("'backups' in the settings file is empty");
+    // A backup also has what is only for the host, so no browser may ever be able to ask for it
+    $real = fn(string $p) => strtolower(str_replace('\\', '/', realpath($p) ?: $p)) . '/';
+    if (str_starts_with($real($folder), $real(__DIR__))) throw new RuntimeException("The folder for backups has to be outside the web folder: $folder");
+    return $folder;
+}
+
+// Their names, the oldest first
+function backupFiles(string $folder): array
+{
+    $files = array_values(array_filter(scandir($folder) ?: [], fn($f) => (bool) preg_match('/^public-draws-\d{4}-\d{2}-\d{2}-\d{6}\.json$/D', $f)));
+    sort($files);
+    return $files;
+}
+
+function readBackup(string $file): array
+{
+    roomForBackups();
+    $data = json_decode((string) @file_get_contents($file), true, 64);
+    if (!is_array($data) || ($data['app'] ?? '') !== 'pokemon-perfect-public-draws' || ($data['format'] ?? 0) !== 1 || !is_array($data['tournaments'] ?? null)) throw new RuntimeException("This backup cannot be read: $file");
+    return $data;
+}
+
+// The draws of $old that are not in $new any more, or only with less in them. A draw that has gone on since then is not gone.
+function whatIsGone(array $old, array $new): array
+{
+    $now = $gone = [];
+    foreach ($new['tournaments'] as $t) foreach ($t['draws'] as $d) $now[$d['id']] = $d;
+    foreach ($old['tournaments'] as $t) foreach ($t['draws'] as $d) {
+        $was = json_decode($d['summary'], true, 64) ?: [];
+        $item = ['draw' => $d['id'], 'owner' => $d['owner'], 'tournament' => $t['id'], 'community' => $t['community'], 'title' => $t['title'], 'round' => $was['round'] ?? '', 'of' => count($t['draws']), 'less' => []];
+        $after = $now[$d['id']] ?? null;
+        if (!$after) { $gone[] = $item; continue; }
+        $is = json_decode($after['summary'], true, 64) ?: [];
+        // A host put an older one back since then, so it is meant to be as it is
+        if (array_filter($after['log'], fn($l) => $l['what'] === 'restored' && $l['at'] >= $old['made'])) continue;
+        [$a, $b] = [$was['winner'] ?? '', $is['winner'] ?? ''];
+        if ($a !== '' && $a !== $b) $item['less'][] = $b === '' ? "The winner, $a, is gone" : "The winner was $a and is now $b";
+        foreach (['results' => $d['draw'] === '{"past":true}' ? 'The post' : 'The results', 'pairings' => 'The pairings', 'list' => 'The player list post', 'announcement' => 'The announcement'] as $k => $name) {
+            [$a, $b] = [strlen($was['posts'][$k] ?? ''), strlen($is['posts'][$k] ?? '')];
+            if ($b * 2 < $a) $item['less'][] = $name . ($b ? ' got much shorter' : ' is gone');
+        }
+        if (($was['names'] ?? []) && !($is['names'] ?? [])) $item['less'][] = 'The players are gone';
+        if (array_search($after['state'], PP_STATES, true) < array_search($d['state'], PP_STATES, true)) $item['less'][] = 'It went back to an earlier step';
+        if ($item['less']) $gone[] = $item;
+    }
+    return $gone;
+}
+
+// Saves the whole list as a file, and deletes the earlier ones that have nothing in them that is not in a later one too
+function backup(): string
+{
+    makeTables();
+    if ((int) query("SELECT GET_LOCK('pp_backup', 5) AS got")->fetch()['got'] !== 1) throw new RuntimeException('Another backup is being made');
+    $folder = backupFolder();
+    if (!is_dir($folder) && !@mkdir($folder, 0770, true)) throw new RuntimeException("The folder for backups could not be made: $folder");
+    $new = snapshot();
+    $count = fn(array $b) => [count($b['tournaments']), array_sum(array_map(fn($t) => count($t['draws']), $b['tournaments']))];
+    // Always after the last one by name, also if the clock was set back
+    $files = backupFiles($folder);
+    $last = $files ? (int) gmmktime(...array_map('intval', [substr(end($files), 24, 2), substr(end($files), 26, 2), substr(end($files), 28, 2), substr(end($files), 18, 2), substr(end($files), 21, 2), substr(end($files), 13, 4)])) : 0;
+    $name = 'public-draws-' . gmdate('Y-m-d-His', max($new['made'], $last + 1)) . '.json';
+    $file = $folder . DIRECTORY_SEPARATOR . $name;
+    $text = asJson($new);
+    // Under its real name only once all of it is there
+    if (@file_put_contents("$file.part", $text) !== strlen($text) || hash_file('sha256', "$file.part") !== hash('sha256', $text) || !@rename("$file.part", $file)) { @unlink("$file.part"); throw new RuntimeException("The backup could not be written: $file"); }
+    query('INSERT INTO pp_backups (file, made, tournaments, draws, gone, seen) VALUES (?, ?, ?, ?, NULL, 0)', [$name, $new['made'], ...$count($new)]);
+
+    // All files in the folder count, also if the database was lost and made anew
+    $known = [];
+    foreach (query('SELECT * FROM pp_backups') as $row) $known[$row['file']] = $row;
+    $files[] = $name;
+    foreach (array_diff(array_keys($known), $files) as $lost) query('DELETE FROM pp_backups WHERE file = ?', [$lost]);
+    [$deleted, $open, $next] = [0, 0, $new];
+    foreach (array_reverse($files) as $f) {
+        if ($f === $name) continue;
+        try { $old = readBackup($folder . DIRECTORY_SEPARATOR . $f); } catch (RuntimeException $e) { echo $e->getMessage(), "\n"; continue; }   // left as it is
+        if (!isset($known[$f])) { query('INSERT INTO pp_backups (file, made, tournaments, draws, gone, seen) VALUES (?, ?, ?, ?, NULL, 0)', [$f, (int) $old['made'], ...$count($old)]); $known[$f] = ['gone' => null, 'seen' => 0]; }
+        // What the one after it did not have, as far as that is still so. Anything else that is missing now is in a later one.
+        $missing = array_column($known[$f]['gone'] === null ? whatIsGone($old, $next) : json_decode($known[$f]['gone'], true), 'draw');
+        $gone = array_values(array_filter(whatIsGone($old, $new), fn($g) => in_array($g['draw'], $missing, true)));
+        $next = $old;
+        $seen = (int) $known[$f]['seen'];
+        if (!$gone || $seen && $seen < time() - PP_BACKUP_DAYS * 86400) {
+            if (!@unlink($folder . DIRECTORY_SEPARATOR . $f)) { echo "This backup is not needed any more, but it could not be deleted: $f\n"; continue; }
+            query('DELETE FROM pp_backups WHERE file = ?', [$f]);
+            $deleted++;
+        } else {
+            query('UPDATE pp_backups SET gone = ? WHERE file = ?', [asJson($gone), $f]);
+            if (!$seen) $open += count($gone);
+        }
+    }
+    query("SELECT RELEASE_LOCK('pp_backup')");
+    [$tournaments, $draws] = $count($new);
+    return "Saved $tournaments tournaments (draws: $draws) in $file\n" . ($deleted ? "Deleted earlier backups that had nothing more in them: $deleted\n" : '') . ($open ? "Draws that were on the list before and are gone or have less in them: $open. They are still in the earlier backups: see the public draws page.\n" : '');
+}
+
+// Puts one draw of a backup on the list. $trusted: whether its times are believed. $replace: also over a newer one.
+// Gives "added", "replaced", or "there" if nothing had to be done.
+function restoreDraw(array $t, array $d, int $owner, bool $trusted, bool $replace = false): string
+{
+    $now = time();
+    $number = function (string $k, int $max = 4_294_967_295) use ($d): int { $v = $d[$k] ?? null; if (!is_int($v) || $v < 0 || $v > $max) throw new Refused(422, "'$k' is not valid."); return $v; };
+    $id = matching($d['id'] ?? null, '/^[0-9a-f]{16}$/D', 'id');
+    $tournament = matching($t['id'] ?? null, '/^[0-9a-f]{16}$/D', 'tournament');
+    if (!in_array($state = $d['state'] ?? null, PP_STATES, true)) throw new Refused(422, "'state' is not valid.");
+    $summary = cleanSummary(json_decode(text($d['summary'] ?? null, 2_500_000, 'summary'), true, 64));
+    $picture = cleanPicture($d['picture'] ?? '');
+    $draw = text($d['draw'] ?? null, 2_000_000, 'draw');
+    if (!is_object(json_decode($draw, false, 64))) throw new Refused(422, "'draw' is not valid.");
+    [$drawTime, $final, $version, $updated] = [$number('draw_time'), $number('final', 1), max(1, $number('version', 1_000_000_000)), min($now, $number('updated'))];
+    $created = $trusted ? min($now, $number('created')) : $now;
+    [$community, $title, $archived] = [trim(text($t['community'] ?? '', 200, 'community')), trim(text($t['title'] ?? '', 200, 'title')), $t['archived'] ?? null];
+    if (!in_array($archived, [null, 0, 1], true)) throw new Refused(422, "'archived' is not valid.");
+    $log = [];
+    // Without a signature the times could be anyone's: then it counts as published now
+    if (!$trusted) $log[] = [$now, $state, $summary['format_hash'], $summary['policy_hash'], hash('sha256', asJson($summary))];
+    else foreach ($d['log'] ?? [] as $l) $log[] = [(int) $l['at'], text($l['what'], 10, 'log'), ...array_map(fn($k) => matching($l[$k], '/^([0-9a-f]{64})?$/D', $k), ['format_hash', 'policy_hash', 'content_hash'])];
+    return changing(function () use ($id, $tournament, $owner, $trusted, $replace, $state, $summary, $picture, $draw, $drawTime, $final, $version, $created, $updated, $community, $title, $archived, $log, $now, $t): array {
+        $old = query('SELECT owner, version, updated FROM pp_draws WHERE id = ? FOR UPDATE', [$id])->fetch();
+        if ($old && (int) $old['owner'] !== $owner) throw new Refused(403, 'This draw was published by another host.');
+        if ($old && !$replace && (int) $old['updated'] >= $updated) return ['there'];
+        if (!$old && $summary['policy_hash'] !== '') {
+            foreach (query('SELECT DISTINCT d.summary FROM pp_log l JOIN pp_draws d ON d.id = l.draw WHERE l.policy_hash = ? AND d.owner = ?', [$summary['policy_hash'], $owner])->fetchAll() as $row) if (json_decode($row['summary'], true)['policy_hash'] === $summary['policy_hash']) return ['there'];
+        }
+        $values = [$state, $drawTime, $final, asJson($summary), $picture, $draw];
+        if ($old) {
+            // A number of its own, so that a device with either of the two asks before it changes anything
+            query('UPDATE pp_draws SET state = ?, draw_time = ?, final = ?, summary = ?, picture = ?, draw = ?, version = ?, updated = ? WHERE id = ?', [...$values, max($version, (int) $old['version']) + 1, $replace ? $now : $updated, $id]);
+        } else {
+            $of = query('SELECT owner FROM pp_tournaments WHERE id = ? FOR UPDATE', [$tournament])->fetch();
+            if ($of && (int) $of['owner'] !== $owner) throw new Refused(403, 'This tournament was published by another host.');
+            $time = fn(string $k) => $trusted && is_int($t[$k] ?? null) ? max(0, min($now, $t[$k])) : $now;
+            if (!$of) query('INSERT INTO pp_tournaments (id, owner, community, title, archived, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?)', [$tournament, $owner, $community, $title, $archived, $time('created'), $time('updated')]);
+            query('INSERT INTO pp_draws (state, draw_time, final, summary, picture, draw, id, tournament, owner, version, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [...$values, $id, $tournament, $owner, $version, $created, $trusted ? $updated : $now]);
+        }
+        if ($old && $replace) $log[] = [$now, 'restored', '', '', ''];
+        // The log keeps its lines when a draw is taken off, so most of them are there still
+        $has = array_map(fn($l) => implode(' ', $l), query('SELECT at, what, format_hash, policy_hash, content_hash FROM pp_log WHERE draw = ?', [$id])->fetchAll());
+        foreach ($log as $l) if (!in_array(implode(' ', $l), $has, true)) query('INSERT INTO pp_log (at, what, format_hash, policy_hash, content_hash, draw, user) VALUES (?, ?, ?, ?, ?, ?, ?)', [...$l, $id, $owner]);
+        return [$old ? 'replaced' : 'added'];
+    })[0];
+}
+
+function importDraw(array $host, array $body): array
+{
+    [$t, $d] = [$body['tournament'] ?? null, $body['draw'] ?? null];
+    if (!is_array($t) || !is_array($d) || !is_array($d['log'] ?? []) || count($d['log'] ?? []) > 10_000) throw new Refused(422, 'This is not a draw of a backup.');
+    $trusted = is_string($d['signature'] ?? null) && ($d['owner'] ?? null) === $host['id'] && array_is_list($d['log'] ?? []) && array_reduce($d['log'] ?? [], fn($ok, $l) => $ok && is_array($l), true) && hash_equals(signature($d), $d['signature']);
+    return ['result' => restoreDraw($t, $d, $host['id'], $trusted), 'trusted' => $trusted];
+}
+
+function backupRow(mixed $id): array
+{
+    if (!is_int($id)) throw new Refused(422, "'backup' is not valid.");
+    return query('SELECT * FROM pp_backups WHERE id = ?', [$id])->fetch() ?: throw new Refused(404, 'This backup is not there any more.');
+}
+
+// The part of a backup that this host published
+function ownBackup(array $host, array $row): array
+{
+    try { $all = readBackup(backupFolder() . DIRECTORY_SEPARATOR . $row['file']); }
+    catch (RuntimeException $e) { error_log('Tournament list, backups: ' . $e->getMessage()); throw new Refused(500, 'The website could not read this backup. It may not be allowed to read the folder with the backups: see "Backups" in the setup steps.'); }
+    $all['tournaments'] = array_values(array_filter($all['tournaments'], fn($t) => $t['owner'] === $host['id']));
+    return $all;
+}
+
+function listBackups(array $host): array
+{
+    try { $rows = query('SELECT * FROM pp_backups ORDER BY file DESC')->fetchAll(); }
+    catch (PDOException $e) { if (($e->errorInfo[1] ?? 0) === 1146) return []; throw $e; }   // no such table: none was ever made
+    return array_map(fn($b) => ['id' => (int) $b['id'], 'made' => (int) $b['made'], 'tournaments' => (int) $b['tournaments'], 'draws' => (int) $b['draws'], 'seen' => (int) $b['seen'],
+        'gone' => array_values(array_filter(json_decode($b['gone'] ?? '[]', true), fn($g) => $g['owner'] === $host['id']))], $rows);
+}
+
+function putBack(array $host, array $body): array
+{
+    $row = backupRow($body['backup'] ?? null);
+    $wanted = $body['draws'] ?? null;
+    if (!is_array($wanted) || !$wanted) throw new Refused(422, "'draws' is not valid.");
+    $done = [];
+    foreach (ownBackup($host, $row)['tournaments'] as $t) foreach ($t['draws'] as $d) if (in_array($d['id'], $wanted, true)) { restoreDraw($t, $d, $host['id'], true, true); $done[] = $d['id']; }
+    if (!$done) throw new Refused(404, 'This is not in that backup.');
+    query('UPDATE pp_backups SET gone = ? WHERE id = ?', [asJson(array_values(array_filter(json_decode($row['gone'] ?? '[]', true), fn($g) => !in_array($g['draw'], $done, true)))), $row['id']]);
+    return ['done' => count($done)];
+}
+
+// What is gone was meant to go
+function seenBackup(array $body): array
+{
+    query('UPDATE pp_backups SET seen = ? WHERE id = ?', [time(), backupRow($body['backup'] ?? null)['id']]);
+    return ['done' => true];
+}
+
+// How to have it made every night, for whoever runs "setup"
+function everyNight(): string
+{
+    $quote = fn(string $s) => "'" . str_replace("'", "''", $s) . "'";
+    if (PHP_OS_FAMILY !== 'Windows') return '5 0 * * * ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . " backup\n";
+    return 'Register-ScheduledTask -Force -TaskName ' . $quote('Pokemon Perfect backup') . ' -User ' . $quote('SYSTEM') . ' -Trigger (New-ScheduledTaskTrigger -Daily -At ' . $quote('00:05') . ') -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable)'
+        . ' -Action (New-ScheduledTaskAction -Execute ' . $quote(PHP_BINARY) . ' -Argument ' . $quote('"' . __FILE__ . '" backup') . ")\n";
+}
+
 // ---------- answers ----------
 
 function commonHeaders(): void
@@ -437,15 +688,17 @@ function main(): void
     $do = $_GET['do'] ?? '';
     // The forum sends the host back to the plain address, with a code or an error
     if ($do === '' && (isset($_GET['code']) || isset($_GET['error']))) finishLogin();
-    if (in_array($do, ['publish', 'archive', 'remove', 'disconnect'], true)) {
+    if (in_array($do, ['publish', 'archive', 'remove', 'import', 'putback', 'seen', 'disconnect'], true)) {
         $host = hostForChange();
-        if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > PP_MAX_BODY) throw new Refused(413, 'This draw is too large to publish.');
-        $raw = (string) file_get_contents('php://input', false, null, 0, PP_MAX_BODY + 1);
-        if (strlen($raw) > PP_MAX_BODY) throw new Refused(413, 'This draw is too large to publish.');
+        $max = $do === 'import' ? PP_MAX_IMPORT : PP_MAX_BODY;
+        if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $max) throw new Refused(413, 'This draw is too large to publish.');
+        $raw = (string) file_get_contents('php://input', false, null, 0, $max + 1);
+        if (strlen($raw) > $max) throw new Refused(413, 'This draw is too large to publish.');
         $body = json_decode($raw, true, 64);
         if (!is_array($body)) throw new Refused(400, 'This could not be read.');
         if ($do === 'disconnect') { query('DELETE FROM pp_sessions WHERE token_hash = ?', [hash('sha256', readCookie('session'))]); putCookie('session', '', 0); answer(200, ['done' => true]); }
-        answer(200, match ($do) { 'publish' => publish($host, $body), 'archive' => archive($host, $body), 'remove' => removeDraw($host, $body) });
+        answer(200, match ($do) { 'publish' => publish($host, $body), 'archive' => archive($host, $body), 'remove' => removeDraw($host, $body),
+            'import' => importDraw($host, $body), 'putback' => putBack($host, $body), 'seen' => seenBackup($body) });
     }
     if (!in_array($_SERVER['REQUEST_METHOD'], ['GET', 'HEAD'], true)) throw new Refused(405, 'This can only be read.');
     if ($do === 'login') startLogin();
@@ -457,12 +710,32 @@ function main(): void
         $host = host() ?? throw new Refused(401, 'You are not connected. Connect your forum account first.');
         answer(200, ['draws' => array_map(fn($r) => ['id' => $r['id'], 'tournament' => $r['tournament'], 'version' => (int) $r['version'], 'at' => (int) $r['updated'], 'draw' => $r['draw']], query('SELECT id, tournament, version, updated, draw FROM pp_draws WHERE owner = ? ORDER BY updated, id', [$host['id']])->fetchAll())]);
     }
+    if (in_array($do, ['backups', 'backup', 'export'], true)) {
+        $host = host() ?? throw new Refused(401, 'You are not connected. Connect your forum account first.');
+        if ($do === 'backups') answer(200, ['now' => time(), 'backups' => listBackups($host)]);
+        answer(200, ['backup' => $do === 'export' ? snapshot($host['id']) : ownBackup($host, backupRow((int) ($_GET['id'] ?? 0)))]);
+    }
     throw new Refused(404, 'There is nothing here.');
 }
 
 if (PHP_SAPI === 'cli') {
+    // "php tournaments-api.php backup" saves the whole list as a file. Meant to run every night.
+    // "php tournaments-api.php restore FILE" puts back whatever is in that file and not on the list, for all hosts.
+    if (in_array($argv[1] ?? '', ['backup', 'restore'], true)) {
+        try {
+            if ($argv[1] === 'backup') { echo backup(); exit; }
+            makeTables();
+            $done = ['added' => 0, 'replaced' => 0, 'there' => 0];
+            foreach (readBackup($argv[2] ?? '')['tournaments'] as $t) foreach ($t['draws'] as $d) {
+                try { $done[restoreDraw($t, $d, (int) $d['owner'], true)]++; }
+                catch (Refused $e) { echo "Left out, {$t['title']}: ", $e->getMessage(), "\n"; }
+            }
+            echo "Draws put back: {$done['added']}. Brought up to date: {$done['replaced']}. On the list already: {$done['there']}.\n";
+        } catch (Throwable $e) { error_log("Tournament list, {$argv[1]}: " . $e->getMessage()); echo 'That did not work: ', $e->getMessage(), "\n"; exit(1); }
+        exit;
+    }
     // "php tournaments-api.php setup" makes the tables and says whether the settings work. It changes nothing that is there already.
-    if (($argv[1] ?? '') !== 'setup') { echo "Use: php tournaments-api.php setup\n"; exit(1); }
+    if (($argv[1] ?? '') !== 'setup') { echo "Use: php tournaments-api.php setup, or backup, or restore FILE\n"; exit(1); }
     try {
         foreach (['curl', 'mbstring', 'pdo_mysql'] as $extension) if (!extension_loaded($extension)) throw new RuntimeException("The PHP extension $extension is not switched on");
         makeTables();
@@ -473,6 +746,7 @@ if (PHP_SAPI === 'cli') {
         echo $data ? "The forum can be reached.\n" : "Check 'forum' in the settings: {$s['user_url']} answered with status $status, and not as the forum's API does.\n";
         if ($s['client_secret'] === '') echo "'client_secret' is empty. That is only right for a public client.\n";
         echo "Redirect address for the forum's OAuth2 client: ", ownAddress(), "\nHosts: ", $s['hosts'] ? implode(', ', array_map(fn($id, $name) => "$name (user id $id)", array_keys($s['hosts']), $s['hosts'])) : 'none yet, so nobody can publish', "\n";
+        echo 'Backups go to: ', backupFolder(), "\nTo have one made every night, run this once:\n\n", everyNight();
     } catch (Throwable $e) { echo 'Not ready: ', $e->getMessage(), "\n"; exit(1); }
     exit;
 }

@@ -42,10 +42,10 @@
             const button = (cls, act, ...children) => { const b = make('button', cls, ...children); b.type = 'button'; b.addEventListener('click', act); return b; };
             get('communities').classList.toggle('hidden', !groups.length);
             get('communities').replaceChildren(...(view.community !== null && chosen ? [(() => {
-                const b = button(chip + 'bg-pp-blue border-pp-blue text-white', () => { view.community = null; renderList(); get('communities').querySelector('button')?.focus(); }, `${chosen.name} (${many(chosen.n, 'tournament')})`, make('span', 'ml-2', '×'));
+                const b = button(chip + 'bg-pp-blue border-pp-blue text-white', () => { view.community = null; renderList(); get('communities').querySelector('button')?.focus(); }, `${chosen.name} (${chosen.n.toLocaleString('en-GB')})`, make('span', 'ml-2', '×'));
                 b.lastChild.setAttribute('aria-hidden', 'true'); b.setAttribute('aria-label', `Show all communities, not only ${chosen.name}`);
                 return b;
-            })()] : groups.map(c => button(chip + 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-pp-blue', () => { view.community = c.key; renderList(); get('communities').querySelector('button').focus(); }, `${c.name} (${many(c.n, 'tournament')})`))));
+            })()] : groups.map(c => button(chip + 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-pp-blue', () => { view.community = c.key; renderList(); get('communities').querySelector('button').focus(); }, `${c.name} (${c.n.toLocaleString('en-GB')})`))));
 
             const words = same(view.search).split(/\s+/).filter(Boolean);
             const fits = all.filter(t => (view.community === null || !chosen || same(t.community) === view.community) && words.every(w => same([t.title, t.community, ...t.draws.flatMap(d => [d.round, d.winner, d.host, d.about])].join(' ')).includes(w)));
@@ -205,7 +205,7 @@
             show('detail'); title.focus({ preventScroll: true }); window.scrollTo(0, 0);
         }
 
-        function show(which) { for (const id of ['message', 'list', 'detail', 'add']) get(id).classList.toggle('hidden', id !== which); }
+        function show(which) { for (const id of ['message', 'list', 'detail', 'add', 'backups']) get(id).classList.toggle('hidden', id !== which); get('gone').classList.toggle('hidden', !['list', 'backups'].includes(which) || !get('gone').children.length); }
 
         async function load() {
             try {
@@ -218,8 +218,10 @@
                 if (r.status !== 200) throw new Error(r.error);
                 all = r.tournaments;
                 document.title = 'Public draws — Pokémon Perfect Pairings';
+                await loadBackups();
                 renderList();
                 if (location.hash === '#add' && token) { startPast(); return; }
+                if (location.hash === '#backups' && backups) { startBackups(); return; }
                 show('list');
             } catch (e) {
                 get('message').textContent = 'The public list could not be loaded. Reload the page to try again.';
@@ -229,4 +231,5 @@
         get('search').addEventListener('input', e => { view.search = e.target.value; renderList(); });
         window.addEventListener('hashchange', load);
         setupPast();
+        setupBackups();
         load();

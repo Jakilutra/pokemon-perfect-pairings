@@ -61,14 +61,15 @@ async function start({ hosts = { 7: 'Lutra', 8: 'Second host' }, workers = 1 } =
   const write = (list, more = {}) => fs.writeFileSync(file, `<?php return [${Object.entries({ site, database: DATABASE, database_user: USER, database_password: PASSWORD, forum: board.url, client_id: CLIENT.id, client_secret: CLIENT.secret, ...more }).map(([k, v]) => `'${k}' => ${text(v)}`).join(', ')}, 'hosts' => [${Object.entries(list).map(([k, v]) => `${Number(k)} => ${text(v)}`).join(', ')}]];`);
   write(hosts);
   const php = (...args) => execFileSync('php', args, { cwd: web, encoding: 'utf8' });
-  const wipe = `$p = new PDO(${text(DATABASE)}, ${text(USER)}, ${text(PASSWORD)}); foreach (['tournaments', 'draws', 'log', 'sessions', 'logins'] as $t) $p->exec("DROP TABLE IF EXISTS pp_$t");`;
+  const wipe = `$p = new PDO(${text(DATABASE)}, ${text(USER)}, ${text(PASSWORD)}); foreach (['tournaments', 'draws', 'log', 'sessions', 'logins', 'backups'] as $t) $p->exec("DROP TABLE IF EXISTS pp_$t");`;
   php('-r', wipe);
   // Not waited for in one go: it asks the stand-in forum, which runs in this same process. Gives what it printed, also if it failed.
   const runSetup = () => new Promise(done => execFile('php', ['tournaments-api.php', 'setup'], { cwd: web, encoding: 'utf8' }, (e, out) => done(out))), setup = await runSetup();
   const server = spawn('php', ['-d', 'opcache.enable=0', '-d', 'log_errors=1', '-d', `error_log=${path.join(dir, 'errors.log')}`, '-S', `127.0.0.1:${port}`, '-t', web], { stdio: 'ignore', detached: true, env: { ...process.env, ...(workers > 1 ? { PHP_CLI_SERVER_WORKERS: String(workers) } : {}) } });
   for (let i = 0; i < 100; i++) { try { await fetch(site + '/tournaments-api.php?do=list'); break; } catch (e) { await new Promise(r => setTimeout(r, 50)); } }
   const rows = sql => JSON.parse(php('-r', `$p = new PDO(${text(DATABASE)}, ${text(USER)}, ${text(PASSWORD)}); echo json_encode($p->query(${text(sql)})->fetchAll(PDO::FETCH_ASSOC));`));
-  return { board, site, setup, runSetup, web, write, rows, php, errors: () => { try { return fs.readFileSync(path.join(dir, 'errors.log'), 'utf8'); } catch (e) { return ''; } }, stop() { try { process.kill(-server.pid); } catch (e) { server.kill(); } board.close(); fs.rmSync(dir, { recursive: true, force: true }); } };
+  const sql = text_ => php('-r', `$p = new PDO(${text(DATABASE)}, ${text(USER)}, ${text(PASSWORD)}); $p->exec(${text(text_)});`);
+  return { sql, board, site, setup, runSetup, web, folder: path.join(dir, 'tournaments-backups'), write, rows, php, errors: () => { try { return fs.readFileSync(path.join(dir, 'errors.log'), 'utf8'); } catch (e) { return ''; } }, stop() { try { process.kill(-server.pid); } catch (e) { server.kill(); } board.close(); fs.rmSync(dir, { recursive: true, force: true }); } };
 }
 
 // A visitor who keeps cookies, as a browser does

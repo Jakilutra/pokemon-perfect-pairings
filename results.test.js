@@ -264,13 +264,13 @@ describe('results and the draw stay apart', () => {
     const md = await H.copyThrough(c, 'btn-copy-play');
     assert.match(md, /^## Results so far/);
     assert.match(md, /\*\*Group A, standings\*\*\n\n1\. Player \d+: \d–\d \(SP \d+, BP \d+, Set % [\d.]+%, Battle % [\d.]+%, Diff [+−]?\d+\)/);
-    assert.match(md, /- \\\[\d+\.0\\\] \*\*Player \d+\*\* 2-0 Player \d+/);
+    assert.match(md, /- \*\*\\\[\d+\.0\\\]\*\* \*\*Player \d+\*\* 2-0 Player \d+/);
     assert.match(md, /- Player \d+ vs Player \d+ \(to be played\)/);
     const parts = [...c.$('play-parts').querySelectorAll('[data-part]')];
     assert.ok(parts.length > 1);
     for (const b of parts) { const n = c.copied.length; b.click(); await H.waitFor(() => c.copied.length > n); assert.ok(c.copied.at(-1).length <= 2000); }
     const sel = c.document.querySelector('.fmt-select'); sel.value = 'bb'; sel.dispatchEvent(new c.window.Event('change'));
-    assert.match(await H.copyThrough(c, 'btn-copy-play'), /\[HEADING=2\]Results so far\[\/HEADING\][\s\S]*\[\*\]\[\d+\.0\] \[B\]Player \d+\[\/B\] 2-0 Player \d+/);
+    assert.match(await H.copyThrough(c, 'btn-copy-play'), /\[HEADING=2\]Results so far\[\/HEADING\][\s\S]*\[\*\]\[B\]\[\d+\.0\]\[\/B\] \[B\]Player \d+\[\/B\] 2-0 Player \d+/);
   });
 });
 
@@ -541,10 +541,10 @@ describe('ties, decided matches and the results markup', () => {
     c.$('wd-open').click(); set(c, 'wd-out', sides[0][1]); set(c, 'wd-in', 'other'); c.$('wd-name').value = 'Newt'; c.$('wd-reason').value = 'banned';
     c.$('wd-form').dispatchEvent(new c.window.Event('submit', { bubbles: true, cancelable: true }));
     const md = await H.copyThrough(c, 'btn-copy-play'), has = x => assert.ok(md.includes(x), `${x}\n${md}`);
-    has(`- \\[1.0\\] \\[1\\] ~~*${sides[0][0]}*~~ 1-1 __*${sides[0][1]}*__ \\[8\\]\n`);
-    has(`- \\[0.0\\] \\[4\\] **${sides[1][0]}** \\*W1-0 ~~${sides[1][1]}~~ \\[5\\] (connection lost)`);
-    has(`- \\[2.1\\] \\[2\\] ~~${sides[2][0]}~~ 0-\\*F² **${sides[2][1]}** \\[7\\]`);
-    has(`- \\[3.1\\] \\[3\\] **${sides[3][0]}** 3-1-2 ~~${sides[3][1]}~~ \\[6\\]`);
+    has(`- **\\[1.0\\]** \\[1\\] ~~*${sides[0][0]}*~~ 1-1 __*${sides[0][1]}*__ \\[8\\]\n`);
+    has(`- **\\[0.0\\]** \\[4\\] **${sides[1][0]}** \\*W1-0 ~~${sides[1][1]}~~ \\[5\\] (connection lost)`);
+    has(`- **\\[2.1\\]** \\[2\\] ~~${sides[2][0]}~~ 0-\\*F² **${sides[2][1]}** \\[7\\]`);
+    has(`- **\\[3.1\\]** \\[3\\] **${sides[3][0]}** 3-1-2 ~~${sides[3][1]}~~ \\[6\\]`);
     has(`- \\[8→1\\] __Newt__ vs ${sides[1][0]} \\[4\\] (to be played)`);
     has('**Deadline for round 1:** Sun, 03 Jan 2027');
     has('Newt came in (banned)');
@@ -552,7 +552,7 @@ describe('ties, decided matches and the results markup', () => {
     assert.match(c.$('play-count').textContent, /^4 of 7 matches processed: 3 played, 2 completed$/);
     const fmt = c.document.querySelector('.fmt-select'); fmt.value = 'bb'; fmt.dispatchEvent(new c.window.Event('change'));
     const bb = await H.copyThrough(c, 'btn-copy-play');
-    assert.ok(bb.includes(`[*][1.0] [1] [S][I]${sides[0][0]}[/I][/S] 1-1 [U][I]${sides[0][1]}[/I][/U] [8]`), bb);
+    assert.ok(bb.includes(`[*][B][1.0][/B] [1] [S][I]${sides[0][0]}[/I][/S] 1-1 [U][I]${sides[0][1]}[/I][/U] [8]`), bb);
     // The converter turns one into the other, both ways, and swaps names inside the markup
     const conv = (t, from = [], to = []) => P.call('convertPost', t, from, to).text;
     assert.equal(conv(md).trim(), bb.trim());

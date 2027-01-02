@@ -70,7 +70,7 @@ const shots = process.env.PP_SHOTS || '';
 
     // Everyone sees it finished, in the archive, and can check it
     await list.reload(); await list.waitForSelector('#shelves button'); await list.click('#shelves button:nth-child(2)');
-    assert.match(await list.textContent('#communities'), /Pokémon Perfect \(1 tournament\)/); assert.match(await list.textContent('#tournaments'), /Winner: Ann|Winner: /);
+    assert.match(await list.textContent('#communities'), /Pokémon Perfect \(1\)/); assert.match(await list.textContent('#tournaments'), /Winner: Ann|Winner: /);
     await list.click('#communities button'); await shot(list, 'archive');
     await list.click('#tournaments a'); await list.waitForSelector('#detail img');
     await list.waitForFunction(() => { const x = document.querySelector('#detail img'); x.loading = 'eager'; return x.complete && x.naturalWidth > 100; });
@@ -105,6 +105,17 @@ const shots = process.env.PP_SHOTS || '';
     await own.click('#detail button:text-is("Edit")'); await own.fill('#past-winner', 'Ann'); await own.click('#btn-past'); await own.waitForFunction(() => /Winner: Ann/.test(document.getElementById('detail').textContent)); assert.equal(await own.evaluate(() => scrollY < 200), true, 'and again after a correction'); await shot(own, 'past');
     const reader = await open(await device({ viewport: { width: 360, height: 740 } }), 'tournaments.html'); await reader.waitForSelector('#shelves button'); assert.equal(await reader.isVisible('#btn-add'), false); await reader.click('#shelves button:nth-child(2)'); await reader.click('#tournaments a:has-text("Old Cup #1")'); await reader.waitForSelector('.old-post'); await noSideScroll(reader, 'A past tournament on a phone'); assert.equal(await reader.locator('#detail button:text-is("Edit")').count(), 0);
     await h.click('#btn-history'); await h.click('#btn-list-get'); await h.waitForFunction(() => /^(Added|Updated) 0|^Added 0/.test(document.getElementById('history-status').textContent));
+
+    // Backups: every night a file, a notice if something went, put back, exported and imported again
+    const list2 = own.url().split('#')[0]; s.php('tournaments-api.php', 'backup'); await own.goto(list2 + '#backups'); await own.reload(); await own.waitForSelector('#backups:not(.hidden)'); assert.match(await own.textContent('#backup-last'), /Last time: .* UTC, \d+ tournaments?\./); assert.equal(await own.isVisible('#gone'), false);
+    const [file] = await Promise.all([own.waitForEvent('download'), own.click('#btn-export')]), exported = await file.path(); assert.match(file.suggestedFilename(), /^public-draws-\d{4}-\d\d-\d\d\.json$/);
+    await own.goto(list2); await own.click('#shelves button:nth-child(2)'); const inArchive = await own.textContent('#shelves button:nth-child(2)'); await own.click('#tournaments a:has-text("Old Cup #1")'); await own.click('text=Take it off the list'); await own.click('text=Click again to take it off'); await own.waitForSelector('text=This tournament is not on the list any more');
+    s.php('tournaments-api.php', 'backup'); await own.goto(list2); await own.reload(); await own.waitForSelector('#gone:not(.hidden)'); assert.match(await own.textContent('#gone'), /Deleted since the backup of .*Old Cup #1 in Pokémon Perfect/); await shot(own, 'gone'); await noSideScroll(own, 'The notice');
+    const other2 = await open(await device({ viewport: { width: 360, height: 740 } }), 'tournaments.html'); await other2.waitForSelector('#shelves button'); assert.equal(await other2.isVisible('#gone'), false); assert.equal(await other2.isVisible('#btn-backups'), false);
+    await own.click('#gone >> text=Put it back'); await own.waitForSelector('#gone', { state: 'hidden' }); await own.click('#shelves button:nth-child(2)'); assert.equal(await own.textContent('#shelves button:nth-child(2)'), inArchive);
+    await own.click('#tournaments a:has-text("Old Cup #1")'); await own.click('text=Take it off the list'); await own.click('text=Click again to take it off'); await own.waitForSelector('text=This tournament is not on the list any more');
+    await own.goto(list2 + '#backups'); await own.reload(); await own.waitForSelector('#backups:not(.hidden)'); await own.setInputFiles('#import-file', exported); await own.waitForSelector('#btn-import:not(.hidden)'); assert.match(await own.textContent('#import-text'), /1 tournament not on the list: Old Cup #1/); await shot(own, 'backups'); await own.setViewportSize({ width: 360, height: 740 }); await noSideScroll(own, 'The backups on a phone'); await shot(own, 'backups-phone'); await own.setViewportSize({ width: 1200, height: 900 });
+    await own.click('#btn-import'); await own.waitForFunction(() => /^Done\. 1 tournament imported\.$/.test(document.getElementById('import-text').textContent)); await own.goto(list2); await own.click('#shelves button:nth-child(2)'); assert.equal(await own.textContent('#shelves button:nth-child(2)'), inArchive);
     assert.deepEqual(errors, []); assert.equal(s.errors(), '');
     console.log('ok - the pages, the server and the forum login work together');
   } finally { await browser.close(); s.stop(); }

@@ -237,12 +237,12 @@
         function playDoc(state) {
             const event = lastDraw.event, ties = !!state.groups?.some(hasTies), side = (m, i) => ({ t: m.sides[i], ...sideMarkup(m, i, !state.groups) }), seed = (m, i) => m.tags && lastDraw.tags !== false ? i ? ` [${m.tags[1]}]` : `[${m.tags[0]}] ` : '';
             const replays = m => { const links = replaysOf(state.entry, m); return links.length ? [' (replays: ', ...links.flatMap((a, i) => [...(i ? [', '] : []), { a, t: String(i + 1), quiet: true }]), ')'] : []; };
-            // "[0.0] Ann 2-1 Bob (a short explanation)"
+            // "[0.0] Ann 2-1 Bob (a short explanation)", with the number in bold
             const line = m => {
                 const label = positionOf(state, m) ? [`${positionOf(state, m)}: `] : [];
                 if (!m.result) return [...label, seed(m, 0), side(m, 0), ' vs ', side(m, 1), seed(m, 1), ' (to be played)', ...replays(m)].filter(Boolean);
                 const why = m.result?.note || (m.walkover ? [`${m.sides[1 - m.result.win]} withdrew`, holderNote(state, m)].filter(Boolean).join(': ') : '');
-                return [...(state.prefixes.has(m.key) ? [`${state.prefixes.get(m.key)} `] : []), ...label, ...[seed(m, 0), side(m, 0), ` ${scoreFor(m.result, 0, '-')} `, side(m, 1), seed(m, 1)].filter(Boolean), ...(why ? [` (${why})`] : []), ...replays(m)];
+                return [...(state.prefixes.has(m.key) ? [{ b: state.prefixes.get(m.key) }, ' '] : []), ...label, ...[seed(m, 0), side(m, 0), ` ${scoreFor(m.result, 0, '-')} `, side(m, 1), seed(m, 1)].filter(Boolean), ...(why ? [` (${why})`] : []), ...replays(m)];
             };
             const blocks = [{ h: state.complete && !state.goOn ? 'Final results' : 'Results so far' }];
             const about = [['Community:', event.community], ['Tournament:', event.tournament], ['Round:', event.round], ['Winner:', state.winner], [`${SOLO_MATCH}:`, state.title && state.decider?.winner ? `won by ${state.decider.winner}` : ''], ['Champion:', state.champion], ['Through:', state.goOn && state.complete ? stillIn(state).map(p => p.name).join(', ') : ''], ['Third place:', state.third], [state.pool ? 'Divisions:' : 'Positions:', state.labels.join(', ')], ['Line-ups:', SWAPS[state.swaps]], [`${tierLabel(lastDraw)}:`, lastDraw.tierOrder?.join(', ')], ['Sets:', setLength(state)], ...(state.groups ? [] : playedLengths(state)), [`${TITLE_SETS}:`, state.titleSets ? firstTo(state.titleSets) : '']].filter(([, v]) => v).map(([title, v]) => [{ b: title }, ` ${v}`]);
@@ -307,7 +307,7 @@
         const keyDoc = () => [
             { h: 'Key to the results' },
             { lines: [[{ b: 'Relative completion prefixes' }]] },
-            { list: 'ul', items: [['[0.0] before a match means it was the first match of its round to finish (0), within the deadline (0).'], ['[1.1] means it was the second to finish (1), after the deadline (1).']] },
+            { list: 'ul', items: [[{ b: '[0.0]' }, ' before a match means it was the first match of its round to finish (0), within the deadline (0).'], [{ b: '[1.1]' }, ' means it was the second to finish (1), after the deadline (1).']] },
             { lines: [[{ b: 'Seeds in a bracket' }]] },
             { list: 'ul', items: [['[7] is the seed. Whoever wins takes over the better seed of the two: [10→7] started as 10 and has beaten 7.']] },
             { lines: [[{ b: 'Player markup' }]] },

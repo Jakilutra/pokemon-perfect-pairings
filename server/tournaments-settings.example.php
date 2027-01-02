@@ -21,6 +21,9 @@ return [
         // 1 => 'Lutra',
     ],
 
+    // Where the nightly backups go: a folder that no browser can ask for. Without this line, "tournaments-backups" beside the settings file.
+    // 'backups' => 'C:\\PokemonPerfect\\tournaments-backups',
+
     // Only if the forum's addresses are different from XenForo's usual ones
     // 'authorize_url' => 'https://www.pokemonperfect.com/forums/index.php?oauth2/authorize',
     // 'token_url' => 'https://www.pokemonperfect.com/forums/index.php?api/oauth2/token',
