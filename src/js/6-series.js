@@ -216,9 +216,11 @@
             const { series, state, draw } = x, thread = stage === 'Signups' ? series.links.thread : stage === 'Results' ? series.links.results || series.links.thread : series.links.brackets || series.links.thread;
             const head = [discordNav(x, stage), `## __${escMd(x.title)} (${stage === 'Signups' ? stage : `Brackets): ${stage}`}${stage === 'Signups' ? ')' : ''}__`, '', ...(thread ? ['**Tournament Information:**', thread, ''] : [])];
             if (stage === 'Signups') {
-                const proof = [...(draw.ts ? [`**Draw:** ${longDate(draw.ts)} (<t:${draw.ts}:F>)${x.page ? `, provably fair with ${mdQuiet(x.page, 'Pokémon Perfect Pairings')}` : ', provably fair with Pokémon Perfect Pairings'}`] : []), ...(draw.formatHash ? [`**Format fingerprint:** \`${draw.formatHash}\``] : []), ...(draw.policyHash ? [`**List fingerprint:** \`${draw.listHash}\``, `**Draw policy fingerprint:** \`${draw.policyHash}\``] : [])];
+                // Without a thread that has the rules, they are in this post, just as the page announces a format. So whoever checks the draw can paste it.
+                const rules = !thread && x.format ? ['', renderDoc(x.format, 'md')] : [];
+                const proof = [...(draw.ts ? [`**Draw:** ${longDate(draw.ts)} (<t:${draw.ts}:F>)${x.page ? `, provably fair with ${mdQuiet(x.page, 'Pokémon Perfect Pairings')}` : ', provably fair with Pokémon Perfect Pairings'}`] : []), ...(draw.formatHash && !rules.length ? [`**Format fingerprint:** \`${draw.formatHash}\``] : []), ...(draw.policyHash ? [`**List fingerprint:** \`${draw.listHash}\``, `**Draw policy fingerprint:** \`${draw.policyHash}\``] : [])];
                 return [...head, ...(x.preset.signupText ? [...x.preset.signupText.split('\n'), ''] : []),
-                    ...(proof.length ? [...proof, ''] : []), '**__Signups__**', ...(x.signups.length ? x.signups.map((n, i) => `> ${i + 1}. ${discordName(x, n)}`) : ['> 1. '])].join('\n');
+                    ...(proof.length ? [...proof, ''] : []), '**__Signups__**', ...(x.signups.length ? x.signups.map((n, i) => `> ${i + 1}. ${discordName(x, n)}`) : ['> 1. ']), ...rules].join('\n');
             }
             if (!state) return '';
             if (stage === 'Results') return state.winner ? [...head, `# Congratulations to || ${discordName(x, state.winner)} ||!`].join('\n') : '';

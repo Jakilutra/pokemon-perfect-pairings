@@ -1468,6 +1468,7 @@
             </div>
             <div class="flex justify-end"><button type="button" id="btn-series-source" class="act text-xs">Show source</button></div>
             <div id="series-preview" tabindex="0" role="region" aria-label="Preview of the post" data-clip="max-h-[32rem] overflow-y-auto overscroll-contain"></div>
+            <p id="series-format-note" class="hidden text-sm text-slate-700 dark:text-slate-200">The whole format is in this post because the address of the forum thread is not filled in. With it, under "Forum post", this post is short and links to the thread.</p>
             <div id="series-parts" class="space-y-2">
                 <p id="series-parts-text" class="text-sm font-semibold text-slate-700 dark:text-slate-200"></p>
                 <label class="flex items-center gap-2 cursor-pointer text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" class="nitro-check w-4 h-4 accent-pp-blue shrink-0"> I have Discord Nitro (4,000 characters per message)</label>
@@ -7814,9 +7815,11 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const { series, state, draw } = x, thread = stage === 'Signups' ? series.links.thread : stage === 'Results' ? series.links.results || series.links.thread : series.links.brackets || series.links.thread;
             const head = [discordNav(x, stage), `## __${escMd(x.title)} (${stage === 'Signups' ? stage : `Brackets): ${stage}`}${stage === 'Signups' ? ')' : ''}__`, '', ...(thread ? ['**Tournament Information:**', thread, ''] : [])];
             if (stage === 'Signups') {
-                const proof = [...(draw.ts ? [`**Draw:** ${longDate(draw.ts)} (<t:${draw.ts}:F>)${x.page ? `, provably fair with ${mdQuiet(x.page, 'Pokémon Perfect Pairings')}` : ', provably fair with Pokémon Perfect Pairings'}`] : []), ...(draw.formatHash ? [`**Format fingerprint:** \`${draw.formatHash}\``] : []), ...(draw.policyHash ? [`**List fingerprint:** \`${draw.listHash}\``, `**Draw policy fingerprint:** \`${draw.policyHash}\``] : [])];
+                // Without a thread that has the rules, they are in this post, just as the page announces a format. So whoever checks the draw can paste it.
+                const rules = !thread && x.format ? ['', renderDoc(x.format, 'md')] : [];
+                const proof = [...(draw.ts ? [`**Draw:** ${longDate(draw.ts)} (<t:${draw.ts}:F>)${x.page ? `, provably fair with ${mdQuiet(x.page, 'Pokémon Perfect Pairings')}` : ', provably fair with Pokémon Perfect Pairings'}`] : []), ...(draw.formatHash && !rules.length ? [`**Format fingerprint:** \`${draw.formatHash}\``] : []), ...(draw.policyHash ? [`**List fingerprint:** \`${draw.listHash}\``, `**Draw policy fingerprint:** \`${draw.policyHash}\``] : [])];
                 return [...head, ...(x.preset.signupText ? [...x.preset.signupText.split('\n'), ''] : []),
-                    ...(proof.length ? [...proof, ''] : []), '**__Signups__**', ...(x.signups.length ? x.signups.map((n, i) => `> ${i + 1}. ${discordName(x, n)}`) : ['> 1. '])].join('\n');
+                    ...(proof.length ? [...proof, ''] : []), '**__Signups__**', ...(x.signups.length ? x.signups.map((n, i) => `> ${i + 1}. ${discordName(x, n)}`) : ['> 1. ']), ...rules].join('\n');
             }
             if (!state) return '';
             if (stage === 'Results') return state.winner ? [...head, `# Congratulations to || ${discordName(x, state.winner)} ||!`].join('\n') : '';
@@ -11482,6 +11485,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 draw: { ts, formatHash: format.hash, listHash: committed ? lastDraw?.hash || fpCache?.hash || '' : '', policyHash: committed ? entry.id : '' },
                 stages: seriesStages(state?.rounds ? state : null, signups.length),
                 before: n => { const d = all.find(x => x.series.number === n && x.id !== openDrawId)?.series, known = preset.before[n]; return !d && !known ? null : { thread: d?.links.thread || known?.thread || '', stages: { ...known?.stages, ...d?.stages } }; },
+                format: format.hash && ts ? formatDoc(ts, format.text, format.hash, cleanLabel(el('gen-author').value)) : null,
                 docs: () => [...(format.hash && ts ? [formatDoc(ts, format.text, format.hash, cleanLabel(el('gen-author').value))] : []), ...(list ? [list] : []), ...(lastDraw ? [resultsDoc()] : [])].filter(Boolean) };
         }
         const seriesPost = (x, stage) => stage === FORUM_STAGE ? forumPost(x) : discordPost(x, stage);
@@ -11578,6 +11582,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
                 preview.className = `${PREVIEW_BASE} ${preview.dataset.clip}`;
                 preview.replaceChildren(...(!text ? [element('p', '', x.state ? 'This stage has no matches yet.' : 'This post is made once the draw is.')] : seriesSource ? [element('pre', 'whitespace-pre-wrap break-words font-mono text-xs', text)] : forum ? forumPreview(text) : discordPreview(text, x)));
             }
+            get('series-format-note').classList.toggle('hidden', seriesStage !== 'Signups' || !x.format || !!x.series.links.thread);
             get('btn-series-source').textContent = seriesSource ? 'Show preview' : 'Show source'; get('btn-series-source').classList.toggle('hidden', !text);
             get('series-parts').classList.toggle('hidden', forum || !text || text.length <= DISCORD_LIMIT);
             get('series-parts-text').textContent = `${text.length.toLocaleString('en-GB')} characters${parts.length > 1 ? `: too long for one Discord message. Copy and post these ${parts.length} messages in order.` : ': fits in one Discord message with Nitro.'}`;

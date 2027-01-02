@@ -133,7 +133,7 @@ describe('hosting with the preset', () => {
     assert.ok(c.$('panel-timestamp').contains(c.$('series'))); assert.ok(!c.$('series').classList.contains('hidden'));
     c.$('series-signups').value = 'Ann\nBob'; c.$('series-signups').dispatchEvent(new c.window.Event('input', { bubbles: true }));
     const text = await (async () => { c.$('series-copy').querySelector('button').click(); await H.waitFor(() => c.copied.length); return c.copied.at(-1); })(); await settle();
-    const [d] = c.window.eval('loadHistory()'); assert.match(d.id, /^announced-/); assert.equal(d.series.number, 4); assert.equal(d.series.signups, 'Ann\nBob'); assert.ok(text.includes(`**Format fingerprint:** \`${d.rulesHash}\``)); assert.ok(text.includes(`<t:${d.ts}:F>`)); assert.match(d.rules, /Season points: 3 for a set that is won and for a bye/);
+    const [d] = c.window.eval('loadHistory()'); assert.match(d.id, /^announced-/); assert.equal(d.series.number, 4); assert.equal(d.series.signups, 'Ann\nBob'); assert.ok(text.includes(`> Format fingerprint: \`${d.rulesHash}\``)); assert.ok(text.includes(`<t:${d.ts}:F>`)); assert.match(d.rules, /Season points: 3 for a set that is won and for a bye/);
     // What the rules say is read back as it was written
     const f = P(c).call('readFormat', d.rules); assert.deepEqual([f.bestOf, f.third, f.tiers, f.other.length], [5, true, 'RBY TB OU', 6]);
     c.$('btn-series-players').click(); assert.deepEqual(c.$('gen-players').value.split('\n'), ['Ann', 'Bob']);
@@ -158,6 +158,18 @@ describe('hosting with the preset', () => {
 
   test('anyone who pastes the whole forum post can check the draw', async () => {
     const c = await first(), v = await H.boot(); v.$('tab-verify').click(); v.$('ver-paste').value = post(c, 'Forum post'); assert.match((await H.runVerify(v)).banner, /VERIFIED/);
+  });
+
+  test('without a forum thread the signups post has the whole format, and it is enough to check the draw with the other posts', async () => {
+    const c = await H.boot(), now = s => c.window.eval(`Date.now = () => ${Number(H.TS) * 1000 + s * 1000}`); now(-3600); await c.window.eval('hostDraws').fresh(null, c.window.eval('nextSeries')('rby-ou-master', 2)); c.window.eval('changeSeries')({ signups: 'Ann\nBob\nCy\nDee\nEve' });
+    c.$('tp-output').textContent = H.TS; await c.window.eval('renderAnnouncement()'); c.window.eval('renderSeries()'); await settle(); assert.ok(!c.$('series-format-note').classList.contains('hidden')); const copied = () => { const n = c.copied.length; c.$('series-copy').querySelector('button').click(); return H.waitFor(() => c.copied.length > n).then(() => c.copied.at(-1)); };
+    c.document.querySelectorAll('.nitro-check').forEach(b => { b.checked = true; b.dispatchEvent(new c.window.Event('change', { bubbles: true })); }); const signups = await copied(); await settle(); c.document.querySelectorAll('.nitro-check').forEach(b => { b.checked = false; b.dispatchEvent(new c.window.Event('change', { bubbles: true })); }); assert.ok(c.$('series-copy').querySelectorAll('[data-part]').length > 1); assert.match(signups, /> 5\. @Eve\n\n## Format announcement\n/); assert.equal((signups.match(/Format fingerprint/g) || []).length, 1); assert.equal(c.window.eval('loadHistory()')[0].ts, H.TS); assert.ok(P(c).call('splitDiscord', signups, 2000).every(p => p.length <= 2000));
+    const buttons = () => [...c.$('series-copy').querySelectorAll('[data-part]')]; if (buttons().length > 1) { const n = c.copied.length; for (const i of [0, 1]) { buttons()[i].click(); await H.waitFor(() => c.copied.length > n + i); await settle(); } assert.equal(c.copied.slice(n).join('\n').replace(/\s+/g, ' '), post(c, 'Signups').replace(/\s+/g, ' ')); } assert.equal(c.window.eval('loadHistory()').length, 1);
+    c.$('btn-tp-use').click(); c.$('gen-seeded').value = 'Ann\nBob'; c.$('gen-players').value = 'Cy\nDee\nEve'; c.$('gen-players').dispatchEvent(new c.window.Event('input', { bubbles: true })); await settle(); now(60); await H.fetchDrand(c); const list = await H.copyThrough(c, 'btn-copy-listpost'); await H.generate(c); const pairings = await H.copyThrough(c, 'btn-copy-results'), later = post(c, 'Signups');
+    for (const posts of [[signups, list, pairings], [later, list, pairings], [...P(c).call('splitDiscord', signups, 2000), list, pairings]]) { const r = await H.runVerify(await H.verifierFrom(posts)); assert.match(r.banner, /VERIFIED/, r.banner); }
+    const without = await H.verifierFrom([list, pairings]); assert.doesNotMatch((await H.runVerify(without).catch(() => ({ banner: '' }))).banner, /^.?\s*VERIFIED/, 'it is needed');
+    // With the address of the thread it is short again
+    c.window.eval('changeSeries')({ links: { thread: 'https://forum.test/1' } }); const short = post(c, 'Signups'); assert.ok(!/Format announcement/.test(short)); assert.match(short, /\*\*Tournament Information:\*\*\nhttps:\/\/forum\.test\/1/); assert.match(short, /\*\*Format fingerprint:\*\* `[0-9a-f]{64}`/); assert.ok(c.$('series-format-note').classList.contains('hidden'));
   });
 
   test('names never act as HTML, and a saved file cannot bring in anything else', async () => {

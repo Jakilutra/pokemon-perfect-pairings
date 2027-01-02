@@ -42,6 +42,7 @@
                 draw: { ts, formatHash: format.hash, listHash: committed ? lastDraw?.hash || fpCache?.hash || '' : '', policyHash: committed ? entry.id : '' },
                 stages: seriesStages(state?.rounds ? state : null, signups.length),
                 before: n => { const d = all.find(x => x.series.number === n && x.id !== openDrawId)?.series, known = preset.before[n]; return !d && !known ? null : { thread: d?.links.thread || known?.thread || '', stages: { ...known?.stages, ...d?.stages } }; },
+                format: format.hash && ts ? formatDoc(ts, format.text, format.hash, cleanLabel(el('gen-author').value)) : null,
                 docs: () => [...(format.hash && ts ? [formatDoc(ts, format.text, format.hash, cleanLabel(el('gen-author').value))] : []), ...(list ? [list] : []), ...(lastDraw ? [resultsDoc()] : [])].filter(Boolean) };
         }
         const seriesPost = (x, stage) => stage === FORUM_STAGE ? forumPost(x) : discordPost(x, stage);
@@ -138,6 +139,7 @@
                 preview.className = `${PREVIEW_BASE} ${preview.dataset.clip}`;
                 preview.replaceChildren(...(!text ? [element('p', '', x.state ? 'This stage has no matches yet.' : 'This post is made once the draw is.')] : seriesSource ? [element('pre', 'whitespace-pre-wrap break-words font-mono text-xs', text)] : forum ? forumPreview(text) : discordPreview(text, x)));
             }
+            get('series-format-note').classList.toggle('hidden', seriesStage !== 'Signups' || !x.format || !!x.series.links.thread);
             get('btn-series-source').textContent = seriesSource ? 'Show preview' : 'Show source'; get('btn-series-source').classList.toggle('hidden', !text);
             get('series-parts').classList.toggle('hidden', forum || !text || text.length <= DISCORD_LIMIT);
             get('series-parts-text').textContent = `${text.length.toLocaleString('en-GB')} characters${parts.length > 1 ? `: too long for one Discord message. Copy and post these ${parts.length} messages in order.` : ': fits in one Discord message with Nitro.'}`;
