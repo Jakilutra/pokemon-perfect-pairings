@@ -1,6 +1,5 @@
-        'use strict';
         const SERVER = 'tournaments-api.php', get = id => document.getElementById(id);
-        let all = [], token = '', view = { community: null, archive: false, search: '' };
+        let all = [], token = '', me = null, view = { community: null, archive: false, search: '' };
 
         async function ask(what, body) {
             const res = await fetch(`${SERVER}?do=${what}`, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-PP-Token': token }, body: JSON.stringify(body) });
@@ -58,12 +57,12 @@
             }));
             // Under way: whichever draw comes next first. Archive: the newest first.
             const next = t => Math.min(...t.draws.filter(d => ['announced', 'listed'].includes(d.state) && d.draw_time > now()).map(d => d.draw_time), Infinity);
-            const newest = t => Math.max(t.updated, ...t.draws.map(d => d.updated));
+            const newest = t => t.draws.every(isPast) ? Math.max(0, ...t.draws.map(d => d.draw_time)) : Math.max(t.updated, ...t.draws.map(d => d.updated));   // a past one by when it ended, and not by when it was added
             shown.sort((a, b) => (view.archive ? 0 : (next(a) === next(b) ? 0 : next(a) - next(b))) || newest(b) - newest(a));
             get('tournaments').replaceChildren(...shown.map(t => {
                 const last = t.draws.at(-1), link = make('h3', 't-title font-title text-2xl leading-tight text-slate-900 dark:text-white', t.title || 'Tournament'), row = make('a', 'row',
                     make('div', 'min-w-0', link, make('p', 'text-sm text-slate-600 dark:text-slate-300 break-words', [view.community === null || !chosen ? t.community : '', last && (view.community === null && t.community ? last.about : kind(last)), last && size(last), t.draws.length > 1 ? many(t.draws.length, 'draw') : ''].filter(Boolean).join(', '))),
-                    last ? make('div', 'min-w-0 sm:text-right', make('p', 'font-semibold text-slate-900 dark:text-white break-words', progress(last)), make('p', 'text-sm text-slate-600 dark:text-slate-300 break-words', [last.round && (/^\d+$/.test(last.round) ? `Round ${last.round}` : last.round), last.draw_time ? `draw ${when(last.draw_time)}` : `updated ${when(last.updated)}`].filter(Boolean).join(', '))) : '');
+                    last ? make('div', 'min-w-0 sm:text-right', make('p', 'font-semibold text-slate-900 dark:text-white break-words', progress(last)), make('p', 'text-sm text-slate-600 dark:text-slate-300 break-words', [last.round && (/^\d+$/.test(last.round) ? `Round ${last.round}` : last.round), isPast(last) ? `ended ${day(last.draw_time)}` : last.draw_time ? `draw ${when(last.draw_time)}` : `updated ${when(last.updated)}`].filter(Boolean).join(', '))) : '');
                 row.href = `#${t.id}`;
                 return make('li', '', row);
             }));
@@ -151,7 +150,9 @@
         }
         const inTime = d => d.draw_time && d.list_at && d.list_at < d.draw_time;
 
+        const takeOff = d => twice('Take it off the list', async () => { const r = await ask('remove', { id: d.id }); if (r.status !== 200 && r.status !== 404) throw new Error(r.error); await load(); });
         function stage(d, t) {
+            if (isPast(d)) return pastStage(d, t);
             const round = /^\d+$/.test(d.round) ? `Round ${d.round}` : d.round, head = make('div', 'space-y-1', (round || t.draws.length > 1) && make('h3', 'font-title text-2xl leading-tight text-slate-900 dark:text-white break-words', round || kind(d)), make('p', 'text-sm text-slate-600 dark:text-slate-300', [round || t.draws.length === 1 ? kind(d) : '', size(d)].filter(Boolean).join(', ')));
             const parts = [head, road(d)];
             if (d.picture) {
@@ -162,7 +163,7 @@
             if (d.draw_time) parts.push(facts(d));
             const links = [];
             if (d.verify) { const a = make('a', 'px-4 py-2.5 rounded-xl text-sm font-semibold bg-pp-blue text-white shadow-sm hover:brightness-90 transition', 'Check this draw'); a.href = `pairings.html#t=${t.id}.${d.id}`; links.push(a); }
-            if (t.mine) links.push(twice('Take it off the list', async () => { const r = await ask('remove', { id: d.id }); if (r.status !== 200 && r.status !== 404) throw new Error(r.error); await load(); }));
+            if (t.mine) links.push(takeOff(d));
             if (links.length) parts.push(make('div', 'flex flex-wrap items-center gap-x-5 gap-y-2', ...links));
             const posts = d.posts || {};
             // Without a picture, the newest post is open
@@ -192,7 +193,7 @@
             const title = make('h2', 'page-head', t.title || 'Tournament'), hosts = [...new Set(t.draws.map(d => d.host).filter(Boolean))];
             title.tabIndex = -1;
             const head = make('div', 'mt-4 space-y-2', title, make('p', 'text-slate-600 dark:text-slate-300 break-words', [t.community, hosts.length ? `hosted by ${hosts.join(' and ')}` : ''].filter(Boolean).join(', ')));
-            if (t.mine) {
+            if (t.mine && !t.draws.every(isPast)) {
                 const b = make('button', 'start-small', t.archived ? 'Move back to current tournaments' : 'Move to the archive');
                 b.type = 'button';
                 b.addEventListener('click', async () => { try { const r = await ask('archive', { id, archived: !t.archived }); if (r.status !== 200) throw new Error(r.error); await load(); } catch (e) { b.textContent = 'That did not work. Reload the page and try again.'; } });
@@ -204,19 +205,22 @@
             show('detail'); title.focus({ preventScroll: true }); window.scrollTo(0, 0);
         }
 
-        function show(which) { for (const id of ['message', 'list', 'detail']) get(id).classList.toggle('hidden', id !== which); }
+        function show(which) { for (const id of ['message', 'list', 'detail', 'add']) get(id).classList.toggle('hidden', id !== which); }
 
         async function load() {
             try {
                 const id = location.hash.match(/^#([0-9a-f]{16})$/)?.[1];
-                if (!token) token = (await ask('me')).host?.token || '';
+                if (!token) { me = (await ask('me')).host || null; token = me?.token || ''; }
+                get('btn-add').classList.toggle('hidden', !token);
                 if (id) { await renderDetail(id); return; }
                 const r = await ask('list');
                 if (location.hash.match(/^#([0-9a-f]{16})$/)) return;   // a tournament was opened meanwhile
                 if (r.status !== 200) throw new Error(r.error);
                 all = r.tournaments;
                 document.title = 'Public draws — Pokémon Perfect Pairings';
-                renderList(); show('list');
+                renderList();
+                if (location.hash === '#add' && token) { startPast(); return; }
+                show('list');
             } catch (e) {
                 get('message').textContent = 'The public list could not be loaded. Reload the page to try again.';
                 show('message');
@@ -224,4 +228,5 @@
         }
         get('search').addEventListener('input', e => { view.search = e.target.value; renderList(); });
         window.addEventListener('hashchange', load);
+        setupPast();
         load();

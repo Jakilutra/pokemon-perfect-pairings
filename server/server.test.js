@@ -231,6 +231,14 @@ describe('the tournament list', { skip: DATABASE ? false : 'no test database (PP
     await clear();
   });
 
+  test('the results of a past tournament go into the archive, with a date and no fingerprint', async () => {
+    await clear(); const post = "[SPOILER=Scores]\n[B]Örtheore[/B] 3-2 <b>x</b> 🦊[/SPOILER]", when = Date.UTC(2019, 2, 4, 12) / 1000;
+    const body = { id: 'a1'.repeat(8), tournament: 'b2'.repeat(8), version: 0, state: 'finished', final: true, draw_time: when, picture: '', draw: '{"past":true}', summary: { community: 'Pokémon Perfect', tournament: 'Old Cup', round: '', title: 'Old Cup', host: 'Lutra', about: 'single elimination', status: '', winner: 'Örtheore', players: 2, teams: false, names: ['Örtheore', 'Bob'], format_hash: '', policy_hash: '', verify: '', posts: { results: post, announcement: 'https://forum.test/1' } } };
+    assert.equal((await lutra.post('publish', body)).status, 200); const [t] = (await visitor(s.site).get('list')).tournaments, one = (await visitor(s.site).get(`tournament&id=${t.id}`)).tournament.draws[0]; assert.equal(t.archived, true); assert.deepEqual([one.draw_time, one.policy_hash, one.list_at, one.winner, one.posts.results, one.posts.announcement], [when, '', null, 'Örtheore', post, 'https://forum.test/1']);
+    // Two of them with the same name are two tournaments, and a correction stays one
+    assert.equal((await lutra.post('publish', { ...body, version: 1, summary: { ...body.summary, winner: 'Bob' } })).version, 2); assert.equal((await lutra.post('publish', { ...body, id: 'c3'.repeat(8), tournament: 'd4'.repeat(8) })).status, 200); assert.equal((await visitor(s.site).get('list')).tournaments.length, 2); await clear();
+  });
+
   test('names that look like SQL or HTML are only names', async () => {
     const odd = "Robert'); DROP TABLE pp_draws;-- <img src=x onerror=1> \\ %_";
     assert.equal((await lutra.post('publish', draw({}, { tournament: odd, names: [odd] }))).status, 200);

@@ -98,6 +98,13 @@ const shots = process.env.PP_SHOTS || '';
     await h.evaluate(() => hostDraws.open(loadHistory().find(d => d.seed).id)); await until(h, 'The list is up to date');
     await h.click('#btn-publish-remove'); await h.click('#btn-publish-remove'); await until(h, 'is not on the public list'); assert.equal(await h.evaluate(() => loadHistory().length), 2);
     await own.reload(); await own.waitForSelector('text=This tournament is not on the list any more');
+    // Results from before this tool: pasted, published, corrected, and left alone by the pairings page
+    await own.goto(own.url().split('#')[0] + '#add'); await own.reload(); await own.waitForSelector('#add:not(.hidden)'); await own.fill('#past-post', "[HEADING=2]Old Cup #1[/HEADING]\n[SPOILER=Signups]\n1. [USER=1]Ann[/USER]\n2. [USER=2]Böb 🦊[/USER]\n[/SPOILER]\n[SPOILER=Finals Scores][B]Ann[/B] 3-2 <b>Böb</b>[/SPOILER]\n" + 'A long report.\n'.repeat(60));
+    await own.fill('#past-title', 'Old Cup #1'); await own.fill('#past-date', '2019-03-04'); await own.fill('#past-winner', 'Böb 🦊'); await shot(own, 'past-form'); await own.click('#btn-past'); await own.waitForSelector('text=Old Cup #1 is in the archive.');
+    assert.equal(await own.locator('.old-spoiler[open]').count(), 0); assert.equal(await own.evaluate(() => scrollY < 200), true, 'its page starts at the top'); assert.match(await own.textContent('#detail'), /Winner: Böb 🦊[\s\S]*Ended on 4 March 2019/);
+    await own.click('#detail button:text-is("Edit")'); await own.fill('#past-winner', 'Ann'); await own.click('#btn-past'); await own.waitForFunction(() => /Winner: Ann/.test(document.getElementById('detail').textContent)); assert.equal(await own.evaluate(() => scrollY < 200), true, 'and again after a correction'); await shot(own, 'past');
+    const reader = await open(await device({ viewport: { width: 360, height: 740 } }), 'tournaments.html'); await reader.waitForSelector('#shelves button'); assert.equal(await reader.isVisible('#btn-add'), false); await reader.click('#shelves button:nth-child(2)'); await reader.click('#tournaments a:has-text("Old Cup #1")'); await reader.waitForSelector('.old-post'); await noSideScroll(reader, 'A past tournament on a phone'); assert.equal(await reader.locator('#detail button:text-is("Edit")').count(), 0);
+    await h.click('#btn-history'); await h.click('#btn-list-get'); await h.waitForFunction(() => /^(Added|Updated) 0|^Added 0/.test(document.getElementById('history-status').textContent));
     assert.deepEqual(errors, []); assert.equal(s.errors(), '');
     console.log('ok - the pages, the server and the forum login work together');
   } finally { await browser.close(); s.stop(); }

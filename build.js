@@ -25,7 +25,7 @@ function build() {
 // The public list of tournaments. It takes the themes and the web font from the pairings page, so that both look the same.
 function buildTournaments() {
   const main = read('src/index.html'), theme = main.slice(main.indexOf('<script>'), main.indexOf('    <style>')).trimEnd();
-  return page(read('src/tournaments/index.html').replace('<!-- build:theme -->', () => theme), read('src/tournaments/page.js'), './src/tournaments/*');
+  return page(read('src/tournaments/index.html').replace('<!-- build:theme -->', () => theme), fs.readdirSync(path.join(__dirname, 'src/tournaments')).filter(f => f.endsWith('.js')).sort().map(f => read('src/tournaments/' + f).replace(/\n?$/, '\n')).join(''), './src/tournaments/*');
 }
 
 module.exports = build;

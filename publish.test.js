@@ -125,6 +125,10 @@ describe('publishing', () => {
     const [p] = s.draws.values(); assert.match(p.draw, /1234567890/); assert.doesNotMatch(JSON.stringify([p.summary, p.picture]), /1234567890|contacts/); assert.doesNotMatch(p.draw, /"pub"/); assert.equal(p.summary.title, 'Shown');
   });
 
+  test('results of past tournaments stay on the list: they are no draws for this page', async () => {
+    const s = fakeList(), c = await device(s); s.draws.set('a'.repeat(16), { id: 'a'.repeat(16), tournament: 'b'.repeat(16), version: 1, draw: '{"past":true}', summary: {} });
+    assert.equal(await get(c), 'Added 0 draws.'); assert.equal(drawn(c).length, 0);
+  });
   test('nothing about a draw is sent before Publish is pressed, however much is done with it', async () => {
     const s = fakeList(), c = await device(s); named(c, 'Secret Cup'); await H.copyThrough(c, 'btn-copy-announcement'); await H.hostDraw(c, { players: names(4) });
     c.$('tab-play').click(); put(c, '1.1'); await H.copyThrough(c, 'btn-copy-play'); await get(c); await H.sleep(20);

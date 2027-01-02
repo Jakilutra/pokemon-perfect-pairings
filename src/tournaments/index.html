@@ -30,6 +30,18 @@
         .rich strong { color: rgb(var(--slate-900)); }
         .dark :is(.rich h4, .rich h5, .rich strong) { color: #fff; }
         .rich a { text-decoration: underline; text-underline-offset: 2px; }
+        /* Posts from before this tool, in the formatting they had */
+        .old-post table { border-collapse: collapse; width: 100%; margin: .5rem 0; }
+        .old-post :is(td, th) { border: 1px solid rgb(var(--pp-border)); padding: .5rem; vertical-align: top; }
+        .dark .old-post :is(td, th) { border-color: rgb(var(--slate-700)); }
+        .old-post img { display: inline-block; max-width: 100%; vertical-align: middle; }
+        .old-spoiler { margin: .4rem 0; border: 1px solid rgb(var(--pp-border)); border-radius: .6rem; }
+        .dark .old-spoiler { border-color: rgb(var(--slate-700)); }
+        .old-spoiler > summary { padding: .5rem .8rem; font-weight: 600; cursor: pointer; }
+        .old-spoiler > div { padding: 0 .8rem .7rem; }
+        .old-quote { padding-left: .8rem; border-left: 3px solid rgb(var(--slate-300)); }
+        .dark .old-quote { border-color: rgb(var(--slate-600)); }
+        #btn-add.hidden { display: none; }
         .names { columns: 11rem; column-gap: 2rem; font-size: .9375rem; }
         .names.teams { columns: auto; }
         .names li { break-inside: avoid; padding: .15rem 0; }
@@ -71,7 +83,11 @@
         <p id="message" role="status" class="text-sm text-slate-600 dark:text-slate-300">Loading the tournaments…</p>
 
         <section id="list" class="hidden space-y-5" aria-label="List of tournaments">
-            <h2 class="page-head">Public draws</h2>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="page-head">Public draws</h2>
+                <!-- Only for hosts who are connected -->
+                <a id="btn-add" href="#add" class="hidden start-small inline-flex items-center">Add a past tournament</a>
+            </div>
             <div id="communities" role="group" aria-label="Community" class="flex flex-wrap items-center gap-2"></div>
             <div class="flex flex-wrap items-center gap-3">
                 <div id="shelves" role="group" aria-label="Which tournaments" class="flex gap-2"></div>
@@ -82,6 +98,27 @@
         </section>
 
         <article id="detail" class="hidden"></article>
+
+        <section id="add" class="hidden" aria-labelledby="add-title">
+            <h2 id="add-title" class="page-head" tabindex="-1"></h2>
+            <p class="mt-2 text-slate-600 dark:text-slate-300">For results from before this tool, or from without it. It goes into the archive, marked as not drawn here.</p>
+            <form id="past-form" class="mt-5 space-y-5" novalidate>
+                <label class="block min-w-0 text-sm font-semibold text-slate-800 dark:text-slate-100">1. Paste the post with the results<textarea id="past-post" rows="8" wrap="off" autocapitalize="off" autocomplete="off" spellcheck="false" aria-describedby="past-help past-note" class="mt-1.5 block w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm font-mono font-normal text-slate-800 dark:text-slate-100"></textarea></label>
+                <p id="past-help" class="text-sm text-slate-600 dark:text-slate-300">On the forum: press Edit under the post, switch the editor to BBCode with the [ ] button, and copy everything. Spoilers stay spoilers.</p>
+                <p id="past-note" role="status" class="text-sm font-semibold text-amber-800 dark:text-amber-300 empty:hidden"></p>
+                <div id="past-fields" class="hidden space-y-5">
+                    <h3 class="text-base font-bold text-slate-900 dark:text-white">2. Check what was read</h3>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <label class="block min-w-0 text-sm font-semibold text-slate-800 dark:text-slate-100">Tournament<input id="past-title" type="text" maxlength="200" autocomplete="off"  class="mt-1.5 block w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-base font-normal text-slate-800 dark:text-slate-100"></label><label class="block min-w-0 text-sm font-semibold text-slate-800 dark:text-slate-100">Community<input id="past-community" type="text" maxlength="200" autocomplete="off"  class="mt-1.5 block w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-base font-normal text-slate-800 dark:text-slate-100"></label><label class="block min-w-0 text-sm font-semibold text-slate-800 dark:text-slate-100">Ended on<input id="past-date" type="date" class="mt-1.5 block w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-base font-normal text-slate-800 dark:text-slate-100"></label><label class="block min-w-0 text-sm font-semibold text-slate-800 dark:text-slate-100">Winner<input id="past-winner" type="text" maxlength="200" autocomplete="off"  class="mt-1.5 block w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-base font-normal text-slate-800 dark:text-slate-100"></label><label class="block min-w-0 text-sm font-semibold text-slate-800 dark:text-slate-100">Format<input id="past-about" type="text" maxlength="200" autocomplete="off" placeholder="single elimination" class="mt-1.5 block w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-base font-normal text-slate-800 dark:text-slate-100"></label><label class="block min-w-0 text-sm font-semibold text-slate-800 dark:text-slate-100">Host<input id="past-host" type="text" maxlength="200" autocomplete="off"  class="mt-1.5 block w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-base font-normal text-slate-800 dark:text-slate-100"></label>
+                    </div>
+                    <label class="block min-w-0 text-sm font-semibold text-slate-800 dark:text-slate-100">Address of the thread (optional)<input id="past-link" type="text" maxlength="1000" autocomplete="off" inputmode="url" placeholder="https://" class="mt-1.5 block w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-base font-normal text-slate-800 dark:text-slate-100"></label>
+                    <label class="block min-w-0 text-sm font-semibold text-slate-800 dark:text-slate-100"><span id="past-players-text"></span><textarea id="past-players" rows="6" wrap="off" autocapitalize="off" autocomplete="off" spellcheck="false" class="mt-1.5 block w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-base font-normal text-slate-800 dark:text-slate-100"></textarea></label>
+                    <div><h3 class="text-base font-bold text-slate-900 dark:text-white">3. How it will look</h3><div id="past-preview" class="mt-2 p-4 rounded-xl border border-pp-border dark:border-slate-700 bg-white dark:bg-slate-900 max-h-[32rem] overflow-auto post" tabindex="0" role="region" aria-label="Preview of the post"></div></div>
+                    <p id="past-problem" role="alert" class="text-sm font-semibold text-red-700 dark:text-red-300 empty:hidden"></p>
+                    <div class="flex flex-wrap gap-3"><button id="btn-past" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-pp-blue text-white shadow-sm hover:brightness-90 transition disabled:opacity-60"></button><button type="button" id="btn-past-cancel" class="start-small">Cancel</button></div>
+                </div>
+            </form>
+        </section>
     </main>
 
     <footer class="border-t border-pp-border dark:border-slate-700 bg-white dark:bg-slate-900 mt-10">

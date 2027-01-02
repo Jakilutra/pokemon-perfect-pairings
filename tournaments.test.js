@@ -9,14 +9,14 @@ after(() => open.forEach(w => w.close()));
 const now = Math.floor(Date.now() / 1000), id = n => String(n).padStart(16, '0'), H = 'c'.repeat(64);
 const draw = (n, more = {}) => ({ id: id(n), state: 'drawn', draw_time: now - 3600, created: now - 9000, updated: now - 100, version: 1, picture: false, community: '', tournament: '', round: 'Round 1', title: `T${n}`, host: 'Lutra', about: 'single elimination', status: '0 of 7 matches played', winner: '', players: 8, teams: false, format_hash: '', policy_hash: H, format_at: null, list_at: now - 7200, first: {}, other_lists: [], other_formats: [], ...more });
 const tournament = (n, title, community, archived, draws, more = {}) => ({ id: id(n), community, title, created: now - 9000, updated: now - n, archived, mine: false, draws, ...more });
-async function visit(tournaments, { hash = '', host = null, broken = false } = {}) {
+async function visit(tournaments, { hash = '', host = null, broken = false, publish = null } = {}) {
   const asked = [], errors = [], dom = new JSDOM(HTML, { runScripts: 'dangerously', url: 'https://example.test/tournaments.html' + hash, beforeParse(w) {
     w.scrollTo = () => {}; w.addEventListener('error', e => errors.push(e.message));
     w.fetch = async (url, options = {}) => {
       const [, what] = String(url).match(/^tournaments-api\.php\?do=(.+)$/); asked.push([what, options.body && JSON.parse(options.body), options.headers?.['X-PP-Token']]);
       if (broken) return { json: async () => { throw new Error('<html>'); } };
       const one = what.match(/^tournament&id=(.+)$/), list = typeof tournaments === 'function' ? tournaments() : tournaments, found = one && list.find(t => t.id === one[1]);
-      const data = what === 'me' ? { status: 200, host } : what === 'list' ? { status: 200, tournaments: list } : one ? found ? { status: 200, tournament: { ...found, draws: found.draws.map(d => ({ names: ['Ann', 'Bob'], verify: 'abc', posts: {}, ...d })) } } : { status: 404, error: 'no' } : { status: 200 };
+      const data = what === 'publish' && publish ? publish(JSON.parse(options.body)) : what === 'me' ? { status: 200, host } : what === 'list' ? { status: 200, tournaments: list } : one ? found ? { status: 200, tournament: { ...found, draws: found.draws.map(d => ({ names: ['Ann', 'Bob'], verify: 'abc', posts: {}, ...d })) } } : { status: 404, error: 'no' } : { status: 200 };
       return { json: async () => w.JSON.parse(JSON.stringify({ app: 'pokemon-perfect-tournaments', ...data })) };
     };
   } });
@@ -128,5 +128,89 @@ describe('posts with their formatting', () => {
   });
   test('without a picture the newest post is open, and the players are a list', async () => {
     const { p } = await opened({ list: '## Final player list', announcement: 'Format: x' }); assert.deepEqual([...p.document.querySelectorAll('#detail details')].map(d => [d.querySelector('summary').textContent, d.open]), [['Players (2)', false], ['Player list post', true], ['Format announcement', false]]); assert.equal(p.document.querySelectorAll('.names li').length, 2);
+  });
+});
+
+// Part of the post of RBY TB OU Master Tournament 1, as it is on the forum
+const OLD_POST = `[CENTER](None) ← [ Part of RBYT OU [URL='https://www.pokemonperfect.com/forums/index.php?threads/a.6593/'][U]Season #1[/U][/URL] & [U]Player Rankings #1[/U] ] → [URL='https://www.pokemonperfect.com/forums/index.php?threads/b.6590/'][U]Master Tournament #2[/U][/URL][/CENTER]
+[HEADING=2][ATTACH type="full" width="976px" alt="Tradebacks Master Tournament.png"]1092[/ATTACH][/HEADING]
+[HEADING=2][U]Tournament Format[/U][/HEADING]
+[LIST]
+[*]It will be played in the [Gen 1] Tradebacks OU battle format on [URL='https://play.pokemonshowdown.com/']Pokémon Showdown![/URL]
+[*]Single elimination.
+[/LIST]
+[SPOILER=Signups]
+1. [USER=1]Lutra[/USER]
+2. [USER=13698]Ortheore[/USER]
+3. [USER=36004]PhOS[/USER]
+4. [USER=30823]Kanha Greninja[/USER] (substitute)
+[/SPOILER]
+[SPOILER=Finals Scores]
+[B][0.0] Finals:  [/B][5→4→1] [S][USER=36004]PhOS[/USER][/S] [ICODE]2-3[/ICODE] [B][USER=13698]Ortheore[/USER][/B] [2]
+[COLOR=rgb(41, 105, 176)][B]Finals–Deadline: Monday October 5th at 06:00AM UTC ([DATE]1791180000[/DATE])[/B][/COLOR]
+[/SPOILER]
+[SPOILER=Results Table]
+[TABLE width="100%"]
+[TR]
+[th][CENTER]Final Position[/CENTER][/th]
+[th][CENTER]Player[/CENTER][/th]
+[/TR]
+[TR]
+[td][CENTER]1st[/CENTER][/td]
+[td][CENTER][IMG size="32x32"]https://www.pokemonperfect.com/forums/data/assets/badge.png[/IMG][USER=13698]Ortheore[/USER][/CENTER][/td]
+[/TR]
+[/TABLE]
+[/Spoiler]`;
+describe('past tournaments', () => {
+  const HOST = { name: 'Lutra', token: 'tok' }, type = (p, id, value) => { p.$(id).value = value; p.$(id).dispatchEvent(new p.window.Event('input', { bubbles: true })); }, press = p => p.$('past-form').dispatchEvent(new p.window.Event('submit', { bubbles: true, cancelable: true }));
+  // A list that keeps what is published
+  const keeping = (list = []) => ({ list, publish: b => { const at = list.findIndex(t => t.id === b.tournament), t = { id: b.tournament, community: b.summary.community, title: b.summary.tournament, created: 1, updated: now, archived: true, mine: true, draws: [{ ...draw(1), ...b.summary, id: b.id, state: b.state, draw_time: b.draw_time, list_at: null, version: b.version + 1 }] }; if (at < 0) list.push(t); else list[at] = t; return { status: 200, id: b.id, tournament: b.tournament, version: b.version + 1, at: now }; } });
+  const opened = async (k, more = {}) => { const p = await visit(() => k.list, { host: HOST, publish: k.publish, hash: '#add', ...more }); await waitFor(() => !p.$('add').classList.contains('hidden'), { message: 'the form' }); return p; };
+  const read = async text => { const p = await opened(keeping()); type(p, 'past-post', text); return p; }, value = (p, k) => p.$(`past-${k}`).value;
+
+  test('only a connected host can add one', async () => {
+    const p = await visit(LIST, { hash: '#add' }); assert.ok(p.$('btn-add').classList.contains('hidden')); assert.ok(p.$('add').classList.contains('hidden')); assert.ok(!p.$('list').classList.contains('hidden'));
+    const h = await visit(LIST, { host: HOST }); assert.ok(!h.$('btn-add').classList.contains('hidden'));
+  });
+
+  test('the old forum post is read, corrected, published, and shown with its spoilers still closed', async () => {
+    const k = keeping(), p = await opened(k); assert.ok(p.$('past-fields').classList.contains('hidden')); type(p, 'past-post', OLD_POST);
+    assert.deepEqual(['title', 'community', 'date', 'winner', 'about', 'host', 'players'].map(f => value(p, f)), ['Master Tournament #1', 'Pokémon Perfect', '2026-10-05', 'Ortheore', 'single elimination', 'Lutra', 'Lutra\nOrtheore\nPhOS\nKanha Greninja']);
+    type(p, 'past-title', 'RBY TB OU Master Tournament #1'); type(p, 'past-post', `${OLD_POST}\nmore`); assert.equal(value(p, 'title'), 'RBY TB OU Master Tournament #1', 'what the host wrote stays');
+    type(p, 'past-link', 'forum'); press(p); assert.match(p.$('past-problem').textContent, /has to start with https/); type(p, 'past-link', 'https://www.pokemonperfect.com/forums/index.php?threads/a.6578/'); press(p);
+    await waitFor(() => p.document.querySelector('#detail .old-post'), { message: 'its page' }); const [what, body, token] = p.asked.find(a => a[0] === 'publish'), d = p.$('detail');
+    assert.equal(token, 'tok'); assert.deepEqual([body.state, body.final, body.version, body.draw_time, body.draw, body.picture], ['finished', true, 0, Date.UTC(2026, 9, 5, 12) / 1000, '{"past":true}', '']); assert.deepEqual([body.summary.policy_hash, body.summary.verify, body.summary.winner, body.summary.players], ['', '', 'Ortheore', 4]); assert.match(body.id, /^[0-9a-f]{16}$/); assert.notEqual(body.id, body.tournament);
+    assert.match(d.textContent, /RBY TB OU Master Tournament #1 is in the archive\./); assert.match(d.textContent, /Ended on 5 October 2026\. This tournament was not drawn with this tool, so there is no draw to check\./); assert.ok(!/Check this draw|Unix timestamp|Announce|Move back/.test(d.textContent)); assert.equal([...d.querySelectorAll('a')].find(a => a.textContent === 'Open the thread').getAttribute('href'), 'https://www.pokemonperfect.com/forums/index.php?threads/a.6578/');
+    const old = d.querySelector('.old-post'); assert.deepEqual([...old.querySelectorAll('details')].map(x => [x.querySelector('summary').textContent, x.open]), [['Signups', false], ['Finals Scores', false], ['Results Table', false]]); assert.equal(old.querySelectorAll('li').length, 2); assert.match(old.querySelector('li').textContent, /^It will be played in the \[Gen 1\] Tradebacks OU/); assert.equal(old.querySelectorAll('table tr').length, 2);
+    assert.match(old.textContent, /5 Oct 2026, 06:00 UTC/); assert.ok(!/\[\/?(?:B|USER|URL|TABLE|TD|CENTER|SPOILER|ATTACH|IMG)\b/i.test(old.textContent), old.textContent); assert.equal(old.querySelectorAll('img').length, 1); assert.deepEqual(p.errors, []);
+    // In the archive by when it ended, with the newest first
+    const q = await visit([...k.list, tournament(2, 'Older', 'Pokémon Perfect', true, [draw(2, { state: 'finished', policy_hash: '', draw_time: 1.6e9, list_at: null })])], {}); q.$('shelves').children[1].click(); assert.deepEqual(q.titles(), ['RBY TB OU Master Tournament #1', 'Older']); assert.match(q.$('tournaments').textContent, /Winner: Ortheore.*ended 5 October 2026/);
+  });
+
+  test('can be corrected later, and a tournament with the same name is pointed out', async () => {
+    const k = keeping(), p = await opened(k); type(p, 'past-post', OLD_POST); press(p); await waitFor(() => p.document.querySelector('#detail .old-post'), { message: 'its page' });
+    [...p.document.querySelectorAll('#detail button')].find(b => b.textContent === 'Edit').click(); assert.equal(value(p, 'post'), OLD_POST); assert.equal(value(p, 'date'), '2026-10-05'); type(p, 'past-winner', 'PhOS'); press(p); await waitFor(() => p.asked.filter(a => a[0] === 'publish').length === 2, { message: 'the change' });
+    const [a, b] = p.asked.filter(x => x[0] === 'publish').map(x => x[1]); assert.deepEqual([b.id, b.tournament, b.version, b.summary.winner], [a.id, a.tournament, 1, 'PhOS']); await waitFor(() => /Winner: PhOS/.test(p.$('detail').textContent) && !p.$('detail').classList.contains('hidden'), { message: 'the corrected page' });
+    const q = await opened(k); type(q, 'past-post', OLD_POST); press(q); assert.match(q.$('past-problem').textContent, /is in the archive already/); assert.ok(!q.asked.some(x => x[0] === 'publish')); press(q); await waitFor(() => q.asked.some(x => x[0] === 'publish'), { message: 'the second press' });
+    const live = await opened(keeping([tournament(1, 'Master Tournament #1', 'Pokémon Perfect', false, [draw(1)])])); type(live, 'past-post', OLD_POST); press(live); press(live); assert.match(live.$('past-problem').textContent, /under way on this list already/); assert.ok(!live.asked.some(x => x[0] === 'publish'));
+  });
+
+  test('says what is missing, and what the server has against it', async () => {
+    const p = await opened({ list: [], publish: () => ({ status: 409, error: 'Changed elsewhere.' }) }), problem = () => p.$('past-problem').textContent; press(p); assert.match(problem(), /Paste the post/); type(p, 'past-post', 'Final results\n\nAnn beat Bob'); assert.match(p.$('past-note').textContent, /formatting is gone/);
+    press(p); assert.match(problem(), /Give the tournament a name/); type(p, 'past-title', 'Old Cup'); press(p); assert.match(problem(), /date on which it ended/); type(p, 'past-date', '2031-01-01'); press(p); assert.match(problem(), /still to come/); type(p, 'past-date', '2019-03-04'); press(p); await waitFor(() => /Changed elsewhere/.test(problem()), { message: 'the answer' }); assert.equal(p.$('btn-past').disabled, false); assert.equal(value(p, 'post'), 'Final results\n\nAnn beat Bob', 'nothing is lost');
+  });
+
+  test('Discord messages keep their headings, and what was hidden stays hidden', async () => {
+    const p = await read('[**Master Tournament #2**](<https://discord.com/channels/1/2/3>) ← [ **Finals** ] → Master Tournament #4\n## __RBY TB OU Master Tournament 3 (Brackets): Finals__\n## Finals–Deadline: Monday (<t:1796018400:F>)\n\n__Scores__\n||> **[1.0] Finals: [4→1]** :GoldLevel:@ortheore `3-0` @eniu_14246\n> **[0.0] Bronze: [2→3]** <@137817611470635008> `0-*W` @goosekhan||\n# Congratulations to || <@191046243584180225> ||!');
+    assert.equal(value(p, 'title'), 'RBY TB OU Master Tournament 3'); assert.equal(value(p, 'date'), '2026-11-30'); assert.equal(value(p, 'winner'), ''); assert.match(p.$('past-note').textContent, /Discord only gives numbers for 2 mentions/);
+    const old = p.$('past-preview').firstChild, hidden = [...old.querySelectorAll('details')]; assert.equal(hidden.length, 2); assert.ok(hidden.every(d => !d.open)); hidden.forEach(d => d.remove()); assert.doesNotMatch(old.textContent, /3-0|ortheore|Gold/); assert.match(old.textContent, /RBY TB OU Master Tournament 3/); assert.match(old.textContent, /30 Nov 2026, 06:00 UTC/);
+  });
+
+  test('nothing in a post acts as HTML or calls another site, however broken it is', async () => {
+    const bad = "[B]<img src=x onerror=alert(1)>[/B] [URL='javascript:alert(1)']a[/URL] [URL]javascript:alert(2)[/URL] [IMG]https://evil.test/track.png[/IMG] [IMG]javascript:alert(3)[/IMG] [COLOR=red;background:url(https://evil.test)]c[/COLOR] [URL=\"https://ok.test/\" onclick=\"x\"]d[/URL] [USER=1]<script>alert(4)</script>[/USER]";
+    const p = await read(bad), box = p.$('past-preview'); assert.equal(box.querySelectorAll('img, script, iframe, [style], [onclick], [onerror]').length, 0); assert.ok([...box.querySelectorAll('a')].every(a => !a.hasAttribute('href') || /^https:\/\//.test(a.getAttribute('href')))); assert.ok(box.textContent.includes('<img src=x onerror=alert(1)>')); assert.ok(box.textContent.includes('<script>alert(4)</script>'));
+    // Any order of tags, closed or not
+    const tags = ['[B]', '[/B]', '[LIST]', '[*]', '[/LIST]', '[SPOILER=x]', '[/SPOILER]', '[TABLE]', '[TR]', '[TD]', '[/TD]', '[/TABLE]', '[QUOTE]', '[/QUOTE]', '[', ']', '\n', 'word ', '[Gen 1]', '[HEADING=2]', '[/HEADING]', '[URL=https://ok.test]', '[/URL]', '[ISPOILER]', '[/ISPOILER]', '[IMG]', '[/IMG]', '[DATE]1[/DATE]']; let seed = 7; const next = n => (seed = seed * 1103515245 + 12345 & 0x7fffffff) % n;
+    for (let i = 0; i < 400; i++) { const text = '[B]' + Array.from({ length: 30 }, () => tags[next(tags.length)]).join(''), words = (text.match(/word /g) || []).length, el = p.window.eval('oldPost')(text); assert.equal((el.textContent.match(/word/g) || []).length, words, text); p.window.eval('readPast')(text); }
   });
 });

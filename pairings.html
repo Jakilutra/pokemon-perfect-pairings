@@ -10023,6 +10023,7 @@ const walkover = given || off ? null : walkoverIn(now, log), result = given || w
             const count = { added: 0, updated: 0, clash: 0, bad: 0 };
             for (const row of r.draws) {
                 if (only && row.id !== only) continue;
+                if (/^\{"past":true\}$/.test(row.draw)) continue;   // the results of a past tournament, which are only on the list
                 let d = null;
                 try { d = cleanDraw(JSON.parse(row.draw)); if (d && await drawId(d) !== d.id) d = null; } catch (e) { d = null; }
                 const pub = d && cleanPub({ id: row.id, t: row.tournament, v: row.version, at: row.at * 1000 });
